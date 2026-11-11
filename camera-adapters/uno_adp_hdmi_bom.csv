@@ -1,0 +1,11 @@
+refs,qty,part,function,footprint,fit,source
+C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14,14,100n 0201,Capacitor,C_0201_0603Metric,,
+C15,1,10u 0603,Capacitor,C_0603_1608Metric,,
+J10 J11 J12 J13,4,Molex 46765-0001,"Micro-HDMI (type D) receptacle, SMT",HDMI_Micro-D_Molex_46765-0xxx,,KiCad library (Molex drawing); board-edge offset to confirm
+P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)
+R2 R3 R4 R5 R6 R7 R8 R9,8,2.2k 0201,Resistor,R_0201_0603Metric,,
+R1,1,0R 0201,Resistor,R_0201_0603Metric,,
+TP1 TP2,2,solder pad 2.0 mm,Wire solder pad,TestPoint_Pad_D2.0mm,,no part
+U1 U2 U3 U4,4,TI SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm,,TI data sheet SLLSEO9D
+U7,1,Microchip 24LC02BT-I/MC,I2C EEPROM 2 kbit (card identity),DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm,,standard 24C02 pinout (KiCad symbol); confirm the DFN ordering code
+U5,1,TI TCA9546APWR,4-channel I2C multiplexer,TSSOP-16_4.4x5mm_P0.65mm,,TI data sheet SCPS205B

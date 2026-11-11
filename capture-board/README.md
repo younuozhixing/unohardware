@@ -1,0 +1,89 @@
+# Capture board (采集板)
+
+47.5 x 34 mm, double-sided, 8 layers. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
+
+All 215 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`.
+
+```
+ 4 cameras -> adapter card (J2) -> 4 x CSI-2 (2 lanes) --+
+ 10 x CAN-FD (J3) -> 5 x dual transceiver ---------------+
+ 8 x UART    (J3) -> RS-232 x4, RS-485 x4 ---------------+--> FPGA --> PCIe (J1) --> compute board
+ 12 x ultrasonic (J4) -> 5 V buffers --------------------+     |
+ IMU0 on board, IMU1 external (J3) ----------------------+     +--> PPS, IRQ, JTAG, debug UART (J1)
+```
+
+## Parts
+
+| Ref | Part | Role |
+|---|---|---|
+| U1 | Lattice LFCPNX-100-9ASG256I | FPGA, 9 x 9 mm, 0.5 mm pitch; hard PCIe, soft MIPI D-PHY |
+| U2 | Winbond W25Q128JVPIQ | Configuration flash (golden + primary image) |
+| Y1 | 25 MHz TCXO, 2.0 x 1.6 mm | Timestamp clock, disciplined to PPS |
+| U3-U7, D1-D10 | TI TCAN1046AVDYY, ESD2CAN24DCK | CAN-FD transceivers and bus protection |
+| U8-U9 | TI TRSF3232EIRGT | RS-232, UART 0-3 |
+| U14-U17 | TI THVD1420DRL | RS-485 half duplex, UART 4-7 |
+| U10-U13 | TI SN74LV8T245RKS | Ultrasonic trigger (to 5 V) and echo (from 5 V) buffers |
+| D11-D15 | TI TPD8E003DQD | ESD on ultrasonic, GPIO and external IMU lines |
+| U20, U21, U22 | TDK ICM-45686, Bosch BMM350, BMP581 | On-board IMU, magnetometer, barometer |
+| U30-U32 | TI TPS62823DLC + 470 nH | 1.0 V, 1.8 V, 3.3 V bucks |
+| U33, U34 | TI TLV75512, TPS2553 | 1.2 V LDO; 1 A switch for sensor power |
+| J1, J2 | Hirose DF40HC 60-pin, 4.0 and 3.0 mm | Compute-board link (bottom), camera adapter (top) |
+| J3, J4 | Amphenol F32Q 60-pin flat cable | Field I/O to a breakout board |
+
+Full list with footprints: `uno_capture_bom.csv`. Pinouts: `connectors.csv`. FPGA balls: `fpga_pins.csv`.
+
+Changed from the earlier parts list, each for a reason:
+
+- **Flash:** 6 x 5 mm package. The W25Q128JV is not made in 4 x 4 mm.
+- **Bucks:** TPS62823 (2 x 1.5 mm) instead of "TPS62826 class", because its pinout and footprint could be checked.
+- **CAN protection:** TI ESD2CAN24 instead of the Nexperia part, whose data sheet could not be downloaded. It is 3 pF typical; confirm it suits your CAN-FD bit rate.
+- **CAN split termination** (2 x 60.4 ohm + 4.7 nF per bus) is on the board but not fitted by default.
+
+## FPGA banks
+
+| Bank | Voltage | Use |
+|---|---|---|
+| 5 | 1.2 V | 4 x CSI-2, 2 spare pairs to J2. MIPI needs 1.2 V, so nothing else is here. |
+| 3, 4 | 1.8 V | CAN, on-board IMU, ultrasonic echo, adapter-present, sensor power enable and fault, 1 spare |
+| 7 | 3.3 V | UART, RS-485 enables, GPIO0-5 |
+| 1 | 3.3 V | 25 MHz clock, ultrasonic triggers, external IMU, GPIO6-7, JTAG |
+| 2 | 1.8 V | PCIe sideband, PPS, host interrupt (matches the compute module) |
+| 6, 0 | 3.3 V | Camera I2C, reset, frame sync; configuration, debug UART, LED |
+
+## Power
+
+5 V arrives on J1 (8 pins, 2.4 A capacity; estimated load 1.7 A, not measured). The compute board's `CAPT_PWR_EN` enables the three bucks and their shared power-good returns as `CAPT_PGOOD`. Camera power does not pass through this board.
+
+| Rail | Source | Loads |
+|---|---|---|
+| 1.0 V | buck | FPGA core; SerDes through a ferrite |
+| 1.8 V | buck | FPGA auxiliary, banks 2/3/4, SerDes PLL through a ferrite, sensors |
+| 3.3 V | buck | 3.3 V banks, UART transceivers, flash, TCXO |
+| 1.2 V | LDO from 1.8 V | Bank 5 |
+| +5V_SENS | switch, 1.3 A limit | Ultrasonic sensors, external IMU |
+
+## PCB
+
+- 8 layers, HDI with stacked microvias, about 1.0 mm. The 0.5 mm BGA cannot be escaped with through vias.
+- 85 ohm differential for PCIe, 100 ohm for MIPI. PCIe transmit coupling capacitors sit next to J1.
+- Bottom-side parts must stay under 1.2 mm to clear the compute board.
+- Two M2 holes on the short-edge centreline, shared by the whole stack.
+
+## Open items
+
+1. **Routing.** 499 connections, including HDI fan-out of the FPGA. This is the hardest part of the design.
+2. **FPGA support pins not yet connected:** `JTAG_EN` strap and the SerDes `REXT` / `REFRET` pins. Their values come from the Lattice hardware checklist, which has not been read.
+3. **Footprints to confirm against the manufacturer drawing:** FPGA pad size (0.25 mm assumed), IMU orientation, barometer land sizes, TCXO pad order, ESD array.
+4. **CAN-FD core size.** Ten soft controllers plus PCIe and four CSI-2 receivers must fit; synthesize one first. A Bosch CAN-FD licence is needed for a product.
+5. **Pin plan has not been run through Lattice Radiant.**
+6. **UART levels.** The URS does not say RS-232, RS-485 or TTL; 4 + 4 is an assumption.
+7. **Breakout board** for the two flat cables is not designed.
+8. **Vibration.** Two screws plus the mezzanine connectors hold each board; this needs a mechanical check.
+
+## Sources
+
+- Lattice CertusPro-NX data sheet FPGA-DS-02086 and pinout FPGA-SC-02022
+- Lattice CSI-2 to PCIe reference design: https://github.com/LatticeSemi/RD02338_mipi_csi_to_pcie
+- TI data sheets: TCAN1046AV-Q1, ESD2CAN24-Q1, TRSF3232E, THVD1420, SN74LV8T245, TPD8E003, TPS62823, TLV755P, TPS2553
+- TDK ICM-45686 (DS-000577), Bosch BMM350 and BMP581, Winbond W25Q128JV data sheets
+- Hirose DF40 and Amphenol F32Q drawings (through the KiCad libraries)

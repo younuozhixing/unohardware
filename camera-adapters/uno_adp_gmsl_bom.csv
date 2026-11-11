@@ -1,0 +1,25 @@
+refs,qty,part,function,footprint,fit,source
+C1 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C16 C17 C19 C20 C22 C23,18,100n 0201,Capacitor,C_0201_0603Metric,,
+C15 C18 C21 C24,4,1u 0201,Capacitor,C_0201_0603Metric,,
+C2 C3,2,12p 0201,Capacitor,C_0201_0603Metric,,
+C26 C27,2,10u 0402,Capacitor,C_0402_1005Metric,,
+C28 C29,2,1u 0402,Capacitor,C_0402_1005Metric,,
+C25,1,10u 0603,Capacitor,C_0603_1608Metric,,
+L11 L12 L13 L14,4,"power-over-coax inductor, 1210",PoC filter (one of a set per ADI guide),L_1210_3225Metric,,placeholder: values and count from the ADI GMSL2 guide
+L3,1,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,value from TI data sheet; confirm saturation current
+P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)
+R7 R8 R9 R10,4,49.9R 0201,Resistor,R_0201_0603Metric,,
+R2 R5,2,per data sheet 0201,Resistor,R_0201_0603Metric,,
+R3 R4,2,strap 0201,Resistor,R_0201_0603Metric,,
+R1,1,0R 0201,Resistor,R_0201_0603Metric,,
+R6,1,10k 0201,Resistor,R_0201_0603Metric,,
+R11,1,66.5k 0201,Resistor,R_0201_0603Metric,,
+R12,1,100k 0201,Resistor,R_0201_0603Metric,,
+TP2 TP3,2,solder pad 2.0 mm,Wire solder pad,TestPoint_Pad_D2.0mm,,no part
+TP1,1,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
+U7,1,Microchip 24LC02BT-I/MC,I2C EEPROM 2 kbit (card identity),DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm,,standard 24C02 pinout (KiCad symbol); confirm the DFN ordering code
+U1,1,ADI MAX96724GTN/V+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm,,ADI data sheet (pin numbers); exposed-pad size and lane order to confirm
+U2,1,ADI MAX20087ATPA/VY+,Quad camera power protector,TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm,,ADI data sheet (pin numbers); exposed-pad size to confirm
+U3,1,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C
+U4,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P)
+Y1,1,25 MHz crystal 2.0x1.6 mm,Deserializer reference,Crystal_SMD_2016-4Pin_2.0x1.6mm,,generic; load capacitors per crystal

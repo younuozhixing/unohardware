@@ -1,0 +1,67 @@
+# UNO hardware
+
+Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards stack inside one 47.5 x 34 mm footprint, about 20 mm thick.
+
+```
+heat spreader
+compute board   47.5 x 34 mm   Qualcomm QCS8550 module, 24 V power stage, Wi-Fi, USB-C
+   |  PCIe (2 lanes), 5 V, PPS, JTAG          60-pin mezzanine, 4.0 mm
+capture board   47.5 x 34 mm   FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
+   |  4 x CSI-2                               60-pin mezzanine, 3.0 mm
+camera adapter  47.5 x 18 or 24 mm   GMSL2 (over 1 m) or HDMI cable (up to 1 m)
+```
+
+## Status
+
+Every board has a KiCad 10 project with real footprints and nets. **None is routed, so none is ready to fabricate.** `status.csv` holds the current numbers:
+
+| Board | KiCad project | Parts | Nets | Connections to route | State |
+|---|---|---|---|---|---|
+| Capture | `capture-board/kicad/uno_capture` | 215 | 279 | 499 | All parts placed with nets |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 37 | 80 | 214 | All parts placed with nets |
+| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 56 | 74 | 181 | Placed, except the coax connector (no footprint) |
+| Compute | `compute-board/kicad/uno_compute` | 1 | 36 | 28 | Outline, holes and mezzanine only; blocked on the module pad map (NDA) |
+
+KiCad's rule check reports no violations on any board. That check covers placement and pads only, since there is no copper yet. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
+
+## Layout of this repository
+
+| Path | Content |
+|---|---|
+| `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py` describe the boards; `gen.py` generates everything else |
+| `<board>/kicad/` | Generated KiCad project and top/bottom renders |
+| `<board>/*_bom.csv`, `*_nets.csv` | Generated bill of materials and netlist |
+| `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
+| `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
+| `viewer/index.html` | Interactive viewer; open in a browser |
+| `vendor/` | Lattice pinout file used for the FPGA |
+
+Regenerate after any change (needs KiCad 10 installed in `/Applications`):
+
+```
+/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 tools/gen.py
+```
+
+The script fails if any check fails:
+
+- every FPGA pin exists in the package, is used once, and matches its bank voltage; MIPI only in the 1.2 V bank; differential signals on true pairs;
+- all URS channels are present (8 UART, 10 CAN, 12 ultrasonic, 4 CSI);
+- every pin named in the design exists on its footprint, and every net has at least two pins;
+- no two footprints overlap and none leaves the outline;
+- each mating connector lines up pad for pad with its partner on the other board, and takes its nets from it.
+
+## URS traceability
+
+| URS | Where it is met |
+|---|---|
+| F-01 8 UART | 4 x RS-232 + 4 x RS-485 on J3 (the level split is an assumption) |
+| F-02 10 CAN-FD | 5 dual transceivers on J3; controllers and fault detection in the FPGA |
+| F-03 12 ultrasonic | Independent trigger and echo per sensor on J4 |
+| F-04 2 IMU | IMU0 on board (6-axis, magnetometer, barometer); IMU1 external on J3 |
+| F-05 4 CSI-2 | Four 2-lane ports in FPGA bank 5 |
+| F-06 swappable adapter | Two cards on the same J2 pinout, identified by EEPROM |
+| F-07 PCIe Endpoint | FPGA hard PCIe block, two lanes used |
+| F-08 to F-10 | FPGA logic: aggregation, link monitoring, update over PCIe, 8 GPIO |
+| P-01 to P-06 | Architecture claims only. Nothing has been measured. |
+
+Details, open items and sources are in each board's README.

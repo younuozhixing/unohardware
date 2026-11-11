@@ -1,0 +1,174 @@
+"""Shared model: a Board is a list of Parts, each with a footprint, a position
+and a pin-to-net map. Everything else (KiCad files, BOM, netlist, viewer) is
+generated from this.
+
+Coordinates are millimetres, origin at the board's lower-left corner, y up,
+always seen from the top side (bottom-side parts are seen through the board).
+"""
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+errors = []
+
+
+def err(msg):
+    errors.append(msg)
+
+
+# One outline for every board in the stack: the 39 x 33 mm compute module plus
+# a 4.25 mm strip at each end for one M2 screw.
+BW, BH = 47.5, 34.0
+HOLE_X = 1.9                      # M2 hole centre from each short edge
+ADP_Y0, ADP_H = 8.0, 18.0         # adapter strip position on the capture board
+
+# Part catalogue: key -> manufacturer part, function, KiCad footprint, source.
+# Footprints are "Library:Name" from the stock KiCad libraries, or "uno:Name"
+# for the two land patterns built in tools/kicad.py.
+CATALOG = {
+    "FPGA": ("Lattice LFCPNX-100-9ASG256I", "FPGA, 256-ball 9x9 mm, 0.5 mm pitch",
+             "uno:Lattice_ASG256_9x9mm_P0.5mm",
+             "Lattice pinout FPGA-SC-02022; 0.25 mm pad to confirm in Lattice layout guide"),
+    "FLASH": ("Winbond W25Q128JVPIQ", "QSPI flash 128 Mbit, 3.3 V",
+              "Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm", "Winbond data sheet rev I"),
+    "TCXO": ("25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm", "Timestamp clock",
+             "Oscillator:Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm",
+             "generic part; pad order 1 NC, 2 GND, 3 OUT, 4 VDD to confirm when chosen"),
+    "CAN": ("TI TCAN1046AVDYYRQ1", "Dual CAN-FD transceiver, 8 Mbps",
+            "uno:Texas_DYY0014A_SOT-23-THIN-14", "TI data sheet SLLSFL8A (pins and land pattern)"),
+    "CAN_ESD": ("TI ESD2CAN24DCKRQ1", "CAN bus ESD diode pair, 24 V, 3 pF",
+                "Package_TO_SOT_SMD:SOT-323_SC-70", "TI data sheet (ESD2CAN24-Q1)"),
+    "RS232": ("TI TRSF3232EIRGTR", "RS-232 2T/2R, 1 Mbps",
+              "Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm", "TI data sheet SLLS825C"),
+    "RS485": ("TI THVD1420DRLR", "RS-485 half duplex, 12 Mbps, 3.3 V",
+              "Package_TO_SOT_SMD:SOT-583-8", "TI data sheet SLLSF78B"),
+    "BUF": ("TI SN74LV8T245RKSR", "8-bit level-shifting buffer",
+            "Package_DFN_QFN:DHVQFN-20-1EP_2.5x4.5mm_P0.5mm_EP1x3mm", "TI data sheet SCLS907A"),
+    "ESD8": ("TI TPD8E003DQDR", "8-channel ESD array",
+             "Package_SON:Nexperia_HUSON-8_USON-8-1EP_1.35x1.7mm_P0.4mm_EP0.4x1.2mm",
+             "TI data sheet SLLSE38B; stock footprint of the same 1.35x1.7 mm, 0.4 mm outline"),
+    "IMU": ("TDK ICM-45686", "6-axis IMU",
+            "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y", "TDK data sheet DS-000577 (pins); confirm which body side carries four pads"),
+    "MAG": ("Bosch BMM350", "3-axis magnetometer",
+            "Package_CSP:WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm", "Bosch data sheet BST-BMM350-DS001"),
+    "BARO": ("Bosch BMP581", "Barometer",
+             "Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y",
+             "Bosch data sheet BST-BMP581-DS004; same land pattern turned 90 degrees, confirm land sizes"),
+    "BUCK": ("TI TPS62823DLCR", "Buck converter 3 A, adjustable",
+             "Package_SON:Texas_VSON-HR-8_1.5x2mm_P0.5mm", "TI data sheet SLVSDV6C"),
+    "L470n": ("Murata DFE201610P-R47M", "Inductor 470 nH, 2.0x1.6 mm",
+              "Inductor_SMD:L_Murata_DFE201610P", "value from TI data sheet; confirm saturation current"),
+    "LDO12": ("TI TLV75512PDQNR", "LDO 1.2 V, 500 mA",
+              "Package_SON:Texas_X2SON-4_1x1mm_P0.65mm", "TI data sheet (TLV755P)"),
+    "SW5V": ("TI TPS2553DRVR", "Current-limited 5 V switch",
+             "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm", "TI data sheet (TPS2553)"),
+    "DF40_J4": ("Hirose DF40HC(4.0)-60DS-0.4V(51)", "60-pin mezzanine receptacle, 4.0 mm stack",
+                "Connector_Hirose_DF40:Hirose_DF40HC(4.0)-60DS-0.4V_2x30_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_J3": ("Hirose DF40HC(3.0)-60DS-0.4V(51)", "60-pin mezzanine receptacle, 3.0 mm stack",
+                "Connector_Hirose_DF40:Hirose_DF40HC(3.0)-60DS-0.4V_2x30_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_P": ("Hirose DF40C-60DP-0.4V(51)", "60-pin mezzanine plug",
+               "Connector_Hirose_DF40:Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm", "KiCad library (Hirose drawing)"),
+    "FFC60": ("Amphenol F32Q-1A7H1-11060", "60-pin 0.5 mm flat-cable connector",
+              "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal",
+              "KiCad library (Amphenol drawing)"),
+    "TP": ("test pad 1.0 mm", "Test / solder pad", "TestPoint:TestPoint_Pad_D1.0mm", "no part"),
+    "PAD2": ("solder pad 2.0 mm", "Wire solder pad", "TestPoint:TestPoint_Pad_D2.0mm", "no part"),
+    "LED": ("green LED 0402", "Status LED", "LED_SMD:LED_0402_1005Metric", "generic"),
+    "HDMI_D": ("Molex 46765-0001", "Micro-HDMI (type D) receptacle, SMT",
+               "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx",
+               "KiCad library (Molex drawing); board-edge offset to confirm"),
+    "RETIMER": ("TI SN65DPHY440SSRHRR", "MIPI D-PHY retimer, 1.5 Gbps per lane",
+                "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm", "TI data sheet SLLSEO9D"),
+    "I2CMUX": ("TI TCA9546APWR", "4-channel I2C multiplexer",
+               "Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "TI data sheet SCPS205B"),
+    "EEPROM": ("Microchip 24LC02BT-I/MC", "I2C EEPROM 2 kbit (card identity)",
+               "Package_DFN_QFN:DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm",
+               "standard 24C02 pinout (KiCad symbol); confirm the DFN ordering code"),
+    "DESER": ("ADI MAX96724GTN/V+", "Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",
+              "Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm",
+              "ADI data sheet (pin numbers); exposed-pad size and lane order to confirm"),
+    "POC_SW": ("ADI MAX20087ATPA/VY+", "Quad camera power protector",
+               "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
+               "ADI data sheet (pin numbers); exposed-pad size to confirm"),
+    "XTAL25": ("25 MHz crystal 2.0x1.6 mm", "Deserializer reference",
+               "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm", "generic; load capacitors per crystal"),
+    "L_POC": ("power-over-coax inductor, 1210", "PoC filter (one of a set per ADI guide)",
+              "Inductor_SMD:L_1210_3225Metric", "placeholder: values and count from the ADI GMSL2 guide"),
+}
+PASSIVE_FP = {
+    ("C", "0201"): "Capacitor_SMD:C_0201_0603Metric", ("C", "0402"): "Capacitor_SMD:C_0402_1005Metric",
+    ("C", "0603"): "Capacitor_SMD:C_0603_1608Metric", ("R", "0201"): "Resistor_SMD:R_0201_0603Metric",
+    ("FB", "0402"): "Inductor_SMD:L_0402_1005Metric",
+}
+PITCH = {"0201": 1.55, "0402": 2.0}     # centre spacing that keeps courtyards apart
+
+
+class Part:
+    def __init__(self, ref, key, value, fp, x, y, rot, side, pins, dnp=False):
+        self.ref, self.key, self.value, self.fp = ref, key, value, fp
+        self.x, self.y, self.rot, self.side = x, y, rot, side
+        self.pins, self.dnp = {str(k): v for k, v in pins.items() if v}, dnp
+        self.box = None           # courtyard (x, y, w, h), filled in by tools/kicad.py
+
+
+class Board:
+    def __init__(self, slug, folder, name, w, h, layers, thickness, y0=0.0, flipped=False):
+        self.slug, self.folder, self.name = slug, folder, name
+        self.w, self.h, self.layers, self.thickness = w, h, layers, thickness
+        self.y0, self.flipped = y0, flipped      # position in the stack (see stack_xy)
+        self.parts, self.notes, self.count = [], [], {}
+        self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
+        for i, x in enumerate((HOLE_X, w - HOLE_X), 1):
+            self.parts.append(Part(f"H{i}", "HOLE", "M2", "MountingHole:MountingHole_2.2mm_M2",
+                                   x, BH / 2 - y0, 0, "top", {}))
+
+    def add(self, ref, key, x, y, pins, rot=0, side="top"):
+        mpn, _, fp, _ = CATALOG[key]
+        if any(p.ref == ref for p in self.parts):
+            err(f"{self.slug}: reference {ref} used twice")
+        self.parts.append(Part(ref, key, mpn, fp, x, y, rot, side, pins))
+        return self.parts[-1]
+
+    def two(self, kind, value, a, b, x, y, size="0201", rot=0, side="bottom", dnp=False):
+        """Two-pin passive between nets a and b; the reference is numbered automatically."""
+        n = self.count[kind] = self.count.get(kind, 0) + 1
+        self.parts.append(Part(f"{kind}{n}", kind, f"{value} {size}", PASSIVE_FP[(kind, size)],
+                               x, y, rot, side, {1: a, 2: b}, dnp))
+
+    def row(self, x, y, items, side="bottom", size="0201", per_row=99, dy=0.9):
+        """Passives in rows starting at (x, y): items are (kind, value, net_a, net_b[, dnp])."""
+        for i, it in enumerate(items):
+            self.two(it[0], it[1], it[2], it[3], x + (i % per_row) * PITCH[size],
+                     y + (i // per_row) * dy, size=size, side=side, dnp=len(it) > 4 and it[4])
+
+    def caps(self, x, y, nets, value="100n", **kw):
+        self.row(x, y, [("C", value, n, "GND") for n in nets], **kw)
+
+    def buck(self, ref, x, y, rail, r_top, enable, pgood, side="bottom", vin="+5V"):
+        """TPS62823 cell, 5.8 x 5.3 mm: converter, inductor, capacitors, feedback divider.
+        Vout = 0.6 V x (1 + r_top / 100k)."""
+        sw, fb = f"{rail}_SW", f"{rail}_FB"
+        self.add(ref, "BUCK", x + 1.5, y + 1.4, {1: enable, 2: fb, 3: "GND", 5: "GND", 6: sw,
+                                                7: vin, 8: pgood}, side=side)
+        self.add("L" + ref[1:], "L470n", x + 4.45, y + 1.2, {1: sw, 2: rail}, side=side)
+        self.two("C", "10u", vin, "GND", x + 1.6, y + 3.6, size="0603", side=side)
+        self.two("C", "10u", rail, "GND", x + 4.3, y + 3.25, size="0402", side=side)
+        self.two("C", "10u", rail, "GND", x + 4.3, y + 4.3, size="0402", side=side)
+        self.two("R", r_top, rail, fb, x + 0.8, y + 4.9, side=side)
+        self.two("R", "100k", fb, "GND", x + 2.35, y + 4.9, side=side)
+
+    def nets(self):
+        """net -> [(ref, pin)]"""
+        out = {}
+        for p in self.parts:
+            for pin, net in p.pins.items():
+                out.setdefault(net, []).append((p.ref, pin))
+        return out
+
+    def stack_xy(self, x, y):
+        """Board coordinates to the common frame of the stack (the capture board's top view)."""
+        return (x, BH - y) if self.flipped else (x, y + self.y0)
+
+
+def pinmap(signals, **extra):
+    """Pin n of a connector carries signals[n - 1]."""
+    return dict({i + 1: s for i, s in enumerate(signals)}, **extra)
