@@ -1,11 +1,17 @@
 refs,qty,part,function,footprint,fit,source
-C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14,14,100n 0201,Capacitor,C_0201_0603Metric,,
-C15,1,10u 0603,Capacitor,C_0603_1608Metric,,
+C1 C2 C3 C4 C6 C7 C8 C9 C11 C12 C13 C14 C16 C17 C18 C19 C21 C22,18,100n 0201,Capacitor,C_0201_0603Metric,,
+C5 C10 C15 C20,4,1u 0201,Capacitor,C_0201_0603Metric,,
+C23,1,10u 0603,Capacitor,C_0603_1608Metric,,
+D1 D2 D3 D4 D5 D6 D7 D8,8,TI TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",USON-10_2.5x1.0mm_P0.5mm,,KiCad symbol and footprint; TI data sheet not read
 J10 J11 J12 J13,4,Molex 46765-0001,"Micro-HDMI (type D) receptacle, SMT",HDMI_Micro-D_Molex_46765-0xxx,,KiCad library (Molex drawing); board-edge offset to confirm
 P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)
-R2 R3 R4 R5 R6 R7 R8 R9,8,2.2k 0201,Resistor,R_0201_0603Metric,,
+R7 R8 R9 R10 R11 R12 R13 R14,8,2.2k 0201,Resistor,R_0201_0603Metric,,
+R3 R4 R5 R6,4,49.9k 0201,Resistor,R_0201_0603Metric,,
+R2 R15,2,10k 0201,Resistor,R_0201_0603Metric,,
 R1,1,0R 0201,Resistor,R_0201_0603Metric,,
+TP3 TP9,2,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
 TP1 TP2,2,solder pad 2.0 mm,Wire solder pad,TestPoint_Pad_D2.0mm,,no part
 U1 U2 U3 U4,4,TI SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm,,TI data sheet SLLSEO9D
-U7,1,Microchip 24LC02BT-I/MC,I2C EEPROM 2 kbit (card identity),DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm,,standard 24C02 pinout (KiCad symbol); confirm the DFN ordering code
+U10 U11 U12 U13,4,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553)
+U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm,,"standard 24C02 pinout; ST UFDFPN8 land assumed, confirm against the ST drawing"
 U5,1,TI TCA9546APWR,4-channel I2C multiplexer,TSSOP-16_4.4x5mm_P0.65mm,,TI data sheet SCPS205B

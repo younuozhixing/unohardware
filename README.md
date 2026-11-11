@@ -17,12 +17,14 @@ Every board has a KiCad 10 project with real footprints and nets. **None is rout
 
 | Board | KiCad project | Parts | Nets | Connections to route | State |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 215 | 279 | 499 | All parts placed with nets |
-| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 37 | 80 | 214 | All parts placed with nets |
-| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 56 | 74 | 181 | Placed, except the coax connector (no footprint) |
+| Capture | `capture-board/kicad/uno_capture` | 285 | 302 | 1018 | All parts placed with nets |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 65 | 90 | 311 | All parts placed with nets |
+| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 59 | 75 | 185 | Placed, except the coax connector (no footprint) |
 | Compute | `compute-board/kicad/uno_compute` | 1 | 36 | 28 | Outline, holes and mezzanine only; blocked on the module pad map (NDA) |
 
 KiCad's rule check reports no violations on any board. That check covers placement and pads only, since there is no copper yet. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
+
+A pin-by-pin audit against the manufacturer data sheets, what it fixed and what remains unverified is in `audit.md`. Every pad left open is listed with its reason in `open_pins.csv`.
 
 ## Layout of this repository
 
@@ -31,6 +33,7 @@ KiCad's rule check reports no violations on any board. That check covers placeme
 | `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py` describe the boards; `gen.py` generates everything else |
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
 | `<board>/*_bom.csv`, `*_nets.csv` | Generated bill of materials and netlist |
+| `audit.md`, `status.csv`, `open_pins.csv` | Audit report, per-board counts, pads left open with reasons |
 | `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
@@ -47,7 +50,8 @@ The script fails if any check fails:
 
 - every FPGA pin exists in the package, is used once, and matches its bank voltage; MIPI only in the 1.2 V bank; differential signals on true pairs;
 - all URS channels are present (8 UART, 10 CAN, 12 ultrasonic, 4 CSI);
-- every pin named in the design exists on its footprint, and every net has at least two pins;
+- every pin named in the design exists on its footprint; every pad has a net or a written reason to be open; every net has at least two pins;
+- every IC supply pin is on a rail within its data sheet range, and differential pairs on the mezzanine connectors are on neighbouring pins of one row;
 - no two footprints overlap and none leaves the outline;
 - each mating connector lines up pad for pad with its partner on the other board, and takes its nets from it.
 

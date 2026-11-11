@@ -290,6 +290,82 @@
         "via_diameter": 0.25,
         "via_drill": 0.1,
         "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.075,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "PCIE_85R",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 0,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.09,
+        "tuning_profile": "",
+        "via_diameter": 0.25,
+        "via_drill": 0.1,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.075,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "MIPI_100R",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.09,
+        "tuning_profile": "",
+        "via_diameter": 0.25,
+        "via_drill": 0.1,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.075,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "GMSL_50R",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.09,
+        "tuning_profile": "",
+        "via_diameter": 0.25,
+        "via_drill": 0.1,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.075,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "POWER",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 3,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.25,
+        "tuning_profile": "",
+        "via_diameter": 0.25,
+        "via_drill": 0.1,
+        "wire_width": 6
       }
     ],
     "meta": {
@@ -297,7 +373,60 @@
     },
     "net_colors": {},
     "netclass_assignments": {},
-    "netclass_patterns": []
+    "netclass_patterns": [
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE_RX*"
+      },
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE_TX*"
+      },
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE_REFCLK*"
+      },
+      {
+        "netclass": "MIPI_100R",
+        "pattern": "CSI*"
+      },
+      {
+        "netclass": "MIPI_100R",
+        "pattern": "CAM?_D?_*"
+      },
+      {
+        "netclass": "MIPI_100R",
+        "pattern": "CAM?_CLK_*"
+      },
+      {
+        "netclass": "MIPI_100R",
+        "pattern": "ADP_SPARE*"
+      },
+      {
+        "netclass": "GMSL_50R",
+        "pattern": "SIO*"
+      },
+      {
+        "netclass": "GMSL_50R",
+        "pattern": "GMSL*"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "+*"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "VCAM"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "CAM?_PWR"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "CAM?_5V"
+      }
+    ]
   },
   "pcbnew": {
     "last_paths": {

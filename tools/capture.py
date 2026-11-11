@@ -2,7 +2,7 @@
 import csv
 import os
 
-from model import ADP_H, ADP_Y0, BH, BW, ROOT, Board, err, pinmap
+from model import ADP_H, ADP_Y0, BH, BW, ROOT, Board, err, pairs, pinmap, rows
 
 PINOUT = os.path.join(ROOT, "vendor", "lattice_FPGA-SC-02022_certuspro-nx-100k_pinout.csv")
 
@@ -137,7 +137,20 @@ def ball_net(function):
         return "+1V8_SD"
     if function.startswith("VCCSD"):
         return "+1V0_SD"
-    return ""        # includes JTAG_EN and the SerDes REXT / REFRET pins: see the open items
+    if function.startswith("ADC_"):
+        return "GND"                       # unused ADC inputs and references: tie to ground (data sheet)
+    if function == "JTAG_EN" or function.endswith(("_REXT", "_REFRET")):
+        return function                    # strap and SerDes reference pins, wired in build()
+    return ""
+
+
+def ball_open(function):
+    """Why an FPGA ball without a net may stay open."""
+    if function in UNUSED:
+        return "unused user I/O"
+    if function.startswith("SD_EXT"):
+        return "unused shared SerDes reference clock input"
+    return ""
 
 
 used = [v[0] for v in ALLOC.values()]
@@ -170,24 +183,29 @@ def fpga_rows():
 
 
 # ---- Connector pinouts ----------------------------------------------------
+# Differential pairs sit on neighbouring pins of one row with ground on both sides. Odd pins are
+# one row of a DF40, even pins the other, so a pair on pins n and n+1 would straddle the rows.
 def j1_pins():
-    pins = ["GND"]
-    for name in ["PCIE_REFCLK"] + [f"PCIE_RX{i}" for i in range(4)] + [f"PCIE_TX{i}" for i in range(4)]:
-        pins += [name + "_P", name + "_N", "GND"]
-    pins += ["PCIE_PERST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "PPS_IN", "PPS_OUT", "HOST_IRQ_N",
-             "JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "CFG_PROGRAMN", "CFG_DONE",
-             "DBG_UART_TXD", "DBG_UART_RXD", "CAPT_PWR_EN", "CAPT_PGOOD"]
-    return pins + ["+5V"] * 8 + ["GND"] * 8
+    odd = pairs(["PCIE_REFCLK"] + [f"PCIE_RX{i}" for i in range(4)])
+    odd += ["PCIE_PERST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "HOST_IRQ_N", "PPS_IN", "GND", "PPS_OUT", "GND",
+            "+5V", "+5V", "+5V", "+5V", "GND", "GND"]
+    even = pairs([f"PCIE_TX{i}" for i in range(4)])
+    even += ["JTAG_TCK", "GND", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "CFG_PROGRAMN", "CFG_DONE", "DBG_UART_TXD",
+             "DBG_UART_RXD", "CAPT_PWR_EN", "CAPT_PGOOD", "+5V", "+5V", "+5V", "+5V", "GND", "GND"]
+    return rows(odd, even)
 
 
 def j2_pins():
-    pins = ["GND"]
-    for n in range(4):
-        for lane in ("CLK", "D0", "D1"):
-            pins += [f"CSI{n}_{lane}_P", f"CSI{n}_{lane}_N", "GND"]
-    pins += ["CAM_I2C0_SCL", "CAM_I2C0_SDA", "CAM_I2C1_SCL", "CAM_I2C1_SDA", "CAM_RST_N",
-             "CAM_FSYNC_INT", "ADP_SPARE0_P", "ADP_SPARE0_N", "ADP_SPARE1_P", "ADP_SPARE1_N", "ADP_PRSNT_N"]
-    return pins + ["+5V"] * 4 + ["+3V3"] * 2 + ["+1V8"] * 2 + ["GND"] * 4
+    lanes = lambda ports: [f"CSI{n}_{lane}" for n in ports for lane in ("CLK", "D0", "D1")]
+    odd = pairs(lanes((0, 1)) + ["ADP_SPARE0"])
+    odd += ["CAM_I2C0_SCL", "CAM_I2C0_SDA", "CAM_RST_N", "ADP_PRSNT_N", "+5V", "+5V", "+3V3", "+1V8"]
+    even = pairs(lanes((2, 3)) + ["ADP_SPARE1"])
+    even += ["CAM_I2C1_SCL", "CAM_I2C1_SDA", "CAM_FSYNC_INT", "GND", "+5V", "+5V", "+3V3", "+1V8"]
+    return rows(odd, even)
+
+
+IMU1 = ["IMU1_SCLK_SCL", "IMU1_MOSI_SDA", "IMU1_MISO_RXD", "IMU1_CS_TXD", "IMU1_INT", "IMU1_SYNC"]
+# Field-side nets carry a suffix: _F after the 33 ohm series resistor, _5V after the level buffers.
 
 
 def j3_pins():
@@ -200,8 +218,7 @@ def j3_pins():
     pins += ["GND", "GND"]
     for i in range(4, 8):
         pins += [f"RS485_{i}_A", f"RS485_{i}_B"]
-    return pins + ["GND", "GND", "+5V_SENS", "GND", "IMU1_SCLK_SCL", "IMU1_MOSI_SDA", "IMU1_MISO_RXD",
-                   "IMU1_CS_TXD", "IMU1_INT", "IMU1_SYNC", "+5V_SENS", "GND"]
+    return pins + ["GND", "GND", "+5V_SENS", "GND"] + [n + "_F" for n in IMU1] + ["+5V_SENS", "GND"]
 
 
 def j4_pins():
@@ -209,7 +226,7 @@ def j4_pins():
     for first, gpio in ((0, 0), (6, 4)):
         for i in range(first, first + 6):
             pins += ["+5V_SENS", f"US{i}_TRIG_5V", f"US{i}_ECHO_5V", "GND"]
-        pins += [f"GPIO{i}" for i in range(gpio, gpio + 4)] + ["+3V3", "GND"]
+        pins += [f"GPIO{i}_F" for i in range(gpio, gpio + 4)] + ["+3V3", "GND"]
     return pins
 
 
@@ -236,34 +253,41 @@ def build():
     b = Board("uno_capture", "capture-board", "Capture board", BW, BH, layers=8, thickness=1.0)
 
     # top side: connectors, FPGA, flash, clock, sensors
-    b.add("U1", "FPGA", 24.5, 17.0, {ball: ball_net(fn) for fn, ball in BALLS}, rot=90)
+    b.add("U1", "FPGA", 24.5, 17.0, {ball: ball_net(fn) for fn, ball in BALLS}, rot=90,
+          nc={ball: ball_open(fn) for fn, ball in BALLS if not ball_net(fn) and ball_open(fn)})
     b.add("J2", "DF40_J3", *J2_XY, pinmap(j2_pins()), rot=90)
     b.add("J3", "FFC60", BW / 2, 2.79, pinmap(j3_pins(), MP="GND"))
     b.add("J4", "FFC60", BW / 2, BH - 2.79, pinmap(j4_pins(), MP="GND"), rot=180)
     b.add("U2", "FLASH", 14.0, 21.0, {1: "CFG_MCSN", 2: "CFG_MISO_D1", 3: "CFG_D2", 4: "GND",
                                       5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_D3", 8: "+3V3", 9: "GND"})
-    b.add("Y1", "TCXO", 16.0, 10.3, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"})
+    b.add("Y1", "TCXO", 16.8, 10.9, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
+          nc={1: "enable / no-connect pad of the oscillator; confirm when the part is chosen"})
     b.add("U20", "IMU", 9.0, 15.6, {1: "IMU0_MISO", 4: "IMU0_INT1", 5: "+1V8", 6: "GND", 7: "GND",
                                     8: "+1V8", 9: "IMU0_CLKIN", 12: "IMU0_CS_N", 13: "IMU0_SCLK",
-                                    14: "IMU0_MOSI"})
+                                    14: "IMU0_MOSI"},
+          nc={"2 3 10 11": "reserved; may be left open (TDK signal table)"})
     b.add("U21", "MAG", 9.0, 20.6, {"A1": "MAG_INT", "A2": "IMU0_AUX_SDA", "A3": "IMU0_AUX_SCL",
                                     "B1": "GND", "B2": "GND", "B3": "+1V8", "C1": "+1V8",
                                     "C2": "MAG_CRST", "C3": "GND"})
     b.add("U22", "BARO", 9.0, 11.2, {1: "+1V8", 2: "IMU0_AUX_SCL", 3: "GND", 4: "IMU0_AUX_SDA", 5: "GND",
                                      6: "+1V8", 7: "BARO_INT", 8: "GND", 9: "GND", 10: "+1V8"})
-    b.row(11.6, 13.4, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+1V8", "GND"), ("C", "2.2u", "MAG_CRST", "GND"),
+    b.row(11.6, 13.4, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+1V8", "GND"),
                        ("R", "2.2k", "IMU0_AUX_SCL", "+1V8"), ("R", "2.2k", "IMU0_AUX_SDA", "+1V8")],
           side="top", per_row=1, dy=0.9)
+    b.two("C", "2.2u", "MAG_CRST", "GND", 13.6, 12.15, size="0603", side="top")  # low-ESR X7R: 400 mA pulses
     b.row(11.6, 8.3, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+3V3", "GND"), ("C", "100n", "+3V3", "GND"),
                       ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN", "+3V3"),
-                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3")], side="top")
+                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3"),
+                      ("R", "4.7k", "JTAG_EN", "+3V3"), ("R", "10k", "UART0_TXD", "+3V3")], side="top")      # JTAG_EN high: JTAG port enabled
     for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPARE18_0")):
         b.add(f"TP{i + 1}", "TP", 31.4 + (i % 3) * 2.2, 9.0 + (i // 3) * 2.2, {1: net})
     b.add("D20", "LED", 33.0, 23.6, {1: "GND", 2: "LED_A"})
     b.row(31.3, 25.0, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
                        ("R", "2.2k", "CAM_I2C0_SDA", "+3V3")], side="top")
     b.row(31.3, 25.9, [("R", "2.2k", "CAM_I2C1_SCL", "+3V3"), ("R", "2.2k", "CAM_I2C1_SDA", "+3V3"),
-                       ("R", "10k", "ADP_PRSNT_N", "+1V8")], side="top")
+                       ("R", "10k", "ADP_PRSNT_N", "+1V8"), ("R", "10k", "UART1_TXD", "+3V3"),
+                       ("R", "10k", "UART2_TXD", "+3V3"), ("R", "10k", "UART3_TXD", "+3V3")], side="top")
+    b.row(31.3, 26.8, [("R", "10k", f"UART{i}_TXD", "+3V3") for i in range(4, 8)], per_row=4)
 
     # bottom side, lower strip: CAN (left) and UART (right), next to J3
     for i in range(5):
@@ -288,7 +312,7 @@ def build():
                                    13: "GND", 14: "+3V3", 15: r + "_VP", 16: r + "_C1P", 17: "GND"}, side="bottom")
         b.row(x - 1.6, 5.5, [("C", "100n", r + "_C1P", r + "_C1N"), ("C", "100n", r + "_C2P", r + "_C2N"),
                              ("C", "100n", r + "_VP", "GND")])
-        b.row(x - 1.6, 6.4, [("C", "100n", r + "_VN", "GND"), ("C", "100n", "+3V3", "GND")])
+        b.row(x - 1.6, 6.4, [("C", "100n", r + "_VN", "GND"), ("C", "1u", "+3V3", "GND")])   # 1 uF: IEC ESD rating
     for i in range(4):
         n = 4 + i
         b.add(f"U{14 + i}", "RS485", 36.2 + 2.9 * i, 1.75,
@@ -299,7 +323,10 @@ def build():
     # bottom side, middle: compute-board link and FPGA decoupling
     b.add("J1", "DF40_J4", *J1_XY, pinmap(j1_pins()), side="bottom")
     b.row(6.2, 17.3, [("C", "220n", f"PCIE_TX{i}_C_{s}", f"PCIE_TX{i}_{s}") for i in range(4) for s in "PN"])
-    b.caps(21.4, 11.9, ["+1V0"] * 12 + ["+1V8"] * 8 + ["+3V3"] * 8 + ["+1V2"] * 4
+    # SerDes reference: 976 ohm sets 85 ohm termination; the return pin is AC coupled to the PLL supply
+    b.row(6.2, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
+                                                      ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])
+    b.caps(21.4, 12.35, ["+1V0"] * 12 + ["+1V8"] * 8 + ["+3V3"] * 8 + ["+1V2"] * 4
            + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4, per_row=6)
     b.caps(21.4, 19.3, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
 
@@ -317,7 +344,7 @@ def build():
                        ("R", "10k", "CAPT_PGOOD", "+1V8")])
     b.row(32.2, 21.0, [("FB", "120R", "+1V0", "+1V0_SD"), ("C", "4.7u", "+1V0_SD", "GND"),
                        ("FB", "120R", "+1V8", "+1V8_SD"), ("C", "4.7u", "+1V8_SD", "GND")], size="0402")
-    b.row(32.2, 22.2, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
+    b.row(28.0, 22.6, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
 
     # bottom side, upper strip: ultrasonic buffers and field ESD, next to J4
     trig = [f"US{i}_TRIG" for i in range(12)] + ["GND"] * 4
@@ -330,15 +357,27 @@ def build():
         pins = {1: vcc, 10: "GND", 19: "GND", 20: vcc, 21: "GND"}
         pins.update({2 + i: n for i, n in enumerate(a_side)})
         pins.update({18 - i: n for i, n in enumerate(b_side)})
-        b.add(ref, "BUF", 6.2 + 6.1 * k, 31.6, pins, rot=90, side="bottom")
+        b.add(ref, "BUF", 6.2 + 6.1 * k, 31.6, pins, rot=90, side="bottom",
+              nc={18 - i: "output of an unused channel" for i, n in enumerate(b_side) if not n})
     b.caps(4.0, 28.9, ["+5V", "+5V", "+1V8", "+1V8"], per_row=4)
+    # triggers stay low while the FPGA is unconfigured and its pins float
+    b.row(4.0, 27.95, [("R", "100k", f"US{i}_TRIG", "GND") for i in range(12)])
+    # a disconnected sensor leaves the echo inputs open: unused inputs must not float
+    b.row(4.0, 27.05, [("R", "100k", f"US{i}_ECHO_5V", "GND") for i in range(9)], per_row=9)
+    b.row(4.0, 26.15, [("R", "100k", f"US{i}_ECHO_5V", "GND") for i in range(9, 12)], per_row=3)
+    direct = [f"GPIO{i}" for i in range(8)] + IMU1
+    b.row(30.0, 28.0, [("R", "33R", n, n + "_F") for n in direct], per_row=7)
     field = ([f"US{i}_TRIG_5V" for i in range(12)] + [f"US{i}_ECHO_5V" for i in range(12)]
-             + [f"GPIO{i}" for i in range(8)]
-             + ["IMU1_SCLK_SCL", "IMU1_MOSI_SDA", "IMU1_MISO_RXD", "IMU1_CS_TXD", "IMU1_INT", "IMU1_SYNC"])
+             + [n + "_F" for n in direct])
+    # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
+    can_tx = [f"CAN{i}_TXD" for i in range(10)]
+    b.row(1.4, 20.4, [("R", "2.2k", n, "+1V8") for n in can_tx[:8]], per_row=8)
+    b.row(1.4, 21.3, [("R", "2.2k", n, "+1V8") for n in can_tx[8:]]
+          + [("R", "2.2k", "CAN_STB_A", "+1V8"), ("R", "2.2k", "CAN_STB_B", "+1V8")], per_row=4)
     for k in range(5):
-        pins = {i + 1: n for i, n in enumerate(field[8 * k:8 * k + 8])}
-        pins[9] = "GND"
-        b.add(f"D{11 + k}", "ESD8", 30.6 + 3.0 * k, 31.8, pins, side="bottom")
+        lines = field[8 * k:8 * k + 8]
+        b.add(f"D{11 + k}", "ESD8", 30.6 + 3.0 * k, 31.8, dict(pinmap(lines), **{"9": "GND"}), side="bottom",
+              nc={i: "spare protection channel" for i in range(len(lines) + 1, 9)})
 
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate."]

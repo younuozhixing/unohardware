@@ -1,0 +1,123 @@
+board,ref,part,pin,why_it_is_open
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B1,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B3,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T14,unused user I/O
+uno_capture,Y1,"25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm",1,enable / no-connect pad of the oscillator; confirm when the part is chosen
+uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,2,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,3,reserved; may be left open (TDK signal table)
+uno_capture,U30,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U31,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U32,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U11,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,13,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,14,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,13,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,14,output of an unused channel
+uno_capture,D15,TI TPD8E003DQDR,7,spare protection channel
+uno_capture,D15,TI TPD8E003DQDR,8,spare protection channel
+uno_adp_hdmi,J10,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J11,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J12,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J13,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,13,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)

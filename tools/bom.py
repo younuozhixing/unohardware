@@ -18,7 +18,7 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
     "TDK": ("TDK InvenSense", "https://invensense.tdk.com"),
     "Bosch": ("Bosch Sensortec", "https://www.bosch-sensortec.com"),
     "ADI": ("Analog Devices", "https://www.analog.com"),
-    "Microchip": ("Microchip", "https://www.microchip.com"),
+    "ST": ("STMicroelectronics", "https://www.st.com"),
     "Thundercomm": ("Thundercomm", "https://www.thundercomm.com"),
 }
 NONE = "not selected"

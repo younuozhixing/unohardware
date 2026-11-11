@@ -2,7 +2,7 @@
 
 47.5 x 34 mm, double-sided, 8 layers. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
 
-All 215 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`.
+All 253 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
 ```
  4 cameras -> adapter card (J2) -> 4 x CSI-2 (2 lanes) --+
@@ -39,6 +39,15 @@ Changed from the earlier parts list, each for a reason:
 - **CAN protection:** TI ESD2CAN24 instead of the Nexperia part, whose data sheet could not be downloaded. It is 3 pF typical; confirm it suits your CAN-FD bit rate.
 - **CAN split termination** (2 x 60.4 ohm + 4.7 nF per bus) is on the board but not fitted by default.
 
+Protection and start-up behaviour:
+
+- **Mezzanine pinouts:** on J1 and J2 every differential pair uses two neighbouring pins of one connector row, with a ground pin on each side. PCIe receive pairs and the reference clock are in one row of J1, transmit pairs in the other.
+- **Field lines:** GPIO0-7 and the external IMU lines pass a 33 ohm series resistor and an ESD array. Ultrasonic lines pass the level buffers and an ESD array. RS-232, RS-485 and CAN rely on the transceivers' own bus protection plus the CAN diodes.
+- **Ultrasonic triggers** have 100 k pull-downs so the sensors stay quiet while the FPGA is unconfigured.
+- **JTAG_EN** is pulled high, so the JTAG pins are always a JTAG port.
+- **SerDes:** each channel has a 976 ohm reference resistor (85 ohm termination for PCIe) to its return pin, which is AC coupled to the PLL supply. Unused ADC pins are grounded.
+- **Bucks** have the 120 pF feed-forward capacitor TI recommends.
+
 ## FPGA banks
 
 | Bank | Voltage | Use |
@@ -60,7 +69,7 @@ Changed from the earlier parts list, each for a reason:
 | 1.8 V | buck | FPGA auxiliary, banks 2/3/4, SerDes PLL through a ferrite, sensors |
 | 3.3 V | buck | 3.3 V banks, UART transceivers, flash, TCXO |
 | 1.2 V | LDO from 1.8 V | Bank 5 |
-| +5V_SENS | switch, 1.3 A limit | Ultrasonic sensors, external IMU |
+| +5V_SENS | switch, about 1.0 A limit (24.9 k) | Ultrasonic sensors, external IMU |
 
 ## PCB
 
@@ -71,14 +80,15 @@ Changed from the earlier parts list, each for a reason:
 
 ## Open items
 
-1. **Routing.** 499 connections, including HDI fan-out of the FPGA. This is the hardest part of the design.
-2. **FPGA support pins not yet connected:** `JTAG_EN` strap and the SerDes `REXT` / `REFRET` pins. Their values come from the Lattice hardware checklist, which has not been read.
-3. **Footprints to confirm against the manufacturer drawing:** FPGA pad size (0.25 mm assumed), IMU orientation, barometer land sizes, TCXO pad order, ESD array.
+1. **Routing.** 954 connections, including HDI fan-out of the FPGA. This is the hardest part of the design.
+2. **SerDes supply filtering.** One ferrite feeds all SerDes 1.0 V pins and one feeds all 1.8 V pins. Lattice's hardware checklist is reported to ask for a filter per PLL supply pin with its capacitors returned to the reference-return pin; I could not download the checklist to confirm.
+3. **Footprints to confirm against the manufacturer drawing:** FPGA pad size (0.25 mm assumed), barometer land sizes, TCXO pad order, ESD array.
 4. **CAN-FD core size.** Ten soft controllers plus PCIe and four CSI-2 receivers must fit; synthesize one first. A Bosch CAN-FD licence is needed for a product.
-5. **Pin plan has not been run through Lattice Radiant.**
+5. **Pin plan has not been run through Lattice Radiant**, including four MIPI receivers in one 1.2 V bank.
 6. **UART levels.** The URS does not say RS-232, RS-485 or TTL; 4 + 4 is an assumption.
-7. **Breakout board** for the two flat cables is not designed.
+7. **Breakout board** for the two flat cables is not designed. RS-485 termination and biasing belong there.
 8. **Vibration.** Two screws plus the mezzanine connectors hold each board; this needs a mechanical check.
+9. **Part heights.** Bottom-side parts must stay under 1.2 mm; this is not checked automatically.
 
 ## Sources
 

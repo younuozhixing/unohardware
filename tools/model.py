@@ -47,7 +47,7 @@ CATALOG = {
              "Package_SON:Nexperia_HUSON-8_USON-8-1EP_1.35x1.7mm_P0.4mm_EP0.4x1.2mm",
              "TI data sheet SLLSE38B; stock footprint of the same 1.35x1.7 mm, 0.4 mm outline"),
     "IMU": ("TDK ICM-45686", "6-axis IMU",
-            "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y", "TDK data sheet DS-000577 (pins); confirm which body side carries four pads"),
+            "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y", "TDK data sheet DS-000577 (pins, package drawing)"),
     "MAG": ("Bosch BMM350", "3-axis magnetometer",
             "Package_CSP:WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm", "Bosch data sheet BST-BMM350-DS001"),
     "BARO": ("Bosch BMP581", "Barometer",
@@ -80,12 +80,14 @@ CATALOG = {
                 "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm", "TI data sheet SLLSEO9D"),
     "I2CMUX": ("TI TCA9546APWR", "4-channel I2C multiplexer",
                "Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "TI data sheet SCPS205B"),
-    "EEPROM": ("Microchip 24LC02BT-I/MC", "I2C EEPROM 2 kbit (card identity)",
-               "Package_DFN_QFN:DFN-8-1EP_2x3mm_P0.5mm_EP0.61x2.2mm",
-               "standard 24C02 pinout (KiCad symbol); confirm the DFN ordering code"),
-    "DESER": ("ADI MAX96724GTN/V+", "Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",
+    "EEPROM": ("ST M24C02-RMC6TG", "I2C EEPROM 2 kbit with address pins (card identity, 0x57)",
+               "Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm",
+               "standard 24C02 pinout; ST UFDFPN8 land assumed, confirm against the ST drawing"),
+    "ESD4": ("TI TPD4E05U06DQAR", "4-channel ESD array, 0.5 pF, for high-speed pairs",
+             "Package_SON:USON-10_2.5x1.0mm_P0.5mm", "KiCad symbol and footprint; TI data sheet not read"),
+    "DESER": ("ADI MAX96724GTN/VY+", "Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",
               "Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm",
-              "ADI data sheet (pin numbers); exposed-pad size and lane order to confirm"),
+              "ADI data sheet; VY order code (side-wettable T5688Y); exposed-pad size and lane order to confirm"),
     "POC_SW": ("ADI MAX20087ATPA/VY+", "Quad camera power protector",
                "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
                "ADI data sheet (pin numbers); exposed-pad size to confirm"),
@@ -101,12 +103,35 @@ PASSIVE_FP = {
 }
 PITCH = {"0201": 1.55, "0402": 2.0}     # centre spacing that keeps courtyards apart
 
+# Supply pins and their recommended operating range in volts, from the data sheets.
+SUPPLY = {
+    "FLASH": {8: (2.7, 3.6)}, "CAN": {3: (4.5, 5.5), 11: (1.7, 5.5)}, "RS232": {14: (3.0, 5.5)},
+    "RS485": {8: (3.0, 5.5)}, "BUF": {20: (1.6, 5.5)}, "IMU": {5: (1.08, 3.6), 8: (1.71, 3.6)},
+    "MAG": {"B3": (1.72, 3.6), "C1": (1.72, 1.98)}, "BARO": {1: (1.08, 3.6), 10: (1.71, 3.6)},
+    "BUCK": {7: (2.4, 5.5)}, "LDO12": {4: (1.45, 5.5)}, "SW5V": {6: (2.5, 6.5)},
+    "RETIMER": {11: (1.62, 1.98)}, "I2CMUX": {16: (1.65, 5.5)}, "EEPROM": {8: (1.8, 5.5)},
+    "DESER": {7: (1.7, 1.9), 21: (1.7, 1.9), 24: (1.7, 3.6), 30: (1.14, 1.26), 55: (0.95, 1.05), 56: (0.95, 1.05)},
+    "POC_SW": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
+}
+
+
+def rail_volts(net, vcam):
+    """Voltage of a supply net from its name: +3V3 -> 3.3, +1V8_SD -> 1.8, VCAM -> the board's value."""
+    if net == "VCAM":
+        return vcam
+    if net.startswith("+") and "V" in net:
+        whole, _, frac = net[1:].split("_")[0].partition("V")
+        return float(whole + "." + (frac or "0"))
+    return None
+
 
 class Part:
-    def __init__(self, ref, key, value, fp, x, y, rot, side, pins, dnp=False):
+    def __init__(self, ref, key, value, fp, x, y, rot, side, pins, dnp=False, nc=None):
         self.ref, self.key, self.value, self.fp = ref, key, value, fp
         self.x, self.y, self.rot, self.side = x, y, rot, side
         self.pins, self.dnp = {str(k): v for k, v in pins.items() if v}, dnp
+        # pads left open on purpose: {"2 3 10": reason}; every other pad must carry a net
+        self.nc = {pin: why for group, why in (nc or {}).items() for pin in str(group).split()}
         self.box = None           # courtyard (x, y, w, h), filled in by tools/kicad.py
 
 
@@ -116,16 +141,17 @@ class Board:
         self.w, self.h, self.layers, self.thickness = w, h, layers, thickness
         self.y0, self.flipped = y0, flipped      # position in the stack (see stack_xy)
         self.parts, self.notes, self.count = [], [], {}
+        self.vcam = None          # camera supply voltage, on the boards that have a VCAM net
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
         for i, x in enumerate((HOLE_X, w - HOLE_X), 1):
             self.parts.append(Part(f"H{i}", "HOLE", "M2", "MountingHole:MountingHole_2.2mm_M2",
                                    x, BH / 2 - y0, 0, "top", {}))
 
-    def add(self, ref, key, x, y, pins, rot=0, side="top"):
+    def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]
         if any(p.ref == ref for p in self.parts):
             err(f"{self.slug}: reference {ref} used twice")
-        self.parts.append(Part(ref, key, mpn, fp, x, y, rot, side, pins))
+        self.parts.append(Part(ref, key, mpn, fp, x, y, rot, side, pins, nc=nc))
         return self.parts[-1]
 
     def two(self, kind, value, a, b, x, y, size="0201", rot=0, side="bottom", dnp=False):
@@ -144,17 +170,21 @@ class Board:
         self.row(x, y, [("C", value, n, "GND") for n in nets], **kw)
 
     def buck(self, ref, x, y, rail, r_top, enable, pgood, side="bottom", vin="+5V"):
-        """TPS62823 cell, 5.8 x 5.3 mm: converter, inductor, capacitors, feedback divider.
-        Vout = 0.6 V x (1 + r_top / 100k)."""
+        """TPS62823 cell, 5.8 x 5.3 mm: converter, inductor, capacitors, feedback divider with the
+        120 pF feed-forward capacitor TI recommends. Vout = 0.6 V x (1 + r_top / 100k)."""
         sw, fb = f"{rail}_SW", f"{rail}_FB"
+        nc = {4: "no internal connection (data sheet)"}
+        if not pgood:
+            nc[8] = "power-good not used; may float (data sheet)"
         self.add(ref, "BUCK", x + 1.5, y + 1.4, {1: enable, 2: fb, 3: "GND", 5: "GND", 6: sw,
-                                                7: vin, 8: pgood}, side=side)
+                                                7: vin, 8: pgood}, side=side, nc=nc)
         self.add("L" + ref[1:], "L470n", x + 4.45, y + 1.2, {1: sw, 2: rail}, side=side)
         self.two("C", "10u", vin, "GND", x + 1.6, y + 3.6, size="0603", side=side)
-        self.two("C", "10u", rail, "GND", x + 4.3, y + 3.25, size="0402", side=side)
-        self.two("C", "10u", rail, "GND", x + 4.3, y + 4.3, size="0402", side=side)
+        self.two("C", "10u", rail, "GND", x + 4.3, y + 2.85, size="0402", side=side)
+        self.two("C", "10u", rail, "GND", x + 4.3, y + 3.85, size="0402", side=side)
         self.two("R", r_top, rail, fb, x + 0.8, y + 4.9, side=side)
         self.two("R", "100k", fb, "GND", x + 2.35, y + 4.9, side=side)
+        self.two("C", "120p", rail, fb, x + 3.9, y + 4.9, side=side)
 
     def nets(self):
         """net -> [(ref, pin)]"""
@@ -167,6 +197,21 @@ class Board:
     def stack_xy(self, x, y):
         """Board coordinates to the common frame of the stack (the capture board's top view)."""
         return (x, BH - y) if self.flipped else (x, y + self.y0)
+
+
+def rows(odd, even):
+    """Pin list of a two-row connector from its odd-pin row and its even-pin row."""
+    if len(odd) != len(even):
+        err(f"connector rows differ in length: {len(odd)} and {len(even)}")
+    return [s for pair in zip(odd, even) for s in pair]
+
+
+def pairs(names):
+    """One connector row of differential pairs with a ground pin on both sides of each pair."""
+    out = ["GND"]
+    for n in names:
+        out += [n + "_P", n + "_N", "GND"]
+    return out
 
 
 def pinmap(signals, **extra):

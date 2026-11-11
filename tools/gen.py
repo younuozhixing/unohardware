@@ -7,7 +7,7 @@ Run with KiCad's Python (it provides pcbnew):
 
 Per board it writes kicad/<name>.kicad_pcb + .kicad_pro, two renders, <name>_bom.csv and
 <name>_nets.csv. It also writes capture-board/fpga_pins.csv and connectors.csv, status.csv,
-bom_analysis.md, vendors.csv and viewer/index.html. It exits non-zero if any design check fails.
+open_pins.csv, bom_analysis.md, vendors.csv and viewer/index.html. It exits non-zero if any design check fails.
 """
 import csv
 import json
@@ -20,7 +20,7 @@ import bom
 import capture
 import compute
 import kicad
-from model import CATALOG, ROOT, err, errors
+from model import CATALOG, ROOT, SUPPLY, err, errors, rail_volts
 
 KIND = {"HOLE": "hole", "C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
         "BUCK": "pwr", "L470n": "pwr", "LDO12": "pwr", "SW5V": "pwr", "POC_SW": "pwr", "L_POC": "pwr",
@@ -58,6 +58,31 @@ def check_nets(b):
     for net, pins in b.nets().items():
         if len(pins) < 2 and pins[0][0] not in mates:
             err(f"{b.slug}: net {net} has only one pin ({pins[0][0]}.{pins[0][1]})")
+
+
+def check_supplies(b):
+    """Every IC supply pin must sit on a rail inside the range its data sheet allows."""
+    for p in b.parts:
+        for pin, (low, high) in SUPPLY.get(p.key, {}).items():
+            net = p.pins.get(str(pin), "")
+            volts = rail_volts(net, b.vcam)
+            if volts is None:
+                err(f"{b.slug} {p.ref}: supply pin {pin} is on '{net}', which is not a supply rail")
+            elif not low <= volts <= high:
+                err(f"{b.slug} {p.ref}: supply pin {pin} is on {net} ({volts} V), allowed {low} to {high} V")
+
+
+def check_pairs(b, pads):
+    """On the mezzanine connectors both halves of a differential pair must be neighbours in one row."""
+    for p in b.parts:
+        if not p.key.startswith("DF40"):
+            continue
+        at = {pad.GetNetname(): (x, y) for _, pad, x, y in pads[p.ref]}
+        for net, (x, y) in at.items():
+            if net.endswith("_P") and net[:-2] + "_N" in at:
+                nx, ny = at[net[:-2] + "_N"]
+                if abs(x - nx) + abs(y - ny) > 0.45:
+                    err(f"{b.slug} {p.ref}: {net[:-2]} is not on neighbouring pins of one row")
 
 
 def write_bom(b):
@@ -130,14 +155,17 @@ STACK = [  # side elevation, mm from the compute board's top surface; part heigh
 def main():
     boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build()]
     kicad.write_library()
-    placed, status = {}, []
+    placed, status, open_pins = {}, [], []
     for b in boards:
         path = kicad.write(b, placed)
         check_placement(b)
         check_nets(b)
+        check_supplies(b)
+        check_pairs(b, placed[b.slug])
+        open_pins += [[b.slug, p.ref, p.value, pin, why] for p in b.parts for pin, why in sorted(p.nc.items())]
         write_bom(b)
         write_nets(b)
-        kinds, unrouted = kicad.check(path)
+        kinds, unrouted = kicad.check(path), b.unrouted
         kicad.render(path)
         fitted = [p for p in b.parts if p.key != "HOLE"]
         status.append([b.slug, f"{b.w:g} x {b.h:g}", b.layers, len(fitted), sum(len(p.pins) for p in fitted),
@@ -146,6 +174,7 @@ def main():
         print(f"{b.slug}: {len(fitted)} parts, {len(b.nets())} nets, {unrouted} unrouted connections, "
               f"KiCad rule violations: {kinds or 'none'}")
     bom.write(boards)
+    table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
     table(os.path.join(ROOT, "status.csv"), ["board", "size_mm", "layers", "parts", "pads_with_net", "nets",
                                              "unrouted_connections", "kicad_rule_violations", "violation_types"], status)
     table(os.path.join(ROOT, "capture-board", "fpga_pins.csv"),

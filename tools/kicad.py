@@ -220,18 +220,49 @@ def write(b, placed):
         for pin in part.pins:
             if pin not in numbers:
                 err(f"{b.slug} {part.ref}: pin {pin} is not a pad of {part.fp}")
+        for pin in part.nc:
+            if pin not in numbers or pin in part.pins:
+                err(f"{b.slug} {part.ref}: pin {pin} is marked unconnected but " +
+                    ("carries a net" if pin in part.pins else "is not a pad"))
         for pad in fp.Pads():
             if pad.GetNumber() in part.pins:
                 pad.SetNet(net(part.pins[pad.GetNumber()]))
+        for pin in sorted(numbers - set(part.pins) - set(part.nc) - {""}):
+            err(f"{b.slug} {part.ref}: pin {pin} has no net and no stated reason to be open")
 
+    board.BuildConnectivity()
+    b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
     pcbnew.SaveBoard(path, board)
+    _net_classes(path[:-10] + ".kicad_pro")
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(LIB_TABLE)
     return path
 
 
+# Net classes written into each project so the router groups nets correctly. Track widths and
+# gaps for the impedance classes must be set from the fabricator's stack-up; they are not known yet.
+CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*"], None),
+           ("MIPI_100R", ["CSI*", "CAM?_D?_*", "CAM?_CLK_*", "ADP_SPARE*"], None),
+           ("GMSL_50R", ["SIO*", "GMSL*"], None),
+           ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM?_5V"], 0.25)]
+
+
+def _net_classes(pro):
+    project = json.load(open(pro))
+    settings = project["net_settings"]
+    default = settings["classes"][0]
+    settings["classes"] = [default]
+    settings["netclass_patterns"] = []
+    for i, (name, patterns, width) in enumerate(CLASSES):
+        settings["classes"].append(dict(default, name=name, priority=i,
+                                        track_width=width or default["track_width"]))
+        settings["netclass_patterns"] += [dict(netclass=name, pattern=p) for p in patterns]
+    json.dump(project, open(pro, "w"), indent=2)
+
+
 def check(path):
-    """KiCad's own design-rule check: ({violation type: count}, unrouted connections)."""
+    """KiCad's own design-rule check: {violation type: count}. (Its list of unrouted connections
+    is capped at 499 entries, so that number comes from the board's connectivity instead.)"""
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "drc.json")
         subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path],
@@ -240,7 +271,7 @@ def check(path):
     kinds = {}
     for v in report.get("violations", []):
         kinds[v["type"]] = kinds.get(v["type"], 0) + 1
-    return kinds, len(report.get("unconnected_items", []))
+    return kinds
 
 
 def render(path):
