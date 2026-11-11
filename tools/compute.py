@@ -3,6 +3,19 @@ pad map is released by Thundercomm under NDA, so everything else is a planning r
 from model import BH, BW, Board
 import capture
 
+# Parts this board needs but that cannot be placed yet: (function, requirement, vendor)
+PLANNED = [
+    ("Compute module", "TurboX C8550 (Qualcomm QCS8550), 12 GB + 128 GB, 39 x 33 mm LGA", "Thundercomm"),
+    ("Input protection", "TVS + ideal-diode controller + eFuse for the 24 V battery", "not selected"),
+    ("Main buck", "18-36 V to 3.8 V at 6 A, under 2.5 mm tall", "not selected"),
+    ("5 V rail", "boost from 3.8 V, at least 2.1 A plus USB-C", "not selected"),
+    ("Wi-Fi / Bluetooth", "Wi-Fi 6 module on PCIe, as on Thundercomm's reference carrier", "not selected"),
+    ("Level shifter", "1.8 V to 3.3 V, 8 lines", "not selected"),
+    ("USB-C receptacle", "USB 3.1 + DisplayPort, with ESD and CC parts", "not selected"),
+    ("Battery input", "2-pin locking power connector, 3 A", "not selected"),
+    ("Antenna connectors", "2 x u.FL", "not selected"),
+]
+
 
 def build():
     b = Board("uno_compute", "compute-board", "Compute board", BW, BH, layers=8, thickness=1.2, flipped=True)

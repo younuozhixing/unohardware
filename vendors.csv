@@ -1,0 +1,44 @@
+vendor,website,part,function,qty_uno_capture,qty_uno_adp_hdmi,qty_uno_adp_gmsl,qty_uno_compute,selection,status
+Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,2,0,0,0,chosen,checked
+Analog Devices,https://www.analog.com,MAX20087ATPA/VY+,Quad camera power protector,0,0,1,0,chosen,to confirm: exposed-pad size to confirm
+Analog Devices,https://www.analog.com,MAX96724GTN/V+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",0,0,1,0,chosen,to confirm: exposed-pad size and lane order to confirm
+Bosch Sensortec,https://www.bosch-sensortec.com,BMM350,3-axis magnetometer,1,0,0,0,chosen,checked
+Bosch Sensortec,https://www.bosch-sensortec.com,BMP581,Barometer,1,0,0,0,chosen,"to confirm: same land pattern turned 90 degrees, confirm land sizes"
+Hirose Electric,https://www.hirose.com,DF40C-60DP-0.4V(51),60-pin mezzanine plug,0,1,1,1,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40HC(3.0)-60DS-0.4V(51),"60-pin mezzanine receptacle, 3.0 mm stack",1,0,0,0,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40HC(4.0)-60DS-0.4V(51),"60-pin mezzanine receptacle, 4.0 mm stack",1,0,0,0,chosen,checked
+Lattice Semiconductor,https://www.latticesemi.com,LFCPNX-100-9ASG256I,"FPGA, 256-ball 9x9 mm, 0.5 mm pitch",1,0,0,0,chosen,to confirm: 0.25 mm pad to confirm in Lattice layout guide
+Microchip,https://www.microchip.com,24LC02BT-I/MC,I2C EEPROM 2 kbit (card identity),0,1,1,0,chosen,to confirm: confirm the DFN ordering code
+Molex,https://www.molex.com,46765-0001,"Micro-HDMI (type D) receptacle, SMT",0,4,0,0,chosen,to confirm: board-edge offset to confirm
+Murata,https://www.murata.com,DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",3,0,1,0,chosen,to confirm: confirm saturation current
+TDK InvenSense,https://invensense.tdk.com,ICM-45686,6-axis IMU,1,0,0,0,chosen,to confirm: confirm which body side carries four pads
+Texas Instruments,https://www.ti.com,ESD2CAN24DCKRQ1,"CAN bus ESD diode pair, 24 V, 3 pF",10,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",0,4,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,SN74LV8T245RKSR,8-bit level-shifting buffer,4,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TCA9546APWR,4-channel I2C multiplexer,0,1,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TCAN1046AVDYYRQ1,"Dual CAN-FD transceiver, 8 Mbps",5,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,THVD1420DRLR,"RS-485 half duplex, 12 Mbps, 3.3 V",4,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TLV75512PDQNR,"LDO 1.2 V, 500 mA",1,0,1,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPD8E003DQDR,8-channel ESD array,5,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPS2553DRVR,Current-limited 5 V switch,1,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPS62823DLCR,"Buck converter 3 A, adjustable",3,0,1,0,chosen,checked
+Texas Instruments,https://www.ti.com,TRSF3232EIRGTR,"RS-232 2T/2R, 1 Mbps",2,0,0,0,chosen,checked
+Thundercomm,https://www.thundercomm.com,"TurboX C8550 (Qualcomm QCS8550), 12 GB + 128 GB, 39 x 33 mm LGA",Compute module,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+Winbond,https://www.winbond.com,W25Q128JVPIQ,"QSPI flash 128 Mbit, 3.3 V",1,0,0,0,chosen,checked
+not selected,,"1.8 V to 3.3 V, 8 lines",Level shifter,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"18-36 V to 3.8 V at 6 A, under 2.5 mm tall",Main buck,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,2 x u.FL,Antenna connectors,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"2-pin locking power connector, 3 A",Battery input,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm",Timestamp clock,1,0,0,0,specification only,generic: manufacturer part not chosen
+not selected,,25 MHz crystal 2.0x1.6 mm,Deserializer reference,0,0,1,0,specification only,generic: manufacturer part not chosen
+not selected,,TVS + ideal-diode controller + eFuse for the 24 V battery,Input protection,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"USB 3.1 + DisplayPort, with ESD and CC parts",USB-C receptacle,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"Wi-Fi 6 module on PCIe, as on Thundercomm's reference carrier",Wi-Fi / Bluetooth,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"boost from 3.8 V, at least 2.1 A plus USB-C",5 V rail,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
+not selected,,"capacitors, 0201",Passives (any qualified maker),92,14,24,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0402",Passives (any qualified maker),19,0,4,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0603",Passives (any qualified maker),3,1,1,0,specification only,values in each board's BOM
+not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,specification only,values in each board's BOM
+not selected,,green LED 0402,Status LED,1,0,0,0,specification only,generic: manufacturer part not chosen
+not selected,,"power-over-coax inductor, 1210",PoC filter (one of a set per ADI guide),0,0,4,0,specification only,generic: manufacturer part not chosen
+not selected,,"resistors, 0201",Passives (any qualified maker),43,9,12,0,specification only,values in each board's BOM

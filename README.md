@@ -31,6 +31,7 @@ KiCad's rule check reports no violations on any board. That check covers placeme
 | `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py` describe the boards; `gen.py` generates everything else |
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
 | `<board>/*_bom.csv`, `*_nets.csv` | Generated bill of materials and netlist |
+| `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer; open in a browser |

@@ -1,0 +1,168 @@
+"""BOM analysis (bom_analysis.md) and vendor list (vendors.csv) for the whole stack.
+
+No prices or stock figures are included: none were looked up."""
+import csv
+import os
+
+from model import CATALOG, ROOT
+import compute
+
+VENDORS = {  # prefix used in the part catalogue -> (full name, website)
+    "TI": ("Texas Instruments", "https://www.ti.com"),
+    "Lattice": ("Lattice Semiconductor", "https://www.latticesemi.com"),
+    "Winbond": ("Winbond", "https://www.winbond.com"),
+    "Murata": ("Murata", "https://www.murata.com"),
+    "Hirose": ("Hirose Electric", "https://www.hirose.com"),
+    "Amphenol": ("Amphenol", "https://www.amphenol-cs.com"),
+    "Molex": ("Molex", "https://www.molex.com"),
+    "TDK": ("TDK InvenSense", "https://invensense.tdk.com"),
+    "Bosch": ("Bosch Sensortec", "https://www.bosch-sensortec.com"),
+    "ADI": ("Analog Devices", "https://www.analog.com"),
+    "Microchip": ("Microchip", "https://www.microchip.com"),
+    "Thundercomm": ("Thundercomm", "https://www.thundercomm.com"),
+}
+NONE = "not selected"
+PASSIVE = {"C": "Capacitor", "R": "Resistor", "FB": "Ferrite bead"}
+NO_PART = ("TP", "PAD2", "HOLE")            # copper only, nothing to buy
+CONNECTOR = ("DF40_J4", "DF40_J3", "DF40_P", "FFC60", "HDMI_D")
+MAGNETIC = ("L470n", "L_POC")
+OTHER = ("TCXO", "XTAL25", "LED")
+
+
+def category(key):
+    if key in PASSIVE:
+        return PASSIVE[key] + "s"
+    if key in CONNECTOR:
+        return "Connectors"
+    if key in MAGNETIC:
+        return "Inductors"
+    if key in OTHER:
+        return "Clock and LED"
+    return "ICs"
+
+
+def vendor(part):
+    first = part.split()[0]
+    return VENDORS[first][0] if first in VENDORS else NONE
+
+
+def risk(key, value, source):
+    """Why a line is not ready to order ('' = part number and footprint both checked)."""
+    if key in PASSIVE:
+        return "value is a placeholder" if value.split()[0] in ("strap", "per") else ""
+    if vendor(value) == NONE:
+        return "generic: manufacturer part not chosen"
+    s = source.lower()
+    if "placeholder" in s:
+        return "placeholder"
+    if "confirm" in s:
+        return "to confirm: " + source.split(";")[-1].strip()
+    return ""
+
+
+def lines(boards):
+    """One row per distinct part per board: dict(board, key, part, function, qty, dnp, source)."""
+    out = {}
+    for b in boards:
+        for p in b.parts:
+            if p.key in NO_PART:
+                continue
+            k = (b.slug, p.key, p.value, p.dnp)
+            _, function, _, source = CATALOG.get(p.key, ("", PASSIVE.get(p.key), "", ""))
+            row = out.setdefault(k, dict(board=b.slug, key=p.key, part=p.value, function=function,
+                                         qty=0, dnp=p.dnp, source=source))
+            row["qty"] += 1
+    return list(out.values())
+
+
+def md_table(header, rows):
+    out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    return out + ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
+
+
+def write(boards):
+    rows = lines(boards)
+    slugs = [b.slug for b in boards]
+    names = {b.slug: b.name for b in boards}
+
+    # ---- vendors.csv ------------------------------------------------------
+    parts = {}
+    for r in rows:
+        if r["key"] in PASSIVE:
+            continue
+        d = parts.setdefault(r["part"], dict(r, per={}))
+        d["per"][r["board"]] = d["per"].get(r["board"], 0) + r["qty"]
+    vrows = []
+    for part, d in parts.items():
+        v = vendor(part)
+        vrows.append([v, VENDORS[part.split()[0]][1] if v != NONE else "", part if v == NONE else part.split(" ", 1)[1],
+                      d["function"]] + [d["per"].get(s, 0) for s in slugs]
+                     + ["chosen" if v != NONE else "specification only", risk(d["key"], part, d["source"]) or "checked"])
+    for function, need, who in compute.PLANNED:
+        full = VENDORS.get(who, (who, ""))
+        vrows.append([full[0], full[1], need, function] + [1 if s == "uno_compute" else 0 for s in slugs]
+                     + ["planned, not in the board file", "blocked on the module pad map (NDA)"])
+    for size in ("0201", "0402", "0603"):
+        for kind in PASSIVE:
+            per = [sum(r["qty"] for r in rows if r["board"] == s and r["key"] == kind and r["part"].endswith(size))
+                   for s in slugs]
+            if any(per):
+                vrows.append([NONE, "", f"{PASSIVE[kind].lower()}s, {size}", "Passives (any qualified maker)"] + per
+                             + ["specification only", "values in each board's BOM"])
+    vrows.sort(key=lambda r: (r[0] == NONE, r[0], r[2]))
+    with open(os.path.join(ROOT, "vendors.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["vendor", "website", "part", "function"] + ["qty_" + s for s in slugs] + ["selection", "status"])
+        w.writerows(vrows)
+
+    # ---- bom_analysis.md --------------------------------------------------
+    md = ["# BOM analysis", "",
+          "Generated by `tools/gen.py` from the same data as the KiCad boards. Counts are placements on the "
+          "board files. **No prices, stock or lead times are included; none were looked up.** "
+          "The full vendor list is `vendors.csv`.", "", "## Size of each BOM", ""]
+    summary = []
+    for s in slugs:
+        mine = [r for r in rows if r["board"] == s]
+        fitted = sum(r["qty"] for r in mine if not r["dnp"])
+        summary.append([names[s], len(mine), fitted, sum(r["qty"] for r in mine if r["dnp"]),
+                        sum(r["qty"] for r in mine if r["key"] in PASSIVE and not r["dnp"]),
+                        sum(1 for r in mine if risk(r["key"], r["part"], r["source"]))])
+    md += md_table(["Board", "Line items", "Placements fitted", "Not fitted", "of which passives", "Lines not ready to order"], summary)
+    md += ["", "One system is one capture board, one compute board and one adapter card. "
+           "The compute board has one placed part; its other parts are planned only (see below).", "",
+           "## Placements by category", ""]
+    cats = ["ICs", "Connectors", "Inductors", "Clock and LED", "Capacitors", "Resistors", "Ferrite beads"]
+    md += md_table(["Category"] + [names[s] for s in slugs],
+                   [[c] + [sum(r["qty"] for r in rows if r["board"] == s and category(r["key"]) == c) for s in slugs]
+                    for c in cats])
+    md += ["", "Smallest passive is 0201 on every board; the capture board also carries a 0.5 mm pitch BGA and a "
+           "0.4 mm pitch chip-scale part, so assembly needs a fine-pitch line and X-ray inspection.", "",
+           "## Placements by vendor (ICs, connectors, inductors)", ""]
+    vend = {}
+    for r in rows:
+        if r["key"] in PASSIVE:
+            continue
+        d = vend.setdefault(vendor(r["part"]), dict(parts=set(), qty={s: 0 for s in slugs}))
+        d["parts"].add(r["part"])
+        d["qty"][r["board"]] += r["qty"]
+    md += md_table(["Vendor", "Distinct parts"] + [names[s] for s in slugs],
+                   [[v, len(d["parts"])] + [d["qty"][s] for s in slugs]
+                    for v, d in sorted(vend.items(), key=lambda kv: (kv[0] == NONE, -sum(kv[1]["qty"].values())))])
+    ti = vend.get("Texas Instruments", dict(parts=()))
+    chosen = sum(len(d["parts"]) for v, d in vend.items() if v != NONE)
+    md += ["", f"Texas Instruments supplies {len(ti['parts'])} of the {chosen} chosen part numbers. "
+           "Every chosen part has one source; no second sources have been qualified.", "",
+           "## Lines not ready to order", ""]
+    md += md_table(["Board", "Part", "Qty", "Reason"],
+                   [[names[r["board"]], r["part"], r["qty"], risk(r["key"], r["part"], r["source"])]
+                    for r in rows if risk(r["key"], r["part"], r["source"])])
+    md += ["", "## Planned, not yet in any board file", ""]
+    md += md_table(["Board", "Function", "Requirement", "Vendor"],
+                   [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED]
+                   + [["GMSL2 adapter", "Quad mini-FAKRA connector", "Amphenol RF FM4-NCRP-PCB-1 (no footprint yet)", "Amphenol"]])
+    md += ["", "## Not on any BOM", "",
+           "- Bare boards: capture and compute are 8-layer HDI; the adapters are 4-layer. No fabricator is chosen.",
+           "- Flat cables, breakout board, camera-end boards, standoffs, heat spreader, enclosure.",
+           "- FPGA IP licences (CAN-FD needs a Bosch licence for a product).", ""]
+    with open(os.path.join(ROOT, "bom_analysis.md"), "w") as f:
+        f.write("\n".join(md))

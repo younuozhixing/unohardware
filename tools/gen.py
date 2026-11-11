@@ -6,8 +6,8 @@ Run with KiCad's Python (it provides pcbnew):
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 tools/gen.py
 
 Per board it writes kicad/<name>.kicad_pcb + .kicad_pro, two renders, <name>_bom.csv and
-<name>_nets.csv. It also writes capture-board/fpga_pins.csv and connectors.csv, status.csv and
-viewer/index.html. It exits non-zero if any design check fails.
+<name>_nets.csv. It also writes capture-board/fpga_pins.csv and connectors.csv, status.csv,
+bom_analysis.md, vendors.csv and viewer/index.html. It exits non-zero if any design check fails.
 """
 import csv
 import json
@@ -16,6 +16,7 @@ import sys
 
 sys.dont_write_bytecode = True
 import adapters
+import bom
 import capture
 import compute
 import kicad
@@ -144,6 +145,7 @@ def main():
                        "; ".join(f"{k} {n}" for k, n in sorted(kinds.items()))])
         print(f"{b.slug}: {len(fitted)} parts, {len(b.nets())} nets, {unrouted} unrouted connections, "
               f"KiCad rule violations: {kinds or 'none'}")
+    bom.write(boards)
     table(os.path.join(ROOT, "status.csv"), ["board", "size_mm", "layers", "parts", "pads_with_net", "nets",
                                              "unrouted_connections", "kicad_rule_violations", "violation_types"], status)
     table(os.path.join(ROOT, "capture-board", "fpga_pins.csv"),
