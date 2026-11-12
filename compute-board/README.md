@@ -29,10 +29,11 @@ Expect roughly Jetson Orin NX class for quantized camera perception and small la
 | Wi-Fi / Bluetooth | Wi-Fi 6 module on PCIe; use the one on Thundercomm's reference carrier | No |
 | Level shifter | 1.8 V to 3.3 V for JTAG, reload, debug UART | No |
 | USB-C, 24 V input, 2 x u.FL, debug pads | | No |
+| Fan header and fan | 2-pin side-entry header at the board edge, 5 V switched by the module; 30 x 30 x 7 mm fan | No |
 
 Module interfaces: PCIe Gen3 x2 to the FPGA, PCIe Gen4 x1 to Wi-Fi, USB-C with DisplayPort, 1.8 V GPIO directly to PPS, interrupt and PCIe sideband.
 
-Estimated power is about 14 W typical and 24 W peak, with no fan; the spreader must reach the enclosure.
+Estimated power is about 14 W typical and 24 W peak, The lid of the case is a finned heat sink with a 30 x 30 x 7 mm, 5 V fan, so the board needs a fan header at its edge; see `case/README.md` for the cooling estimate.
 
 ## Open items
 

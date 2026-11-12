@@ -196,9 +196,10 @@ function renderCase() {
   const c = DATA.case;
   side.innerHTML = `<h2>Case</h2><div class="mute">For the stack with the HDMI adapter card. Rendered by OpenSCAD from <code>case/uno_case.scad</code>.</div>
   <h3>Size</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr><tr><td>Boards</td><td>${DATA.boards.capture.w} x ${DATA.boards.capture.h} mm</td></tr></table>
-  <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Lid; aluminium in production, it is the heat spreader</td></tr><tr><td>4 x M2 x 8</td><td>Pan head, thread-forming</td></tr></table>
-  <h3>How it holds the boards</h3><div>The boards have no screw holes. The two shells slide onto the mated stack from the short ends; lips on their end walls grip each board's short edges. The lid screws into both shells and presses on the compute module.</div>
-  <div class="mute" style="margin-top:10px">Not printed or test-fitted.</div>`;
+  <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Finned heat-sink lid, to be machined from aluminium</td></tr><tr><td>Fan</td><td>${c.fan} mm, 5 V, flush in the fins</td></tr><tr><td>4 x M2 x 8, 4 x M3</td><td>Lid screws; fan screws</td></tr></table>
+  <h3>How it holds the boards</h3><div>The boards have no screw holes. The two shells slide onto the mated stack from the short ends; lips on their end walls grip each board's short edges. The lid screws into both shells and presses on the compute module through a thermal pad.</div>
+  <h3>Cooling</h3><div>The fan blows down onto the fins; air leaves along the fins at both ends. Slots in the long walls and the floor vent the two lower boards. Not simulated or measured.</div>
+  <div class="mute" style="margin-top:10px">Not built or test-fitted.</div>`;
 }
 
 function render() {

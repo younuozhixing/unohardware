@@ -14,6 +14,8 @@ PLANNED = [
     ("USB-C receptacle", "USB 3.1 + DisplayPort, with ESD and CC parts", "not selected"),
     ("Battery input", "2-pin locking power connector, 3 A", "not selected"),
     ("Antenna connectors", "2 x u.FL", "not selected"),
+    ("Fan header", "2-pin side-entry at the board edge, 5 V switched by the module (PWM)", "not selected"),
+    ("Fan", "30 x 30 x 7 mm axial, 5 V, in the heat-sink lid", "not selected"),
 ]
 
 
@@ -33,6 +35,7 @@ def build():
         (30.0, 23.5, 3.0, 6.5, "bottom: 2 x u.FL"),
         (33.5, 23.0, 5.3, 8.0, "bottom: 24 V in"),
         (1.5, 24.0, 15.0, 6.0, "bottom: level shifter, debug pads"),
+        (0.0, 11.0, 5.0, 4.0, "bottom: fan header, side entry"),
     ]
     b.notes = ["Outline and capture-board link only. Layout waits for the module pad map."]
     return b

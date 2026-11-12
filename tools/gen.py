@@ -148,7 +148,8 @@ def stack_rows(z, size):
     """Side elevation for the viewer, in mm above the outside of the case floor."""
     t = PCB
     return [dict(name=n, short=sh, x=x, w=w, z0=round(z0, 2), z1=round(z1, 2), color=c) for n, sh, x, w, z0, z1, c in (
-        ("Lid / heat spreader (2.5 mm)", "Lid", -3.25, size["length"], z["top"], z["top"] + case.LID, "#9aa3ad"),
+        ("Fan 30 x 30 x 7 mm, flush in the fins", "Fan", 5.0, 30.0, z["top"] + case.LID + case.FIN - case.FAN_T, z["top"] + case.LID + case.FIN, "#8a9099"),
+        ("Heat-sink lid: 2.5 mm base, 10 mm fins", "Heat sink", -3.25, size["length"], z["top"], z["top"] + case.LID + case.FIN - case.FAN_T, "#b7bec6"),
         ("Qualcomm module (2.8 mm) under a 0.5 mm thermal pad", "QCS8550 module", 0.5, 39.0, z["cmp"] + t["uno_compute"], z["top"] - case.PAD, "#d9ead3"),
         ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], z["cmp"] + t["uno_compute"], "#6fae63"),
         ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, z["cap"] + t["uno_capture"], z["cmp"], "#f7d9b0"),

@@ -1,9 +1,9 @@
 # UNO hardware
 
-Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 40 x 34 mm stack inside a case of 46.5 x 37.7 x 22.4 mm.
+Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 40 x 34 mm stack inside a case of 46.5 x 37.7 x 32.4 mm with a finned heat-sink lid and a 30 mm fan.
 
 ```
-heat spreader
+heat-sink lid with a 30 mm fan
 compute board   40 x 34 mm     Qualcomm QCS8550 module, 24 V power stage, Wi-Fi, USB-C
    |  PCIe (2 lanes), 5 V, PPS, JTAG          60-pin mezzanine, 4.0 mm
 capture board   40 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
@@ -39,7 +39,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
 | `src/` | Linux drivers: capture-board FPGA (PCIe) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
-| `case/` | Enclosure: OpenSCAD source, STL files for two shells and a lid, renders. Modelled only; see `case/README.md` |
+| `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer. Local only: run `python3 -m http.server 8137 --bind 127.0.0.1` in this folder and open http://127.0.0.1:8137/viewer/ |
 | `vendor/` | Lattice pinout file used for the FPGA |

@@ -77,6 +77,8 @@ Texas Instruments supplies 12 of the 26 chosen part numbers. Every chosen part h
 | Compute board | USB-C receptacle | USB 3.1 + DisplayPort, with ESD and CC parts | not selected |
 | Compute board | Battery input | 2-pin locking power connector, 3 A | not selected |
 | Compute board | Antenna connectors | 2 x u.FL | not selected |
+| Compute board | Fan header | 2-pin side-entry at the board edge, 5 V switched by the module (PWM) | not selected |
+| Compute board | Fan | 30 x 30 x 7 mm axial, 5 V, in the heat-sink lid | not selected |
 | GMSL2 adapter | Quad mini-FAKRA connector | Amphenol RF FM4-NCRP-PCB-1 (no footprint yet) | Amphenol |
 
 ## Not on any BOM
