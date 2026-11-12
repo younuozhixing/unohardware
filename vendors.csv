@@ -36,9 +36,9 @@ not selected,,TVS + ideal-diode controller + eFuse for the 24 V battery,Input pr
 not selected,,"USB 3.1 + DisplayPort, with ESD and CC parts",USB-C receptacle,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"Wi-Fi 6 module on PCIe, as on Thundercomm's reference carrier",Wi-Fi / Bluetooth,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"boost from 3.8 V, at least 2.1 A plus USB-C",5 V rail,0,0,0,1,"planned, not in the board file",blocked on the module pad map (NDA)
-not selected,,"capacitors, 0201",Passives (any qualified maker),98,22,25,0,specification only,values in each board's BOM
-not selected,,"capacitors, 0402",Passives (any qualified maker),19,0,4,0,specification only,values in each board's BOM
-not selected,,"capacitors, 0603",Passives (any qualified maker),4,1,1,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0201",Passives (any qualified maker),98,26,27,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0402",Passives (any qualified maker),19,0,6,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0603",Passives (any qualified maker),4,1,2,0,specification only,values in each board's BOM
 not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,specification only,values in each board's BOM
 not selected,,green LED 0402,Status LED,1,0,0,0,specification only,generic: manufacturer part not chosen
 not selected,,"power-over-coax inductor, 1210",PoC filter (one of a set per ADI guide),0,0,4,0,specification only,generic: manufacturer part not chosen

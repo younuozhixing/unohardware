@@ -15,11 +15,26 @@ def err(msg):
     errors.append(msg)
 
 
-# One outline for every board in the stack: the 39 x 33 mm compute module plus
-# a 4.25 mm strip at each end for one M2 screw.
-BW, BH = 47.5, 34.0
-HOLE_X = 1.9                      # M2 hole centre from each short edge
-ADP_Y0, ADP_H = 8.0, 18.0         # adapter strip position on the capture board
+# One outline for every board in the stack: the 39 x 33 mm compute module plus 0.5 mm all round.
+# There are no mounting holes: the case holds each board by its two short edges, so nothing may
+# sit within EDGE_KEEP of a short edge where the case grips (Board.keep).
+BW, BH = 40.0, 34.0
+EDGE_KEEP = 1.2
+ADP_Y0, ADP_H = 5.0, 24.0         # widest adapter card (HDMI), centred on the capture board
+PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_compute": 1.2}
+GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two mezzanine connectors
+
+# Nominal body heights in mm, used for the clearance check and the 3D model. Sensor heights are
+# from their data sheets; the rest are typical values for the package and must be confirmed.
+HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "RS232": 1.0, "RS485": 0.6,
+          "BUF": 1.0, "ESD8": 0.8, "IMU": 0.81, "MAG": 0.5, "BARO": 0.8, "BUCK": 1.0, "L470n": 1.0,
+          "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
+          "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "XTAL25": 0.6,
+          "L_POC": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9}
+
+
+def height(part):
+    return HEIGHT.get(part.key, HEIGHT.get(part.value.split()[-1], 0.0))
 
 # Part catalogue: key -> manufacturer part, function, KiCad footprint, source.
 # Footprints are "Library:Name" from the stock KiCad libraries, or "uno:Name"
@@ -142,23 +157,22 @@ class Board:
         self.y0, self.flipped = y0, flipped      # position in the stack (see stack_xy)
         self.parts, self.notes, self.count = [], [], {}
         self.vcam = None          # camera supply voltage, on the boards that have a VCAM net
+        self.dx = 0.0             # offset added to x of parts placed from now on
+        self.keep = []            # (side or None, y0, y1): short-edge strips gripped by the case
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
-        for i, x in enumerate((HOLE_X, w - HOLE_X), 1):
-            self.parts.append(Part(f"H{i}", "HOLE", "M2", "MountingHole:MountingHole_2.2mm_M2",
-                                   x, BH / 2 - y0, 0, "top", {}))
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]
         if any(p.ref == ref for p in self.parts):
             err(f"{self.slug}: reference {ref} used twice")
-        self.parts.append(Part(ref, key, mpn, fp, x, y, rot, side, pins, nc=nc))
+        self.parts.append(Part(ref, key, mpn, fp, x + self.dx, y, rot, side, pins, nc=nc))
         return self.parts[-1]
 
     def two(self, kind, value, a, b, x, y, size="0201", rot=0, side="bottom", dnp=False):
         """Two-pin passive between nets a and b; the reference is numbered automatically."""
         n = self.count[kind] = self.count.get(kind, 0) + 1
         self.parts.append(Part(f"{kind}{n}", kind, f"{value} {size}", PASSIVE_FP[(kind, size)],
-                               x, y, rot, side, {1: a, 2: b}, dnp))
+                               x + self.dx, y, rot, side, {1: a, 2: b}, dnp))
 
     def row(self, x, y, items, side="bottom", size="0201", per_row=99, dy=0.9):
         """Passives in rows starting at (x, y): items are (kind, value, net_a, net_b[, dnp])."""

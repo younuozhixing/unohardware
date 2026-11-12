@@ -1,7 +1,8 @@
 refs,qty,part,function,footprint,fit,source
-C1 C2 C3 C4 C6 C7 C8 C9 C11 C12 C13 C14 C16 C17 C18 C19 C21 C22,18,100n 0201,Capacitor,C_0201_0603Metric,,
-C5 C10 C15 C20,4,1u 0201,Capacitor,C_0201_0603Metric,,
-C23,1,10u 0603,Capacitor,C_0603_1608Metric,,
+C1 C2 C3 C5 C7 C8 C9 C11 C13 C14 C15 C17 C19 C20 C21 C23 C25 C26,18,100n 0201,Capacitor,C_0201_0603Metric,,
+C4 C10 C16 C22,4,220n 0201,Capacitor,C_0201_0603Metric,,
+C6 C12 C18 C24,4,1u 0201,Capacitor,C_0201_0603Metric,,
+C27,1,10u 0603,Capacitor,C_0603_1608Metric,,
 D1 D2 D3 D4 D5 D6 D7 D8,8,TI TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",USON-10_2.5x1.0mm_P0.5mm,,KiCad symbol and footprint; TI data sheet not read
 J10 J11 J12 J13,4,Molex 46765-0001,"Micro-HDMI (type D) receptacle, SMT",HDMI_Micro-D_Molex_46765-0xxx,,KiCad library (Molex drawing); board-edge offset to confirm
 P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)

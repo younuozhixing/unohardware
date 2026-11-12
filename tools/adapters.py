@@ -24,7 +24,8 @@ def hdmi():
     """ADP-H: four Micro-HDMI sockets carrying CSI-2 over HDMI cables, one retimer per port.
     Every cable line has ESD protection and every camera its own current-limited 5 V switch."""
     h = 24.0        # four sockets plus the two screw holes do not fit in 18 mm
-    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (28.0, h / 2), (28.0, 8.6), vcam=5.0)
+    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=5.0)
+    b.keep = [(None, 9.6, 14.4)]         # the tab between the two sockets at each end
     places = [(2.94, h / 2 - 6.95, 270, 14.5, 10.3), (2.94, h / 2 + 6.95, 270, 14.5, 10.3),
               (BW - 2.94, h / 2 - 6.95, 90, BW - 14.5, BW - 10.3), (BW - 2.94, h / 2 + 6.95, 90, BW - 14.5, BW - 10.3)]
     pulls = []
@@ -49,9 +50,11 @@ def hdmi():
                20: f"CSI{n}_CLK_P", 19: f"CSI{n}_CLK_N"},
               nc={"13 14 26 27": "3-level strap left open: middle setting through the internal 100k dividers",
                   "15 16 17 18": "outputs of the two unused lanes; leave open (data sheet)"})
+        # one 100 nF each at the regulator output (pin 12) and its VDD input (pin 25); 220 nF on reset
         b.row(xr - 1.55, y + (4.0 if y < h / 2 else -4.0),
-              [("C", "100n", "+1V8", "GND"), ("C", "100n", u + "_VREG", "GND"), ("C", "100n", u + "_RSTN", "GND")],
+              [("C", "100n", "+1V8", "GND"), ("C", "100n", u + "_VREG", "GND"), ("C", "220n", u + "_RSTN", "GND")],
               side="top")
+        b.two("C", "100n", u + "_VREG", "GND", xr, y)
         pulls += [("R", "2.2k", cam + "_SCL", "+3V3"), ("R", "2.2k", cam + "_SDA", "+3V3")]
         # camera power: 0.52 A limit per port (49.9k), on when the capture board's 3.3 V is up
         xs = 10.0 + 6.0 * n
@@ -63,13 +66,13 @@ def hdmi():
     mux = {1: "GND", 2: "GND", 13: "GND", 3: "+3V3", 8: "GND", 14: "CAM_I2C0_SCL", 15: "CAM_I2C0_SDA", 16: "+3V3"}
     for n, (sd, sc) in enumerate(((4, 5), (6, 7), (9, 10), (11, 12))):
         mux[sd], mux[sc] = f"CAM{n}_SDA", f"CAM{n}_SCL"
-    b.add("U5", "I2CMUX", 21.5, h / 2, mux)
-    b.row(18.4, h / 2 + 3.7, pulls + [("C", "100n", "+3V3", "GND")], side="top", per_row=5)
+    b.add("U5", "I2CMUX", 20.0, h / 2, mux, rot=90)
+    b.row(32.6, 10.6, pulls + [("C", "100n", "+3V3", "GND")], side="top", per_row=4)
     b.row(32.0, h / 2, [("R", "10k", "CAM_PWR_FAULT_N", "+3V3")])
-    b.add("TP3", "TP", 34.6, h / 2, {1: "CAM_PWR_FAULT_N"}, side="bottom")
+    b.add("TP3", "TP", 32.0, 9.0, {1: "CAM_PWR_FAULT_N"}, side="bottom")
     b.add("TP1", "PAD2", 20.0, 2.0, {1: "VCAM"})
-    b.add("TP2", "PAD2", 23.5, 2.0, {1: "GND"})
-    b.two("C", "10u", "VCAM", "GND", 27.0, 2.0, size="0603", side="top")
+    b.add("TP2", "PAD2", 20.0, 5.3, {1: "GND"})
+    b.two("C", "10u", "VCAM", "GND", 20.0, 3.0, size="0603")
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
                "VCAM must be 5 V (6.5 V absolute limit of the port switches)."]
     return b
@@ -78,10 +81,13 @@ def hdmi():
 def gmsl():
     """ADP-G: MAX96724 quad GMSL2 deserializer with power over coax."""
     h = 18.0
-    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (39.5, 5.0), (43.5, 3.2), vcam=12.0)
+    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (35.8, 5.0), (36.2, 1.6), vcam=12.0)
+    b.keep = [(None, 6.6, 11.4)]         # the gap between the two pairs of coax filters
+    b.dx = -3.7                          # everything below was laid out before the screw strips went
     des = {7: "+1V8", 21: "+1V8", 24: "+3V3", 30: "+1V2", 55: "+1V0", 56: "+1V0", 57: "GND",
            8: "DES_CAP_A", 20: "DES_CAP_B", 15: "DES_X1", 16: "DES_X2", 17: "DES_XRES",
-           4: "DES_CFG0", 25: "DES_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT", 14: "DES_LOCK",
+           4: "DES_CFG0", 25: "DES_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT",
+           13: "DES_LOCK", 14: "DES_ERRB",          # default functions of MFP4 and MFP5
            28: "CAM_I2C0_SDA", 29: "CAM_I2C0_SCL", 26: "CAM_I2C1_SDA", 27: "CAM_I2C1_SCL"}
     # 4 x 2-lane mode: port n uses two data lanes and its own clock (ADI pin table)
     for n, (d0, d1, ck) in enumerate(((31, 35, 33), (37, 41, 39), (43, 47, 45), (49, 53, 51))):
@@ -89,21 +95,28 @@ def gmsl():
             des[pin], des[pin + 1] = f"CSI{n}_{lane}_P", f"CSI{n}_{lane}_N"
     for n, (p, m) in enumerate(((23, 22), (18, 19), (10, 9), (5, 6))):
         des[p], des[m] = f"SIO{n}_P", f"SIO{n}_N"
-    b.add("U1", "DESER", 23.4, 9.0, des, nc={"2 3 12 13": "unused multifunction pin"})
+    b.add("U1", "DESER", 23.4, 9.0, des, nc={"2 3 12": "unused multifunction pin"})
     b.add("Y1", "XTAL25", 18.8, 16.2, {1: "DES_X1", 3: "DES_X2", 2: "GND", 4: "GND"})
     b.row(21.3, 15.9, [("C", "12p", "DES_X1", "GND"), ("C", "12p", "DES_X2", "GND"),
-                       ("R", "per data sheet", "DES_XRES", "GND"), ("R", "strap", "DES_CFG0", "GND"),
-                       ("R", "strap", "DES_CFG1", "GND")], side="top")
+                       ("R", "402R 1%", "DES_XRES", "GND"),
+                       ("R", "10k 1%", "DES_CFG0", "GND"),       # I2C address 0x27
+                       ("R", "10k 1%", "DES_CFG1", "GND")],      # coax, GMSL2, 6 Gbps
+          side="top")
     b.caps(18.8, 2.7, ["+1V8", "+1V8", "+3V3", "+1V2", "+1V0", "+1V0", "DES_CAP_A", "DES_CAP_B"], side="top")
+    # each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI external component table)
+    b.caps(18.8, 1.8, ["DES_CAP_A", "DES_CAP_B"], side="top")
+    b.caps(22.3, 1.75, ["DES_CAP_A", "DES_CAP_B"], value="10u", size="0402", side="top")
     b.add("TP1", "TP", 29.5, 16.0, {1: "DES_LOCK"})
+    b.add("TP4", "TP", 29.5, 13.7, {1: "DES_ERRB"})
 
     b.add("U2", "POC_SW", 15.4, 9.0, {1: "GND", 5: "GND", 9: "GND", 12: "GND", 16: "GND", 21: "GND",
                                       2: "VCAM", 3: "VCAM", 4: "VCAM", 6: "CAM0_PWR", 20: "CAM1_PWR",
                                       7: "CAM2_PWR", 19: "CAM3_PWR", 10: "POC_ISET", 11: "+3V3",
                                       13: "CAM_I2C0_SDA", 14: "CAM_I2C0_SCL", 15: "+3V3", 17: "POC_INT_N"},
           nc={"8 18": "N.C. (data sheet)"})
-    b.row(14.9, 12.4, [("R", "per data sheet", "POC_ISET", "GND"), ("R", "10k", "POC_INT_N", "+3V3"),
-                       ("C", "100n", "+3V3", "GND")], side="top")
+    b.row(14.9, 12.4, [("R", "49.9k", "POC_ISET", "GND"),         # 0.3 A per camera
+                       ("R", "10k", "POC_INT_N", "+3V3"), ("C", "100n", "+3V3", "GND")], side="top")
+    b.two("C", "1u 25V", "VCAM", "GND", 15.4, 9.0, size="0603")   # input capacitor, under U2
     for n, y in enumerate((1.7, 5.0, 13.0, 16.3)):
         coax = f"GMSL{n}_COAX"
         b.add(f"L{11 + n}", "L_POC", 7.2, y, {1: f"CAM{n}_PWR", 2: coax})

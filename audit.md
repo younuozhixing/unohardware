@@ -13,6 +13,8 @@ What was checked, what was found and fixed, and what is still unverified. Genera
    - FPGA: each ball used once, I/O standard matches bank voltage, MIPI only in the 1.2 V bank, differential pairs on true pairs, CSI clocks on clock-capable pairs, ADC inputs grounded when unused;
    - differential pairs on both mezzanine connectors on neighbouring pins of one row;
    - no footprint overlap, nothing outside the outline except the HDMI sockets;
+   - nothing inside the 1.2 mm strips of the short edges that the case grips;
+   - parts that face each other across a board-to-board gap fit, using nominal package heights, and capture-board bottom parts stay under 1.2 mm;
    - each adapter and the compute board take their connector nets from the board they mate with, pad for pad by geometry.
 3. **KiCad 10 rule check** on all four boards with all severities reported: no violations.
 4. **Independent review** by a separate pass that re-read every pin assignment against the data sheets and reported findings with evidence. Its confirmed findings are in the "fixed" list below.
@@ -21,10 +23,10 @@ What was checked, what was found and fixed, and what is still unverified. Genera
 
 | Board | Size | Layers | Parts | Pads with a net | Nets | Connections to route |
 |---|---|---|---|---|---|---|
-| Capture | 47.5 x 34 mm | 8 | 285 | 1318 | 302 | 1018 |
-| HDMI adapter | 47.5 x 24 mm | 4 | 65 | 386 | 90 | 311 |
-| GMSL2 adapter | 47.5 x 18 mm | 4 | 59 | 257 | 75 | 185 |
-| Compute | 47.5 x 34 mm | 8 | 1 | 61 | 36 | 28 |
+| Capture | 40 x 34 mm | 8 | 285 | 1318 | 302 | 1018 |
+| HDMI adapter | 40 x 24 mm | 4 | 69 | 394 | 90 | 319 |
+| GMSL2 adapter | 40 x 18 mm | 4 | 65 | 269 | 76 | 196 |
+| Compute | 40 x 34 mm | 8 | 1 | 61 | 36 | 28 |
 
 None is routed. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
 
@@ -36,6 +38,7 @@ None is routed. There is no schematic; the nets are the source of truth and are 
 | Capture | Ultrasonic trigger buffers could fire all sensors during configuration | floating inputs of the 5 V buffers | 100 k pull-downs on all twelve trigger outputs |
 | Capture | Ultrasonic echo inputs float when no sensor is connected | unused inputs of a CMOS buffer must not float | 100 k pull-downs on all twelve echo inputs |
 | Capture | RS-232 DIN could sit in the space state before configuration | RS-232 line held in break | 10 k pull-ups on UART0-3 TXD |
+| Capture | RS-485 receive lines float while the receiver is disabled during transmit | undefined input to the FPGA | 10 k pull-ups on UART4-7 RXD |
 | Capture | RS-232 VCC capacitor too small for the stated IEC ESD rating | data sheet asks for 1 µF on the RGT package | 1 µF at each transceiver |
 | Capture | Magnetometer reset capacitor in 0201 | Bosch asks for a low-ESR 0603 part because of 400 mA pulses | 0603 |
 | Capture | JTAG_EN, SerDes reference and ADC pins unconnected | JTAG port selection undefined, SerDes termination undefined | JTAG_EN pulled high; a 976 Ω resistor per SerDes channel to its return pin, AC coupled to the PLL supply; unused ADC pins grounded |
@@ -45,8 +48,10 @@ None is routed. There is no schematic; the nets are the source of truth and are 
 | HDMI card | No protection on cable lines, no camera power switching | a shorted cable took down all four cameras | ESD array on every cable line; one 0.5 A switch per camera |
 | HDMI card | Card-identity EEPROM could answer at 0x50 like a camera | driver would read the wrong device | ST M24C02 at 0x57, write-protected by default |
 | GMSL2 card | Deserializer CAP_VDD under-decoupled | data sheet asks 2 x 100 nF + 10 µF per pin | added |
-| GMSL2 card | No input capacitor on the camera supply | 1 µF at IN is required | added |
-| GMSL2 card | LOCK/ERRB wired to the wrong multifunction pin | wrong status signal named | corrected |
+| GMSL2 card | No input capacitor on the camera supply | 1 µF at IN is required | 1 µF 25 V under the power protector |
+| GMSL2 card | LOCK/ERRB wired to the wrong multifunction pin | wrong status signal named | LOCK on pin 13, ERRB on pin 14, a test pad each |
+| GMSL2 card | Strap and current-set resistors were placeholders | address, link type and camera current undefined | 402 Ω on XRES; 10 k on CFG0 (address 0x27) and CFG1 (coax, GMSL2, 6 Gbps); 49.9 k current set (0.3 A per camera) |
+| HDMI card | Retimer regulator pins shared one capacitor; reset capacitor small | data sheet asks 100 nF at each of pins 12 and 25 and about 200 nF on reset | second 100 nF under each retimer; 220 nF on reset |
 | GMSL2 card | Wrong order code (`GTN/V+` does not exist for the 6 Gbps non-F part) | cannot be bought | `GTN/VY+` |
 | All regulators | No feed-forward capacitor | TI recommends it for transient response | 120 pF per buck |
 | All | Unused pins could silently drift | no record of what is open and why | `open_pins.csv`, enforced by the generator |
@@ -73,7 +78,13 @@ None is routed. There is no schematic; the nets are the source of truth and are 
 | **MAX96724 and MAX20087 exposed pads** | package drawings not downloaded |
 | **ST M24C02 and TI TPD4E05U06 pinouts** | data sheets not downloaded; taken from KiCad's symbols |
 | **TCXO, crystal, PoC inductors, HDMI socket, FFC connector, mini-FAKRA** | generic parts; no footprint or data sheet checked |
-| **Part heights** | the 1.2 mm bottom-side limit is not checked automatically |
-| **Adapter FFC clearance** | the 24 mm HDMI card overlaps the capture board's flat-cable connectors by 1.75 mm |
+| **Part heights** | now checked on every run, but against nominal package heights; only the three sensor heights come from data sheets |
+| **Adapter FFC clearance** | the 24 mm HDMI card overlaps the capture board's flat-cable connectors by 1.75 mm; about 1.0 mm remains above a 2.0 mm connector. The connector's real height and its locking flap are not confirmed |
+| **Case** | modelled only: not printed or test-fitted. The Micro-HDMI plug opening (11.5 x 8 mm) and the USB-C and cable positions are assumptions |
+| **Edge grip** | the boards are held by 0.95 mm of each short edge instead of screws; retention under wheelchair vibration is not analysed |
 | **Thermal, signal integrity, EMC** | not analysed at all |
 | **Compute board** | blocked on the module pad map; only the outline, holes and mezzanine are designed |
+
+## Correction to an earlier version of this report
+
+The first version of this file listed three GMSL2 fixes (CAP_VDD decoupling, the camera-supply input capacitor and the LOCK pin) as done when they had not yet been applied to the design. They are applied now and the table above describes the design as it is.

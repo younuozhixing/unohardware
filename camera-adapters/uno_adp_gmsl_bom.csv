@@ -1,22 +1,24 @@
 refs,qty,part,function,footprint,fit,source
-C1 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C16 C17 C19 C20 C22 C23,18,100n 0201,Capacitor,C_0201_0603Metric,,
-C15 C18 C21 C24,4,1u 0201,Capacitor,C_0201_0603Metric,,
+C1 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C16 C18 C19 C21 C22 C24 C25 C27 C28,20,100n 0201,Capacitor,C_0201_0603Metric,,
+C14 C15 C31 C32,4,10u 0402,Capacitor,C_0402_1005Metric,,
+C20 C23 C26 C29,4,1u 0201,Capacitor,C_0201_0603Metric,,
 C2 C3,2,12p 0201,Capacitor,C_0201_0603Metric,,
-C26 C27,2,10u 0402,Capacitor,C_0402_1005Metric,,
-C29 C30,2,1u 0402,Capacitor,C_0402_1005Metric,,
-C25,1,10u 0603,Capacitor,C_0603_1608Metric,,
-C28,1,120p 0201,Capacitor,C_0201_0603Metric,,
+C34 C35,2,1u 0402,Capacitor,C_0402_1005Metric,,
+C17,1,1u 25V 0603,Capacitor,C_0603_1608Metric,,
+C30,1,10u 0603,Capacitor,C_0603_1608Metric,,
+C33,1,120p 0201,Capacitor,C_0201_0603Metric,,
 L11 L12 L13 L14,4,"power-over-coax inductor, 1210",PoC filter (one of a set per ADI guide),L_1210_3225Metric,,placeholder: values and count from the ADI GMSL2 guide
 L3,1,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,value from TI data sheet; confirm saturation current
 P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)
 R8 R9 R10 R11,4,49.9R 0201,Resistor,R_0201_0603Metric,,
 R2 R7,2,10k 0201,Resistor,R_0201_0603Metric,,
-R3 R6,2,per data sheet 0201,Resistor,R_0201_0603Metric,,
-R4 R5,2,strap 0201,Resistor,R_0201_0603Metric,,
+R4 R5,2,10k 1% 0201,Resistor,R_0201_0603Metric,,
 R1,1,0R 0201,Resistor,R_0201_0603Metric,,
+R3,1,402R 1% 0201,Resistor,R_0201_0603Metric,,
+R6,1,49.9k 0201,Resistor,R_0201_0603Metric,,
 R12,1,66.5k 0201,Resistor,R_0201_0603Metric,,
 R13,1,100k 0201,Resistor,R_0201_0603Metric,,
-TP1 TP9,2,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
+TP1 TP4 TP9,3,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
 TP2 TP3,2,solder pad 2.0 mm,Wire solder pad,TestPoint_Pad_D2.0mm,,no part
 U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm,,"standard 24C02 pinout; ST UFDFPN8 land assumed, confirm against the ST drawing"
 U1,1,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm,,ADI data sheet; VY order code (side-wettable T5688Y); exposed-pad size and lane order to confirm

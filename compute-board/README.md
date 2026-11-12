@@ -1,8 +1,8 @@
 # Compute board (主控板)
 
-47.5 x 34 mm, the same outline and holes as the capture board, which hangs underneath. One solder-down Qualcomm module carries processor, memory, storage and power management; this board adds the 24 V power stage, Wi-Fi, USB-C and the mezzanine.
+40 x 34 mm, the same outline as the capture board, which hangs underneath. No mounting holes: the board rests on a ledge in the case and the lid clamps it through the module. One solder-down Qualcomm module carries processor, memory, storage and power management; this board adds the 24 V power stage, Wi-Fi, USB-C and the mezzanine.
 
-**Layout is blocked.** Thundercomm releases the module's pad map only under NDA. `kicad/uno_compute.kicad_pcb` therefore holds only the outline, the holes and the capture-board connector P1 with its nets. Everything else is drawn as labelled planning rectangles. Source: `tools/compute.py`.
+**Layout is blocked.** Thundercomm releases the module's pad map only under NDA. `kicad/uno_compute.kicad_pcb` therefore holds only the outline and the capture-board connector P1 with its nets. The module leaves 0.5 mm of board on every side, so the outline cannot shrink further without a smaller module. Everything else is drawn as labelled planning rectangles. Source: `tools/compute.py`.
 
 ## Module
 

@@ -7,7 +7,7 @@ Run with KiCad's Python (it provides pcbnew):
 
 Per board it writes kicad/<name>.kicad_pcb + .kicad_pro, two renders, <name>_bom.csv and
 <name>_nets.csv. It also writes capture-board/fpga_pins.csv and connectors.csv, status.csv,
-open_pins.csv, bom_analysis.md, vendors.csv and viewer/index.html. It exits non-zero if any design check fails.
+open_pins.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index.html. It exits non-zero if any design check fails.
 """
 import csv
 import json
@@ -18,11 +18,13 @@ sys.dont_write_bytecode = True
 import adapters
 import bom
 import capture
+import case
 import compute
 import kicad
-from model import CATALOG, ROOT, SUPPLY, err, errors, rail_volts
+from model import (BH, BW, CATALOG, EDGE_KEEP, GAP_ADAPTER, GAP_COMPUTE, PCB, ROOT, SUPPLY, err, errors,
+                   height, rail_volts)
 
-KIND = {"HOLE": "hole", "C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
+KIND = {"C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
         "BUCK": "pwr", "L470n": "pwr", "LDO12": "pwr", "SW5V": "pwr", "POC_SW": "pwr", "L_POC": "pwr",
         "DF40_J4": "conn", "DF40_J3": "conn", "DF40_P": "conn", "FFC60": "conn", "HDMI_D": "conn",
         "TP": "conn", "PAD2": "conn"}
@@ -40,11 +42,15 @@ def check_placement(b):
     boxes = [p for p in b.parts if p.box]
     for p in boxes:
         x, y, w, h = p.box
-        if p.key not in OVERHANG + ("HOLE",) and (x < -0.01 or y < -0.01 or x + w > b.w + 0.01 or y + h > b.h + 0.01):
+        if p.key not in OVERHANG and (x < -0.01 or y < -0.01 or x + w > b.w + 0.01 or y + h > b.h + 0.01):
             err(f"{b.slug}: {p.ref} reaches outside the board outline")
+        for side, y0, y1 in b.keep:          # strips of the short edges that the case grips
+            if side in (None, p.side) and y < y1 and y + h > y0 and \
+                    (x < EDGE_KEEP - 0.01 or x + w > b.w - EDGE_KEEP + 0.01):
+                err(f"{b.slug}: {p.ref} is inside the {EDGE_KEEP} mm strip the case grips")
     for i, a in enumerate(boxes):
         for c in boxes[i + 1:]:
-            if a.side != c.side and "HOLE" not in (a.key, c.key):
+            if a.side != c.side:
                 continue
             (ax, ay, aw, ah), (cx, cy, cw, ch) = a.box, c.box
             if ax < cx + cw - 0.01 and cx < ax + aw - 0.01 and ay < cy + ch - 0.01 and cy < ay + ah - 0.01:
@@ -138,18 +144,20 @@ def viewer_balls():
     return balls
 
 
-STACK = [  # side elevation, mm from the compute board's top surface; part heights are estimates
-    ("Heat spreader / enclosure lid (estimate)", "Heat spreader", 3.0, 41.5, 2.8, 6.8, "#d0d5dd"),
-    ("Qualcomm module (2.75 mm)", "QCS8550 module", 4.25, 39.0, 0.0, 2.8, "#d9ead3"),
-    ("Compute board PCB (1.2 mm)", "Compute board", 0.0, 47.5, -1.2, 0.0, "#6fae63"),
-    ("DF40 mezzanine P1/J1 (4.0 mm stack)", "J1", 5.2, 14.6, -5.2, -1.2, "#f7d9b0"),
-    ("Power, Wi-Fi, USB-C on the compute board (up to 3 mm)", "power / Wi-Fi", 21.0, 25.0, -4.2, -1.2, "#f4c7c3"),
-    ("Capture board PCB (1.0 mm)", "Capture board", 0.0, 47.5, -6.2, -5.2, "#6fae63"),
-    ("Flat-cable connectors J3 / J4 (about 2 mm)", "J3 / J4", 4.55, 38.4, -8.2, -6.2, "#f7d9b0"),
-    ("Camera adapter PCB (1.0 mm), 3.0 mm above the capture board", "Camera adapter", 0.0, 47.5, -10.2, -9.2, "#6fae63"),
-    ("Camera connectors (height estimate)", "cam", 0.0, 7.5, -13.4, -10.2, "#f7d9b0"),
-    ("Camera connectors, other end", "cam", 40.0, 7.5, -13.4, -10.2, "#f7d9b0"),
-]
+def stack_rows(z, size):
+    """Side elevation for the viewer, in mm above the outside of the case floor."""
+    t = PCB
+    return [dict(name=n, short=sh, x=x, w=w, z0=round(z0, 2), z1=round(z1, 2), color=c) for n, sh, x, w, z0, z1, c in (
+        ("Lid / heat spreader (2.5 mm)", "Lid", -3.25, size["length"], z["top"], z["top"] + case.LID, "#9aa3ad"),
+        ("Qualcomm module (2.8 mm) under a 0.5 mm thermal pad", "QCS8550 module", 0.5, 39.0, z["cmp"] + t["uno_compute"], z["top"] - case.PAD, "#d9ead3"),
+        ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], z["cmp"] + t["uno_compute"], "#6fae63"),
+        ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, z["cap"] + t["uno_capture"], z["cmp"], "#f7d9b0"),
+        ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], z["cap"] + t["uno_capture"], "#6fae63"),
+        ("Mezzanine J2 / P1 (3.0 mm)", "J2", 33.9, 4.8, z["adp"] + 1.0, z["cap"], "#f7d9b0"),
+        ("Camera adapter PCB (1.0 mm)", "Camera adapter", 0.0, BW, z["adp"], z["adp"] + 1.0, "#6fae63"),
+        ("Micro-HDMI sockets (3.2 mm, estimate)", "HDMI", 0.0, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
+        ("Micro-HDMI sockets, other end", "HDMI", BW - 8.7, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
+        ("Case floor (1.6 mm)", "Floor", -3.25, size["length"], 0.0, case.FLOOR, "#d9d4c7"))]
 
 
 def main():
@@ -175,6 +183,8 @@ def main():
               f"KiCad rule violations: {kinds or 'none'}")
     bom.write(boards)
     table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
+    case.check_heights(boards[0], boards[1:3], boards[3])
+    size = case.write(boards[0], boards[1], boards[3])
     table(os.path.join(ROOT, "status.csv"), ["board", "size_mm", "layers", "parts", "pads_with_net", "nets",
                                              "unrouted_connections", "kicad_rule_violations", "violation_types"], status)
     table(os.path.join(ROOT, "capture-board", "fpga_pins.csv"),
@@ -184,7 +194,7 @@ def main():
 
     data = dict(boards={k: viewer_board(b) for k, b in zip(("capture", "adp_h", "adp_g", "base"), boards)},
                 balls=viewer_balls(),
-                stack=[dict(name=n, short=s, x=x, w=w, z0=z0, z1=z1, color=c) for n, s, x, w, z0, z1, c in STACK],
+                stack=stack_rows(size["board_z"], size), case=size,
                 connectors={k: dict(desc=d, pins=p) for k, (d, p) in capture.CONNECTORS.items()},
                 status={row[0]: dict(parts=row[3], nets=row[5], unrouted=row[6], violations=row[7]) for row in status})
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()

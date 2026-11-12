@@ -1,6 +1,6 @@
 # Capture board (采集板)
 
-47.5 x 34 mm, double-sided, 8 layers. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
+40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
 
 All 253 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
@@ -76,7 +76,7 @@ Protection and start-up behaviour:
 - 8 layers, HDI with stacked microvias, about 1.0 mm. The 0.5 mm BGA cannot be escaped with through vias.
 - 85 ohm differential for PCIe, 100 ohm for MIPI. PCIe transmit coupling capacitors sit next to J1.
 - Bottom-side parts must stay under 1.2 mm to clear the compute board.
-- Two M2 holes on the short-edge centreline, shared by the whole stack.
+- No mounting holes. The case grips both short edges between the two flat-cable connectors, so a 1.2 mm strip there is kept free of parts on both sides (checked by the generator).
 
 ## Open items
 
@@ -87,7 +87,7 @@ Protection and start-up behaviour:
 5. **Pin plan has not been run through Lattice Radiant**, including four MIPI receivers in one 1.2 V bank.
 6. **UART levels.** The URS does not say RS-232, RS-485 or TTL; 4 + 4 is an assumption.
 7. **Breakout board** for the two flat cables is not designed. RS-485 termination and biasing belong there.
-8. **Vibration.** Two screws plus the mezzanine connectors hold each board; this needs a mechanical check.
+8. **Vibration.** The case's lips and the mezzanine connectors hold each board; this needs a mechanical check.
 9. **Part heights.** Bottom-side parts must stay under 1.2 mm; this is not checked automatically.
 
 ## Sources
