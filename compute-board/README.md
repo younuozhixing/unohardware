@@ -33,7 +33,7 @@ Expect roughly Jetson Orin NX class for quantized camera perception and small la
 
 Module interfaces: PCIe Gen3 x2 to the FPGA, PCIe Gen4 x1 to Wi-Fi, USB-C with DisplayPort, 1.8 V GPIO directly to PPS, interrupt and PCIe sideband.
 
-Estimated power is about 14 W typical and 24 W peak, The lid of the case is a finned heat sink with a 30 x 30 x 7 mm, 5 V fan, so the board needs a fan header at its edge; see `case/README.md` for the cooling estimate.
+Estimated power is about 14 W typical and 24 W peak. The lid of the case is a finned heat sink with a 30 x 30 x 7 mm, 5 V fan, so the board needs a fan header at its edge; see `case/README.md` for the cooling estimate.
 
 ## Open items
 
