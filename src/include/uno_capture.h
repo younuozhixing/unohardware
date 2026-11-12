@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
+/*
+ * UNO capture board: register map of the FPGA (PCIe BAR0) and the event
+ * record format. This file is the contract between the Linux driver and the
+ * FPGA design. The FPGA design does not exist yet; it must implement exactly
+ * what is written here.
+ *
+ * All registers are 32-bit little endian.
+ */
+#ifndef UNO_CAPTURE_H
+#define UNO_CAPTURE_H
+
+#include <linux/types.h>
+
+#define UNO_PCI_VENDOR_ID	0x1204		/* Lattice Semiconductor */
+#define UNO_PCI_DEVICE_ID	0x554e		/* placeholder: set the same value in the PCIe IP */
+
+#define UNO_REG_ID		0x000		/* reads UNO_ID_MAGIC */
+#define UNO_ID_MAGIC		0x554e4f43	/* "UNOC" */
+#define UNO_REG_VERSION		0x004		/* major << 16 | minor */
+#define UNO_VERSION_MAJOR	1
+#define UNO_REG_IRQ_STATUS	0x010		/* write 1 to clear */
+#define UNO_REG_IRQ_ENABLE	0x014
+#define UNO_IRQ_EVENT		0x1		/* new records in the event ring */
+#define UNO_IRQ_FAULT		0x2		/* a UNO_REG_STATUS bit changed */
+#define UNO_REG_TIME_LO		0x020		/* nanosecond counter; reading LO latches HI */
+#define UNO_REG_TIME_HI		0x024
+
+#define UNO_REG_CTRL		0x030
+#define UNO_CTRL_SENS_EN	0x1		/* +5V_SENS switch on (SENS_EN) */
+#define UNO_CTRL_CAN_STB_A	0x2		/* 1 = CAN 0-5 transceivers in standby */
+#define UNO_CTRL_CAN_STB_B	0x4		/* 1 = CAN 6-9 transceivers in standby */
+#define UNO_CTRL_CAM_RUN	0x8		/* 1 = CAM_RST_N released (high) */
+#define UNO_REG_STATUS		0x034
+#define UNO_STATUS_SENS_FAULT	0x1		/* SENS_FAULT_N asserted */
+#define UNO_STATUS_ADAPTER	0x2		/* adapter card present (ADP_PRSNT_N low) */
+#define UNO_STATUS_PPS_LOCK	0x4		/* time counter disciplined to PPS */
+
+#define UNO_REG_GPIO_IN		0x040		/* GPIO0-7 pin levels */
+#define UNO_REG_GPIO_OUT	0x044
+#define UNO_REG_GPIO_OE		0x048		/* 1 = output */
+#define UNO_NUM_GPIO		8
+
+#define UNO_REG_I2C(n)		(0x050 + 4 * (n))	/* camera I2C bus 0 and 1, bit-banged */
+#define UNO_I2C_SCL_OUT		0x001		/* 1 = released, 0 = driven low */
+#define UNO_I2C_SDA_OUT		0x002
+#define UNO_I2C_SCL_IN		0x100
+#define UNO_I2C_SDA_IN		0x200
+#define UNO_NUM_I2C		2
+
+/* Receive: the FPGA writes records into a ring in host memory by DMA. */
+#define UNO_REG_EVT_ADDR_LO	0x100		/* bus address of the ring */
+#define UNO_REG_EVT_ADDR_HI	0x104
+#define UNO_REG_EVT_RECORDS	0x108		/* ring size in records, a power of two */
+#define UNO_REG_EVT_WR		0x10c		/* next record the FPGA will write (read only) */
+#define UNO_REG_EVT_RD		0x110		/* next record the host will read */
+#define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
+#define UNO_REG_EVT_DROPPED	0x118		/* records lost because the ring was full */
+
+/* Transmit: one record at a time. */
+#define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 */
+#define UNO_REG_TX_ID		0x204
+#define UNO_REG_TX_DATA		0x210		/* 16 words, 64 bytes */
+#define UNO_REG_TX_GO		0x250		/* write 1 to send; reads 1 while busy */
+
+/* Record sources */
+#define UNO_SRC_UART		1		/* channel 0-7; data = received bytes */
+#define UNO_SRC_CAN		2		/* channel 0-9; id = CAN id, data = payload */
+#define UNO_SRC_ULTRASONIC	3		/* channel 0-11; id = echo time in ns */
+#define UNO_SRC_IMU		4		/* channel 0-1; data = raw sample */
+#define UNO_SRC_GPIO		5		/* id = pin levels after the edge */
+#define UNO_SRC_FRAME		6		/* channel 0-3; camera frame start, id = frame number */
+
+#define UNO_FLAG_CAN_EXT	0x01		/* 29-bit identifier */
+#define UNO_FLAG_CAN_FD		0x02
+#define UNO_FLAG_CAN_BRS	0x04
+#define UNO_FLAG_ERROR		0x80		/* framing, CRC or timeout error on this channel */
+
+#define UNO_DATA_MAX		64
+
+/* One record, 80 bytes. read() and write() on /dev/uno_captureN move whole records. */
+struct uno_event {
+	__u64 timestamp_ns;	/* FPGA time counter when the event completed */
+	__u8 source;		/* UNO_SRC_* */
+	__u8 channel;
+	__u8 len;		/* valid bytes in data[] */
+	__u8 flags;		/* UNO_FLAG_* */
+	__u32 id;
+	__u8 data[UNO_DATA_MAX];
+};
+
+#endif

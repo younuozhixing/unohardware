@@ -1,0 +1,41 @@
+# Linux drivers
+
+Two out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
+
+**Nothing here has run on hardware.** Both modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
+
+| Path | What it is |
+|---|---|
+| `include/uno_capture.h` | FPGA register map (PCIe BAR0) and the 80-byte event record. The contract between driver and FPGA |
+| `kernel/uno_capture.c` | PCIe driver for the capture-board FPGA |
+| `kernel/uno_dump.c` | User-space example: prints event records |
+| `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter card |
+
+## Build
+
+```
+make -C src KDIR=/path/to/kernel/build
+gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c
+```
+
+## `uno_capture` (capture board)
+
+- **`/dev/uno_captureN`**: `read()` returns whole `struct uno_event` records (UART bytes, CAN frames, ultrasonic echoes, IMU samples, GPIO edges, camera frame starts), each stamped by the FPGA's nanosecond counter. `write()` sends one UART or CAN record. `poll()` works. One reader at a time.
+- **GPIO chip**: GPIO0-7 on J4.
+- **Two I2C adapters**: camera I2C bus 0 and 1 on J2. At load the driver looks for an adapter card and creates its devices: identity EEPROM (0x57), then either the deserializer (0x27, GMSL2 card) or the I2C multiplexer (0x70, HDMI card).
+- **sysfs** on the PCI device: `sensor_power` (the +5V_SENS switch), `status` (sensor fault, adapter present, PPS lock, dropped records), `time_ns`.
+- On load: cameras out of reset, CAN transceivers active, sensor power **off** until `sensor_power` is written. On unload or shutdown: sensors off, CAN in standby, cameras in reset.
+
+## `uno_max96724` (GMSL2 adapter)
+
+Configures the deserializer as the card is wired: four GMSL2 coax links, each forwarded to its own 2-lane CSI-2 port (link n to pipe n to controller n to PHY n). Registers as a V4L2 sub-device; `links_locked` in sysfs shows which cameras have locked. Defaults are four cameras, RAW10, 400 Mbps per lane; the properties `uno,links`, `uno,csi-mbps-per-lane` and `uno,csi-data-type` override them.
+
+## What is missing
+
+1. **The FPGA design.** There is no RTL. `uno_capture.h` defines a register map that the FPGA must implement; until it does, the PCIe driver has nothing to talk to. The PCI device ID `0x554e` is a placeholder.
+2. **Video capture.** There is no V4L2 capture driver for the four CSI-2 streams through the FPGA, so the deserializer's sub-device has nothing to bind to yet.
+3. **Camera side.** GMSL serializers and image sensors need their own drivers. The MAX96724 driver assumes each serializer sends on its default pipe Z.
+4. **HDMI card.** It needs no driver of its own (retimers are strap-configured; Linux's `pca954x` handles the multiplexer), but camera sensor drivers are still needed.
+5. **MAX20087 power protector.** It powers all four cameras by default. Linux's `max20086-regulator` driver can add current readback; it is not instantiated here.
+6. **CAN as network devices.** CAN frames arrive as records on the character device, not as SocketCAN interfaces.
+7. **Deserializer address.** The driver expects 0x27, which needs the CFG0 strap resistor set accordingly; that resistor is still a placeholder on the board.

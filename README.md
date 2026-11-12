@@ -36,6 +36,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `audit.md`, `status.csv`, `open_pins.csv` | Audit report, per-board counts, pads left open with reasons |
 | `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
+| `src/` | Linux drivers: capture-board FPGA (PCIe) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer; open in a browser |
 | `vendor/` | Lattice pinout file used for the FPGA |
