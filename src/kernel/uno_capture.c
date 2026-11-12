@@ -127,13 +127,13 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 
 	if (!want)
 		return -EINVAL;
-	wr = uno_wr(uno);
-	if (wr == uno->rd) {
+	if (uno_wr(uno) == uno->rd) {
 		if (file->f_flags & O_NONBLOCK)
 			return -EAGAIN;
-		if (wait_event_interruptible(uno->wq, (wr = uno_wr(uno)) != uno->rd))
+		if (wait_event_interruptible(uno->wq, uno_wr(uno) != uno->rd))
 			return -ERESTARTSYS;
 	}
+	wr = uno_wr(uno);
 	while (done < want && uno->rd != wr) {
 		u32 end = wr > uno->rd ? wr : UNO_RING_RECORDS;
 		size_t n = min_t(size_t, want - done, end - uno->rd);
@@ -169,7 +169,8 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 	if (!ret) {
 		for (i = 0; i < DIV_ROUND_UP(ev.len, 4); i++) {
 			memcpy(&word, &ev.data[4 * i], 4);
-			writel(le32_to_cpu((__force __le32)word), uno->regs + UNO_REG_TX_DATA + 4 * i);
+			writel(le32_to_cpu((__force __le32)word),
+			       uno->regs + UNO_REG_TX_DATA + 4 * i);
 		}
 		writel(ev.id, uno->regs + UNO_REG_TX_ID);
 		writel(ev.source | ev.channel << 8 | ev.len << 16 | ev.flags << 24,

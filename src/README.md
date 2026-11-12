@@ -2,7 +2,7 @@
 
 Two out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
 
-**Nothing here has run on hardware.** Both modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
+**Nothing here has run on hardware.** Both modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
 
 | Path | What it is |
 |---|---|

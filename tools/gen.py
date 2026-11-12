@@ -5,24 +5,25 @@ Run with KiCad's Python (it provides pcbnew):
 
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 tools/gen.py
 
-Per board it writes kicad/<name>.kicad_pcb + .kicad_pro, two renders, <name>_bom.csv and
-<name>_nets.csv. It also writes capture-board/fpga_pins.csv and connectors.csv, status.csv,
-open_pins.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index.html. It exits non-zero if any design check fails.
+Outputs, per board: kicad/<name>.kicad_pcb and .kicad_pro, two renders, <name>_bom.csv,
+<name>_nets.csv and <name>_pos.csv (pick and place).
+Outputs, for the whole design: capture-board/fpga_pins.csv and connectors.csv, status.csv,
+open_pins.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index.html.
+
+It exits non-zero if any design check or KiCad's own rule check fails.
 """
 import csv
 import json
 import os
 import sys
 
-sys.dont_write_bytecode = True
 import adapters
 import bom
 import capture
 import case
 import compute
 import kicad
-from model import (BH, BW, CATALOG, EDGE_KEEP, GAP_ADAPTER, GAP_COMPUTE, PCB, ROOT, SUPPLY, err, errors,
-                   height, rail_volts)
+from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, rail_volts
 
 KIND = {"C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
         "BUCK": "pwr", "L470n": "pwr", "LDO12": "pwr", "SW5V": "pwr", "POC_SW": "pwr", "L_POC": "pwr",
@@ -91,19 +92,25 @@ def check_pairs(b, pads):
                     err(f"{b.slug} {p.ref}: {net[:-2]} is not on neighbouring pins of one row")
 
 
+def natural(ref):
+    """Sort key that puts C2 before C10."""
+    prefix = ref.rstrip("0123456789")
+    return prefix, int(ref[len(prefix):] or 0)
+
+
 def write_bom(b):
     groups = {}
     for p in b.parts:
-        if p.key != "HOLE":
+        if p.key != "FID":
             groups.setdefault((p.value, p.fp, p.dnp), []).append(p)
     rows = []
     for (value, fp, dnp), parts in groups.items():
         _, function, _, source = CATALOG.get(parts[0].key, ("", {"C": "Capacitor", "R": "Resistor",
                                                                  "FB": "Ferrite bead"}.get(parts[0].key), "", ""))
-        refs = sorted((p.ref for p in parts), key=lambda r: (r.rstrip("0123456789"), int("0" + r.lstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))))
+        refs = sorted((p.ref for p in parts), key=natural)
         rows.append([" ".join(refs), len(parts), value, function, fp.split(":")[1],
                      "not fitted by default" if dnp else "", source])
-    rows.sort(key=lambda r: (r[0].split()[0].rstrip("0123456789"), -r[1]))
+    rows.sort(key=lambda r: (natural(r[0].split()[0])[0], -r[1]))
     table(os.path.join(ROOT, b.folder, b.slug + "_bom.csv"),
           ["refs", "qty", "part", "function", "footprint", "fit", "source"], rows)
 
@@ -146,19 +153,24 @@ def viewer_balls():
 
 def stack_rows(z, size):
     """Side elevation for the viewer, in mm above the outside of the case floor."""
-    t = PCB
-    return [dict(name=n, short=sh, x=x, w=w, z0=round(z0, 2), z1=round(z1, 2), color=c) for n, sh, x, w, z0, z1, c in (
-        ("Fan 30 x 30 x 7 mm, flush in the fins", "Fan", 5.0, 30.0, z["top"] + case.LID + case.FIN - case.FAN_T, z["top"] + case.LID + case.FIN, "#8a9099"),
-        ("Heat-sink lid: 2.5 mm base, 10 mm fins", "Heat sink", -3.25, size["length"], z["top"], z["top"] + case.LID + case.FIN - case.FAN_T, "#b7bec6"),
-        ("Qualcomm module (2.8 mm) under a 0.5 mm thermal pad", "QCS8550 module", 0.5, 39.0, z["cmp"] + t["uno_compute"], z["top"] - case.PAD, "#d9ead3"),
-        ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], z["cmp"] + t["uno_compute"], "#6fae63"),
-        ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, z["cap"] + t["uno_capture"], z["cmp"], "#f7d9b0"),
-        ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], z["cap"] + t["uno_capture"], "#6fae63"),
+    cap_top, cmp_top = z["cap"] + PCB["uno_capture"], z["cmp"] + PCB["uno_compute"]
+    sink_top = z["top"] + case.LID + case.FIN
+    rows = (
+        ("Fan 30 x 30 x 7 mm, flush in the fins", "Fan", 5.0, 30.0, sink_top - case.FAN_T, sink_top, "#8a9099"),
+        ("Heat-sink lid: 2.5 mm base, 10 mm fins", "Heat sink", -3.25, size["length"], z["top"],
+         sink_top - case.FAN_T, "#b7bec6"),
+        ("Qualcomm module (2.8 mm) under a 0.5 mm thermal pad", "QCS8550 module", 0.5, 39.0, cmp_top,
+         z["top"] - case.PAD, "#d9ead3"),
+        ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
+        ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, cap_top, z["cmp"], "#f7d9b0"),
+        ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], cap_top, "#6fae63"),
         ("Mezzanine J2 / P1 (3.0 mm)", "J2", 33.9, 4.8, z["adp"] + 1.0, z["cap"], "#f7d9b0"),
         ("Camera adapter PCB (1.0 mm)", "Camera adapter", 0.0, BW, z["adp"], z["adp"] + 1.0, "#6fae63"),
         ("Micro-HDMI sockets (3.2 mm, estimate)", "HDMI", 0.0, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
         ("Micro-HDMI sockets, other end", "HDMI", BW - 8.7, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
-        ("Case floor (1.6 mm)", "Floor", -3.25, size["length"], 0.0, case.FLOOR, "#d9d4c7"))]
+        ("Case floor (1.6 mm)", "Floor", -3.25, size["length"], 0.0, case.FLOOR, "#d9d4c7"))
+    return [dict(name=n, short=sh, x=x, w=w, z0=round(z0, 2), z1=round(z1, 2), color=c)
+            for n, sh, x, w, z0, z1, c in rows]
 
 
 def main():
@@ -175,8 +187,11 @@ def main():
         write_bom(b)
         write_nets(b)
         kinds, unrouted = kicad.check(path), b.unrouted
+        for kind, n in kinds.items():
+            err(f"{b.slug}: KiCad rule check reports {n} x {kind}")
         kicad.render(path)
-        fitted = [p for p in b.parts if p.key != "HOLE"]
+        kicad.positions(path)
+        fitted = [p for p in b.parts if p.key != "FID"]
         status.append([b.slug, f"{b.w:g} x {b.h:g}", b.layers, len(fitted), sum(len(p.pins) for p in fitted),
                        len(b.nets()), unrouted, sum(kinds.values()),
                        "; ".join(f"{k} {n}" for k, n in sorted(kinds.items()))])

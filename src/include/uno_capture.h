@@ -69,7 +69,7 @@
 #define UNO_SRC_ULTRASONIC	3		/* channel 0-11; id = echo time in ns */
 #define UNO_SRC_IMU		4		/* channel 0-1; data = raw sample */
 #define UNO_SRC_GPIO		5		/* id = pin levels after the edge */
-#define UNO_SRC_FRAME		6		/* channel 0-3; camera frame start, id = frame number */
+#define UNO_SRC_FRAME		6		/* channel 0-3; frame start, id = frame number */
 
 #define UNO_FLAG_CAN_EXT	0x01		/* 29-bit identifier */
 #define UNO_FLAG_CAN_FD		0x02

@@ -34,7 +34,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 |---|---|
 | `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py` describe the boards; `gen.py` generates everything else |
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
-| `<board>/*_bom.csv`, `*_nets.csv` | Generated bill of materials and netlist |
+| `<board>/*_bom.csv`, `*_nets.csv`, `*_pos.csv` | Generated bill of materials, netlist and pick-and-place file |
 | `audit.md`, `status.csv`, `open_pins.csv` | Audit report, per-board counts, pads left open with reasons |
 | `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
@@ -47,10 +47,14 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 Regenerate after any change (needs KiCad 10 installed in `/Applications`):
 
 ```
-/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 tools/gen.py
+make boards    # KiCad projects, BOMs, netlists, placement files, viewer
+make case      # STL files and renders of the case (needs the local uno-scad container image)
+make drivers   # Linux modules, against the kernel headers in KDIR
+make lint      # Python style check
+make serve     # local viewer at http://127.0.0.1:8137/viewer/
 ```
 
-The script fails if any check fails:
+`make boards` fails if any check fails, including KiCad's own rule check:
 
 - every FPGA pin exists in the package, is used once, and matches its bank voltage; MIPI only in the 1.2 V bank; differential signals on true pairs;
 - all URS channels are present (8 UART, 10 CAN, 12 ultrasonic, 4 CSI);

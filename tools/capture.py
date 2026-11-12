@@ -383,6 +383,9 @@ def build():
         b.add(f"D{11 + k}", "ESD8", 25.4 + 2.7 * k, 31.8, dict(pinmap(lines), **{"9": "GND"}), side="bottom",
               nc={i: "spare protection channel" for i in range(len(lines) + 1, 9)})
 
+    b.fiducials("top", [(2.5, 8.6), (32.0, 16.5), (2.5, 25.5)])
+    b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
+    b.label = ("UNO-CAP", 26.6, 20.9, "top")
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate.",
                "No mounting holes: the case grips both short edges between the flat-cable connectors."]

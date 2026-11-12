@@ -20,6 +20,8 @@ def err(msg):
 # sit within EDGE_KEEP of a short edge where the case grips (Board.keep).
 BW, BH = 40.0, 34.0
 EDGE_KEEP = 1.2
+CORNER = 0.8                      # board corner radius
+REVISION = "A"
 ADP_Y0, ADP_H = 5.0, 24.0         # widest adapter card (HDMI), centred on the capture board
 PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_compute": 1.2}
 GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two mezzanine connectors
@@ -35,6 +37,7 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
 
 def height(part):
     return HEIGHT.get(part.key, HEIGHT.get(part.value.split()[-1], 0.0))
+
 
 # Part catalogue: key -> manufacturer part, function, KiCad footprint, source.
 # Footprints are "Library:Name" from the stock KiCad libraries, or "uno:Name"
@@ -158,6 +161,7 @@ class Board:
         self.parts, self.notes, self.count = [], [], {}
         self.vcam = None          # camera supply voltage, on the boards that have a VCAM net
         self.dx = 0.0             # offset added to x of parts placed from now on
+        self.label = None         # (text, x, y, side): board name on the silkscreen
         self.keep = []            # (side or None, y0, y1): short-edge strips gripped by the case
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
 
@@ -167,6 +171,13 @@ class Board:
             err(f"{self.slug}: reference {ref} used twice")
         self.parts.append(Part(ref, key, mpn, fp, x + self.dx, y, rot, side, pins, nc=nc))
         return self.parts[-1]
+
+    def fiducials(self, side, points):
+        """Three optical fiducials per assembled side, for the pick-and-place machine."""
+        for x, y in points:
+            n = self.count["FID"] = self.count.get("FID", 0) + 1
+            self.parts.append(Part(f"FID{n}", "FID", "fiducial", "Fiducial:Fiducial_0.5mm_Mask1mm",
+                                   x, y, 0, side, {}))
 
     def two(self, kind, value, a, b, x, y, size="0201", rot=0, side="bottom", dnp=False):
         """Two-pin passive between nets a and b; the reference is numbered automatically."""
@@ -190,8 +201,8 @@ class Board:
         nc = {4: "no internal connection (data sheet)"}
         if not pgood:
             nc[8] = "power-good not used; may float (data sheet)"
-        self.add(ref, "BUCK", x + 1.5, y + 1.4, {1: enable, 2: fb, 3: "GND", 5: "GND", 6: sw,
-                                                7: vin, 8: pgood}, side=side, nc=nc)
+        pins = {1: enable, 2: fb, 3: "GND", 5: "GND", 6: sw, 7: vin, 8: pgood}
+        self.add(ref, "BUCK", x + 1.5, y + 1.4, pins, side=side, nc=nc)
         self.add("L" + ref[1:], "L470n", x + 4.45, y + 1.2, {1: sw, 2: rail}, side=side)
         self.two("C", "10u", vin, "GND", x + 1.6, y + 3.6, size="0603", side=side)
         self.two("C", "10u", rail, "GND", x + 4.3, y + 2.85, size="0402", side=side)

@@ -76,6 +76,7 @@ Protection and start-up behaviour:
 - 8 layers, HDI with stacked microvias, about 1.0 mm. The 0.5 mm BGA cannot be escaped with through vias.
 - 85 ohm differential for PCIe, 100 ohm for MIPI. PCIe transmit coupling capacitors sit next to J1.
 - Bottom-side parts must stay under 1.2 mm to clear the compute board.
+- Rounded corners (0.8 mm), three fiducials on each side, and the board name and revision on the silkscreen. `uno_capture_pos.csv` is the pick-and-place file, measured from the lower-left corner.
 - No mounting holes. The case grips both short edges between the two flat-cable connectors, so a 1.2 mm strip there is kept free of parts on both sides (checked by the generator).
 
 ## Open items

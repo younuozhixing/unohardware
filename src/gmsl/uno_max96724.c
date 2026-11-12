@@ -101,7 +101,8 @@ static int max96724_setup(struct max96724 *priv)
 	for (n = 0; n < MAX96724_LINKS; n++) {
 		unsigned int shift = 4 * (n & 1), dest = n | n << 2 | n << 4;
 
-		regmap_update_bits(map, REG_PIPE_SEL(n), 0xf << shift, (n << 2 | SER_PIPE_Z) << shift);
+		regmap_update_bits(map, REG_PIPE_SEL(n), 0xf << shift,
+				   (n << 2 | SER_PIPE_Z) << shift);
 		regmap_update_bits(map, REG_TX10(n), 0xe0, 1 << 6);
 		regmap_update_bits(map, REG_DPLL(n), 0x3f, BIT(5) | priv->mbps / 100);
 		/* route the video data type and its frame start / end to controller n */
@@ -130,7 +131,8 @@ static int max96724_s_stream(struct v4l2_subdev *sd, int enable)
 		if (!locked)
 			return -ENOLINK;
 		if (locked != priv->links)
-			dev_warn(priv->dev, "links locked %#x, expected %#x\n", locked, priv->links);
+			dev_warn(priv->dev, "links locked %#x, expected %#x\n", locked,
+				 priv->links);
 	}
 	return regmap_update_bits(priv->regmap, REG_BACKTOP12, CSI_OUT_EN, enable ? CSI_OUT_EN : 0);
 }
@@ -176,7 +178,8 @@ static int max96724_probe(struct i2c_client *client)
 	if (ret)
 		return dev_err_probe(dev, ret, "no answer from the deserializer\n");
 	if (id != DEV_ID_MAX96724)
-		return dev_err_probe(dev, -ENODEV, "device id %#x, expected %#x\n", id, DEV_ID_MAX96724);
+		return dev_err_probe(dev, -ENODEV, "device id %#x, expected %#x\n", id,
+				     DEV_ID_MAX96724);
 
 	/* Optional firmware properties; the defaults suit four 1080p30 RAW10 cameras. */
 	priv->links = 0xf;
@@ -222,12 +225,17 @@ static void max96724_unbind(struct i2c_client *client)
 	media_entity_cleanup(&sd->entity);
 }
 
-/* The I2C driver callbacks changed signature in Linux 6.1 (remove) and 6.3 (probe). */
+/*
+ * The I2C driver callbacks changed signature in Linux 6.1 (remove) and 6.3 (probe).
+ * The module is built out of tree for both the 5.15 vendor kernel and current kernels,
+ * so it carries both forms.
+ */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
 static int max96724_probe_old(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	return max96724_probe(client);
 }
+
 #define max96724_probe max96724_probe_old
 #endif
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)

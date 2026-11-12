@@ -23,7 +23,7 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
 }
 NONE = "not selected"
 PASSIVE = {"C": "Capacitor", "R": "Resistor", "FB": "Ferrite bead"}
-NO_PART = ("TP", "PAD2", "HOLE")            # copper only, nothing to buy
+NO_PART = ("TP", "PAD2", "FID")            # copper only, nothing to buy
 CONNECTOR = ("DF40_J4", "DF40_J3", "DF40_P", "FFC60", "HDMI_D")
 MAGNETIC = ("L470n", "L_POC")
 OTHER = ("TCXO", "XTAL25", "LED")

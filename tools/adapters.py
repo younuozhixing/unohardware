@@ -73,6 +73,9 @@ def hdmi():
     b.add("TP1", "PAD2", 20.0, 2.0, {1: "VCAM"})
     b.add("TP2", "PAD2", 20.0, 5.3, {1: "GND"})
     b.two("C", "10u", "VCAM", "GND", 20.0, 3.0, size="0603")
+    b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (25.5, 23.2)])
+    b.fiducials("bottom", [(5.0, 4.0), (5.0, 20.0), (31.0, 21.0)])
+    b.label = ("UNO-ADP-H", 5.6, 10.7, "top")
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
                "VCAM must be 5 V (6.5 V absolute limit of the port switches)."]
     return b
@@ -129,6 +132,10 @@ def gmsl():
           per_row=1, dy=1.05)
     b.add("TP2", "PAD2", 32.0, 10.5, {1: "VCAM"})
     b.add("TP3", "PAD2", 35.4, 10.5, {1: "GND"})
+    b.dx = 0.0
+    b.fiducials("top", [(3.5, 9.0), (36.5, 15.5), (11.9, 14.9)])
+    b.fiducials("bottom", [(5.0, 4.0), (5.0, 14.0), (28.0, 9.0)])
+    b.label = ("UNO-ADP-G", 30.6, 12.6, "top")
     b.drawings.append((-14.3, -4.0, 14.0, 26.0, "quad mini-FAKRA (no footprint yet)"))
     b.notes = ["Placement and nets only. Not routed. Coax connector footprint and PoC values are open.",
                "VCAM is the camera supply, 3 to 15 V (12 V assumed)."]
