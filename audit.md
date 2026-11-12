@@ -139,7 +139,7 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 |---|---|
 | `make test` | 34 tests pass. Every generator check is run on the design (must pass) and on a broken copy (must fail): USB-C height, thermal pad, I2C addresses, J2 current, PoC current, supply voltage, single-pin nets, driver counts, stack-up, impedance, ADI masks, cooling, case sizes |
 | Case clash checks | both cases, each with both adapter cards: four empty intersections |
-| Autorouting (`make route`) | compute 28 of 28, GMSL2 218 of 220, HDMI 302 of 319 with 8 edge-clearance errors; the capture board did not finish in 50 minutes |
+| Autorouting (`make route`) | compute 28 of 28, GMSL2 218 of 220, HDMI 301 of 319, all three with a clean rule check; capture 778 of 1018 with 6 edge-clearance errors (two router passes, 31 minutes) |
 | A test found a defect | the plinth height was written as 10.799999999999999; fixed in the generator |
 
 **Still open**
