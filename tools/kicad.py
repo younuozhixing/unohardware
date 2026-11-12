@@ -297,7 +297,7 @@ def write(b, placed):
 CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*"], ("pair", 85)),
            ("MIPI_100R", ["CSI*", "CAM?_D?_*", "CAM?_CLK_*", "ADP_SPARE*"], ("pair", 100)),
            ("GMSL_50R", ["SIO*", "GMSL*"], ("single", 50)),
-           ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM?_5V"], 0.25)]
+           ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM??_PWR", "CAM?_5V"], 0.25)]
 
 
 def trace(ohms, layers, pair=False):

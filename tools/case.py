@@ -32,7 +32,7 @@ VENTS = 9                                   # vent slots per long wall
 # is an assumption (5.6 mm socket, card and cooler): the vendor's mechanical drawing could not be fetched.
 ACCEL_CARD, ACCEL_CLEAR, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), 8.0, 1.2, 2.0
 VIEW = (58, 0, 34)                          # camera angles of the renders
-FACE_DOWN = {"uno_capture", "uno_adp_hdmi", "uno_adp_gmsl"}
+FACE_DOWN = {"uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12"}
 COLOR = {"pcb": "#2f7d3b", "ic": "#3a3a3a", "conn": "#c9c2ae", "passive": "#b08d57", "module": "#8fa3b8"}
 
 

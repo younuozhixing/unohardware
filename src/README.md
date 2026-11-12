@@ -56,3 +56,5 @@ Hardware changes since these drivers were written, and what they mean for softwa
 - **AI accelerator:** the Axelera Metis card on the module's second PCIe port uses Axelera's own driver and Voyager SDK. Nothing here drives it.
 - **Wi-Fi** moves from PCIe to USB; it uses the stock driver of whichever module is chosen.
 - **Fan:** 5 V, switched by a module GPIO (PWM). No driver here; use `pwm-fan` in the device tree.
+- **12-camera card:** the PCIe driver now creates `uno_max96724` devices at 0x27, 0x2e and 0x4e, and `UNO_NUM_CAMERAS` is 12 (camera = 4 x CSI-2 port + virtual channel). `uno_max96724.c` still sets up four separate 2-lane outputs; the merged, virtual-channel mode this card needs is not written.
+- **FPGA logic:** `rtl/uno_core.v` implements this register map and is simulated against it (`make rtl`). `rtl/uno_regs.vh` is generated from `uno_capture.h`, so the two cannot drift apart.

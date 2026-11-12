@@ -142,6 +142,16 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 | Autorouting (`make route`) | compute 28 of 28, GMSL2 218 of 220, HDMI 301 of 319, all three with a clean rule check; capture 778 of 1018 with 6 edge-clearance errors (two router passes, 31 minutes) |
 | A test found a defect | the plinth height was written as 10.799999999999999; fixed in the generator |
 
+**Fourth pass: FPGA logic, twelve cameras, GPU with NPU**
+
+| What | Result |
+|---|---|
+| FPGA logic (`rtl/`) | register block, time counter, UART, GPIO, frame-start and ultrasonic events; constants generated from the driver header; 31 testbench checks pass in Icarus Verilog. No PCIe endpoint, DMA, CAN-FD, IMU or CSI-2 receivers |
+| 12-camera card | `uno_adp_gmsl12` placed and passing every check, in the same case; driver constants extended; not routed, merged-output driver mode not written |
+| GPU with NPU | `examples/dual_infer.py` runs a tinygrad network and an ONNX Runtime network together and checks both against numpy; validated on a Mac (Metal and CPU), not on the Adreno GPU or Hexagon NPU |
+| Processor | kept; a supervisor with watchdog is added to the planned parts. The faster C8750 module has one PCIe port, which cannot carry twelve cameras and the accelerator |
+| `make test` | 38 tests pass |
+
 **Still open**
 
 | Item | Why it cannot be closed here |

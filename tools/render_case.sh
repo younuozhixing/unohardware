@@ -12,7 +12,7 @@ docker run --rm -v "$PWD":/case uno-scad sh -c '
       openscad -q -D "part=\"$p\"" -o ${c}_$p.stl $c.scad
     done
     # a case must not intersect any board or part, with either adapter card: empty results are a pass
-    for k in clash clash_uno_adp_gmsl; do
+    for k in clash clash_uno_adp_gmsl clash_uno_adp_gmsl12; do
       if openscad -D "part=\"$k\"" -o /tmp/$k.stl $c.scad >/tmp/clash.log 2>&1; then
         echo "FAIL: $c $k: the case intersects the boards (see ${c}_$k.stl)"; cp /tmp/$k.stl ${c}_$k.stl; exit 1
       elif grep -q "top level object is empty" /tmp/clash.log; then echo "$c $k: case and boards do not intersect"

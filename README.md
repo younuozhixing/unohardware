@@ -20,6 +20,7 @@ Every board has a KiCad 10 project with real footprints and nets. **None is rout
 | Capture | `capture-board/kicad/uno_capture` | 285 | 302 | 1018 | All parts placed with nets |
 | HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 69 | 90 | 319 | All parts placed with nets |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 220 | Placed, with four low-profile coax receptacles and PoC filters |
+| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 147 | 495 | Placed: three deserializers, twelve coax inputs |
 | Compute | `compute-board/kicad/uno_compute` | 1 | 36 | 28 | Outline and mezzanine only; blocked on the module pad map (NDA) |
 
 KiCad's rule check reports no violations on any board. That check covers placement and pads only, since there is no copper yet. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
@@ -43,7 +44,9 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `fab/<board>/` | Generated gerbers, drill files, ODB++, STEP, IPC-2581 and the rule-check report. Rehearsal only: not routed |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`). First pass only; see below |
-| `tests/` | 34 tests: the design passes every check, and each check fails on a deliberately broken copy |
+| `rtl/` | FPGA logic: register block, time counter and four event sources, with a self-checking testbench (`make rtl`, 31 checks). No PCIe or DMA yet |
+| `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
+| `tests/` | 38 tests: the design passes every check, and each check fails on a deliberately broken copy |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer. Local only: run `python3 -m http.server 8137 --bind 127.0.0.1` in this folder and open http://127.0.0.1:8137/viewer/ |
 | `vendor/` | Lattice pinout file used for the FPGA |
@@ -56,6 +59,8 @@ make case      # STL files and renders of the case (needs the local uno-scad con
 make drivers   # Linux modules, against the kernel headers in KDIR
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
 make lint      # Python style check
+make rtl       # simulate the FPGA logic against its testbench (needs the uno-rtl container image)
+make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)
 make test      # unit tests of the generator and its checks (pytest)
 make check     # lint, boards, tests and the case clash checks in one go
 make serve     # local viewer at http://127.0.0.1:8137/viewer/

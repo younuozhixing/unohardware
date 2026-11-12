@@ -34,7 +34,9 @@
 
 #define UNO_RING_RECORDS	8192		/* 640 KiB */
 #define UNO_ADDR_EEPROM		0x57		/* adapter identity, both cards */
-#define UNO_ADDR_DESER		0x27		/* MAX96724 on the GMSL2 card */
+#define UNO_ADDR_DESER		0x27		/* MAX96724 on the GMSL2 cards */
+#define UNO_ADDR_DESER_B	0x2e		/* second and third MAX96724 on the 12-camera card */
+#define UNO_ADDR_DESER_C	0x4e
 #define UNO_ADDR_MUX		0x70		/* TCA9546A on the HDMI card */
 
 struct uno_capture;
@@ -60,7 +62,7 @@ struct uno_capture {
 	u32 rd;				/* next record to hand to user space */
 	struct gpio_chip gpio;
 	struct uno_i2c i2c[UNO_NUM_I2C];
-	struct i2c_client *clients[3];
+	struct i2c_client *clients[5];		/* EEPROM plus up to three deserializers, or the mux */
 };
 
 static atomic_t uno_instances;
@@ -302,6 +304,8 @@ static void uno_adapter_card(struct uno_capture *uno)
 	struct i2c_board_info info[] = {
 		{ I2C_BOARD_INFO("24c02", UNO_ADDR_EEPROM) },
 		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER) },
+		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER_B) },
+		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER_C) },
 		{ I2C_BOARD_INFO("pca9546", UNO_ADDR_MUX) },
 	};
 	int i, n = 0;

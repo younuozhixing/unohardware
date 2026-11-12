@@ -8,7 +8,7 @@ import capture
 POC_ISET_K, POC_FILTER_MA = 45.3, 300
 
 
-def _card(slug, name, height, eeprom, write_pad, vcam):
+def _card(slug, name, height, eeprom, write_pad, vcam, side="top", passives=None):
     y0 = (BH - height) / 2                          # strip centred on the capture board
     b = Board(slug, "camera-adapters", name, BW, height, layers=4, thickness=1.0, y0=y0)
     b.vcam = vcam
@@ -18,10 +18,11 @@ def _card(slug, name, height, eeprom, write_pad, vcam):
     # Write-protected unless the EE_WC pad is pulled to ground.
     ex, ey = eeprom
     b.add("U7", "EEPROM", ex, ey, {1: "+3V3", 2: "+3V3", 3: "+3V3", 4: "GND", 5: "CAM_I2C0_SDA",
-                                   6: "CAM_I2C0_SCL", 7: "EE_WC", 8: "+3V3", 9: "GND"})
-    b.row(ex - 0.8, ey + 2.4, [("C", "100n", "+3V3", "GND"), ("R", "0R", "ADP_PRSNT_N", "GND"),
-                               ("R", "10k", "EE_WC", "+3V3")], side="top", per_row=2)
-    b.add("TP9", "TP", *write_pad, {1: "EE_WC"})
+                                   6: "CAM_I2C0_SCL", 7: "EE_WC", 8: "+3V3", 9: "GND"}, side=side)
+    px, py, per_row = passives or (ex - 0.8, ey + 2.4, 2)
+    b.row(px, py, [("C", "100n", "+3V3", "GND"), ("R", "0R", "ADP_PRSNT_N", "GND"),
+                   ("R", "10k", "EE_WC", "+3V3")], side=side, per_row=per_row)
+    b.add("TP9", "TP", *write_pad, {1: "EE_WC"}, side=side)
     return b
 
 
@@ -167,4 +168,89 @@ def gmsl():
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x28, None)}
     b.notes = ["Placement and nets only. Not routed. J20 to J23 take coax pigtails to panel connectors.",
                "VCAM is the camera supply, 3 to 15 V (12 V assumed)."]
+    return b
+
+
+def gmsl12():
+    """ADP-G12: twelve GMSL2 cameras. Three MAX96724 each aggregate their four cameras onto one 2-lane
+    CSI-2 port (virtual channels 0 to 3), so three of the capture board's four ports carry twelve cameras.
+    Coax side on top (faces the case floor): twelve receptacles with their PoC filters. Chip side on the
+    bottom (faces the capture board): deserializers, power protectors and the card's own regulators."""
+    h = 24.0
+    b = _card("uno_adp_gmsl12", "12-camera GMSL2 adapter (ADP-G12)", h, (36.3, 21.9), (33.02, 8.0), vcam=12.0,
+              side="bottom", passives=(33.3, 20.7, 1))
+    b.keep = [(None, 9.2, 14.8)]         # same tab of each short edge as the other cards
+    b.cameras = 12
+    if POC_ISET_K * 6 * 1.08 > POC_FILTER_MA:
+        err(f"uno_adp_gmsl12: camera current limit can reach {POC_ISET_K * 6 * 1.08:.0f} mA, PoC filter is rated {POC_FILTER_MA} mA")
+    # CFG0 dividers for three I2C addresses (ADI Table 7): 0x27, 0x2E, 0x4E as 7-bit
+    cfg0 = [[("R", "10k 1%", "CFG0", "GND")],
+            [("R", "80.6k 1%", "+3V3", "CFG0"), ("R", "20.5k 1%", "CFG0", "GND")],
+            [("R", "68.1k 1%", "+3V3", "CFG0"), ("R", "32.4k 1%", "CFG0", "GND")]]
+    for k, cx in enumerate((6.4, 16.9, 27.3)):
+        d, rail18 = f"DES{k}", "+1V8" if k == 0 else "+1V8_L"       # the first chip uses J2's 1.8 V, the others the buck
+        des = {7: rail18, 21: rail18, 24: "+3V3", 30: "+1V2", 55: "+1V0", 56: "+1V0", 57: "GND",
+               8: d + "_CAP_A", 20: d + "_CAP_B", 15: d + "_X1", 16: d + "_X2", 17: d + "_XRES",
+               4: d + "_CFG0", 25: d + "_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT", 13: "DES_LOCK", 14: "DES_ERRB",
+               28: "CAM_I2C0_SDA", 29: "CAM_I2C0_SCL", 26: "CAM_I2C1_SDA", 27: "CAM_I2C1_SCL"}
+        # port A with two lanes: DA0, DA1 and clock CKA carry all four cameras of this chip
+        for lane, pin in (("D0", 31), ("D1", 35), ("CLK", 39)):
+            des[pin], des[pin + 1] = f"CSI{k}_{lane}_P", f"CSI{k}_{lane}_N"
+        for n, (p, m) in enumerate(((23, 22), (18, 19), (10, 9), (5, 6))):
+            des[p], des[m] = f"SIO{4 * k + n}_P", f"SIO{4 * k + n}_N"
+        b.add(f"U{1 + k}", "DESER", cx, 6.45, des, side="bottom",
+              nc={"2 3 12": "unused multifunction pin",
+                  "33 34 37 38 41 42 43 44 45 46 47 48 49 50 51 52 53 54": "CSI-2 output not used: one 2-lane port per chip"})
+        # each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI external component table)
+        b.caps(cx + 1.3, 11.6, [rail18, rail18, "+3V3", "+1V2", "+1V0", "+1V0", d + "_CAP_A", d + "_CAP_B",
+                                d + "_CAP_A", d + "_CAP_B"], per_row=3)
+        b.caps(cx + 1.8, 15.4, [d + "_CAP_A", d + "_CAP_B"], value="10u", size="0402")
+        b.add(f"Y{1 + k}", "XTAL25", cx + 3.3, 17.7, {1: d + "_X1", 3: d + "_X2", 2: "GND", 4: "GND"}, side="bottom")
+        straps = [(kind, value, a.replace("CFG0", d + "_CFG0"), c.replace("CFG0", d + "_CFG0")) for kind, value, a, c in cfg0[k]]
+        b.row(cx + 1.3, 20.0, [("C", "12p", d + "_X1", "GND"), ("C", "12p", d + "_X2", "GND"),
+                               ("R", "402R 1%", d + "_XRES", "GND")] + straps
+              + [("R", "10k 1%", d + "_CFG1", "GND")], per_row=3)              # CFG1: coax, GMSL2, 6 Gbps
+        # power protector: three I2C addresses from the ADDR pin and the order code (ADI Table 1)
+        b.add(f"U{4 + k}", "POC_SWB" if k == 2 else "POC_SW", cx - 2.5, 19.4,
+              {1: "GND", 5: "GND", 9: "GND", 12: "GND", 21: "GND", 16: "+3V3" if k == 1 else "GND",
+               2: "VCAM", 3: "VCAM", 4: "VCAM", 6: f"CAM{4 * k}_PWR", 20: f"CAM{4 * k + 1}_PWR",
+               7: f"CAM{4 * k + 2}_PWR", 19: f"CAM{4 * k + 3}_PWR", 10: f"POC{k}_ISET", 11: "+3V3",
+               13: "CAM_I2C0_SDA", 14: "CAM_I2C0_SCL", 15: "+3V3", 17: "POC_INT_N"},
+              side="bottom", nc={"8 18": "N.C. (data sheet)"})
+        b.row(cx + 1.3, 21.8, [("R", f"{POC_ISET_K}k 1%", f"POC{k}_ISET", "GND"),
+                               ("R", "10k", "POC_INT_N", "+3V3") if k == 0 else ("C", "100n", "+3V3", "GND"),
+                               ("C", "100n", "+3V3", "GND")])
+        b.two("C", "1u 25V", "VCAM", "GND", cx - 1.0, 0.9, size="0402")       # 0402: it sits under a flat-cable connector
+    b.buck("U8", 1.15, 11.3, "+1V0", "66.5k", "+3V3", "")                       # 2.2 A worst case for three cores
+    b.buck("U9", 11.65, 11.3, "+1V8_L", "200k", "+3V3", "")                     # two chips' analogue supply and the LDO
+    b.add("U10", "LDO12", 23.8, 12.5, {1: "+1V2", 2: "GND", 3: "+1V8_L", 4: "+1V8_L", 5: "GND"}, side="bottom")
+    b.row(25.8, 12.0, [("C", "1u", "+1V8_L", "GND"), ("C", "1u", "+1V2", "GND")], size="0402", per_row=1, dy=1.1)
+    b.add("TP2", "PAD2", 33.9, 2.0, {1: "VCAM"}, side="bottom")
+    b.add("TP3", "PAD2", 37.2, 2.0, {1: "GND"}, side="bottom")
+
+    # Top: twelve identical cells in two rows, coax receptacle at the long edge, PoC filter behind it
+    # (ADI circuit M-2L-300-01: 650 nH on the line, then 47 uH || 1.5 k to the protected supply).
+    for c in range(12):
+        x0, upper = 1.7 + 6.2 * (c % 6), c >= 6
+
+        def y(v, upper=upper):
+            return h - v if upper else v
+        net, mid, pwr = f"GMSL{c}_COAX", f"CAM{c}_POC", f"CAM{c}_PWR"
+        b.add(f"J{20 + c}", "UFL", x0 + 3.1, y(2.8), {1: net, 2: "GND"})
+        b.add(f"L{30 + c}", "L_POC", x0 + 3.1, y(7.2), {1: pwr, 2: mid})
+        b.add(f"L{50 + c}", "L_POC1", x0 + 1.9, y(9.8), {1: mid, 2: net})
+        b.two("R", "1.5k", pwr, mid, x0 + 4.5, y(9.4), side="top")
+        b.two("C", "1u", pwr, "GND", x0 + 4.5, y(10.3), side="top")
+        b.two("C", "100n 50V", f"SIO{c}_P", net, x0 + 1.6, y(11.1), size="0402", side="top")
+        b.two("C", "100n", f"SIO{c}_N", f"SIO{c}_T", x0 + 3.6, y(11.15), side="top")
+        b.two("R", "49.9R", f"SIO{c}_T", "GND", x0 + 5.2, y(11.15), side="top")
+    b.fiducials("top", [(0.9, 3.0), (0.9, 21.0), (26.12, 2.8)])
+    b.fiducials("bottom", [(2.2, 0.9), (30.5, 0.9), (33.0, 18.5)])
+    # ADI maxima for three chips at 6 Gbps: 1.0 V core 2.2 A and the local 1.8 V rail 0.79 A, both through
+    # bucks from 5 V (0.52 A + 0.34 A); the first chip's 1.8 V comes from J2 as on the 4-camera card
+    b.j2_load = {"+1V8": 0.40, "+5V": 0.86, "+3V3": 0.08}
+    b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x2E, "UNO_ADDR_DESER_B"),
+             "U3": (0x4E, "UNO_ADDR_DESER_C"), "U4": (0x28, None), "U5": (0x29, None), "U6": (0x2A, None)}
+    b.notes = ["Placement and nets only. Not routed. Twelve coax pigtails on J20 to J31.",
+               "Each deserializer sends four cameras down one 2-lane CSI-2 port; needs 1.5 Gbps per lane."]
     return b

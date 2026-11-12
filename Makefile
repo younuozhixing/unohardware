@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route case drivers lint test check site serve clean
+.PHONY: all boards route case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -17,13 +17,20 @@ case: boards   ## STL files and renders of the case (needs the uno-scad containe
 drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
 
+rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
+	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_core_tb.v uno_core.v uno_uart_rx.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
+
 lint:          ## Python style and unused code
-	flake8 tools/ tests/
+	flake8 tools/ tests/ examples/
+
+AI_PY ?= python3
+example:       ## run a GPU network (tinygrad) and an NPU network together; needs examples/requirements.txt
+	$(AI_PY) examples/dual_infer.py
 
 test:          ## unit tests of the generator and its checks (pytest, with KiCad's Python)
 	$(KIPY) -B -m pytest -c pytest.ini --rootdir=$(CURDIR) --confcutdir=$(CURDIR)
 
-check: lint boards test case   ## everything: style, design checks, tests, case clash checks
+check: lint boards test rtl case   ## everything: style, design checks, tests, case clash checks
 
 site:          ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site

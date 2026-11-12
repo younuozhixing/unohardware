@@ -1,0 +1,4 @@
+tinygrad
+onnx
+onnxruntime
+numpy

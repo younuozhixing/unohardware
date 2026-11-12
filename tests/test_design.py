@@ -29,7 +29,7 @@ def design(tmp_path_factory):
     root = kicad.ROOT
     kicad.ROOT = str(tmp_path_factory.mktemp("boards"))
     placed = {}
-    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build()]
+    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12()]
     start = len(model.errors)
     for b in boards:
         kicad.write(b, placed)
@@ -59,18 +59,20 @@ def test_every_generator_check_passes(design):
             if b.folder == "camera-adapters":
                 gen.check_adapter(b)
         gen.check_driver(design["boards"][0])
-        case.check_heights(design["boards"][0], design["boards"][1:3], design["boards"][3])
+        case.check_heights(design["boards"][0], [design["boards"][i] for i in (1, 2, 4)], design["boards"][3])
     assert new_errors(run) == []
 
 
 def test_all_boards_share_the_outline(design):
-    cap, hdmi, gmsl, cmp_ = design["boards"]
+    cap, hdmi, gmsl, cmp_, g12 = design["boards"]
+    assert (g12.w, g12.h, g12.keep) == (hdmi.w, hdmi.h, hdmi.keep)
     assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (model.BW, model.BH) == (40.0, 34.0)
     assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (40.0, 24.0)
     assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
 
 
-@pytest.mark.parametrize("slug,ref,mate", [("uno_compute", "P1", "J1"), ("uno_adp_hdmi", "P1", "J2"), ("uno_adp_gmsl", "P1", "J2")])
+@pytest.mark.parametrize("slug,ref,mate", [("uno_compute", "P1", "J1"), ("uno_adp_hdmi", "P1", "J2"), ("uno_adp_gmsl", "P1", "J2"),
+                                           ("uno_adp_gmsl12", "P1", "J2")])
 def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate):
     placed = design["placed"]
     socket = [(x, y, pad.GetNetname()) for num, pad, x, y in placed["uno_capture"][mate] if num.isdigit()]
@@ -252,27 +254,27 @@ def test_cooling_model_trends():
 
 def test_case_sizes(design, tmp_path, monkeypatch):
     monkeypatch.setattr(case, "ROOT", str(tmp_path))
-    cap, hdmi, gmsl, cmp_ = design["boards"]
+    cap, hdmi, gmsl, cmp_, g12 = design["boards"]
     errs = []
     small = ai = None
 
     def run():
         nonlocal small, ai
-        small = case.write(cap, hdmi, cmp_, others=[gmsl])
-        ai = case.write(cap, hdmi, cmp_, others=[gmsl], accel=True, name="uno_case_ai")
+        small = case.write(cap, hdmi, cmp_, others=[gmsl, g12])
+        ai = case.write(cap, hdmi, cmp_, others=[gmsl, g12], accel=True, name="uno_case_ai")
     errs = new_errors(run)
     assert errs == []
     assert small["length"] < 48 and small["width"] < 38 and small["height"] < 32.5       # the small case stays small
     assert ai["length"] >= case.ACCEL_CARD[0] + 6                                          # the card fits lengthways
     assert ai["height"] - small["height"] >= case.ACCEL_CLEAR                              # and has its bay
     scad = (tmp_path / "case" / "uno_case_ai.scad").read_text()
-    assert "clash_uno_adp_gmsl" in scad and "PT = 10.8" in scad
+    assert "clash_uno_adp_gmsl12" in scad and "PT = 10.8" in scad
 
 
 def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
     monkeypatch.setattr(case, "ROOT", str(tmp_path))
     monkeypatch.setattr(case, "WALL_END", 3.0)
-    cap, hdmi, gmsl, cmp_ = design["boards"]
+    cap, hdmi, gmsl, cmp_ = design["boards"][:4]
     assert any("beside the lid screws" in e for e in new_errors(lambda: case.write(cap, hdmi, cmp_)))
 
 
@@ -280,3 +282,40 @@ def test_system_facts_are_consistent():
     s = compute.SYSTEM
     assert s["total_tops"] == s["npu_tops"] + s["accel_tops"]
     assert "Arm" in s["arch"] and s["cores"] == 8
+
+
+# ---- twelve cameras ----
+
+def test_twelve_camera_card(design):
+    g12 = design["boards"][4]
+    nets = g12.nets()
+    assert g12.cameras == 12
+    assert sum(1 for n in nets if re.fullmatch(r"GMSL\d+_COAX", n)) == 12            # twelve coax inputs
+    assert sum(1 for p in g12.parts if p.key == "UFL") == 12
+    assert len({addr for addr, _ in g12.i2c.values()}) == len(g12.i2c) == 7           # seven devices, seven addresses
+    for k in range(3):                                                                # one 2-lane port per chip
+        assert {f"CSI{k}_CLK_P", f"CSI{k}_D0_P", f"CSI{k}_D1_P"} <= set(nets)
+    assert g12.j2_load["+5V"] * 1.25 <= 4 * 0.3                                       # inside J2's four 5 V pins
+
+
+def test_driver_camera_count_must_match(monkeypatch):
+    b = capture.build()
+    assert new_errors(lambda: gen.check_driver(b)) == []
+    card = adapters.gmsl12
+
+    def sixteen():
+        c = card()
+        c.cameras = 16
+        return c
+    monkeypatch.setattr(adapters, "gmsl12", sixteen)
+    assert any("UNO_NUM_CAMERAS" in e for e in new_errors(lambda: gen.check_driver(b)))
+
+
+def test_fpga_constants_come_from_the_driver_header(tmp_path, monkeypatch):
+    header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    vh = open(os.path.join(model.ROOT, "rtl", "uno_regs.vh")).read()
+    defines = dict(re.findall(r"#define\s+UNO_(\w+)\s+(0x[0-9a-fA-F]+|\d+)\b", header))
+    params = dict(re.findall(r"localparam \[31:0\] (\w+) = 32'h([0-9a-f]+);", vh))
+    assert len(defines) > 40
+    for name, value in defines.items():
+        assert int(params[name], 16) == int(value, 0), name

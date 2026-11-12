@@ -19,6 +19,8 @@ PLANNED = [
      "below the board: a standard 3.2 mm top-mount receptacle does not fit the 4.0 mm gap", "not selected"),
     ("Battery input", "2-pin locking power connector, 3 A", "not selected"),
     ("Antenna connectors", "2 x u.FL", "not selected"),
+    ("Supervisor and watchdog", "voltage supervisor with a window watchdog on the module's reset line: "
+     "restarts the processor if it hangs or its supply sags", "not selected"),
     ("Fan header", "2-pin side-entry at the board edge, 5 V switched by the module (PWM)", "not selected"),
     ("Fan", "Sunon MF30060V1-1000U-A99, 30 x 30 x 6.5 mm axial, 5 V, 0.56 W, in the heat-sink lid", "Sunon"),
 ]
@@ -38,7 +40,8 @@ SYSTEM = dict(
     video="decode 8K60 / 4K240, encode 8K30 / 4K120",
     links="PCIe Gen3 x2 to the FPGA, PCIe Gen4 x2 to the AI accelerator, USB to Wi-Fi, USB 3.1 Type-C with DisplayPort",
     fpga="Lattice CertusPro-NX LFCPNX-100, about 96k logic cells, hard PCIe block, 9 x 9 mm",
-    io=[("Cameras", "4 x MIPI CSI-2, 2 lanes each, 1080p30 RAW10"), ("CAN-FD", "10 channels"), ("UART", "8: 4 x RS-232, 4 x RS-485"),
+    io=[("Cameras", "up to 12 over GMSL2 coax (3 deserializers, 4 cameras per CSI-2 port), "
+         "or 4 over HDMI cable; 1080p30 RAW10"), ("CAN-FD", "10 channels"), ("UART", "8: 4 x RS-232, 4 x RS-485"),
         ("Ultrasonic", "12 trigger and echo pairs"), ("IMU", "2: one on board with magnetometer and barometer"),
         ("GPIO", "8, with PPS in and out")],
     power="module 6 W typical, 12 W peak; accelerator 3.5 to 9 W; whole box about 18 W typical, 33 W peak (estimates)",

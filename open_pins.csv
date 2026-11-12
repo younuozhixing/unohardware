@@ -120,3 +120,76 @@ uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U6,ADI MAX20087ATPB/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U6,ADI MAX20087ATPB/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U8,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl12,U8,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
+uno_adp_gmsl12,U9,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl12,U9,TI TPS62823DLCR,8,power-good not used; may float (data sheet)

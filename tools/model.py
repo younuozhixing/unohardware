@@ -23,7 +23,7 @@ EDGE_KEEP = 1.2
 CORNER = 0.8                      # board corner radius
 REVISION = "A"
 ADP_Y0, ADP_H = 5.0, 24.0         # widest adapter card (HDMI), centred on the capture board
-PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_compute": 1.2}
+PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_adp_gmsl12": 1.0, "uno_compute": 1.2}
 GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two mezzanine connectors
 
 # Nominal body heights in mm, used for the clearance check and the 3D model. Sensor heights are
@@ -31,7 +31,7 @@ GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two
 HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "RS232": 1.0, "RS485": 0.6,
           "BUF": 1.0, "ESD8": 0.8, "IMU": 0.81, "MAG": 0.5, "BARO": 0.8, "BUCK": 1.0, "L470n": 1.0,
           "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
-          "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "XTAL25": 0.6,
+          "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9}
 
 
@@ -112,6 +112,9 @@ CATALOG = {
     "UFL": ("Hirose U.FL-R-SMT-1(10)", "Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",
             "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical",
             "KiCad library (Hirose drawing); Hirose gives no contact current rating: confirm 0.3 A power over coax"),
+    "POC_SWB": ("ADI MAX20087ATPB/VY+", "Quad camera power protector, I2C address 0x2A",
+                "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
+                "ADI data sheet (pin numbers, ordering table); exposed-pad size to confirm"),
     "XTAL25": ("25 MHz crystal 2.0x1.6 mm", "Deserializer reference",
                "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm", "generic; load capacitors per crystal"),
     # ADI GMSL2 hardware design guide, Table 5, circuit M-2L-300-01 (300 mA): L1 on the coax line, then L2 || 1.5 k
@@ -167,6 +170,7 @@ SUPPLY = {
     "RETIMER": {11: (1.62, 1.98)}, "I2CMUX": {16: (1.65, 5.5)}, "EEPROM": {8: (1.8, 5.5)},
     "DESER": {7: (1.7, 1.9), 21: (1.7, 1.9), 24: (1.7, 3.6), 30: (1.14, 1.26), 55: (0.95, 1.05), 56: (0.95, 1.05)},
     "POC_SW": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
+    "POC_SWB": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
 }
 
 
@@ -204,6 +208,7 @@ class Board:
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
         self.j2_load = {}         # adapter cards: worst-case amps drawn from each supply rail of J2
         self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
+        self.cameras = 4          # adapter cards: cameras the card connects
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]

@@ -130,7 +130,7 @@ document.getElementById("theme").onclick = () => { const r = document.documentEl
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const nav = document.getElementById("nav");
 VIEWS.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.dataset.v = k; b.onclick = () => { view = k; sideSel = "top"; render(); }; nav.appendChild(b); });
 
@@ -305,7 +305,7 @@ function renderSys() {
   const s = DATA.system, c = DATA.case;
   const box = (x, y, w, h, title, sub, hot) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${hot ? "var(--accent)" : "var(--panel2)"}" stroke="${hot ? "var(--accent)" : "var(--line)"}"/><text x="${x + w / 2}" y="${y + h / 2 - (sub ? 5 : -5)}" text-anchor="middle" font-size="14" font-weight="650" style="fill:${hot ? "#fff" : "var(--ink)"}">${esc(title)}</text>${sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 14}" text-anchor="middle" font-size="11" style="fill:${hot ? "#ffffffcc" : "var(--mute)"}">${esc(sub)}</text>` : ""}</g>`;
   const arrow = (x1, y1, x2, y2, t) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ah)"/>${t ? `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle" font-size="10.5" style="fill:var(--ink2)">${esc(t)}</text>` : ""}`;
-  const ins = [["4 cameras", "HDMI cable or GMSL2 coax"], ["10 x CAN-FD", ""], ["8 x UART", "RS-232, RS-485"], ["12 x ultrasonic", ""], ["2 x IMU, 8 GPIO", ""]];
+  const ins = [["Up to 12 cameras", "GMSL2 coax, or 4 on HDMI cable"], ["10 x CAN-FD", ""], ["8 x UART", "RS-232, RS-485"], ["12 x ultrasonic", ""], ["2 x IMU, 8 GPIO", ""]];
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
    <div class="tile"><div class="l">Architecture</div><div class="v">Arm 64-bit</div><div class="n">${esc(s.soc)}, ${esc(s.process)}; ${esc(s.not_arch)}</div></div>

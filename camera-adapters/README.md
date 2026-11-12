@@ -36,6 +36,17 @@ Limits:
 - Power over coax per port, circuit M-2L-300-01 from ADI's GMSL2 hardware design guide (Table 5): Murata LQW18CNR65J00D (650 nH) on the line, then LQW32FT470M0HL (47 µH) in parallel with 1.5 k to the protected supply. ADI evaluated it against the channel specification but says each design must verify it.
 - Coax connectors J20 to J23: four Hirose U.FL-R-SMT-1 receptacles, 2.5 mm high when mated. Each takes a micro-coax pigtail that leaves through a plug opening of the case and ends in the panel connector the camera cable needs (FAKRA or mini-FAKRA pigtails are stock items). This replaces a 12 mm tall quad header that needed its own, taller case.
 
+## ADP-G12: twelve GMSL2 cameras (40 x 24 mm)
+
+`kicad/uno_adp_gmsl12.kicad_pcb`, 197 parts, same outline and case as the other cards. Three MAX96724 each merge their four cameras onto one 2-lane CSI-2 port using virtual channels, so three of the capture board's four ports carry twelve cameras; the fourth stays free.
+
+- **Top (faces the case floor):** twelve U.FL receptacles J20 to J31, each with the same PoC filter as the 4-camera card.
+- **Bottom (faces the capture board):** the three deserializers at I2C 0x27, 0x2E and 0x4E, three MAX20087 protectors at 0x28, 0x29 and 0x2A, and two bucks (1.0 V core, 1.8 V analogue) fed from J2's 5 V. The first chip takes its 1.8 V from J2 so the 5 V pins stay inside their rating: 0.86 A on four pins.
+- **Data rate:** four 1080p30 RAW10 cameras are about 2.5 Gbps plus overhead on two lanes, so each lane runs near 1.35 Gbps. The FPGA's D-PHY receivers reach 1.5 Gbps per lane; that margin is thin.
+- **Upstream:** twelve cameras are about 7.5 Gbps, inside PCIe Gen3 x2 (about 15.7 Gbps).
+
+Not done for this card: the deserializer driver still programs four separate 2-lane outputs, not the merged mode; which pins carry the merged output (DA0, DA1, CKA) must be confirmed with ADI; the board is very dense (495 connections on 4 layers) and has not been routed; three deserializers add roughly 2.5 W under the capture board.
+
 ## Open items
 
 1. U.FL contacts have no published DC current rating and are rated for 30 matings. Confirm 0.3 A power over coax with Hirose or measure the contact's temperature rise; a locking micro-coax type (I-PEX MHF 4L LK is used on other GMSL2 deserializer boards at up to 0.6 A) is the alternative. Choose the pigtail length and panel connector.
