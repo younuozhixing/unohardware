@@ -3,3 +3,8 @@ __pycache__/
 *-backups/
 fp-info-cache
 .DS_Store
+fab/
+_site/
+routed/*.dsn
+routed/*.ses
+routed/*.log

@@ -32,7 +32,7 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "BUF": 1.0, "ESD8": 0.8, "IMU": 0.81, "MAG": 0.5, "BARO": 0.8, "BUCK": 1.0, "L470n": 1.0,
           "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "XTAL25": 0.6,
-          "L_POC": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9}
+          "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9}
 
 
 def height(part):
@@ -109,10 +109,17 @@ CATALOG = {
     "POC_SW": ("ADI MAX20087ATPA/VY+", "Quad camera power protector",
                "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
                "ADI data sheet (pin numbers); exposed-pad size to confirm"),
+    "UFL": ("Hirose U.FL-R-SMT-1(10)", "Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",
+            "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical",
+            "KiCad library (Hirose drawing); Hirose gives no contact current rating: confirm 0.3 A power over coax"),
     "XTAL25": ("25 MHz crystal 2.0x1.6 mm", "Deserializer reference",
                "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm", "generic; load capacitors per crystal"),
-    "L_POC": ("power-over-coax inductor, 1210", "PoC filter (one of a set per ADI guide)",
-              "Inductor_SMD:L_1210_3225Metric", "placeholder: values and count from the ADI GMSL2 guide"),
+    # ADI GMSL2 hardware design guide, Table 5, circuit M-2L-300-01 (300 mA): L1 on the coax line, then L2 || 1.5 k
+    "L_POC1": ("Murata LQW18CNR65J00D", "PoC filter L1, 650 nH, 430 mA, 0603",
+               "Inductor_SMD:L_0603_1608Metric", "ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series"),
+    "L_POC": ("Murata LQW32FT470M0HL", "PoC filter L2, 47 uH, 300 mA (L change), 1210",
+              "Inductor_SMD:L_1210_3225Metric",
+              "ADI guide Table 5 circuit M-2L-300-01; rated current differs by criterion (Murata 300 mA, distributors 100 mA): confirm"),
 }
 PASSIVE_FP = {
     ("C", "0201"): "Capacitor_SMD:C_0201_0603Metric", ("C", "0402"): "Capacitor_SMD:C_0402_1005Metric",
@@ -120,6 +127,36 @@ PASSIVE_FP = {
     ("FB", "0402"): "Inductor_SMD:L_0402_1005Metric",
 }
 PITCH = {"0201": 1.55, "0402": 2.0}     # centre spacing that keeps courtyards apart
+
+# Assumed build of the outer layers, used for the controlled-impedance widths: (prepreg mm, Er, pair gap mm).
+# A fabricator's stack-up replaces these; the widths are IPC-2141 estimates.
+IMPEDANCE = {8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
+
+
+def stackup(layers, thickness):
+    """Assumed layer stack for a board, as (layer, role, thickness mm). Copper is 0.5 oz (35 um), the
+    outer dielectric is IMPEDANCE[layers][0], and the cores make up whatever is left of the board
+    thickness. A fabricator's own stack-up replaces this."""
+    prepreg = IMPEDANCE[layers][0]
+    roles = {8: ["signal", "ground", "signal", "power", "ground", "signal", "ground", "signal"],
+             4: ["signal", "ground", "power", "signal"]}[layers]
+    names = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
+    pairs = layers - 1                                  # dielectric between each pair of copper layers
+    inner = (thickness - 0.035 * layers - 2 * prepreg) / (pairs - 2)
+    if inner < 0.05:
+        err(f"{layers}-layer stack: {thickness} mm is too thin for 0.5 oz copper and {prepreg} mm prepreg")
+    out = []
+    for i, name in enumerate(names):
+        out.append((name, roles[i] + ", 0.5 oz", 0.035))
+        if i < len(names) - 1:
+            outer = i in (0, pairs - 1)                         # the outer dielectric sets the trace impedance
+            out.append(("prepreg" if outer else "core", f"Er {IMPEDANCE[layers][1]}" if outer else "FR-4",
+                        prepreg if outer else inner))
+    total = sum(t for _, _, t in out)
+    if abs(total - thickness) > 0.02:
+        err(f"{layers}-layer stack adds up to {total:.3f} mm, not {thickness}")
+    return out
+
 
 # Supply pins and their recommended operating range in volts, from the data sheets.
 SUPPLY = {
@@ -161,15 +198,18 @@ class Board:
         self.parts, self.notes, self.count = [], [], {}
         self.vcam = None          # camera supply voltage, on the boards that have a VCAM net
         self.dx = 0.0             # offset added to x of parts placed from now on
+        self.dy = 0.0             # the same for y
         self.label = None         # (text, x, y, side): board name on the silkscreen
         self.keep = []            # (side or None, y0, y1): short-edge strips gripped by the case
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
+        self.j2_load = {}         # adapter cards: worst-case amps drawn from each supply rail of J2
+        self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]
         if any(p.ref == ref for p in self.parts):
             err(f"{self.slug}: reference {ref} used twice")
-        self.parts.append(Part(ref, key, mpn, fp, x + self.dx, y, rot, side, pins, nc=nc))
+        self.parts.append(Part(ref, key, mpn, fp, x + self.dx, y + self.dy, rot, side, pins, nc=nc))
         return self.parts[-1]
 
     def fiducials(self, side, points):
@@ -183,7 +223,7 @@ class Board:
         """Two-pin passive between nets a and b; the reference is numbered automatically."""
         n = self.count[kind] = self.count.get(kind, 0) + 1
         self.parts.append(Part(f"{kind}{n}", kind, f"{value} {size}", PASSIVE_FP[(kind, size)],
-                               x + self.dx, y, rot, side, {1: a, 2: b}, dnp))
+                               x + self.dx, y + self.dy, rot, side, {1: a, 2: b}, dnp))
 
     def row(self, x, y, items, side="bottom", size="0201", per_row=99, dy=0.9):
         """Passives in rows starting at (x, y): items are (kind, value, net_a, net_b[, dnp])."""

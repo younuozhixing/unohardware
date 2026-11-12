@@ -8,7 +8,9 @@
 
 int main(int argc, char **argv)
 {
-	static const char *const name[] = { "?", "uart", "can", "ultrasonic", "imu", "gpio", "frame" };
+	static const char *const name[] = {
+		"?", "uart", "can", "ultrasonic", "imu", "gpio", "frame"
+	};
 	const char *path = argc > 1 ? argv[1] : "/dev/uno_capture0";
 	struct uno_event ev[64];
 	int fd = open(path, O_RDONLY);
@@ -22,9 +24,11 @@ int main(int argc, char **argv)
 		for (unsigned int i = 0; i < got / sizeof(ev[0]); i++) {
 			const struct uno_event *e = &ev[i];
 
-			printf("%llu.%09llu %s%u id %#x flags %#x:", (unsigned long long)(e->timestamp_ns / 1000000000),
+			printf("%llu.%09llu %s%u id %#x flags %#x:",
+			       (unsigned long long)(e->timestamp_ns / 1000000000),
 			       (unsigned long long)(e->timestamp_ns % 1000000000),
-			       name[e->source <= UNO_SRC_FRAME ? e->source : 0], e->channel, e->id, e->flags);
+			       name[e->source <= UNO_SRC_FRAME ? e->source : 0],
+			       e->channel, e->id, e->flags);
 			for (unsigned int k = 0; k < e->len && k < UNO_DATA_MAX; k++)
 				printf(" %02x", e->data[k]);
 			putchar('\n');

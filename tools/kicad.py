@@ -1,20 +1,34 @@
 """Write a Board (tools/model.py) as a KiCad project, then check and render it with kicad-cli."""
 import json
+import math
 import os
+import shutil
 import subprocess
 import tempfile
 
 import pcbnew
 
-from model import CORNER, REVISION, ROOT, err
+from model import CORNER, IMPEDANCE, REVISION, ROOT, err, stackup
 
-APP = "/Applications/KiCad/KiCad.app/Contents"
-LIBS = os.path.join(APP, "SharedSupport", "footprints")
-CLI = os.path.join(APP, "MacOS", "kicad-cli")
+
+def _kicad():
+    """Find kicad-cli and the footprint libraries: KICAD_CLI / KICAD_FOOTPRINTS, then PATH, then the macOS app."""
+    app = os.environ.get("KICAD_APP", "/Applications/KiCad/KiCad.app/Contents")
+    cli = os.environ.get("KICAD_CLI") or shutil.which("kicad-cli") or os.path.join(app, "MacOS", "kicad-cli")
+    libs = os.environ.get("KICAD_FOOTPRINTS") or os.path.join(app, "SharedSupport", "footprints")
+    if not os.path.exists(cli):
+        raise SystemExit(f"kicad-cli not found ({cli}); set KICAD_CLI or install KiCad")
+    if not os.path.isdir(libs):
+        raise SystemExit(f"KiCad footprint libraries not found ({libs}); set KICAD_FOOTPRINTS")
+    return cli, libs
+
+
+CLI, LIBS = _kicad()
 MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
-# minimum track / clearance / via / drill (mm): HDI for the 0.5 mm BGA, standard otherwise
-RULES = {8: (0.075, 0.075, 0.25, 0.1), 4: (0.09, 0.09, 0.45, 0.2)}
+# minimum track / clearance / via / drill / hole-to-copper (mm): HDI for the 0.5 mm BGA, standard otherwise.
+# Hole-to-copper is the via's annular ring plus the clearance, rounded down: assumed fabricator capability.
+RULES = {8: (0.075, 0.075, 0.25, 0.1, 0.15), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
 
 
 def _pad(fp, name, x, y, w, h, shape):
@@ -70,6 +84,7 @@ def write_library():
     lib = os.path.join(ROOT, "lib", "uno.pretty")
     os.makedirs(lib, exist_ok=True)
     io = pcbnew.PCB_IO_MGR.FindPlugin(pcbnew.PCB_IO_MGR.KICAD_SEXP)
+    pcbnew.KIID.SeedGenerator(1)                # same identifiers on every run: no spurious diffs
     board = pcbnew.CreateEmptyBoard()
     for name, make in CUSTOM.items():
         fp = make(board)
@@ -174,14 +189,17 @@ def write(b, placed):
     for ext in (".kicad_pcb", ".kicad_pro", ".kicad_prl"):
         if os.path.exists(path[:-10] + ext):
             os.remove(path[:-10] + ext)
+    pcbnew.KIID.SeedGenerator(sum(map(ord, b.slug)))    # same identifiers on every run: no spurious diffs
     board = pcbnew.NewBoard(path)
     board.SetCopperLayerCount(b.layers)
-    track, clearance, via, drill = RULES[b.layers]
+    track, clearance, via, drill, hole = RULES[b.layers]
     ds = board.GetDesignSettings()
     ds.SetBoardThickness(MM(b.thickness))
     ds.m_TrackMinWidth, ds.m_MinClearance = MM(track), MM(clearance)
     ds.m_ViasMinSize, ds.m_MinThroughDrill = MM(via), MM(drill)
     ds.m_CopperEdgeClearance = MM(0.25)
+    ds.m_HoleClearance = MM(hole)
+    ds.m_ViasMinAnnularWidth = MM((via - drill) / 2)
     ds.SetAuxOrigin(pcbnew.VECTOR2I(MM(OX), MM(OY + b.h)))      # placement files count from the lower-left corner
     nc = ds.m_NetSettings.GetDefaultNetclass()
     nc.SetClearance(MM(clearance))
@@ -267,29 +285,51 @@ def write(b, placed):
     board.BuildConnectivity()
     b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
     pcbnew.SaveBoard(path, board)
-    _net_classes(path[:-10] + ".kicad_pro")
+    _stackup(path, b.layers, b.thickness)
+    _net_classes(path[:-10] + ".kicad_pro", b.layers)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(LIB_TABLE)
     return path
 
 
-# Net classes written into each project so the router groups nets correctly. Track widths and
-# gaps for the impedance classes must be set from the fabricator's stack-up; they are not known yet.
-CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*"], None),
-           ("MIPI_100R", ["CSI*", "CAM?_D?_*", "CAM?_CLK_*", "ADP_SPARE*"], None),
-           ("GMSL_50R", ["SIO*", "GMSL*"], None),
+# Net classes written into each project so the router groups nets correctly. The impedance classes
+# carry starting widths from the assumed build in model.IMPEDANCE; a fabricator's stack-up replaces them.
+CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*"], ("pair", 85)),
+           ("MIPI_100R", ["CSI*", "CAM?_D?_*", "CAM?_CLK_*", "ADP_SPARE*"], ("pair", 100)),
+           ("GMSL_50R", ["SIO*", "GMSL*"], ("single", 50)),
            ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM?_5V"], 0.25)]
 
 
-def _net_classes(pro):
+def trace(ohms, layers, pair=False):
+    """Outer-layer track width in mm for a single-ended or differential impedance."""
+    h, er, gap = IMPEDANCE[layers]
+    lo, hi = 0.04, 2.0
+    for _ in range(60):
+        w = (lo + hi) / 2
+        z = 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w))
+        if pair:
+            z *= 2 * (1 - 0.48 * math.exp(-0.96 * gap / h))
+        lo, hi = (w, hi) if z > ohms else (lo, w)
+    if lo < RULES[layers][0]:
+        err(f"{ohms} ohm needs a {lo:.3f} mm track, below the {layers}-layer minimum")
+    return round(lo, 3)
+
+
+def _net_classes(pro, layers):
     project = json.load(open(pro))
     settings = project["net_settings"]
     default = settings["classes"][0]
     settings["classes"] = [default]
     settings["netclass_patterns"] = []
     for i, (name, patterns, width) in enumerate(CLASSES):
-        settings["classes"].append(dict(default, name=name, priority=i,
-                                        track_width=width or default["track_width"]))
+        cls = dict(default, name=name, priority=i)
+        if isinstance(width, float):
+            cls["track_width"] = width
+        elif width[0] == "pair":
+            cls.update(diff_pair_width=trace(width[1], layers, True), diff_pair_gap=IMPEDANCE[layers][2])
+        else:
+            cls["track_width"] = trace(width[1], layers)
+        settings["classes"].append(cls)
         settings["netclass_patterns"] += [dict(netclass=name, pattern=p) for p in patterns]
     json.dump(project, open(pro, "w"), indent=2)
 
@@ -320,3 +360,61 @@ def render(path):
         out = path[:-10] + f"_{side}.png"
         subprocess.run([CLI, "pcb", "render", "--side", side, "--width", "1600", "--height", "1200",
                         "--quality", "basic", "-o", out, path], check=True, capture_output=True)
+
+
+def fab(path, layers):
+    """Fabrication exports into fab/<board>/: gerbers, drill files, STEP, IPC-2581 and the full rule-check
+    report. The boards are not routed yet, so treat these as a rehearsal of the fabrication pipeline."""
+    folder = os.path.basename(path)[:-10]
+    out = os.path.join(ROOT, "fab", folder)
+    os.makedirs(out, exist_ok=True)
+    cu = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
+    mask = ["F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts"]
+    subprocess.run([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
+                    "-o", out, path], check=True, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
+                    "--generate-map", "--map-format", "gerberx2", "-o", out, path], check=True, capture_output=True)
+    subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+                    "-o", os.path.join(out, "drc.json"), path], check=True, capture_output=True)
+    step = os.path.join(out, folder + ".step")
+    subprocess.run([CLI, "pcb", "export", "step", "--subst-models", "--force", "-o", step, path],
+                   check=False, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, folder + ".xml"), path],
+                   check=False, capture_output=True)
+    # ODB++ is what Ansys SIwave imports directly; it needs a directory, then one archive for the report
+    odb = os.path.join(out, folder + ".odb")
+    if os.path.isdir(odb):
+        shutil.rmtree(odb)
+    subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + folder + ".tgz", path],
+                   check=False, capture_output=True)
+    return out
+
+
+def _stackup(path, layers, thickness):
+    """Write the solved layer stack into the board's setup block, in KiCad's own s-expression form
+    (dielectrics are layers named "dielectric n"). KiCad's Python does not expose the stack-up editor,
+    so the block is inserted after the board is saved."""
+    text = open(path).read()
+    if "(stackup" in text:
+        return
+    out = ["\t\t(stackup",
+           '\t\t\t(layer "F.SilkS"\n\t\t\t\t(type "Top Silk Screen")\n\t\t\t)',
+           '\t\t\t(layer "F.Paste"\n\t\t\t\t(type "Top Solder Paste")\n\t\t\t)',
+           '\t\t\t(layer "F.Mask"\n\t\t\t\t(type "Top Solder Mask")\n\t\t\t\t(thickness 0.01)\n\t\t\t)']
+    dielectric = 0
+    for name, role, t in stackup(layers, thickness):
+        if name.endswith(".Cu"):
+            out += [f'\t\t\t(layer "{name}"', '\t\t\t\t(type "copper")', f"\t\t\t\t(thickness {t:g})", "\t\t\t)"]
+        else:
+            dielectric += 1
+            out += [f'\t\t\t(layer "dielectric {dielectric}"', f'\t\t\t\t(type "{name}")',
+                    f"\t\t\t\t(thickness {t:g})", '\t\t\t\t(material "FR4")']
+            if name == "prepreg":
+                out += [f"\t\t\t\t(epsilon_r {IMPEDANCE[layers][1]})", "\t\t\t\t(loss_tangent 0.02)"]
+            out += ["\t\t\t)"]
+    out += ['\t\t\t(layer "B.Mask"\n\t\t\t\t(type "Bottom Solder Mask")\n\t\t\t\t(thickness 0.01)\n\t\t\t)',
+            '\t\t\t(layer "B.Paste"\n\t\t\t\t(type "Bottom Solder Paste")\n\t\t\t)',
+            '\t\t\t(layer "B.SilkS"\n\t\t\t\t(type "Bottom Silk Screen")\n\t\t\t)',
+            '\t\t\t(copper_finish "None")', "\t\t\t(dielectric_constraints no)", "\t\t)"]
+    i = text.index("(setup\n") + len("(setup\n")
+    open(path, "w").write(text[:i] + "\n".join(out) + "\n" + text[i:])

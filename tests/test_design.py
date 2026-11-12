@@ -1,0 +1,282 @@
+"""Tests of the design generator and its checks. Run with KiCad's Python:  make test
+
+Each check that guards the design is exercised twice: the design as written must pass it, and a
+deliberately broken copy must fail it. Boards are built into a temporary folder, never into the repo.
+"""
+import os
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+
+import adapters  # noqa: E402
+import capture  # noqa: E402
+import case  # noqa: E402
+import compute  # noqa: E402
+import cooling  # noqa: E402
+import gen  # noqa: E402
+import kicad  # noqa: E402
+import model  # noqa: E402
+import numpy as np  # noqa: E402
+import sim  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def design(tmp_path_factory):
+    """All four boards, built into a temporary folder."""
+    root = kicad.ROOT
+    kicad.ROOT = str(tmp_path_factory.mktemp("boards"))
+    placed = {}
+    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build()]
+    start = len(model.errors)
+    for b in boards:
+        kicad.write(b, placed)
+    kicad.ROOT = root
+    return dict(boards=boards, placed=placed, build_errors=model.errors[start:])
+
+
+def new_errors(fn):
+    start = len(model.errors)
+    fn()
+    return model.errors[start:]
+
+
+# ---- the design as written ----
+
+def test_boards_build_without_errors(design):
+    assert design["build_errors"] == []
+
+
+def test_every_generator_check_passes(design):
+    def run():
+        for b in design["boards"]:
+            gen.check_placement(b)
+            gen.check_nets(b)
+            gen.check_supplies(b)
+            gen.check_pairs(b, design["placed"][b.slug])
+            if b.folder == "camera-adapters":
+                gen.check_adapter(b)
+        gen.check_driver(design["boards"][0])
+        case.check_heights(design["boards"][0], design["boards"][1:3], design["boards"][3])
+    assert new_errors(run) == []
+
+
+def test_all_boards_share_the_outline(design):
+    cap, hdmi, gmsl, cmp_ = design["boards"]
+    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (model.BW, model.BH) == (40.0, 34.0)
+    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (40.0, 24.0)
+    assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
+
+
+@pytest.mark.parametrize("slug,ref,mate", [("uno_compute", "P1", "J1"), ("uno_adp_hdmi", "P1", "J2"), ("uno_adp_gmsl", "P1", "J2")])
+def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate):
+    placed = design["placed"]
+    socket = [(x, y, pad.GetNetname()) for num, pad, x, y in placed["uno_capture"][mate] if num.isdigit()]
+    plug = [(x, y, pad.GetNetname()) for num, pad, x, y in placed[slug][ref] if num.isdigit()]
+    assert len(plug) == len(socket) == 60
+    for x, y, net in plug:
+        d, want = min((abs(x - sx) + abs(y - sy), snet) for sx, sy, snet in socket)
+        assert d < 0.2 and net == want
+
+
+def test_fpga_balls_are_used_once():
+    balls = [r[0] for r in capture.fpga_rows()]
+    assert len(balls) == len(set(balls))
+    for ref, (_, pins) in capture.CONNECTORS.items():
+        assert len(pins) == 60, ref
+
+
+def test_urs_channel_counts(design):
+    nets = design["boards"][0].nets()
+
+    def count(pattern):
+        return sum(1 for n in nets if re.fullmatch(pattern, n))
+    assert count(r"CAN\d+_H") == 10                 # F-02
+    assert count(r"US\d+_TRIG_5V") == 12            # F-03
+    assert count(r"CSI\d_CLK_P") == 4               # F-05
+    assert count(r"GPIO\d") == 8                    # F-10
+
+
+# ---- checks must fail on a broken design ----
+
+def test_tall_usb_c_is_rejected(design):
+    cmp_ = design["boards"][3]
+    good = dict(cmp_.planned_height)
+    cmp_.planned_height = dict(good, **{"USB-C": 3.2})
+    try:
+        errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], cmp_))
+    finally:
+        cmp_.planned_height = good
+    assert any("USB-C" in e and "do not fit" in e for e in errs)
+
+
+def test_planned_area_without_height_is_rejected(design):
+    cmp_ = design["boards"][3]
+    good = dict(cmp_.planned_height)
+    cmp_.planned_height = {k: v for k, v in good.items() if k != "Wi-Fi"}
+    try:
+        errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], cmp_))
+    finally:
+        cmp_.planned_height = good
+    assert any("no height limit" in e for e in errs)
+
+
+def test_uncompressed_thermal_pad_is_rejected(design, monkeypatch):
+    monkeypatch.setattr(case, "PAD_FREE", 0.5)
+    errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], design["boards"][3]))
+    assert any("thermal pad" in e for e in errs)
+
+
+@pytest.mark.parametrize("change,expect", [
+    (lambda b: b.i2c.update({"U2": (0x27, None)}), "share I2C address"),
+    (lambda b: b.i2c.update({"U1": (0x26, "UNO_ADDR_DESER")}), "driver's UNO_ADDR_DESER"),
+    (lambda b: b.i2c.pop("U2"), "but not both"),
+    (lambda b: b.j2_load.update({"+1V8": 0.6}), "too much for 2 pins"),
+    (lambda b: b.j2_load.pop("+5V"), "no current budget"),
+])
+def test_adapter_card_checks_reject(change, expect):
+    b = adapters.gmsl()
+    assert new_errors(lambda: gen.check_adapter(b)) == []
+    change(b)
+    assert any(expect in e for e in new_errors(lambda: gen.check_adapter(b)))
+
+
+def test_camera_current_above_the_filter_rating_is_rejected(monkeypatch):
+    assert new_errors(adapters.gmsl) == []
+    monkeypatch.setattr(adapters, "POC_ISET_K", 49.9)
+    assert any("PoC filter is rated" in e for e in new_errors(adapters.gmsl))
+
+
+def test_driver_header_must_match_the_board():
+    b = capture.build()
+    assert new_errors(lambda: gen.check_driver(b)) == []
+    b.parts[0].pins["9999"] = "GPIO8"
+    assert any("UNO_NUM_GPIO" in e for e in new_errors(lambda: gen.check_driver(b)))
+
+
+def test_wrong_supply_voltage_is_rejected():
+    b = adapters.gmsl()
+    assert new_errors(lambda: gen.check_supplies(b)) == []
+    next(p for p in b.parts if p.ref == "U1").pins["30"] = "+3V3"      # 1.2 V pin on 3.3 V
+    assert any("U1" in e and "allowed 1.14 to 1.26" in e for e in new_errors(lambda: gen.check_supplies(b)))
+
+
+def test_single_pin_net_is_rejected():
+    b = adapters.hdmi()
+    next(p for p in b.parts if p.ref == "U5").pins["3"] = "ORPHAN"
+    assert any("ORPHAN" in e for e in new_errors(lambda: gen.check_nets(b)))
+
+
+# ---- stack-up and impedance ----
+
+@pytest.mark.parametrize("layers,thickness", [(8, 1.0), (4, 1.0), (8, 1.2)])
+def test_stackup_adds_up(layers, thickness):
+    stack = model.stackup(layers, thickness)
+    assert abs(sum(t for _, _, t in stack) - thickness) < 1e-6
+    assert sum(1 for name, _, _ in stack if name.endswith(".Cu")) == layers
+    assert stack[1][2] == model.IMPEDANCE[layers][0] == stack[-2][2]     # outer dielectric sets the impedance
+
+
+def test_too_thin_a_board_is_rejected():
+    assert any("too thin" in e for e in new_errors(lambda: model.stackup(8, 0.5)))
+
+
+def test_trace_widths_follow_impedance():
+    assert kicad.trace(50, 4) > kicad.trace(75, 4)
+    assert kicad.trace(85, 8, True) > kicad.trace(100, 8, True)
+    assert 49 < sim.z0(kicad.trace(50, 4), *model.IMPEDANCE[4][:2]) < 51      # the width really is 50 ohm
+    assert any("below the 8-layer minimum" in e for e in new_errors(lambda: kicad.trace(150, 8, True)))
+
+
+# ---- signal-integrity model ----
+
+def test_adi_masks():
+    assert float(sim.mask_pcb_il(100e6)) == -0.85
+    assert abs(float(sim.mask_pcb_il(3e9)) + 2.0) < 1e-9
+    assert float(sim.mask_return_loss(3e9)) == -8.0
+    assert float(sim.mask_return_loss(2e6)) == pytest.approx(-7.8)
+
+
+def test_channel_model_is_physical():
+    w = kicad.trace(50, 4)
+    s11, s21 = sim.channel_s(4, model.IMPEDANCE[4][1], 0.02, w, 50.0)
+    assert np.all(np.abs(s21) <= 1.0) and np.all(np.abs(s11) <= 1.0)             # passive
+    assert np.all(np.abs(s11) ** 2 + np.abs(s21) ** 2 <= 1.0 + 1e-9)             # no gain
+    assert np.min(sim.db(s21) - sim.mask_pcb_il(sim.FREQS)) > 0                  # 20 mm passes the mask
+    _, long = sim.channel_s(4, model.IMPEDANCE[4][1], 0.60, w, 50.0)
+    assert np.min(sim.db(long) - sim.mask_pcb_il(sim.FREQS)) < 0                 # 600 mm does not
+    assert sim.db(long)[-1] < sim.db(s21)[-1]                                    # longer is lossier
+
+
+def test_poc_filter_blocks_both_data_bands():
+    z = np.abs(sim.poc_impedance(650e-9, 47e-6, 1500.0))
+    assert z[sim.FREQS >= 100e6].min() > 1000          # forward channel
+    assert z[sim.FREQS >= 5e6].min() > 1000            # reverse channel above 5 MHz
+    assert z[0] < 1000                                 # the known shortfall at 2 MHz is still reported
+
+
+def test_touchstone_files_are_well_formed(tmp_path):
+    w = kicad.trace(50, 4)
+    s11, s21 = sim.channel_s(4, model.IMPEDANCE[4][1], 0.02, w, 50.0)
+    path = tmp_path / "ch.s2p"
+    sim.write_s2p(str(path), s11, s21, s21, s11, 50.0)
+    lines = path.read_text().splitlines()
+    assert lines[1].startswith("# Hz S RI R")
+    rows = [line.split() for line in lines[2:]]
+    assert len(rows) == len(sim.FREQS) and all(len(r) == 9 for r in rows)
+
+
+# ---- cooling and case ----
+
+def lid(**kw):
+    args = dict(fin=case.FIN, fin_t=case.FIN_T, pitch=case.FIN_PITCH, n=case.FIN_N, plenum=case.FIN - case.FAN_T,
+                pocket=case.FAN + 0.6, run=39.3, fan=case.FAN_PART)
+    args.update(kw)
+    return cooling.evaluate(**args)
+
+
+def test_heat_sink_meets_its_limit():
+    r = lid()
+    assert r["r_sink"] <= case.R_SINK_MAX
+    assert 0 < r["flow_cfm"] < r["free_cfm"]           # the recessed fan is throttled, never above free air
+    assert case.FIN_PITCH - case.FIN_T >= 0.999        # gaps stay 1 mm for dust
+
+
+def test_cooling_model_trends():
+    assert lid(fin=12, plenum=12 - case.FAN_T)["r_sink"] < lid()["r_sink"]               # taller fins cool better
+    assert lid(fan="MF30060V2-1000U-A99")["r_sink"] > lid()["r_sink"]                    # the quiet fan cools worse
+    assert lid(fin_t=1.2, pitch=3.0, n=12)["r_sink"] > lid()["r_sink"]                   # the old coarse fins were worse
+
+
+def test_case_sizes(design, tmp_path, monkeypatch):
+    monkeypatch.setattr(case, "ROOT", str(tmp_path))
+    cap, hdmi, gmsl, cmp_ = design["boards"]
+    errs = []
+    small = ai = None
+
+    def run():
+        nonlocal small, ai
+        small = case.write(cap, hdmi, cmp_, others=[gmsl])
+        ai = case.write(cap, hdmi, cmp_, others=[gmsl], accel=True, name="uno_case_ai")
+    errs = new_errors(run)
+    assert errs == []
+    assert small["length"] < 48 and small["width"] < 38 and small["height"] < 32.5       # the small case stays small
+    assert ai["length"] >= case.ACCEL_CARD[0] + 6                                          # the card fits lengthways
+    assert ai["height"] - small["height"] >= case.ACCEL_CLEAR                              # and has its bay
+    scad = (tmp_path / "case" / "uno_case_ai.scad").read_text()
+    assert "clash_uno_adp_gmsl" in scad and "PT = 10.8" in scad
+
+
+def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
+    monkeypatch.setattr(case, "ROOT", str(tmp_path))
+    monkeypatch.setattr(case, "WALL_END", 3.0)
+    cap, hdmi, gmsl, cmp_ = design["boards"]
+    assert any("beside the lid screws" in e for e in new_errors(lambda: case.write(cap, hdmi, cmp_)))
+
+
+def test_system_facts_are_consistent():
+    s = compute.SYSTEM
+    assert s["total_tops"] == s["npu_tops"] + s["accel_tops"]
+    assert "Arm" in s["arch"] and s["cores"] == 8

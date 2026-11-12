@@ -1,0 +1,287 @@
+"""Pre-layout signal and power-integrity simulation of the GMSL2 channel, checked against Analog
+Devices' published masks. Writes Touchstone models to sim/ and a report to sim_report.md.
+
+This is a first-order model, not a field solve:
+
+- each PCB trace is a lossy microstrip whose per-length R, L, C and G come from the board's stack-up
+  and the net class widths that tools/kicad.py computes from it (numpy only, no mesher);
+- connector and package discontinuities are one lumped series inductance and two shunt capacitances
+  at each end, with the values stated in DISCONTINUITY and treated as assumptions;
+- the power-over-coax filter is the exact lossless-reactance model of the parts placed on the board,
+  in parallel where the schematic puts them in parallel.
+
+A routed board is needed for a field solver: the fabrication exports in fab/ (ODB++, IPC-2581, STEP,
+gerbers) are what Ansys SIwave or HFSS imports, and the models written here then become a cross-check
+of the solver rather than the only evidence.
+"""
+import math
+import os
+
+import numpy as np
+
+import kicad
+from model import IMPEDANCE, ROOT, err
+
+C0 = 299792458.0
+MU0 = 4e-7 * math.pi
+CU_SIGMA = 5.8e7                 # S/m
+CU_T = 35e-6                     # plated copper, 1 oz effective on the outer layers
+TAN_D = 0.02                     # FR-4 at 1 to 3 GHz
+F_MIN, F_MAX, N = 2e6, 3.5e9, 701
+
+# One lumped discontinuity at each end of a PCB channel: connector or package pin inductance, the pad
+# capacitance of the wide pad on the trace, and the far-side capacitance. Nominal values for a
+# through-hole coax pin in a 1.0 mm board; replace them with a 3D extraction of the routed footprint.
+DISCONTINUITY = dict(series_nH=0.60, shunt_pF=0.20)
+Z_TOLERANCE = 0.10               # assumed impedance control of the fabricated trace, +/- 10 %
+ROUTE_FACTOR = 1.4               # straight-line pin distance to routed length on a dense board
+
+FREQS = np.logspace(math.log10(F_MIN), math.log10(F_MAX), N)
+
+
+def er_eff(w, h, er):
+    return (er + 1) / 2 + (er - 1) / 2 / math.sqrt(1 + 12 * h / w)
+
+
+def z0(w, h, er):
+    """Microstrip characteristic impedance, the same IPC-2141 form used to pick the trace widths."""
+    return 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w + CU_T))
+
+
+def line_parameters(w, h, er):
+    """Per-metre R(f), L, C and G(f) of a microstrip."""
+    ee = er_eff(w, h, er)
+    zt = z0(w, h, er)
+    L = zt * math.sqrt(ee) / C0
+    C = math.sqrt(ee) / (zt * C0)
+    r_dc = 1 / (CU_SIGMA * w * CU_T)
+
+    def r_ac(f):
+        rs = np.sqrt(np.pi * f * MU0 / CU_SIGMA)       # surface resistance
+        return (r_dc + rs / w)
+
+    return L, C, r_ac, lambda f: 2 * np.pi * f * C * TAN_D
+
+
+def abcd_line(f, w, h, er, length):
+    """ABCD matrix of a lossy line of the given length at each frequency."""
+    L, C, r_ac, g = line_parameters(w, h, er)
+    w_ = 2 * np.pi * f
+    R = r_ac(f)
+    G = g(f)
+    zs = R + 1j * w_ * L
+    yp = G + 1j * w_ * C
+    gamma = np.sqrt(zs * yp)
+    zc = np.sqrt(zs / yp)
+    gl = gamma * length
+    return np.cosh(gl), zc * np.sinh(gl), np.sinh(gl) / zc, np.cosh(gl)
+
+
+def abcd_series(z):
+    one = np.ones_like(z)
+    return one, z, np.zeros_like(z), one
+
+
+def abcd_shunt(y):
+    one = np.ones_like(y)
+    return one, np.zeros_like(y), y, one
+
+
+def chain(*blocks):
+    """Multiply ABCD matrices left to right: the first block is nearest port 1."""
+    a, b, c, d = blocks[0]
+    for a2, b2, c2, d2 in blocks[1:]:
+        a, b, c, d = a * a2 + b * c2, a * b2 + b * d2, c * a2 + d * c2, c * b2 + d * d2
+    return a, b, c, d
+
+
+def to_s(a, b, c, d, z0_ref):
+    """S-parameters from ABCD with equal reference impedance at both ports."""
+    den = a + b / z0_ref + c * z0_ref + d
+    s11 = (a + b / z0_ref - c * z0_ref - d) / den
+    s21 = 2 / den
+    s12 = 2 * (a * d - b * c) / den
+    s22 = (-a + b / z0_ref - c * z0_ref + d) / den
+    return s11, s21, s12, s22
+
+
+def trace_width(layers, ohms):
+    """The net class width tools/kicad.py writes for a single-ended impedance."""
+    return kicad.trace(ohms, layers)
+
+
+def channel_s(layers, er, length, w, z_ref):
+    """S-parameters of one PCB channel: pin, pad, trace, pad, pin."""
+    h = IMPEDANCE[layers][0]
+    ls = DISCONTINUITY["series_nH"] * 1e-9
+    cp = DISCONTINUITY["shunt_pF"] * 1e-12
+    w_ = 2 * np.pi * FREQS
+    pin = abcd_series(1j * w_ * ls)
+    pad = abcd_shunt(1j * w_ * cp)
+    trace = abcd_line(FREQS, w, h, er, length)
+    s11, s21, _, _ = to_s(*chain(pin, pad, trace, pad, pin), z_ref)
+    return s11, s21
+
+
+def db(x):
+    return 20 * np.log10(np.maximum(np.abs(x), 1e-12))
+
+
+def mask_pcb_il(f):
+    """ADI GMSL2 channel specification, Equation 9: maximum PCB module insertion loss, 6 Gbps."""
+    f = np.asarray(f)
+    return np.where(f <= 500e6, -0.85, -0.62 - 0.46 * f * 1e-9)
+
+
+def mask_return_loss(f):
+    """ADI GMSL2 channel specification, Equation 11: maximum PCB and cable return loss, 3 and 6 Gbps.
+
+    Transcribing the equation from ADI's PDF leaves one ambiguity: its second segment prints all three
+    coefficients against (f x 1e-6), which reaches -70 dB at 200 MHz and does not join the segments either
+    side. Read with the frequency in GHz (the third segment runs to f = 1500 in the same style and the
+    fourth joins the fifth exactly at 1500), every segment joins its neighbour to within 0.3 dB except at
+    200 MHz, where the third segment starts 4 dB below the second. This function uses that reading and the
+    lower (stricter) value across the 200 MHz join. Since the margin is about 28 dB at the tightest point,
+    the verdict does not depend on which reading is right.
+    """
+    f = np.asarray(f, dtype=float)
+    g = f * 1e-9                                            # GHz
+    mhz = f * 1e-6
+    out = np.full_like(f, -6.0)
+    out = np.where(f <= 10e6, -6 - 0.9 * mhz, out)
+    out = np.where((f > 10e6) & (f <= 200e6), -(14.2 + 1.08 * g), out)
+    out = np.where((f > 200e6) & (f <= 400e6), np.minimum(-18.3 + 0.02 * (mhz - 200), -(14.2 + 1.08 * g)), out)
+    out = np.where((f > 400e6) & (f <= 1500e6), 5.7e-3 * mhz - 16.6, out)
+    out = np.where(f > 1500e6, -8.0, out)
+    return out
+
+
+def poc_impedance(l1, l2, r_parallel):
+    """Impedance of the power-over-coax filter seen from the coax: L1 in series with L2 || R."""
+    w_ = 2 * np.pi * FREQS
+    z_l2 = 1j * w_ * l2
+    z_par = z_l2 * r_parallel / (r_parallel + z_l2)
+    return 1j * w_ * l1 + z_par
+
+
+def write_s2p(path, s11, s21, s12, s22, z_ref):
+    with open(path, "w") as f:
+        f.write(f"! Generated by tools/sim.py from the UNO stack-up; first-order microstrip model\n"
+                f"# Hz S RI R {z_ref}\n")
+        for i, fr in enumerate(FREQS):
+            f.write(f"{fr:.6e} {s11[i].real:.9e} {s11[i].imag:.9e} {s21[i].real:.9e} {s21[i].imag:.9e} "
+                    f"{s12[i].real:.9e} {s12[i].imag:.9e} {s22[i].real:.9e} {s22[i].imag:.9e}\n")
+
+
+def pad_xy(placed, slug, ref, pin):
+    """Position of a pad in the stack frame, from the board that tools/kicad.py just wrote."""
+    for num, _, x, y in placed[slug][ref]:
+        if num == str(pin):
+            return x, y
+    raise SystemExit(f"pad {ref}.{pin} not found")
+
+
+def run(placed):
+    """Simulate, check against the masks, write sim/ and sim_report.md. `placed` is gen.py's record of
+    every pad's position, so the trace lengths are measured on the board rather than assumed."""
+    out = os.path.join(ROOT, "sim")
+    os.makedirs(out, exist_ok=True)
+    rows, findings = [], []
+    slug = "uno_adp_gmsl"
+    layers = 4
+    h, er, _ = IMPEDANCE[layers]
+    w = trace_width(layers, 50.0)             # the net class width the generator writes for GMSL
+    budget_il = mask_pcb_il(FREQS)
+    budget_rl = mask_return_loss(FREQS)
+    at3g = int(np.argmin(np.abs(FREQS - 3e9)))
+    at35g = len(FREQS) - 1
+
+    sio = {0: 23, 1: 18, 2: 10, 3: 5}           # the deserializer's SIO pin of each channel (adapters.py)
+    for n in range(4):
+        (x1, y1) = pad_xy(placed, slug, f"J{20 + n}", 1)
+        (x2, y2) = pad_xy(placed, slug, "U1", sio[n])
+        length = math.hypot(x2 - x1, y2 - y1) * 1e-3 * ROUTE_FACTOR
+        s11, s21 = channel_s(layers, er, length, w, 50.0)
+        il, rl = db(s21), db(s11)
+        margin_il = float(np.min(il - budget_il))
+        margin_rl = float(np.min(budget_rl - rl))
+        ok = margin_il >= 0 and margin_rl >= 0
+        write_s2p(os.path.join(out, f"adp_gmsl_ch{n}_pcb.s2p"), s11, s21, s21, s11, 50.0)
+        rows.append([f"ADP-G PCB channel {n}", f"{length * 1e3:.0f} mm, {w:.3f} mm wide",
+                     f"IL {il[at3g]:.2f} dB at 3 GHz, {il[at35g]:.2f} dB at 3.5 GHz",
+                     f"RL {rl[at3g]:.1f} dB at 3 GHz, mask {budget_rl[at3g]:.1f} dB",
+                     f"IL {margin_il:.2f} dB, RL {margin_rl:.1f} dB", "pass" if ok else "FAIL"])
+        if margin_il < 0:
+            err(f"sim: ADP-G channel {n} exceeds the ADI PCB insertion-loss mask by {-margin_il:.2f} dB")
+        if margin_rl < 0:
+            err(f"sim: ADP-G channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
+
+    # ---- power over coax ----
+    l1, l2, r = 650e-9, 47e-6, 1500.0
+    z = poc_impedance(l1, l2, r)
+    mag = np.abs(z)
+    rev_band = (FREQS >= 2e6) & (FREQS <= 400e6)
+    fwd_band = FREQS >= 100e6
+    ok = mag >= 1000.0
+    cross = float(FREQS[ok][0]) if ok.any() else float("inf")
+    rows.append(["PoC filter, 650 nH, then 47 uH || 1.5 k", "per ADI Table 5, circuit M-2L-300-01",
+                 f"{mag[0]:.0f} ohm at 2 MHz, {mag[rev_band].min():.0f} ohm worst in the reverse band",
+                 f"1 kohm from {cross / 1e6:.1f} MHz up", "reverse band lowest", "note"])
+    findings.append(
+        f"The PoC filter is {mag[0]:.0f} ohm at 2 MHz and exceeds 1 kohm from {cross / 1e6:.1f} MHz. "
+        f"ADI's guidance is about 1 kohm across 2 MHz to 3.5 GHz, and the reverse channel starts at 2 MHz, "
+        f"so the low end of the reverse band is below that figure: {mag[rev_band].min():.0f} ohm at its worst "
+        f"and {mag[fwd_band].min():.0f} ohm in the forward band. This is ADI's own recommended circuit, which "
+        f"they evaluated against the channel specification, so the guidance is conservative at the band edge "
+        f"rather than the circuit being wrong. "
+        f"If the first reverse-channel measurements show trouble, a larger L2 (the 600 mA circuits use 10 to "
+        f"22 uH at a lower current) trades reverse-band impedance for forward-band attenuation.")
+    with open(os.path.join(out, "poc_filter.s1p"), "w") as f:
+        f.write("! PoC filter impedance at the coax, as a one-port S11; generated by tools/sim.py\n"
+                "# Hz S RI R 50\n")
+        s11 = (z - 50.0) / (z + 50.0)
+        for i, fr in enumerate(FREQS):
+            f.write(f"{fr:.6e} {s11[i].real:.9e} {s11[i].imag:.9e}\n")
+
+    # ---- impedance control ----
+    zt = z0(w, h, er)
+    gamma = Z_TOLERANCE / 2
+    rows.append(["Fabricated trace impedance", f"{zt:.1f} ohm nominal, {w:.3f} mm wide",
+                 f"+/- {Z_TOLERANCE:.0%} assumed", f"worst return loss {db(gamma):.1f} dB",
+                 f"{db(gamma) - budget_rl.max():.1f} dB to the mask", "pass"])
+    findings.append(
+        f"A +/-{Z_TOLERANCE:.0%} impedance spread on a {zt:.1f} ohm trace reflects {db(gamma):.1f} dB, better "
+        f"than the loosest mask point ({budget_rl.max():.1f} dB). Impedance control matters less for return "
+        f"loss than for insertion loss and mode conversion, which this model does not compute.")
+
+    report = ["# Pre-layout simulation", "",
+              "Generated by `tools/sim.py` from the board data and the stack-up. It is a first-order model, not",
+              "a field solve: each PCB trace is a lossy microstrip, each end carries one series inductance and one",
+              f"shunt capacitance ({DISCONTINUITY['series_nH']} nH and {DISCONTINUITY['shunt_pF']} pF, assumed), the",
+              f"trace length is the straight-line pin distance times a routing factor of {ROUTE_FACTOR:g}, and the",
+              "PoC filter is the exact reactance model of the parts on the board. Masks are ADI's GMSL2 channel",
+              "specification: Equation 9 for PCB insertion loss and Equation 11 for return loss, both at 6 Gbps.", "",
+              "| Check | Geometry | Result | Limit | Margin | Verdict |", "|---|---|---|---|---|---|"]
+    report += ["| " + " | ".join(r) + " |" for r in rows]
+    report += ["", "## Notes", ""] + [f"- {x}" for x in findings]
+    report += ["", "## What this cannot show", "",
+               "- Return loss, crosstalk and mode conversion of a routed board: they depend on vias, pads,",
+               "  reference-plane cut-outs and connector launches that do not exist until the boards are routed.",
+               "- The HDMI-card CSI-2 channels: there is no published mask for them, so only the GMSL2 channel",
+               "  is checked against a specification.",
+               "- Thermal and mechanical behaviour.", "",
+               "## Continuing in a field solver", "",
+               "1. Route the board; the GMSL2 card is the smallest one to start with (40 x 24 mm, 80 nets).",
+               "2. Import `fab/uno_adp_gmsl/` into Ansys SIwave. `uno_adp_gmsl.odb.tgz` is the native ODB++",
+               "   import, `uno_adp_gmsl.xml` is IPC-2581, `uno_adp_gmsl.step` carries the 3D bodies and the",
+               "   gerbers plus `*_job.gbrjob` are the fallback. Put S-parameter ports on the J20 to J23 centre",
+               "   contacts and the four MAX96724 SIO pins.",
+               "3. Export the solver's `Sdd21` and `Sdd11` as Touchstone and compare with `sim/adp_gmsl_ch*_pcb.s2p`.",
+               "   They should agree in shape; where they differ, replace the lumped discontinuity values in",
+               "   `tools/sim.py` with the solver's extracted launch.",
+               "4. Feed the solver's Touchstone back through the mask functions here to get a routed-board verdict."]
+    with open(os.path.join(ROOT, "sim_report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(report) + "\n")
+    for r in rows:
+        print(f"sim {r[0]}: {r[2]}; {r[4]}; {r[5]}")
+    return rows

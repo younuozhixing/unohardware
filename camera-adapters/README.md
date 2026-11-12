@@ -27,25 +27,25 @@ Limits:
 - These sockets are not HDMI. Label them: a display plugged in by mistake could be damaged.
 - HDMI bridge chips were rejected because they pass only RGB/YUV, not RAW10.
 
-## ADP-G: GMSL2, over 1 m (40 x 18 mm plus connector)
+## ADP-G: GMSL2, over 1 m (40 x 24 mm)
 
-`kicad/uno_adp_gmsl.kicad_pcb`, 65 parts. VCAM is 3 to 15 V here (12 V assumed). The deserializer is strapped to I2C address 0x27, coax, GMSL2 at 6 Gbps; camera current is limited to 0.3 A each. The case in `case/` does not cover this card.
+`kicad/uno_adp_gmsl.kicad_pcb`, 77 parts. VCAM is 3 to 15 V here (12 V assumed). The deserializer is strapped to I2C address 0x27, coax, GMSL2 at 6 Gbps. It has the same outline as the HDMI card and fits the same case.
 
 - ADI MAX96724 quad deserializer in 4 x 2-lane mode, with its crystal, 1.0 V buck and 1.2 V LDO.
-- ADI MAX20087 camera power protector: per-camera current limit and I2C readback (also serves URS F-09).
-- Power-over-coax inductor and coupling network per port.
-
-Not in the board file: the quad mini-FAKRA connector (Amphenol RF FM4-NCRP-PCB-1). No footprint was found; a 14 x 26 mm area that overhangs one short end is reserved. The four coax nets end at the coupling capacitors until it is added.
+- ADI MAX20087 camera power protector at I2C address 0x28: per-camera current limit and readback (also serves URS F-09). The limit is 272 mA (45.3 k), at most 294 mA with tolerance, to stay inside the 300 mA filter; the generator checks this.
+- Power over coax per port, circuit M-2L-300-01 from ADI's GMSL2 hardware design guide (Table 5): Murata LQW18CNR65J00D (650 nH) on the line, then LQW32FT470M0HL (47 µH) in parallel with 1.5 k to the protected supply. ADI evaluated it against the channel specification but says each design must verify it.
+- Coax connectors J20 to J23: four Hirose U.FL-R-SMT-1 receptacles, 2.5 mm high when mated. Each takes a micro-coax pigtail that leaves through a plug opening of the case and ends in the panel connector the camera cable needs (FAKRA or mini-FAKRA pigtails are stock items). This replaces a 12 mm tall quad header that needed its own, taller case.
 
 ## Open items
 
-1. Mini-FAKRA footprint.
-2. Power-over-coax inductor values and count are placeholders; take them from the ADI GMSL2 hardware guide.
+1. U.FL contacts have no published DC current rating and are rated for 30 matings. Confirm 0.3 A power over coax with Hirose or measure the contact's temperature rise; a locking micro-coax type (I-PEX MHF 4L LK is used on other GMSL2 deserializer boards at up to 0.6 A) is the alternative. Choose the pigtail length and panel connector.
+2. Verify the filter on the real channel (ADI requires this). LQW32FT470M0HL's rated current is given as 300 mA by Murata and 100 mA by distributors: settle which criterion applies before committing.
 3. MAX96724 lane-to-port order in 4 x 2-lane mode and both ADI exposed-pad sizes.
 4. Micro-HDMI socket position relative to the board edge.
-5. Camera-end board for ADP-H, with the camera supplier.
-6. Camera current on ADP-H: the HDMI 5 V contact and cable wire are thin. Check the socket's contact rating and the cable drop against the camera's draw before raising the 0.5 A limit.
-7. The ST M24C02 and TI TPD4E05U06 data sheets were not read; their pinouts come from KiCad's symbols.
+5. Check the 0.10 mm outer prepreg and solved core thicknesses in the board's stack-up against a fabricator's offer; the impedance widths follow from it.
+6. Camera-end board for ADP-H, with the camera supplier.
+7. Camera current on ADP-H: the HDMI 5 V contact and cable wire are thin. Check the socket's contact rating and the cable drop against the camera's draw before raising the 0.5 A limit.
+8. The ST M24C02 and TI TPD4E05U06 data sheets were not read; their pinouts come from KiCad's symbols.
 
 ## Sources
 

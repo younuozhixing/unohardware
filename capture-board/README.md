@@ -2,7 +2,7 @@
 
 40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
 
-All 253 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
+All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
 ```
  4 cameras -> adapter card (J2) -> 4 x CSI-2 (2 lanes) --+
@@ -30,7 +30,7 @@ All 253 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is
 | J1, J2 | Hirose DF40HC 60-pin, 4.0 and 3.0 mm | Compute-board link (bottom), camera adapter (top) |
 | J3, J4 | Amphenol F32Q 60-pin flat cable | Field I/O to a breakout board |
 
-Full list with footprints: `uno_capture_bom.csv`. Pinouts: `connectors.csv`. FPGA balls: `fpga_pins.csv`.
+Full list with footprints: `uno_capture_bom.csv`. Pinouts: `connectors.csv`. FPGA balls: `fpga_pins.csv`; Radiant pin constraints: `uno_capture.pdc` (generated, not yet run through Radiant).
 
 Changed from the earlier parts list, each for a reason:
 
@@ -74,14 +74,14 @@ Protection and start-up behaviour:
 ## PCB
 
 - 8 layers, HDI with stacked microvias, about 1.0 mm. The 0.5 mm BGA cannot be escaped with through vias.
-- 85 ohm differential for PCIe, 100 ohm for MIPI. PCIe transmit coupling capacitors sit next to J1.
+- 85 ohm differential for PCIe, 100 ohm for MIPI. The net classes carry starting widths (0.14 mm and 0.111 mm pairs at a 0.1 mm gap) computed from the board's stack-up: 8 layers, 0.07 mm outer prepreg at Er 4.2, 0.116 mm FR-4 cores, 0.5 oz copper, 1.0 mm overall. That stack is written into the board file (`setup` block); a fabricator's own stack-up replaces it and the widths are recomputed by `tools/gen.py`. PCIe transmit coupling capacitors sit next to J1.
 - Bottom-side parts must stay under 1.2 mm to clear the compute board.
 - Rounded corners (0.8 mm), three fiducials on each side, and the board name and revision on the silkscreen. `uno_capture_pos.csv` is the pick-and-place file, measured from the lower-left corner.
 - No mounting holes. The case grips both short edges between the two flat-cable connectors, so a 1.2 mm strip there is kept free of parts on both sides (checked by the generator).
 
 ## Open items
 
-1. **Routing.** 954 connections, including HDI fan-out of the FPGA. This is the hardest part of the design.
+1. **Routing.** 1018 connections, including HDI fan-out of the FPGA. This is the hardest part of the design.
 2. **SerDes supply filtering.** One ferrite feeds all SerDes 1.0 V pins and one feeds all 1.8 V pins. Lattice's hardware checklist is reported to ask for a filter per PLL supply pin with its capacitors returned to the reference-return pin; I could not download the checklist to confirm.
 3. **Footprints to confirm against the manufacturer drawing:** FPGA pad size (0.25 mm assumed), barometer land sizes, TCXO pad order, ESD array.
 4. **CAN-FD core size.** Ten soft controllers plus PCIe and four CSI-2 receivers must fit; synthesize one first. A Bosch CAN-FD licence is needed for a product.
@@ -89,7 +89,7 @@ Protection and start-up behaviour:
 6. **UART levels.** The URS does not say RS-232, RS-485 or TTL; 4 + 4 is an assumption.
 7. **Breakout board** for the two flat cables is not designed. RS-485 termination and biasing belong there.
 8. **Vibration.** The case's lips and the mezzanine connectors hold each board; this needs a mechanical check.
-9. **Part heights.** Bottom-side parts must stay under 1.2 mm; this is not checked automatically.
+9. **Part heights.** Bottom-side parts must stay under 1.2 mm; the generator checks this against nominal package heights, which are not yet confirmed.
 
 ## Sources
 

@@ -1,6 +1,11 @@
 """Camera adapter cards. Both plug into capture-board J2 and present four 2-lane CSI-2 ports."""
-from model import BH, BW, Board
+from model import BH, BW, Board, err
+
 import capture
+
+# MAX20087 current limit is 6 mA per kilohm on ISET, +/-8% (data sheet: 50 k gives 300 mA). It must stay
+# inside the rating of the PoC filter (ADI circuit M-2L-300-01, 300 mA): 45.3 k gives 272 mA, 294 mA at most.
+POC_ISET_K, POC_FILTER_MA = 45.3, 300
 
 
 def _card(slug, name, height, eeprom, write_pad, vcam):
@@ -23,11 +28,11 @@ def _card(slug, name, height, eeprom, write_pad, vcam):
 def hdmi():
     """ADP-H: four Micro-HDMI sockets carrying CSI-2 over HDMI cables, one retimer per port.
     Every cable line has ESD protection and every camera its own current-limited 5 V switch."""
-    h = 24.0        # four sockets plus the two screw holes do not fit in 18 mm
+    h = 24.0        # four sockets do not fit in 18 mm
     b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=5.0)
-    b.keep = [(None, 9.6, 14.4)]         # the tab between the two sockets at each end
-    places = [(2.94, h / 2 - 6.95, 270, 14.5, 10.3), (2.94, h / 2 + 6.95, 270, 14.5, 10.3),
-              (BW - 2.94, h / 2 - 6.95, 90, BW - 14.5, BW - 10.3), (BW - 2.94, h / 2 + 6.95, 90, BW - 14.5, BW - 10.3)]
+    b.keep = [(None, 9.2, 14.8)]         # the tab between the two sockets at each end
+    places = [(2.94, h / 2 - 7.5, 270, 14.5, 10.3), (2.94, h / 2 + 7.5, 270, 14.5, 10.3),
+              (BW - 2.94, h / 2 - 7.5, 90, BW - 14.5, BW - 10.3), (BW - 2.94, h / 2 + 7.5, 90, BW - 14.5, BW - 10.3)]
     pulls = []
     for n, (x, y, rot, xr, xe) in enumerate(places):
         cam = f"CAM{n}"
@@ -73,20 +78,26 @@ def hdmi():
     b.add("TP1", "PAD2", 20.0, 2.0, {1: "VCAM"})
     b.add("TP2", "PAD2", 20.0, 5.3, {1: "GND"})
     b.two("C", "10u", "VCAM", "GND", 20.0, 3.0, size="0603")
-    b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (25.5, 23.2)])
+    b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (21.7, 22.9)])
     b.fiducials("bottom", [(5.0, 4.0), (5.0, 20.0), (31.0, 21.0)])
     b.label = ("UNO-ADP-H", 5.6, 10.7, "top")
+    # four retimers at 150 mW each (TI maximum-configuration figure); the 3.3 V parts are pull-ups and logic
+    b.j2_load = {"+1V8": 0.34, "+3V3": 0.05}
+    b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U5": (0x70, "UNO_ADDR_MUX")}
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
                "VCAM must be 5 V (6.5 V absolute limit of the port switches)."]
     return b
 
 
 def gmsl():
-    """ADP-G: MAX96724 quad GMSL2 deserializer with power over coax."""
-    h = 18.0
-    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (35.8, 5.0), (36.2, 1.6), vcam=12.0)
-    b.keep = [(None, 6.6, 11.4)]         # the gap between the two pairs of coax filters
-    b.dx = -3.7                          # everything below was laid out before the screw strips went
+    """ADP-G: MAX96724 quad GMSL2 deserializer with power over coax. Four low-profile coax receptacles
+    take pigtails that leave through the plug openings of the case, so both cards share one case."""
+    h = 24.0        # same outline and edge strips as the HDMI card
+    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (36.6, 2.0), (32.0, 2.0), vcam=12.0)
+    b.keep = [(None, 9.2, 14.8)]         # the same tab of each short edge that the case grips on the HDMI card
+    for n, (x, y) in enumerate(((4.1, 9.3), (8.6, 9.3), (4.1, 14.7), (8.6, 14.7))):
+        b.add(f"J{20 + n}", "UFL", x, y, {1: f"GMSL{n}_COAX", 2: "GND"})
+    b.dx, b.dy = -1.4, 3.0               # the deserializer block was laid out on an 18 mm card
     des = {7: "+1V8", 21: "+1V8", 24: "+3V3", 30: "+1V2", 55: "+1V0", 56: "+1V0", 57: "GND",
            8: "DES_CAP_A", 20: "DES_CAP_B", 15: "DES_X1", 16: "DES_X2", 17: "DES_XRES",
            4: "DES_CFG0", 25: "DES_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT",
@@ -105,38 +116,55 @@ def gmsl():
                        ("R", "10k 1%", "DES_CFG0", "GND"),       # I2C address 0x27
                        ("R", "10k 1%", "DES_CFG1", "GND")],      # coax, GMSL2, 6 Gbps
           side="top")
-    b.caps(18.8, 2.7, ["+1V8", "+1V8", "+3V3", "+1V2", "+1V0", "+1V0", "DES_CAP_A", "DES_CAP_B"], side="top")
-    # each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI external component table)
-    b.caps(18.8, 1.8, ["DES_CAP_A", "DES_CAP_B"], side="top")
-    b.caps(22.3, 1.75, ["DES_CAP_A", "DES_CAP_B"], value="10u", size="0402", side="top")
+    # Decoupling sits on the underside, directly beneath the deserializer: the top side around it is
+    # left for the escape of its pins. Each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI component table).
+    b.caps(21.1, 7.6, ["+1V8", "+1V8", "+3V3", "+1V2", "+1V0", "+1V0", "DES_CAP_A", "DES_CAP_B"], per_row=4)
+    b.caps(21.1, 10.0, ["DES_CAP_A", "DES_CAP_B"])
+    b.caps(21.3, 11.2, ["DES_CAP_A", "DES_CAP_B"], value="10u", size="0402")
     b.add("TP1", "TP", 29.5, 16.0, {1: "DES_LOCK"})
     b.add("TP4", "TP", 29.5, 13.7, {1: "DES_ERRB"})
-
-    b.add("U2", "POC_SW", 15.4, 9.0, {1: "GND", 5: "GND", 9: "GND", 12: "GND", 16: "GND", 21: "GND",
-                                      2: "VCAM", 3: "VCAM", 4: "VCAM", 6: "CAM0_PWR", 20: "CAM1_PWR",
-                                      7: "CAM2_PWR", 19: "CAM3_PWR", 10: "POC_ISET", 11: "+3V3",
-                                      13: "CAM_I2C0_SDA", 14: "CAM_I2C0_SCL", 15: "+3V3", 17: "POC_INT_N"},
-          nc={"8 18": "N.C. (data sheet)"})
-    b.row(14.9, 12.4, [("R", "49.9k", "POC_ISET", "GND"),         # 0.3 A per camera
-                       ("R", "10k", "POC_INT_N", "+3V3"), ("C", "100n", "+3V3", "GND")], side="top")
-    b.two("C", "1u 25V", "VCAM", "GND", 15.4, 9.0, size="0603")   # input capacitor, under U2
-    for n, y in enumerate((1.7, 5.0, 13.0, 16.3)):
-        coax = f"GMSL{n}_COAX"
-        b.add(f"L{11 + n}", "L_POC", 7.2, y, {1: f"CAM{n}_PWR", 2: coax})
-        b.row(10.3, y + 0.45, [("C", "100n", f"SIO{n}_P", coax), ("C", "100n", f"SIO{n}_N", f"SIO{n}_T"),
-                               ("R", "49.9R", f"SIO{n}_T", "GND")], side="top")
-        b.row(10.3, y - 0.45, [("C", "1u", f"CAM{n}_PWR", "GND")], side="top")
     b.buck("U3", 30.6, 2.0, "+1V0", "66.5k", "+3V3", "", side="top")
     b.add("U4", "LDO12", 32.0, 14.6, {1: "+1V2", 2: "GND", 3: "+1V8", 4: "+1V8", 5: "GND"})
     b.row(34.0, 14.1, [("C", "1u", "+1V8", "GND"), ("C", "1u", "+1V2", "GND")], side="top", size="0402",
           per_row=1, dy=1.05)
     b.add("TP2", "PAD2", 32.0, 10.5, {1: "VCAM"})
     b.add("TP3", "PAD2", 35.4, 10.5, {1: "GND"})
-    b.dx = 0.0
-    b.fiducials("top", [(3.5, 9.0), (36.5, 15.5), (11.9, 14.9)])
-    b.fiducials("bottom", [(5.0, 4.0), (5.0, 14.0), (28.0, 9.0)])
-    b.label = ("UNO-ADP-G", 30.6, 12.6, "top")
-    b.drawings.append((-14.3, -4.0, 14.0, 26.0, "quad mini-FAKRA (no footprint yet)"))
-    b.notes = ["Placement and nets only. Not routed. Coax connector footprint and PoC values are open.",
+    b.dx, b.dy = 0.0, 0.0
+
+    # U2 sits 1.2 mm from U1 to leave room to escape the deserializer's SIO and supply pins
+    b.add("U2", "POC_SW", 13.5, 12.0, {1: "GND", 5: "GND", 9: "GND", 12: "GND", 16: "GND", 21: "GND",
+                                       2: "VCAM", 3: "VCAM", 4: "VCAM", 6: "CAM0_PWR", 20: "CAM1_PWR",
+                                       7: "CAM2_PWR", 19: "CAM3_PWR", 10: "POC_ISET", 11: "+3V3",
+                                       13: "CAM_I2C0_SDA", 14: "CAM_I2C0_SCL", 15: "+3V3", 17: "POC_INT_N"},
+          nc={"8 18": "N.C. (data sheet)"})
+    if POC_ISET_K * 6 * 1.08 > POC_FILTER_MA:
+        err(f"uno_adp_gmsl: camera current limit can reach {POC_ISET_K * 6 * 1.08:.0f} mA, PoC filter is rated {POC_FILTER_MA} mA")
+    b.row(12.6, 15.2, [("R", f"{POC_ISET_K}k 1%", "POC_ISET", "GND"),
+                       ("R", "10k", "POC_INT_N", "+3V3"), ("C", "100n", "+3V3", "GND")])
+    b.two("C", "1u 25V", "VCAM", "GND", 13.5, 12.0, size="0603")  # input capacitor, under U2
+    # Power over coax, per ADI's GMSL2 hardware guide: 650 nH on the line, then 47 uH || 1.5 k to the
+    # protected supply, all on the connector's layer; coupling capacitors rated well above the 12 V on the coax.
+    for n in range(4):
+        net, mid = f"GMSL{n}_COAX", f"CAM{n}_POC"
+        x, gx = 1.3 + 6.4 * (n % 2), 12.7 + 2.1 * (n % 2)
+
+        def y(v, upper=n > 1):
+            return h - v if upper else v
+        b.add(f"L{11 + n}", "L_POC", x + 2.31, y(1.95), {1: f"CAM{n}_PWR", 2: mid})
+        b.add(f"L{21 + n}", "L_POC1", x + 1.51, y(4.5), {1: mid, 2: net})
+        b.two("R", "1.5k", f"CAM{n}_PWR", mid, x + 3.9, y(4.5), side="top")
+        b.two("C", "1u", f"CAM{n}_PWR", "GND", x + 5.45, y(4.5), side="top")
+        b.two("C", "100n 50V", f"SIO{n}_P", net, gx, y(6.2), size="0402", side="top")
+        b.two("C", "100n", f"SIO{n}_N", f"SIO{n}_T", gx, y(7.15), side="top")
+        b.two("R", "49.9R", f"SIO{n}_T", "GND", gx, y(8.0), side="top")
+    b.fiducials("top", [(16.0, 22.8), (37.4, 22.6), (30.0, 1.2)])
+    b.fiducials("bottom", [(2.0, 2.0), (2.0, 22.0), (30.0, 12.0)])
+    b.label = ("UNO-ADP-G", 20.0, 21.6, "top")
+    # ADI maxima, four 6 Gbps links: 325 mA on VDD18 plus 70 mA for VTERM through the LDO; 725 mA at 1.0 V
+    # through the buck is 0.17 A at 5 V
+    b.j2_load = {"+1V8": 0.40, "+5V": 0.17, "+3V3": 0.05}
+    # deserializer: CFG0 = 10 k to ground (ADI Table 7); power protector: ADDR low, /VY+ "A" option (ADI Table 1)
+    b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x28, None)}
+    b.notes = ["Placement and nets only. Not routed. J20 to J23 take coax pigtails to panel connectors.",
                "VCAM is the camera supply, 3 to 15 V (12 V assumed)."]
     return b

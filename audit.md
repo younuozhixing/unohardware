@@ -63,7 +63,7 @@ None is routed. There is no schematic; the nets are the source of truth and are 
 - **Lattice side:** configuration and JTAG pads, every supply ball on the right rail, bank 5 at 1.2 V for MIPI, CSI clocks on clock-capable pairs, no power sequencing required.
 - **Analogue values:** feedback dividers give 0.999 V, 1.80 V and 3.32 V; current limits set to about 1.0 A and 0.52 A; RS-232 charge-pump capacitors; 220 nF PCIe transmit coupling; 100 nF plus 49.9 Ω for the GMSL coax link.
 - **Logic levels:** 1.8 V FPGA to CAN I/O supply; 3.3 V into the 5 V buffers (threshold 2 V); 5 V echo into the 1.8 V buffers (explicitly supported); every open-drain line has a pull-up.
-- **I2C addresses:** 0x57 card, 0x70 multiplexer, 0x50-0x53 cameras, 0x27/0x28 power protector, 0x14/0x46 sensors. No clashes.
+- **I2C addresses:** 0x57 card, 0x70 multiplexer, 0x50-0x53 cameras, 0x27 deserializer (CFG0 10 k to ground, ADI Table 7), 0x28 power protector (ADDR low, ADI Table 1), 0x14/0x46 sensors. No clashes.
 - **Footprints** against the package drawings where available: Texas DYY0014A land pattern, RGT/RKS/RHR/DQD, ICM-45686 and BMM350 land geometry, BMP581 pattern, WSON 6x5, the BGA grid with A1 top left and rows A-T without I, O, Q, S.
 
 ## Still unverified
@@ -77,14 +77,77 @@ None is routed. There is no schematic; the nets are the source of truth and are 
 | **Lattice Radiant pin check** | not run; four receivers in one bank and the PCIe lane order are untested |
 | **MAX96724 and MAX20087 exposed pads** | package drawings not downloaded |
 | **ST M24C02 and TI TPD4E05U06 pinouts** | data sheets not downloaded; taken from KiCad's symbols |
-| **TCXO, crystal, PoC inductors, HDMI socket, FFC connector, mini-FAKRA** | generic parts; no footprint or data sheet checked |
+| **TCXO, crystal, HDMI socket, FFC connector** | generic parts; no footprint or data sheet checked |
 | **Part heights** | now checked on every run, but against nominal package heights; only the three sensor heights come from data sheets |
 | **Adapter FFC clearance** | the 24 mm HDMI card overlaps the capture board's flat-cable connectors by 1.75 mm; about 1.0 mm remains above a 2.0 mm connector. The connector's real height and its locking flap are not confirmed |
 | **Case** | modelled only: not printed or test-fitted. The Micro-HDMI plug opening (11.5 x 8 mm) and the USB-C and cable positions are assumptions |
 | **Edge grip** | the boards are held by 0.95 mm of each short edge instead of screws; retention under wheelchair vibration is not analysed |
 | **Thermal, signal integrity, EMC** | not analysed at all |
-| **Compute board** | blocked on the module pad map; only the outline, holes and mezzanine are designed |
+| **Compute board** | blocked on the module pad map; only the outline and mezzanine are designed |
 
 ## Correction to an earlier version of this report
 
 The first version of this file listed three GMSL2 fixes (CAP_VDD decoupling, the camera-supply input capacitor and the LOCK pin) as done when they had not yet been applied to the design. They are applied now and the table above describes the design as it is.
+
+## Product-level validation, 12 Nov
+
+Independent checks beyond the generator: a separate parser of the saved board files, the OpenSCAD clash check, a driver build, and the ADI data sheets for the MAX96724 and MAX20087.
+
+**Passed**
+
+- All three mezzanine pairs mate pad for pad: 60 of 60 pads, worst offset 0.185 mm, no net mismatch.
+- Case clash check is empty; the committed STL files hold the same triangles as a fresh render.
+- Both kernel modules build with `W=1` and sparse against 6.8 and 5.15 arm64 headers, with no warnings.
+- GMSL2 card against the data sheets: I2C addresses do not clash, CFG0/CFG1 straps, 4 x 2-lane pin map, XRES, PWDNB, MAX20087 pins and 49.9 k current set (0.3 A).
+- J2 supply pins carry the GMSL2 card: at most 395 mA on the two 1.8 V pins (0.6 A) and about 170 mA on 5 V.
+
+**Fixed in the generator**
+
+| Finding | Fix |
+|---|---|
+| Thermal pad had no compression: 0.5 mm pad in a 0.5 mm gap, and an air gap with a 2.75 mm module | 0.75 mm pad pressed to 0.5 to 0.55 mm; compression is now checked (20 to 45%) |
+| Planned compute-board parts had no height check; a standard 3.2 mm USB-C receptacle leaves 0.25 mm over the capture board's parts | every planned area has a height limit, checked against the capture board; USB-C must be a mid-mount type of 3.1 mm or less |
+| Every run rewrote the board and footprint files with new identifiers | identifier generator is seeded; only four PNG renders still differ between runs |
+
+**Fixed in the second pass**
+
+| Finding | Fix |
+|---|---|
+| Lid screws 0.7 mm from the end face and 0.35 mm from the cavity | M1.6 screws in 3.4 mm end walls: 1.05 mm of plastic each side, head inside the lid edge; checked by the generator. The case is 0.8 mm longer |
+| Adapter card held by a 2.4 mm pillar | sockets moved 0.55 mm apart: 3.5 mm pillar, 3.4 mm lips |
+| 3.8 V rail over budget at peak (23.7 W of 22.8 W) | 5 V now comes from the battery through its own 3 A buck; the main buck carries about 14 W |
+| Fan and fins were sized by area alone | `tools/cooling.py` models the fan's operating point: the recessed fan is throttled to about 1.4 CFM. 22 fins of 0.6 mm give 2.3 K/W instead of 3.3 K/W at the same 10 mm height, with a named fan (Sunon MF30060V1); the generator checks the result |
+| No budget for what the adapter cards draw through J2 | each card states its load per rail; checked against the pins at 0.3 A with 25% margin |
+| I2C addresses only in prose | each card lists its bus-0 devices and addresses; checked for clashes and against the driver's constants |
+| Fan, screws, thermal pad and flat cables on no BOM | mechanical parts list in `bom_analysis.md` |
+| Side vents sat 12.2 to 17.4 mm, mostly beside the compute board, not the gap | slots are now 11.6 to 15.2 mm, inside the 11.4 to 15.4 mm gap |
+| Impedance classes had default widths | starting widths from an assumed outer-layer build (IPC-2141 estimate); the fabricator's stack-up must replace them |
+| No pin constraints for the FPGA | `capture-board/uno_capture.pdc` is generated from the pin plan; not yet run through Radiant |
+| Nothing tied the driver's channel counts to the board | GPIO and I2C bus counts in `uno_capture.h` are checked against the nets |
+| GMSL2 card had no coax connector | four Hirose U.FL receptacles for pigtails; card is 40 x 24 mm like the HDMI card |
+| PoC inductors were placeholders | ADI circuit M-2L-300-01: 650 nH then 47 µH with 1.5 k, per port |
+| Camera current limit (300 mA +8%) could exceed the 300 mA filter | 45.3 k sets 272 mA, 294 mA at most; checked by the generator |
+| GMSL2 card did not fit the case | four low-profile coax receptacles replace the 12 mm header; one case, 47.3 x 37.7 x 31.9 mm, passes the clash check with either card |
+| No signal-integrity evidence | `tools/sim.py` models the GMSL2 channel and the PoC filter and checks them against ADI's masks; results in `sim_report.md` |
+| No fabrication output | `make boards` writes gerbers, drill, ODB++, STEP and IPC-2581 to `fab/` |
+| Build was tied to one machine's paths | `KICAD_CLI` and `KICAD_FOOTPRINTS` override the macOS defaults |
+| Board stack-up was not in the files | solved from the board thickness and written into each board's `setup` block |
+
+**Tests and validation, third pass**
+
+| What | Result |
+|---|---|
+| `make test` | 34 tests pass. Every generator check is run on the design (must pass) and on a broken copy (must fail): USB-C height, thermal pad, I2C addresses, J2 current, PoC current, supply voltage, single-pin nets, driver counts, stack-up, impedance, ADI masks, cooling, case sizes |
+| Case clash checks | both cases, each with both adapter cards: four empty intersections |
+| Autorouting (`make route`) | compute 28 of 28, GMSL2 218 of 220, HDMI 302 of 319 with 8 edge-clearance errors; the capture board did not finish in 50 minutes |
+| A test found a defect | the plinth height was written as 10.799999999999999; fixed in the generator |
+
+**Still open**
+
+| Item | Why it cannot be closed here |
+|---|---|
+| Routing, stack-up, impedance, gerbers | none of the four boards is routed |
+| Compute board | module pad map is under NDA; power stage, Wi-Fi and USB-C parts are not chosen |
+| GMSL2 card | U.FL contact current for power over coax is not rated by Hirose; the PoC filter is ADI's recommended circuit but must be verified on the real channel |
+| FPGA logic | no RTL; the drivers have nothing to talk to |
+| URS P-01 to P-06, thermal, EMC, vibration | need hardware |

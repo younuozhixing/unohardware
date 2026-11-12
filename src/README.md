@@ -38,4 +38,21 @@ Configures the deserializer as the card is wired: four GMSL2 coax links, each fo
 4. **HDMI card.** It needs no driver of its own (retimers are strap-configured; Linux's `pca954x` handles the multiplexer), but camera sensor drivers are still needed.
 5. **MAX20087 power protector.** It powers all four cameras by default. Linux's `max20086-regulator` driver can add current readback; it is not instantiated here.
 6. **CAN as network devices.** CAN frames arrive as records on the character device, not as SocketCAN interfaces.
-7. **Deserializer address.** The driver expects 0x27, which needs the CFG0 strap resistor set accordingly; that resistor is still a placeholder on the board.
+7. **Deserializer address.** The driver expects 0x27, which the board sets with 10 k from CFG0 to ground (ADI data sheet, Table 7).
+
+## Hardware this code matches (12 Nov)
+
+`make boards` fails if the driver constants disagree with the board data, and `make test` proves that check trips.
+
+| Driver | Board fact | Checked |
+|---|---|---|
+| `UNO_ADDR_EEPROM` 0x57, `UNO_ADDR_DESER` 0x27, `UNO_ADDR_MUX` 0x70 | adapter cards' I2C devices on camera bus 0 | yes, per card |
+| `UNO_NUM_GPIO` 8, `UNO_NUM_I2C` 2 | capture board nets | yes |
+| MAX96724 link n to CSI port n, 4 x 2-lane | GMSL2 card pin map | by review against the ADI data sheet |
+
+Hardware changes since these drivers were written, and what they mean for software:
+
+- **GMSL2 card:** coax now arrives on four U.FL receptacles; nothing changes for the driver. The MAX20087 power protector sits at 0x28 on camera bus 0 with a 272 mA limit per camera. It powers all outputs by default, so no driver is needed; `max20086-regulator` would add current readback but needs device-tree data this driver does not create.
+- **AI accelerator:** the Axelera Metis card on the module's second PCIe port uses Axelera's own driver and Voyager SDK. Nothing here drives it.
+- **Wi-Fi** moves from PCIe to USB; it uses the stock driver of whichever module is chosen.
+- **Fan:** 5 V, switched by a module GPIO (PWM). No driver here; use `pwm-fan` in the device tree.

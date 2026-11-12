@@ -116,7 +116,7 @@ uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting 
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
-uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
-uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
 uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)

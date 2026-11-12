@@ -5,6 +5,7 @@ import csv
 import os
 
 from model import CATALOG, ROOT
+import case
 import compute
 
 VENDORS = {  # prefix used in the part catalogue -> (full name, website)
@@ -24,8 +25,8 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
 NONE = "not selected"
 PASSIVE = {"C": "Capacitor", "R": "Resistor", "FB": "Ferrite bead"}
 NO_PART = ("TP", "PAD2", "FID")            # copper only, nothing to buy
-CONNECTOR = ("DF40_J4", "DF40_J3", "DF40_P", "FFC60", "HDMI_D")
-MAGNETIC = ("L470n", "L_POC")
+CONNECTOR = ("DF40_J4", "DF40_J3", "DF40_P", "FFC60", "HDMI_D", "UFL")
+MAGNETIC = ("L470n", "L_POC", "L_POC1")
 OTHER = ("TCXO", "XTAL25", "LED")
 
 
@@ -158,11 +159,21 @@ def write(boards):
                     for r in rows if risk(r["key"], r["part"], r["source"])])
     md += ["", "## Planned, not yet in any board file", ""]
     md += md_table(["Board", "Function", "Requirement", "Vendor"],
-                   [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED]
-                   + [["GMSL2 adapter", "Quad mini-FAKRA connector", "Amphenol RF FM4-NCRP-PCB-1 (no footprint yet)", "Amphenol"]])
+                   [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED])
+    md += ["", "## Mechanical and assembly parts, per unit", ""]
+    md += md_table(["Qty", "Part", "Note"], [
+        [1, "Heat-sink lid, skived aluminium",
+         f"`case/uno_case_lid.stl`; {case.FIN_N} fins of {case.FIN_T:g} mm at {case.FIN_PITCH:g} mm; anodise black"],
+        [2, "Shell, one per end", "`case/uno_case_half_a.stl`, `_half_b.stl`; printed or moulded"],
+        [1, f"Fan Sunon {case.FAN_PART}, {case.FAN:g} x {case.FAN:g} x {case.FAN_T:g} mm, 5 V, 0.56 W",
+         "4.9 CFM, 42 Pa, 23.6 dB(A); catalog data"],
+        [4, "Screw M1.6 x 8, pan head, thread-forming for plastic", "lid to shells"],
+        [4, f"Screw M3 x {case.FAN_T + 3:g}, pan head", "fan to the tapped bosses in the lid"],
+        [1, f"Thermal pad 39 x 33 x {case.PAD_FREE:g} mm, soft", f"pressed to about {case.PAD:g} mm between module and lid"],
+        [2, "Flat cable, 60-way, 0.5 mm pitch", "to the breakout board; length and contact side not fixed"]])
     md += ["", "## Not on any BOM", "",
            "- Bare boards: capture and compute are 8-layer HDI; the adapters are 4-layer. No fabricator is chosen.",
-           "- Flat cables, breakout board, camera-end boards, standoffs, heat spreader, enclosure.",
+           "- Breakout board for the two flat cables, camera-end boards, camera cables.",
            "- FPGA IP licences (CAN-FD needs a Bosch licence for a product).", ""]
     with open(os.path.join(ROOT, "bom_analysis.md"), "w") as f:
         f.write("\n".join(md))

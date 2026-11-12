@@ -5,53 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UNO hardware viewer</title>
 <style>
-:root{--bg:#f6f7f9;--panel:#fff;--ink:#1c2330;--mute:#667085;--line:#d5dae1;--pcb:#e3f0dd;--pcbline:#2d5a27;--accent:#2563eb}
-@media(prefers-color-scheme:dark){:root{--bg:#12151a;--panel:#1b2028;--ink:#e6e9ee;--mute:#98a2b3;--line:#333b47;--pcb:#1f3324;--pcbline:#6fae63;--accent:#6ea8ff}}
+:root{color-scheme:light;--bg:#f3f4f7;--panel:#ffffff;--panel2:#f7f8fa;--ink:#0b0b0b;--ink2:#52514e;--mute:#6f7480;--line:#dfe2e8;
+--pcb:#0f5132;--pcb2:#146c43;--pcbline:#0a3622;--accent:#2a78d6;--accent-soft:#cfe0f7;--good:#008300;--warn:#b26a00;--shadow:0 1px 2px #0000000f,0 8px 24px #0000000f}
+@media(prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#0e1014;--panel:#171a20;--panel2:#1d2129;--ink:#f0efec;--ink2:#c3c2b7;--mute:#8d93a0;--line:#2a2f3a;
+--pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#3987e5;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1014;--panel:#171a20;--panel2:#1d2129;--ink:#f0efec;--ink2:#c3c2b7;--mute:#8d93a0;--line:#2a2f3a;
+--pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#3987e5;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-header h1{font-size:16px;margin:0}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
-button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;padding:12px;height:calc(100vh - 54px)}
-@media(max-width:900px){main{grid-template-columns:1fr;height:auto}}
-.stage{background:var(--panel);border:1px solid var(--line);border-radius:8px;position:relative;overflow:hidden;min-height:420px}
+html{height:100%}
+body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);
+background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
+header{display:flex;align-items:center;gap:18px;padding:12px 20px;position:sticky;top:0;z-index:5;flex-wrap:wrap;
+background:color-mix(in srgb,var(--panel) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;letter-spacing:.01em}
+.logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),#1baf7a);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
+nav{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+button{font:inherit;color:var(--ink2);background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 11px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+button.on{background:var(--accent);color:#fff}
+.spacer{flex:1}
+#theme{border-color:var(--line);color:var(--ink2)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px 20px 20px;flex:1;min-height:0}
+main.wide{grid-template-columns:1fr;overflow:auto;align-content:start}
+@media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}}
+.stage,aside,.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.stage{position:relative;overflow:hidden;min-height:440px}
 .stage svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
-.tools{position:absolute;top:10px;left:10px;display:flex;gap:4px;flex-wrap:wrap;z-index:2}
-.tools button{background:var(--panel)}
-.tools button.on{background:var(--accent)}
-aside{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
-aside h2{font-size:14px;margin:0 0 6px}
-aside h3{font-size:12px;margin:14px 0 4px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.tools{position:absolute;top:12px;left:12px;display:flex;gap:4px;flex-wrap:wrap;z-index:2;padding:3px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);backdrop-filter:blur(8px)}
+.tools:empty{display:none}
+aside{padding:16px;overflow:auto}
+aside h2{font-size:15px;margin:0 0 6px}
+aside h3,.card h3{font-size:11px;margin:16px 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.07em;font-weight:600}
 table{border-collapse:collapse;width:100%;font-size:12px}
-td,th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-tr.hit td{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+tr.hit td{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 tr[data-k]{cursor:pointer}
 .mute{color:var(--mute)}
-.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;border:1px solid #0003;vertical-align:-1px}
-input[type=search]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;margin-bottom:8px}
-svg text{font-family:inherit;fill:#1c2330;pointer-events:none}
-.part{stroke:#333;stroke-width:.08}
-.part:hover,.part.sel{stroke:var(--accent);stroke-width:.3}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel2);padding:1px 5px;border-radius:5px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;border:1px solid #0003;vertical-align:-1px}
+input[type=search]{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);font:inherit;margin-bottom:8px}
+svg text{font-family:inherit;fill:#10151c;pointer-events:none}
+.part{stroke:#0b1a12;stroke-width:.07;transition:stroke-width .1s}
+.part:hover,.part.sel{stroke:var(--accent);stroke-width:.32}
 .ball{stroke:#0005;stroke-width:.02}
 .ball:hover,.ball.sel{stroke:var(--accent);stroke-width:.12}
 .dim text{fill:var(--mute)}
+/* overview */
+.ov{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:1000px){.ov{grid-template-columns:1fr}}
+.hero{position:relative;overflow:hidden;min-height:420px;display:grid;place-items:center;
+background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 16%,var(--panel)),var(--panel))}
+.hero img{max-width:100%;max-height:520px;mix-blend-mode:multiply}
+:root[data-theme="dark"] .hero img{mix-blend-mode:normal;border-radius:12px;opacity:.96}
+@media(prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .hero img{mix-blend-mode:normal;border-radius:12px;opacity:.96}}
+.hero .tag{position:absolute;left:18px;top:16px}
+.hero h2{margin:0;font-size:24px;letter-spacing:-.01em}
+.hero p{margin:4px 0 0;color:var(--ink2);max-width:46ch}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{padding:14px 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.tile .l{font-size:12px;color:var(--ink2)}
+.tile .v{font-size:24px;font-weight:650;letter-spacing:-.01em;line-height:1.25;margin-top:2px}
+.tile .n{font-size:12px;color:var(--mute)}
+.card{padding:16px 18px}
+.card h3:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:150px 1fr 96px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:hover .name{color:var(--accent)}
+.meter{height:8px;border-radius:99px;background:var(--accent-soft);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--ink2);background:var(--panel)}
+.badge b{font-weight:700}
+.badge.good b{color:var(--good)}.badge.warn b{color:var(--warn)}
+ul.open{margin:0;padding-left:18px;color:var(--ink2)}
+ul.open li{margin:3px 0}
+.tip{position:fixed;z-index:9;pointer-events:none;padding:6px 10px;border-radius:8px;font-size:12px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow);opacity:0;transition:opacity .1s;max-width:280px}
+/* exploded 3D stack */
+.scene{position:absolute;inset:0;perspective:1400px;display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none}
+.rig{position:relative;transform-style:preserve-3d;transition:transform .08s linear}
+.layer{position:absolute;left:0;top:0;transform-style:preserve-3d;border-radius:6px;transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .2s,opacity .2s;box-shadow:0 0 0 1px #0006,0 18px 30px -12px #000a}
+.layer svg{position:absolute;inset:0;width:100%;height:100%;cursor:inherit}
+.layer.pcbl{background:linear-gradient(135deg,var(--pcb2),var(--pcb))}
+.layer.hot{box-shadow:0 0 0 2px var(--accent),0 0 34px color-mix(in srgb,var(--accent) 60%,transparent)}
+.layer.shell{background:#1b1e24;border-radius:14px}
+.layer.lidl{border-radius:14px;background:repeating-linear-gradient(0deg,#c9d0d8 0 1.6px,#8e98a4 1.6px 4.2px);}
+.fanb{position:absolute;inset:0;margin:auto;border-radius:9px;background:#15171b;display:grid;place-items:center}
+.fanb i{width:86%;height:86%;border-radius:50%;background:conic-gradient(#2d3138 0 9%,#15171b 9% 14.3%,#2d3138 14.3% 23.3%,#15171b 23.3% 28.6%,#2d3138 28.6% 37.6%,#15171b 37.6% 42.9%,#2d3138 42.9% 51.9%,#15171b 51.9% 57.2%,#2d3138 57.2% 66.2%,#15171b 66.2% 71.5%,#2d3138 71.5% 80.5%,#15171b 80.5% 85.8%,#2d3138 85.8% 94.8%,#15171b 94.8%);animation:spin 1.4s linear infinite;position:relative}
+.fanb i::after{content:"";position:absolute;inset:32%;border-radius:50%;background:#24272d}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.fanb i{animation:none}.layer{transition:none}}
+.ctl{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 85%,transparent);backdrop-filter:blur(8px);z-index:2;font-size:12px;color:var(--ink2)}
+input[type=range]{accent-color:var(--accent);width:180px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
-  <h1>UNO hardware viewer</h1>
+  <div class="brand"><span class="logo">U</span>UNO hardware</div>
   <nav id="nav"></nav>
-  <span class="mute" id="stamp"></span>
+  <span class="spacer"></span>
+  <button id="theme" title="Switch between light and dark">Theme</button>
 </header>
-<main>
-  <div class="stage"><div class="tools" id="tools"></div><svg id="svg"></svg></div>
+<main id="main">
+  <div class="stage" id="stage"><div class="tools" id="tools"></div><svg id="svg"></svg><div class="scene" id="scene" hidden></div><div class="ctl" id="ctl" hidden></div></div>
   <aside id="side"></aside>
 </main>
+<div class="tip" id="tip"></div>
 <script>
 const DATA = /*DATA*/;
-const COL = {ic:"#cfe3f7",conn:"#f7d9b0",pwr:"#f4c7c3",passive:"#e6e6e6",mod:"#d9ead3"};
+const COL = {ic:"#2b2f36",conn:"#d8c7a0",pwr:"#c96f4a",passive:"#b9a37a",mod:"#9fb4c8"};
+const INK = {ic:"#e9edf2",conn:"#1c1a14",pwr:"#fff",passive:"#1c1a14",mod:"#10151c"};
 const KIND = {ic:"IC",conn:"Connector",pwr:"Power",passive:"Passives",zone:"Outline of a board or module above this one"};
 const BANKCOL = {"0":"#f9d98c","1":"#f6b26b","2":"#e69138","6":"#ffe599","7":"#f4a460","3":"#9fc5e8","4":"#6fa8dc","5":"#b4e197",SERDES:"#d5a6e6",PWR:"#ea9999",GND:"#b7b7b7",NC:"#f3f3f3"};
 const svg = document.getElementById("svg"), side = document.getElementById("side"), tools = document.getElementById("tools");
@@ -59,12 +124,15 @@ const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const H = new URLSearchParams(location.hash.slice(1));
-let view = H.get("view") || "capture", sideSel = H.get("side") || "top", vb = null;
+let view = H.get("view") || "home", sideSel = H.get("side") || "top", vb = null;
+const main = document.getElementById("main"), stage = document.getElementById("stage"), scene = document.getElementById("scene"), ctl = document.getElementById("ctl"), tip = document.getElementById("tip");
+document.getElementById("theme").onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; };
+const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
+const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const nav = document.getElementById("nav");
 VIEWS.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.dataset.v = k; b.onclick = () => { view = k; sideSel = "top"; render(); }; nav.appendChild(b); });
-document.getElementById("stamp").textContent = "generated by tools/gen.py";
 
 function setVB(x, y, w, h) { vb = {x, y, w, h}; svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); }
 function fit(w, h, m) { const r = svg.getBoundingClientRect(), a = r.width / Math.max(1, r.height); let W = w + 2 * m, H = h + 2 * m; if (W / H < a) W = H * a; else H = W / a; setVB(-(W - w) / 2, -(H - h) / 2, W, H); }
@@ -76,11 +144,11 @@ svg.addEventListener("pointerup", () => drag = null);
 
 function toolBtn(label, on, fn) { const b = document.createElement("button"); b.textContent = label; if (on) b.className = "on"; b.onclick = fn; tools.appendChild(b); }
 
-function label(g, x, y, w, h, text) {
+function label(g, x, y, w, h, text, ink) {
   const lines = text.split("|"), longest = Math.max(...lines.map(l => l.length), 1);
   const fs = Math.min(w / longest * 1.7, h / lines.length * 0.7, 2.2);
   if (fs < 0.35) return;
-  lines.forEach((ln, i) => g.appendChild(el("text", {x: x + w / 2, y: y + h / 2 + fs * (i - (lines.length - 1) / 2) + fs * 0.35, "font-size": fs, "text-anchor": "middle"}, ln)));
+  lines.forEach((ln, i) => g.appendChild(el("text", {x: x + w / 2, y: y + h / 2 + fs * (i - (lines.length - 1) / 2) + fs * 0.35, "font-size": fs, "text-anchor": "middle", style: ink ? `fill:${ink}` : ""}, ln)));
 }
 
 function renderBoard(b) {
@@ -88,7 +156,7 @@ function renderBoard(b) {
   toolBtn("Bottom side", sideSel === "bottom", () => { sideSel = "bottom"; render(); });
   toolBtn("Fit", false, () => fit(b.w, b.h, 6));
   const g = el("g"); svg.appendChild(g);
-  g.appendChild(el("rect", {x: 0, y: 0, width: b.w, height: b.h, rx: .6, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .25}));
+  g.appendChild(el("rect", {x: 0, y: 0, width: b.w, height: b.h, rx: .8, fill: "var(--pcb2)", stroke: "var(--pcbline)", "stroke-width": .25}));
   const dim = el("g", {class: "dim"}); g.appendChild(dim);
   dim.appendChild(el("text", {x: b.w / 2, y: b.h + 3, "font-size": 1.8, "text-anchor": "middle"}, b.w + " mm"));
   dim.appendChild(el("text", {x: -1.5, y: b.h / 2, "font-size": 1.8, "text-anchor": "middle", transform: `rotate(-90 -1.5 ${b.h / 2})`}, b.h + " mm"));
@@ -101,8 +169,8 @@ function renderBoard(b) {
     if (p.kind === "hole") { g.appendChild(el("circle", {cx: p.x + p.w / 2, cy: y + p.h / 2, r: 1.1, fill: "var(--bg)", stroke: "#777", "stroke-width": .15})); return; }
     const r = el("rect", {x: p.x, y, width: p.w, height: p.h, class: "part", "data-k": p.ref, fill: p.kind === "zone" ? "none" : COL[p.kind] || "#ddd"});
     if (p.kind === "zone") { r.setAttribute("stroke-dasharray", ".8 .6"); r.setAttribute("stroke", "var(--mute)"); r.setAttribute("pointer-events", "stroke"); }
-    r.onmouseenter = () => pick(p.ref); g.appendChild(r);
-    if (p.label) label(g, p.x, y, p.w, p.h, p.label);
+    r.onmouseenter = () => pick(p.ref); r.onmousemove = e => showTip(e, `<b>${esc(p.ref)}</b> ${esc(p.what || "")}<br>${p.w} x ${p.h} mm`); r.onmouseleave = hideTip; g.appendChild(r);
+    if (p.label) label(g, p.x, y, p.w, p.h, p.label, p.kind === "zone" ? "var(--ink2)" : INK[p.kind]);
     rows.push(p);
   });
   fit(b.w, b.h, 6);
@@ -175,35 +243,144 @@ function renderConn() {
   side.querySelectorAll("tr[data-k]").forEach(tr => tr.onmouseenter = () => pick(tr.dataset.k));
 }
 
-let pcbSel = "capture";
+let pcbSel = "capture", pcbRouted = true;
 function renderPcb() {
   Object.entries(DATA.boards).forEach(([k, b]) => toolBtn(b.name, k === pcbSel, () => { pcbSel = k; render(); }));
   toolBtn("Top side", sideSel === "top", () => { sideSel = "top"; render(); });
   toolBtn("Bottom side", sideSel === "bottom", () => { sideSel = "bottom"; render(); });
-  const b = DATA.boards[pcbSel], st = DATA.status[b.slug], base = `../${b.folder}/kicad/${b.slug}`;
+  const b = DATA.boards[pcbSel], st = DATA.status[b.slug], rt = DATA.routed[b.slug];
+  if (rt && rt.unrouted !== "") { toolBtn("Placed", !pcbRouted, () => { pcbRouted = false; render(); }); toolBtn("Autorouted", pcbRouted, () => { pcbRouted = true; render(); }); }
+  const shown = pcbRouted && rt && rt.unrouted !== "", base = shown ? `../routed/${b.slug}` : `../${b.folder}/kicad/${b.slug}`;
   svg.appendChild(el("image", {href: `${base}_${sideSel}.png`, x: 0, y: 0, width: 160, height: 120}));
   fit(160, 120, 2);
   side.innerHTML = `<h2>${esc(b.name)}, KiCad render</h2><div class="mute">Rendered by KiCad from <code>${esc(b.folder)}/kicad/${esc(b.slug)}.kicad_pcb</code>, ${sideSel} side.</div>
   <h3>State of the board file</h3><table><tr><td>Parts placed</td><td>${st.parts}</td></tr><tr><td>Nets</td><td>${st.nets}</td></tr><tr><td>Connections still to route</td><td>${st.unrouted}</td></tr><tr><td>KiCad rule violations</td><td>${st.violations}</td></tr></table>
-  <div class="mute" style="margin-top:10px">No board is routed yet, so none is ready to fabricate.</div>`;
+  ${rt && rt.unrouted !== "" ? `<h3>Autorouted copy</h3><table><tr><td>Connections left</td><td>${rt.unrouted} of ${st.unrouted}</td></tr><tr><td>Track segments, vias</td><td>${rt.tracks}, ${rt.vias}</td></tr><tr><td>Rule check</td><td>${esc(rt.violations)}</td></tr></table>` : ""}
+  <div class="mute" style="margin-top:10px">The autorouted copies in <code>routed/</code> are a first pass: differential pairs are not length-matched or impedance-controlled, so they are not ready to fabricate.</div>`;
 }
 
-let caseSel = "dimensions";
+let caseSel = "dimensions", caseAi = true;
 function renderCase() {
   [["dimensions","Dimensions"],["assembly","Assembled"],["open","Lid and one shell removed"],["exploded","Exploded"]].forEach(([k, n]) => toolBtn(n, k === caseSel, () => { caseSel = k; render(); }));
-  svg.appendChild(el("image", {href: `../case/uno_case_${caseSel}.png`, x: 0, y: 0, width: 160, height: 120}));
+  toolBtn("Small case", !caseAi, () => { caseAi = false; render(); }); toolBtn("With AI card", caseAi, () => { caseAi = true; if (caseSel !== "assembly") caseSel = "dimensions"; render(); });
+  if (caseAi && caseSel !== "assembly" && caseSel !== "dimensions") caseSel = "dimensions";
+  svg.appendChild(el("image", {href: `../case/uno_case${caseAi ? "_ai" : ""}_${caseSel}.png`, x: 0, y: 0, width: 160, height: 120}));
   fit(160, 120, 2);
-  const c = DATA.case;
-  side.innerHTML = `<h2>Case</h2><div class="mute">For the stack with the HDMI adapter card. Rendered by OpenSCAD from <code>case/uno_case.scad</code>.</div>
-  <h3>Size</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm (${c.volume} cm³)</td></tr><tr><td>Shells</td><td>${c.shell} mm tall</td></tr><tr><td>Heat-sink lid</td><td>${c.lid} mm tall: 2.5 mm base, ${c.fin} mm fins</td></tr><tr><td>Boards</td><td>${DATA.boards.capture.w} x ${DATA.boards.capture.h} mm</td></tr><tr><td>For scale</td><td>Bank card 85.6 x 54 mm underneath; AA cell 14.5 x 50.5 mm beside it</td></tr></table>
-  <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Finned heat-sink lid, to be machined from aluminium</td></tr><tr><td>Fan</td><td>${c.fan} mm, 5 V, flush in the fins</td></tr><tr><td>4 x M2 x 8, 4 x M3</td><td>Lid screws; fan screws</td></tr></table>
+  const c = caseAi ? DATA.case_ai : DATA.case;
+  side.innerHTML = `<h2>${caseAi ? "Case with the AI accelerator" : "Case"}</h2><div class="mute">${caseAi ? `The same stack on a plinth that holds the ${DATA.system.accel_tops} TOPS accelerator card. The bay height is an assumption.` : "One case for the stack with either camera adapter card."} Rendered by OpenSCAD from <code>case/uno_case${caseAi ? "_ai" : ""}.scad</code>.</div>
+  <h3>Size</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm (${c.volume} cm³)</td></tr><tr><td>Shells</td><td>${c.shell} mm tall</td></tr><tr><td>Heat-sink lid</td><td>${c.lid} mm tall, ${c.fins}, ${c.fin} mm high</td></tr><tr><td>Boards</td><td>${DATA.boards.capture.w} x ${DATA.boards.capture.h} mm</td></tr><tr><td>For scale</td><td>Bank card 85.6 x 54 mm underneath; AA cell 14.5 x 50.5 mm beside it</td></tr></table>
+  <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Finned heat-sink lid, to be machined from aluminium</td></tr><tr><td>Fan</td><td>${c.fan} mm, 5 V, flush in the fins</td></tr><tr><td>4 x M1.6 x 8, 4 x M3</td><td>Lid screws; fan screws</td></tr></table>
   <h3>How it holds the boards</h3><div>The boards have no screw holes. The two shells slide onto the mated stack from the short ends; lips on their end walls grip each board's short edges. The lid screws into both shells and presses on the compute module through a thermal pad.</div>
-  <h3>Cooling</h3><div>The fan blows down onto the fins; air leaves along the fins at both ends. Slots in the long walls and the floor vent the two lower boards. Not simulated or measured.</div>
+  <h3>Cooling</h3><table><tr><td>Fan</td><td>${esc(c.cooling.fan)}, ${c.cooling.free_cfm} CFM free</td></tr><tr><td>Operating point</td><td>${c.cooling.flow_cfm} CFM at ${c.cooling.pressure_pa} Pa</td></tr><tr><td>Heat sink to air</td><td>${c.cooling.r_sink} K/W, about ${Math.round(12 * c.cooling.r_sink)} K rise at 12 W</td></tr></table><div class="mute" style="margin-top:6px">First-order airflow model in <code>tools/cooling.py</code>; not measured. Slots in the long walls and the floor vent the two lower boards.</div>
   <div class="mute" style="margin-top:10px">Not built or test-fitted.</div>`;
 }
 
+function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug].unrouted; return r && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
+function renderHome() {
+  const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + DATA.status[b.slug].parts, 0);
+  const tot = B.reduce((s, b) => s + DATA.status[b.slug].unrouted, 0), left = B.reduce((s, b) => { const r = DATA.routed[b.slug]; return s + (r && r.unrouted !== "" ? +r.unrouted : DATA.status[b.slug].unrouted); }, 0);
+  const ch = DATA.sim.filter(r => r.check.includes("PCB channel")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
+  const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base"};
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov">
+  <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus ${DATA.system.npu_tops} TOPS in the processor, in ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} x ${c.width} x ${c.height} mm.</p></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
+  <div style="display:grid;gap:14px;align-content:start">
+   <div class="tiles">
+    <div class="tile"><div class="l">Case</div><div class="v">${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height}</div><div class="n">mm with the AI card; ${c.length} x ${c.width} x ${c.height} without</div></div>
+    <div class="tile" data-sys><div class="l">AI compute</div><div class="v">${DATA.system.total_tops} TOPS</div><div class="n">${DATA.system.npu_tops} NPU + ${DATA.system.accel_tops} card, in the ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm case</div></div>
+    <div class="tile" data-sys><div class="l">Processor</div><div class="v">${DATA.system.cores} x Arm</div><div class="n">64-bit, up to 3.2 GHz; ${esc(DATA.system.ram)}</div></div>
+    <div class="tile"><div class="l">Connections autorouted</div><div class="v">${(tot - left).toLocaleString()} / ${tot.toLocaleString()}</div><div class="n">first pass, ${left} left</div></div>
+    <div class="tile"><div class="l">Heat sink to air</div><div class="v">${c.cooling.r_sink} K/W</div><div class="n">modelled: fan at ${c.cooling.flow_cfm} CFM, ${Math.round(12 * c.cooling.r_sink)} K rise at 12 W</div></div>
+    <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst channel against ADI's mask, modelled</div></div>
+    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on four boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
+   </div>
+   <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
+   <div class="mute" style="margin-top:8px">Autorouter first pass. Differential pairs still need a layout engineer.</div></div>
+   <div class="card"><h3>Checks</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${DATA.sim.map(r => `<span class="badge ${r.verdict === "pass" ? "good" : "warn"}" title="${esc(r.result)}"><b>${r.verdict === "pass" ? "✓ pass" : "! note"}</b>${esc(r.check)}</span>`).join("")}</div>
+   <h3>Still open</h3><ul class="open"><li>Compute board layout waits for the module's pad map (NDA).</li><li>No FPGA logic yet; the drivers have nothing to talk to.</li><li>Nothing is built or measured: thermal, EMC and the URS performance items need hardware.</li></ul></div>
+  </div></div>`);
+  main.querySelectorAll("[data-go]").forEach(e => e.onclick = () => { view = "pcb"; pcbSel = e.dataset.go; render(); });
+  main.querySelectorAll("[data-sys]").forEach(e => { e.style.cursor = "pointer"; e.onclick = () => { view = "sys"; render(); }; });
+}
+function renderSys() {
+  const s = DATA.system, c = DATA.case;
+  const box = (x, y, w, h, title, sub, hot) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${hot ? "var(--accent)" : "var(--panel2)"}" stroke="${hot ? "var(--accent)" : "var(--line)"}"/><text x="${x + w / 2}" y="${y + h / 2 - (sub ? 5 : -5)}" text-anchor="middle" font-size="14" font-weight="650" style="fill:${hot ? "#fff" : "var(--ink)"}">${esc(title)}</text>${sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 14}" text-anchor="middle" font-size="11" style="fill:${hot ? "#ffffffcc" : "var(--mute)"}">${esc(sub)}</text>` : ""}</g>`;
+  const arrow = (x1, y1, x2, y2, t) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ah)"/>${t ? `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle" font-size="10.5" style="fill:var(--ink2)">${esc(t)}</text>` : ""}`;
+  const ins = [["4 cameras", "HDMI cable or GMSL2 coax"], ["10 x CAN-FD", ""], ["8 x UART", "RS-232, RS-485"], ["12 x ultrasonic", ""], ["2 x IMU, 8 GPIO", ""]];
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+   <div class="tile"><div class="l">Architecture</div><div class="v">Arm 64-bit</div><div class="n">${esc(s.soc)}, ${esc(s.process)}; ${esc(s.not_arch)}</div></div>
+   <div class="tile"><div class="l">CPU</div><div class="v">${s.cores} cores</div><div class="n">1 x 3.2 GHz, 4 x 2.8 GHz, 3 x 2.0 GHz</div></div>
+   <div class="tile"><div class="l">AI in total</div><div class="v">${s.total_tops} TOPS</div><div class="n">two devices: accelerator card plus NPU</div></div>
+   <div class="tile"><div class="l">NPU, in the module</div><div class="v">${s.npu_tops} TOPS</div><div class="n">${esc(s.npu)}</div></div>
+   <div class="tile"><div class="l">Accelerator card</div><div class="v">${s.accel_tops} TOPS</div><div class="n">${esc(s.accel)}</div></div>
+   <div class="tile"><div class="l">GPU</div><div class="v">${s.gpu_tops} TOPS</div><div class="n">${esc(s.gpu)}</div></div>
+   <div class="tile"><div class="l">Memory</div><div class="v">12 GB</div><div class="n">LPDDR5X, with ${esc(s.storage)}</div></div>
+   <div class="tile"><div class="l">Module power</div><div class="v">6 to 12 W</div><div class="n">typical to peak, estimate</div></div>
+  </div>
+  <div class="card"><h3>Architecture</h3>
+   <svg viewBox="0 0 1100 372" style="width:100%;height:auto;display:block" role="img" aria-label="Block diagram: sensors feed the capture board's FPGA, which streams to the compute module over PCIe">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+    ${ins.map(([t, u], i) => box(10, 10 + i * 72, 190, 58, t, u) + arrow(200, 39 + i * 72, 318, 150 + i * 14)).join("")}
+    ${box(320, 96, 240, 180, "Capture board", "FPGA: timestamps and merges every input")}
+    <text x="440" y="250" text-anchor="middle" font-size="10.5" style="fill:var(--mute)">Lattice CertusPro-NX, 96k cells</text>
+    ${arrow(560, 186, 678, 186, "PCIe Gen3 x2")}
+    ${box(680, 60, 250, 252, "Compute module", s.soc, true)}
+    <text x="805" y="232" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${s.cores} Arm cores, ${s.npu_tops} TOPS NPU</text>
+    <text x="805" y="250" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${esc(s.ram)}, ${esc(s.storage)}</text>
+    ${arrow(930, 110, 988, 110)}${box(990, 84, 100, 52, "AI card", s.accel_tops + " TOPS")}
+    ${arrow(930, 186, 988, 186)}${box(990, 160, 100, 52, "USB-C", "with display")}
+    ${arrow(988, 262, 932, 262)}${box(990, 236, 100, 52, "24 V in", "18 to 36 V")}
+   </svg></div>
+  <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+   <div class="card"><h3>Compute</h3><table>
+    <tr><td>Architecture</td><td>${esc(s.arch)} (${esc(s.not_arch)})</td></tr><tr><td>Chip</td><td>${esc(s.soc)}, ${esc(s.process)}</td></tr><tr><td>Module</td><td>${esc(s.module)}</td></tr>
+    <tr><td>CPU</td><td>${esc(s.cpu)}</td></tr><tr><td>NPU</td><td>${s.npu_tops} TOPS, ${esc(s.npu)}</td></tr><tr><td>Accelerator</td><td>${s.accel_tops} TOPS, ${esc(s.accel)}</td></tr><tr><td>GPU</td><td>${s.gpu_tops} TOPS, ${esc(s.gpu)}</td></tr><tr><td>Faster CPU option</td><td>${esc(s.cpu_option)}</td></tr>
+    <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Video</td><td>${esc(s.video)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr></table></div>
+   <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+    <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
+    <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
+  </div></div>`);
+}
+let rot = {x: 60, z: -38}, explode = 1.1, adpSel = "adp_h";
+function render3d() {
+  toolBtn("HDMI card", adpSel === "adp_h", () => { adpSel = "adp_h"; render(); });
+  toolBtn("GMSL2 card", adpSel === "adp_g", () => { adpSel = "adp_g"; render(); });
+  const S = Math.min(stage.clientWidth / 120, stage.clientHeight / 105), c = DATA.case, z = c.board_z, BW = DATA.boards.capture.w, BH = DATA.boards.capture.h, adp = DATA.boards[adpSel];
+  const rig = document.createElement("div"); rig.className = "rig"; rig.style.width = c.length * S + "px"; rig.style.height = c.width * S + "px"; scene.appendChild(rig);
+  const ox = (c.length - BW) / 2, oy = (c.width - BH) / 2;
+  const boardSvg = (b, sideName, flip) => `<svg viewBox="0 0 ${b.w} ${b.h}" style="${flip ? "transform:scaleY(-1)" : ""}">${b.parts.filter(p => p.side === sideName).map(p => p.kind === "zone" ? `<rect x="${p.x}" y="${b.h - p.y - p.h}" width="${p.w}" height="${p.h}" fill="#9fb4c833" stroke="#9fb4c8" stroke-width=".15" stroke-dasharray=".8 .6"/>` : `<rect x="${p.x}" y="${b.h - p.y - p.h}" width="${p.w}" height="${p.h}" rx=".15" fill="${COL[p.kind] || "#ccc"}" stroke="#0008" stroke-width=".05"/>`).join("")}</svg>`;
+  const L = [
+    {n: "Case shells", d: `Two shells, ${c.shell} mm tall, slide on from the short ends`, cls: "shell", x: 0, y: 0, w: c.length, h: c.width, z: 0, html: ""},
+    {n: adp.name, d: "Faces down; plugs into the capture board from below", cls: "pcbl", x: ox, y: oy + DATA.adp_y0, w: adp.w, h: adp.h, z: z.adp, html: boardSvg(adp, "bottom", true), go: adpSel},
+    {n: "Capture board", d: "FPGA, field interfaces and sensors; hangs face-down", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cap, html: boardSvg(DATA.boards.capture, "bottom", true), go: "capture"},
+    {n: "Compute board", d: "Qualcomm module on top, power stage underneath", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cmp, html: boardSvg(DATA.boards.base, "top", false), go: "base"},
+    {n: "Heat-sink lid and fan", d: `${c.fin} mm fins, ${c.fan} mm fan flush in a pocket`, cls: "lidl", x: 0, y: 0, w: c.length, h: c.width, z: z.top + 3, html: `<div class="fanb" style="width:${30 * S}px;height:${30 * S}px"><i></i></div>`},
+  ];
+  const els = L.map((l, i) => { const d = document.createElement("div"); d.className = "layer " + l.cls; d.style.cssText = `left:${l.x * S}px;top:${l.y * S}px;width:${l.w * S}px;height:${l.h * S}px`; d.innerHTML = l.html;
+    d.onmouseenter = () => { els.forEach(e => e.classList.remove("hot")); d.classList.add("hot"); info(l); }; if (l.go) d.ondblclick = () => { view = l.go; render(); }; rig.appendChild(d); return d; });
+  const place = () => { rig.style.transform = `rotateX(${rot.x}deg) rotateZ(${rot.z}deg)`; els.forEach((d, i) => d.style.transform = `translateZ(${(L[i].z * S * (1 + explode) - 13 * S * (1 + explode)).toFixed(1)}px)`); };
+  place();
+  let dr = null;
+  scene.onpointerdown = e => { dr = {x: e.clientX, y: e.clientY, rx: rot.x, rz: rot.z}; scene.setPointerCapture(e.pointerId); };
+  scene.onpointermove = e => { if (!dr) return; rot.z = dr.rz + (e.clientX - dr.x) * .4; rot.x = Math.max(0, Math.min(88, dr.rx - (e.clientY - dr.y) * .4)); place(); };
+  scene.onpointerup = () => dr = null;
+  ctl.innerHTML = `<span>Explode</span><input type="range" min="0" max="3" step="0.05" value="${explode}" aria-label="Explode the stack"><span class="mute">drag to rotate, double-click a board to open it</span>`;
+  ctl.querySelector("input").oninput = e => { explode = +e.target.value; place(); };
+  function info(l) { side.querySelector("#li").innerHTML = `<b>${esc(l.n)}</b><br><span class="mute">${esc(l.d)}</span>`; }
+  side.innerHTML = `<h2>Exploded stack</h2><div class="mute">The real board outlines and part positions, at their heights in the case. Parts shown are on the side that faces up.</div>
+  <div id="li" style="margin:12px 0;min-height:44px"></div>
+  <h3>Layers, bottom to top</h3><table><tr><th>Item</th><th>Height above the floor</th></tr>${L.map(l => `<tr><td>${esc(l.n)}</td><td>${l.z ? l.z.toFixed(1) + " mm" : "0"}</td></tr>`).join("")}</table>
+  <h3>Case</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr><tr><td>Volume</td><td>${c.volume} cm³</td></tr></table>`;
+}
+
 function render() {
-  svg.innerHTML = ""; tools.innerHTML = "";
+  svg.innerHTML = ""; tools.innerHTML = ""; scene.innerHTML = ""; hideTip();
+  const ov = document.getElementById("ov"); if (ov) ov.remove();
+  const home = view === "home" || view === "sys", three = view === "3d";
+  main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
+  history.replaceState(null, "", "#view=" + view);
+  if (home) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return view === "sys" ? renderSys() : renderHome(); }
+  if (three) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return render3d(); }
   nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);
   else if (view === "stack") renderStack();
@@ -214,6 +391,16 @@ function render() {
 }
 render();
 window.addEventListener("resize", render);
+// Routing results change without a regeneration: read them live, so a browser refresh is always current.
+function loadRouted() {
+  fetch("../routed/status.csv", {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
+    const rows = t.trim().split("\n").map(l => l.split(",")); if (rows.length < 2) return;
+    const head = rows[0], out = {};
+    rows.slice(1).forEach(c => { const o = {}; head.forEach((h, i) => o[h] = c.slice(i, i === head.length - 1 ? undefined : i + 1).join(",")); out[o.board] = o; });
+    if (JSON.stringify(out) !== JSON.stringify(DATA.routed)) { DATA.routed = out; if (view === "home" || view === "pcb") render(); }
+  }).catch(() => {});
+}
+loadRouted(); setInterval(loadRouted, 15000);
 </script>
 </body>
 </html>

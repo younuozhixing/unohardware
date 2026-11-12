@@ -10,17 +10,27 @@ Y = BH - y of the stack frame, so the capture board's part side faces down.
 """
 import os
 
+import cooling
 from model import BH, BW, GAP_ADAPTER, GAP_COMPUTE, PCB, ROOT, err, height
 
 C = 0.25            # clearance between board edge and wall
-WALL_END, WALL_SIDE, FLOOR, LID = 3.0, 1.6, 1.6, 2.5
+WALL_END, WALL_SIDE, FLOOR, LID = 3.4, 1.6, 1.6, 2.0      # end walls carry the lid screws
+SCREW_PILOT, SCREW_HEAD = 1.3, 3.0          # M1.6 thread-forming screw: pilot hole and pan head
 LIP, LIP_T, LIP_GAP = 1.2, 1.0, 0.15        # lip reach from the wall, thickness, play to the board
-MODULE_H, PAD = 2.8, 0.5                    # compute module and thermal pad
+MODULE_H, PAD = 2.8, 0.5                    # compute module (2.75 to 2.8 mm) and the gap the pad fills
+PAD_FREE = 0.75                             # uncompressed pad: it must be squeezed to conduct and to clamp
 PLUG_W, PLUG_H = 11.5, 8.0                  # opening for a Micro-HDMI plug with its boot (assumed size)
 RADIUS = 2.5                                # outside corner radius
-FIN, FIN_T, FIN_PITCH, FIN_N = 10.0, 1.2, 3.0, 12     # heat-sink fins on the lid
-FAN, FAN_T, FAN_HOLES = 30.0, 7.0, 24.0     # 30 x 30 x 7 mm axial fan, recessed flush into the fins
+# Heat-sink fins on the lid: skived, many and thin. tools/cooling.py picked this as the best at 10 mm height
+# with gaps no narrower than 1 mm (dust): the fan pushes about as much air and the fins have twice the area.
+FIN, FIN_T, FIN_PITCH, FIN_N = 10.0, 0.6, 1.6, 22
+R_SINK_MAX = 2.6                            # K/W, heat-sink base to air: 12 W peak then rises about 30 K
+FAN, FAN_T, FAN_HOLES = 30.0, 6.5, 24.0     # Sunon MF30060V1, 30 x 30 x 6.5 mm, recessed flush into the fins
+FAN_PART = "MF30060V1-1000U-A99"
 VENTS = 9                                   # vent slots per long wall
+# AI variant: an M.2 2280 accelerator card on a carrier lies in a plinth under the stack. The clear height
+# is an assumption (5.6 mm socket, card and cooler): the vendor's mechanical drawing could not be fetched.
+ACCEL_CARD, ACCEL_CLEAR, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), 8.0, 1.2, 2.0
 VIEW = (58, 0, 34)                          # camera angles of the renders
 FACE_DOWN = {"uno_capture", "uno_adp_hdmi", "uno_adp_gmsl"}
 COLOR = {"pcb": "#2f7d3b", "ic": "#3a3a3a", "conn": "#c9c2ae", "passive": "#b08d57", "module": "#8fa3b8"}
@@ -47,15 +57,34 @@ def check_heights(capture, adapters, compute):
                         height(p) + height(q) > gap - 0.3:
                     err(f"{lower.slug} {p.ref} ({height(p)} mm) and {upper.slug} {q.ref} "
                         f"({height(q)} mm) do not fit in the {gap} mm gap")
+    planned = getattr(compute, "planned_height", {})
+    for x, y, w, h, text in compute.drawings:      # planned parts on the compute board's underside
+        limit = next((v for k, v in planned.items() if k in text), None)
+        if not text.startswith("bottom"):
+            continue
+        if limit is None:
+            err(f"uno_compute: planned area '{text}' has no height limit")
+            continue
+        (xa, ya), (xb, yb) = compute.stack_xy(x, y), compute.stack_xy(x + w, y + h)
+        c = (min(xa, xb), min(ya, yb), max(xa, xb), max(ya, yb))
+        for p in capture.parts:
+            a = stack_box(capture, p)
+            if p.side == "bottom" and a[0] < c[2] and c[0] < a[2] and a[1] < c[3] and c[1] < a[3] and \
+                    height(p) + limit > GAP_COMPUTE - 0.3:
+                err(f"uno_compute '{text}' ({limit} mm) and uno_capture {p.ref} ({height(p)} mm) "
+                    f"do not fit in the {GAP_COMPUTE} mm gap")
+    for squeeze in (1 - PAD / PAD_FREE, 1 - (PAD + MODULE_H - 2.75) / PAD_FREE):
+        if not 0.2 <= squeeze <= 0.45:               # at both ends of the module height range
+            err(f"thermal pad: {PAD_FREE} mm pad would be compressed {squeeze:.0%}, outside 20 to 45%")
     for p in capture.parts:           # the compute board's own parts need the rest of that gap
         if p.side == "bottom" and height(p) > 1.2:
             err(f"uno_capture {p.ref}: {height(p)} mm tall, limit on the bottom side is 1.2 mm")
 
 
-def levels(adapter):
+def levels(adapter, lift=0.0):
     """Z of each board's lower face, of the wall top and of the whole case."""
     outer = max(height(p) for p in adapter.parts if p.side == "top")
-    z_adp = max(FLOOR + outer + 0.4, 0.8 + PLUG_H / 2 + outer / 2)     # room for the plug boots
+    z_adp = max(FLOOR + outer + 0.4, 0.8 + PLUG_H / 2 + outer / 2) + lift     # room for the plug boots
     z_cap = z_adp + PCB[adapter.slug] + GAP_ADAPTER
     z_cmp = z_cap + PCB["uno_capture"] + GAP_COMPUTE
     z_top = z_cmp + PCB["uno_compute"] + MODULE_H + PAD
@@ -74,28 +103,83 @@ def _blocks(b, z, parts_height):
             continue
         sx0, sy0, sx1, sy1 = stack_box(b, p)
         below = (p.side == "top") == down
-        kind = "conn" if p.key in ("FFC60", "HDMI_D", "DF40_J3", "DF40_J4") else \
-            "passive" if p.key in ("C", "R", "FB", "L470n", "L_POC") else "ic"
+        kind = "conn" if p.key in ("FFC60", "HDMI_D", "UFL", "DF40_J3", "DF40_J4") else \
+            "passive" if p.key in ("C", "R", "FB", "L470n", "L_POC", "L_POC1") else "ic"
         out.append((sx0, BH - sy1, z - hgt if below else z + t, sx1 - sx0, sy1 - sy0, hgt, kind))
     return out
 
 
-def write(capture, adapter, compute):
-    z = levels(adapter)
+def fin_area(length, width):
+    """Wetted area of the lid in m2: base plus both faces of every fin, less what the fan pocket removes."""
+    run, pocket = length - 8, FAN + 0.6
+    area = length * width
+    for i in range(FIN_N):
+        if abs((i - (FIN_N - 1) / 2) * FIN_PITCH) < pocket / 2:       # cut down to the fan seat
+            area += 2 * (FIN - FAN_T) * pocket + 2 * FIN * (run - pocket)
+        else:
+            area += 2 * FIN * run + FIN_T * run
+    return area / 1e6
+
+
+def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
+    """One case for the stack. `adapter` sets the plug openings; every card in `others` must fit the same
+    case and is modelled beside it for its own clash check."""
+    if (WALL_END - SCREW_PILOT) / 2 < 1.0:
+        err(f"case: {(WALL_END - SCREW_PILOT) / 2:.2f} mm of wall beside the lid screws, need 1.0 mm")
+    if SCREW_HEAD > WALL_END:
+        err("case: lid screw heads overhang the end of the lid")
+    if FIN_PITCH - FIN_T < 0.999:
+        err(f"case: {FIN_PITCH - FIN_T:g} mm between fins clogs with dust; keep 1 mm")
+    # the plinth roof must stay under the plugs at both ends, so the stack is lifted by the bay plus 0.3 mm
+    pt = FLOOR + ACCEL_CLEAR + PLINTH_ROOF if accel else 0.0
+    z0 = levels(adapter)
+    z = levels(adapter, max(0.0, pt + 0.3 - (z0["sock"] - PLUG_H / 2)) if accel else 0.0)
+    half = ACCEL_CARD[0] / 2 + 3 + C + PLINTH_WALL            # card, 3 mm of carrier each end, wall
+    px0, px1 = (BW / 2 - half, BW / 2 + half) if accel else (-C - WALL_END, BW + C + WALL_END)
     blocks = _blocks(adapter, z["adp"], {}) + _blocks(capture, z["cap"], {"DF40_J3": GAP_ADAPTER, "DF40_J4": GAP_COMPUTE})
     blocks += _blocks(compute, z["cmp"], {})
     mx, my, mw, mh, _ = compute.drawings[0]                       # the module, on the compute board's top
     blocks.append((mx, my, z["cmp"] + PCB["uno_compute"], mw, mh, MODULE_H, "module"))
+    if accel:                                   # carrier board and the card on it, on the plinth floor
+        cx, (cl, cw) = BW / 2, ACCEL_CARD
+        blocks.append((cx - cl / 2 - 3, BH / 2 - cw / 2 - 2, FLOOR + 0.3, cl + 6, cw + 4, 1.0, "pcb"))
+        blocks.append((cx - cl / 2, BH / 2 - cw / 2, FLOOR + 1.3, cl, cw, ACCEL_CLEAR - 2.3, "module"))
+    plinth_solid = ("            translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0]) linear_extrude(PT) rr(PX1 - PX0, Y1 - Y0, R);\n"
+                    if accel else "")
+    plinth_cut = (f"            translate([PX0 + {PLINTH_WALL}, -C, FL])\n"
+                  f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH + 2 * C, {ACCEL_CLEAR}]);\n"
+                  "            for (e = [0, 1]) for (i = [0 : 4])              // vents over the card's ends\n"
+                  "                translate([(e ? X1 + 3 : PX0 + 4) + i * 3, CY - 8, PT - 2]) cube([1.6, 16, 3]);\n"
+                  if accel else "")
     sockets = [(0 if p.x < BW / 2 else 1, BH - (p.y + adapter.y0)) for p in adapter.parts if p.key == "HDMI_D"]
     usb = next(d for d in compute.drawings if "USB-C" in d[4])
     power = next(d for d in compute.drawings if "24 V in" in d[4])
-    cap_keep, adp_keep = capture.keep[0], adapter.keep[0]
+    cap_keep = capture.keep[0]
+    extra = ""                                  # the other cards, each in the same case
+    for o in others:
+        if o.keep != adapter.keep or o.h != adapter.h:
+            err(f"case: {o.slug} does not share the outline and edge strips of {adapter.slug}")
+        tall = max(height(p) for p in o.parts if p.side == "top")
+        if tall > z["adp"] - FLOOR - 0.4:
+            err(f"case: {o.slug} needs {tall} mm under the card, the case has {z['adp'] - FLOOR - 0.4:.1f} mm")
+        rows = _blocks(o, z["adp"], {}) + blocks[len(_blocks(adapter, z["adp"], {})):]
+        body = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
+                         for x, y, zz, w, d, h, k in rows)
+        extra += (f"module boards_{o.slug}() {{\n{body}\n}}\n"
+                  f'if (part == "clash_{o.slug}") '
+                  f"intersection() {{ union() {{ half_a(); half_b(); lid(); }} boards_{o.slug}(); }}\n")
+    adp_lips = "\n".join(
+        f"    lip(e, {a:.2f}, {b:.2f}, ZA - LG - LT);\n    lip(e, {a:.2f}, {b:.2f}, ZA + TA + LG);"
+        for a, b in ((BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep))
     fan_hdr = next(d for d in compute.drawings if "fan header" in d[4])
     cubes = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
                       for x, y, zz, w, d, h, k in blocks)
-    size = (BW + 2 * C + 2 * WALL_END, BH + 2 * C + 2 * WALL_SIDE, z["top"] + LID + FIN)
+    size = (px1 - px0, BH + 2 * C + 2 * WALL_SIDE, z["top"] + LID + FIN)
+    cool = cooling.evaluate(FIN, FIN_T, FIN_PITCH, FIN_N, FIN - FAN_T, FAN + 0.6, size[0] - 8, FAN_PART)
+    if cool["r_sink"] > R_SINK_MAX:
+        err(f"case: heat sink is {cool['r_sink']} K/W in the airflow model, need {R_SINK_MAX}")
     scad = f"""// Generated by tools/case.py. Do not edit: change the constants there and run tools/gen.py.
-// Enclosure for the UNO stack with the HDMI adapter card. Outside {size[0]:g} x {size[1]:g} x {size[2]:g} mm.
+// Enclosure for the UNO stack with either camera adapter card. Outside {size[0]:g} x {size[1]:g} x {size[2]:g} mm.
 // Render one piece with  openscad -D 'part="half_a"' -o half_a.stl uno_case.scad
 part = "assembly";       // half_a | half_b | lid | assembly | dimensions | open | exploded | clash
 $fn = 48;
@@ -108,6 +192,7 @@ FIN = {FIN}; FIN_T = {FIN_T}; FIN_P = {FIN_PITCH}; FIN_N = {FIN_N};   // heat-si
 FAN = {FAN}; FAN_T = {FAN_T}; FAN_HOLES = {FAN_HOLES}; FAN_SEAT = FIN - FAN_T;   // fan sits flush in the fins
 X0 = -C - WE; X1 = BW + C + WE; Y0 = -C - WS; Y1 = BH + C + WS; SPLIT = BW / 2;
 CX = BW / 2; CY = BH / 2;
+PT = {pt:g}; PX0 = {px0:g}; PX1 = {px1:g};       // plinth top and ends (the case ends when there is no plinth)
 SCREWS = [[X0 + WE / 2, 0.9], [X0 + WE / 2, BH - 0.9], [X1 - WE / 2, 0.9], [X1 - WE / 2, BH - 0.9]];
 SOCKETS = {[list(s) for s in sockets]};   // [end, y] of each Micro-HDMI socket
 USB_Y = {usb[1] + usb[3] / 2:g}; PWR_Y = {power[1] + power[3] / 2:g}; FAN_Y = {fan_hdr[1] + fan_hdr[3] / 2:g};
@@ -122,9 +207,8 @@ module hole_y(xc, y, zc, w, h, r, d) translate([xc, y + d, zc]) rotate([90, 0, 0
 // ---- shells ----
 module lip(end, y0, y1, z0) translate([end == 0 ? -C : BW + C - LIP, y0, z0]) cube([LIP, y1 - y0, LT]);
 module lips() for (e = [0, 1]) {{
-    // adapter card: the tab between its two sockets
-    lip(e, {BH - adapter.y0 - adp_keep[2] + 1.1:g}, {BH - adapter.y0 - adp_keep[1] - 1.1:g}, ZA - LG - LT);
-    lip(e, {BH - adapter.y0 - adp_keep[2] + 1.1:g}, {BH - adapter.y0 - adp_keep[1] - 1.1:g}, ZA + TA + LG);
+    // adapter card: the strips of its short edges that carry no connector
+{adp_lips}
     // capture board: between its two flat-cable connectors
     lip(e, {BH - cap_keep[2] + 0.2:g}, {BH - cap_keep[1] - 0.2:g}, ZC - LG - LT);
     lip(e, {BH - cap_keep[2] + 0.2:g}, {BH - cap_keep[1] - 0.2:g}, ZC + TC + LG);
@@ -139,39 +223,41 @@ module openings() {{
     hole_x(BW + C - 0.02, USB_Y, ZM - 1.6, 9.4, 3.6, 1.2, WE + 1.02);                    // USB-C shell
     hole_x(X1 - 1.5, USB_Y, ZM - 1.6, 12.5, 7, 1.8, 1.6);                              // USB-C plug boot
     translate([BW - 0.5, PWR_Y, ZM - 2]) rotate([0, 90, 0]) cylinder(d = 4.5, h = WE + 2);     // 24 V cable
-    translate([BW - 0.5, 2.2, FL + 2.2]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
+    translate([BW - 0.5, 2.2, ZA - 2.6]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug
     translate([X0 - 0.01, FAN_Y - 1.3, ZM - 1.7]) cube([1.3, 2.6, ZT]);                  // fan cable channel
     for (i = [0 : {VENTS - 1}]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents
-        hole_y(CX + (i - {(VENTS - 1) / 2}) * 3.2, y, ZC + 4.4, 1.6, 5.2, 0.75, WS + 1.2);
+        hole_y(CX + (i - {(VENTS - 1) / 2}) * 3.2, y, ZC + TC + {GAP_COMPUTE / 2}, 1.6, {GAP_COMPUTE - 0.4}, 0.75, WS + 1.2);
     for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
-    for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = 1.6, h = 8.1);         // M2 thread-forming
+    for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = {SCREW_PILOT}, h = 8.1);         // M1.6 thread-forming
 }}
 module body() difference() {{
     union() {{
         difference() {{
-            hull() {{ plate(0, 0.01, 0.8); plate(0.8, ZT); }}            // chamfered bottom edge
+            union() {{
+                hull() {{ plate(0, 0.01, 0.8); plate(0.8, ZT); }}        // chamfered bottom edge
+{plinth_solid}            }}
             translate([-C, -C, FL]) cube([BW + 2 * C, BH + 2 * C, ZT]);
-        }}
+{plinth_cut}        }}
         lips();
     }}
     openings();
 }}
 module tongue(g) translate([SPLIT - 0.01, 3 - g, FL / 2 - g]) cube([3.01 + g, BH - 6 + 2 * g, FL / 2 + g + 0.01]);
 module half_a() union() {{
-    intersection() {{ body(); translate([X0 - 1, Y0 - 1, -1]) cube([SPLIT - X0 + 1, Y1 - Y0 + 2, ZT + 2]); }}
+    intersection() {{ body(); translate([PX0 - 1, Y0 - 1, -1]) cube([SPLIT - PX0 + 1, Y1 - Y0 + 2, ZT + 2]); }}
     intersection() {{ body(); tongue(0); }}
 }}
 module half_b() difference() {{
-    intersection() {{ body(); translate([SPLIT, Y0 - 1, -1]) cube([X1 - SPLIT + 1, Y1 - Y0 + 2, ZT + 2]); }}
+    intersection() {{ body(); translate([SPLIT, Y0 - 1, -1]) cube([PX1 - SPLIT + 1, Y1 - Y0 + 2, ZT + 2]); }}
     tongue(0.15);
 }}
 
 // ---- lid: heat sink with a recessed fan ----
 module lid() difference() {{
     union() {{
-        plate(ZT, ZT + LID);
+        hull() {{ plate(ZT, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }}    // chamfered top edge
         intersection() {{                                           // fins along the board, rounded with the lid
             plate(ZT, ZT + LID + FIN, 0.6);
             for (i = [0 : FIN_N - 1])
@@ -183,10 +269,10 @@ module lid() difference() {{
     }}
     translate([CX - FAN / 2 - 0.3, CY - FAN / 2 - 0.3, ZT + LID + FAN_SEAT]) cube([FAN + 0.6, FAN + 0.6, FIN]);   // fan pocket
     for (dx = [-1, 1]) for (dy = [-1, 1])                           // M3 tapped
-        translate([CX + dx * FAN_HOLES / 2, CY + dy * FAN_HOLES / 2, ZT + 0.5]) cylinder(d = 2.5, h = LID + FIN);
+        translate([CX + dx * FAN_HOLES / 2, CY + dy * FAN_HOLES / 2, ZT + 1.0]) cylinder(d = 2.5, h = LID + FIN);
     for (s = SCREWS) {{
-        translate([s[0], s[1], ZT - 1]) cylinder(d = 2.3, h = LID + 2);              // pan-head M2
-        translate([s[0], s[1], ZT + LID]) cylinder(d = 4.6, h = FIN + 1);            // room for the head
+        translate([s[0], s[1], ZT - 1]) cylinder(d = 1.9, h = LID + 2);              // pan-head M1.6
+        translate([s[0], s[1], ZT + LID]) cylinder(d = {SCREW_HEAD + 0.4}, h = FIN + 1);            // room for the head
     }}
     translate([X0 - 0.01, FAN_Y - 1.3, ZT - 1]) cube([1.3, 2.6, LID + 2]);            // fan cable channel
 }}
@@ -214,7 +300,7 @@ module dim(a, b, t, off) {{
     color("#1c1c1c") label((a + b) / 2 + off * 1.9 + [0, 0, 2.4], t);
 }}
 module dimensions() {{                                // outside size in mm
-    dim([X0, Y0, 0], [X1, Y0, 0], "{size[0]:g}", [0, -5, 0]);
+    dim([PX0, Y0, 0], [PX1, Y0, 0], "{size[0]:g}", [0, -5, 0]);
     dim([X1, Y0, ZALL], [X1, Y1, ZALL], "{size[1]:g}", [5, 0, 0]);       // along the top, clear of the cell
     dim([X0, Y0, 0], [X0, Y0, ZALL], "{size[2]:g}", [-4, -4, 0]);
 }}
@@ -233,7 +319,7 @@ if (part == "assembly") {{ color(SHELL) {{ half_a(); half_b(); }} color(METAL) l
 if (part == "dimensions") {{ color(SHELL) {{ half_a(); half_b(); }} color(METAL) lid(); fan(); dimensions(); references(); }}
 if (part == "open") {{ color(SHELL) half_a(); boards(); }}
 if (part == "clash") intersection() {{ union() {{ half_a(); half_b(); lid(); }} boards(); }}   // must be empty
-if (part == "exploded") {{
+{extra}if (part == "exploded") {{
     color(SHELL) translate([-30, 0, 0]) half_a();
     color(SHELL) translate([30, 0, 0]) half_b();
     color(METAL) translate([0, 0, 14]) lid();
@@ -242,8 +328,10 @@ if (part == "exploded") {{
 }}
 """
     os.makedirs(os.path.join(ROOT, "case"), exist_ok=True)
-    with open(os.path.join(ROOT, "case", "uno_case.scad"), "w") as f:
+    with open(os.path.join(ROOT, "case", name + ".scad"), "w") as f:
         f.write(scad)
     return dict(length=size[0], width=size[1], height=round(size[2], 1), fin=FIN, fan=f"{FAN:g} x {FAN:g} x {FAN_T:g}",
-                shell=round(z["top"], 1), lid=LID + FIN, volume=round(size[0] * size[1] * size[2] / 1000),
+                shell=round(z["top"], 1), lid=LID + FIN, fin_area=round(fin_area(size[0], size[1]), 4), cooling=cool,
+                fins=f"{FIN_N} x {FIN_T:g} mm at {FIN_PITCH:g} mm",
+                volume=round(size[0] * size[1] * size[2] / 1000),
                 board_z={k: round(v, 2) for k, v in z.items()})
