@@ -38,7 +38,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `capture-board/fpga_pins.csv`, `connectors.csv` | Generated FPGA ball plan and J1-J4 pinouts |
 | `src/` | Linux drivers: capture-board FPGA (PCIe) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
-| `viewer/index.html` | Interactive viewer; open in a browser |
+| `viewer/index.html` | Interactive viewer. Local only: run `python3 -m http.server 8137 --bind 127.0.0.1` in this folder and open http://127.0.0.1:8137/viewer/ |
 | `vendor/` | Lattice pinout file used for the FPGA |
 
 Regenerate after any change (needs KiCad 10 installed in `/Applications`):
