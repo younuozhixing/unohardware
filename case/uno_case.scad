@@ -488,6 +488,7 @@ if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
 if (part == "door") door();
+if (part == "fan") fan();
 if (part == "assembly") { color(SHELL) { half_a(); half_b(); door(); } color(METAL) lid(); fan(); boards(); }
 if (part == "dimensions") { color(SHELL) { half_a(); half_b(); } color(METAL) lid(); fan(); dimensions(); references(); }
 if (part == "open") { color(SHELL) half_a(); boards(); }

@@ -13,7 +13,7 @@ camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **None is routed, so none is ready to fabricate.** `status.csv` holds the current numbers:
+Every board has a KiCad 10 project with real footprints and nets. **None is ready to fabricate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes. `status.csv` holds the current numbers:
 
 | Board | KiCad project | Parts | Nets | Connections to route | State |
 |---|---|---|---|---|---|
@@ -43,12 +43,12 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
 | `fab/<board>/` | Generated gerbers, drill files, ODB++, STEP, IPC-2581 and the rule-check report. Rehearsal only: not routed |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
-| `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`). First pass only; see below |
-| `rtl/` | FPGA logic: register block, time counter and four event sources, with a self-checking testbench (`make rtl`, 34 checks). No PCIe or DMA yet |
+| `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`), and their differential pairs length-matched where the router finished them, with `pairs.csv` (`make tune`). First pass only; see below |
+| `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and the event sources, with a self-checking testbench (`make rtl`, 40 checks). Simulated only |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 39 tests: the design passes every check, and each check fails on a deliberately broken copy |
+| `tests/` | 56 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
-| `viewer/index.html` | Interactive viewer. Local only: run `python3 -m http.server 8137 --bind 127.0.0.1` in this folder and open http://127.0.0.1:8137/viewer/ |
+| `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
 
 Regenerate after any change (needs KiCad 10 installed in `/Applications`):
@@ -58,6 +58,8 @@ make boards    # KiCad projects, BOMs, netlists, placement files, fabrication fi
 make case      # STL files and renders of the case (needs the local uno-scad container image)
 make drivers   # Linux modules, against the kernel headers in KDIR
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
+make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
+make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
 make lint      # Python style check
 make rtl       # simulate the FPGA logic against its testbench (needs the uno-rtl container image)
 make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)

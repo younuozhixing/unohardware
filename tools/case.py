@@ -107,11 +107,12 @@ def levels(adapter, lift=0.0):
 
 
 def _blocks(b, z, parts_height):
-    """SCAD cubes for one board: the PCB and a box per part."""
+    """Boxes for one board, in the frame of the case: the PCB and one per part, each
+    (x, y, z, w, d, h, kind, board, reference)."""
     t, down = PCB[b.slug], b.slug in FACE_DOWN
     x0, y0 = b.stack_xy(0, 0)
     x1, y1 = b.stack_xy(b.w, b.h)
-    out = [(min(x0, x1), BH - max(y0, y1), z, b.w, b.h, t, "pcb")]
+    out = [(min(x0, x1), BH - max(y0, y1), z, b.w, b.h, t, "pcb", b.slug, "")]
     for p in b.parts:
         hgt = parts_height.get(p.key, height(p))
         if not hgt:
@@ -120,7 +121,7 @@ def _blocks(b, z, parts_height):
         below = (p.side == "top") == down
         kind = "conn" if p.key in ("FFC60", "HDMI_D", "UFL", "DF40_J3", "DF40_J4") else \
             "passive" if p.key in ("C", "R", "FB", "L470n", "L_POC", "L_POC1") else "ic"
-        out.append((sx0, BH - sy1, z - hgt if below else z + t, sx1 - sx0, sy1 - sy0, hgt, kind))
+        out.append((sx0, BH - sy1, z - hgt if below else z + t, sx1 - sx0, sy1 - sy0, hgt, kind, b.slug, p.ref))
     return out
 
 
@@ -154,13 +155,14 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
     blocks = _blocks(adapter, z["adp"], {}) + _blocks(capture, z["cap"], {"DF40_J3": GAP_ADAPTER, "DF40_J4": GAP_COMPUTE})
     blocks += _blocks(compute, z["cmp"], {})
     mx, my, mw, mh, _ = compute.drawings[0]                       # the module, on the compute board's top
-    blocks.append((mx, my, z["cmp"] + PCB["uno_compute"], mw, mh, MODULE_H, "module"))
+    blocks.append((mx, my, z["cmp"] + PCB["uno_compute"], mw, mh, MODULE_H, "module", "uno_compute", "module"))
     if accel:                                   # carrier board and the card on it, on the plinth floor
         cx, cl = BW / 2, ACCEL_CARD[0]
         top = FLOOR + ACCEL_CLEAR - 0.2                          # carrier at the top of the bay, card under it
-        blocks.append((cx - cl / 2 - 3, 1.5, top - 1.0, cl + 6, BH - 3.0, 1.0, "pcb"))
+        blocks.append((cx - cl / 2 - 3, 1.5, top - 1.0, cl + 6, BH - 3.0, 1.0, "pcb", "accel", ""))
         deep = ACCEL_SOCKET + ACCEL_COOLER[2]                    # card and cooler, as one envelope 25 mm wide
-        blocks.append((cx - cl / 2, BH / 2 - ACCEL_COOLER[1] / 2, top - 1.0 - deep, cl, ACCEL_COOLER[1], deep - 0.2, "module"))
+        blocks.append((cx - cl / 2, BH / 2 - ACCEL_COOLER[1] / 2, top - 1.0 - deep, cl, ACCEL_COOLER[1], deep - 0.2, "module",
+                       "accel", "card"))
     plinth_solid = ("            hull() {                                                  // plinth, chamfered top and bottom\n"
                     "                for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])\n"
                     f"                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, {PLINTH_R - 0.8});\n"
@@ -212,7 +214,7 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
             err(f"case: {o.slug} needs {tall} mm under the card, the case has {z['adp'] - FLOOR - 0.4:.1f} mm")
         rows = _blocks(o, z["adp"], {}) + blocks[len(_blocks(adapter, z["adp"], {})):]
         body = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
-                         for x, y, zz, w, d, h, k in rows)
+                         for x, y, zz, w, d, h, k, *_ in rows)
         extra += (f"module boards_{o.slug}() {{\n{body}\n}}\n"
                   f'if (part == "clash_{o.slug}") '
                   f"intersection() {{ union() {{ half_a(); half_b(); lid(); door(); }} boards_{o.slug}(); }}\n")
@@ -221,7 +223,7 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
         for a, b in ((BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep))
     fan_hdr = next(d for d in compute.drawings if "fan header" in d[4])
     cubes = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
-                      for x, y, zz, w, d, h, k in blocks)
+                      for x, y, zz, w, d, h, k, *_ in blocks)
     size = (px1 - px0, BH + 2 * C + 2 * WALL_SIDE, z["top"] + LID + FIN)
     cool = cooling.evaluate(FIN, FIN_T, FIN_PITCH, FIN_N, FIN - FAN_T, FAN + 0.6, size[0] - 8, FAN_PART)
     if cool["r_sink"] > R_SINK_MAX:
@@ -375,6 +377,7 @@ if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
 if (part == "door") door();
+if (part == "fan") fan();
 if (part == "assembly") {{ color(SHELL) {{ half_a(); half_b(); door(); }} color(METAL) lid(); fan(); boards(); }}
 if (part == "dimensions") {{ color(SHELL) {{ half_a(); half_b(); }} color(METAL) lid(); fan(); dimensions(); references(); }}
 if (part == "open") {{ color(SHELL) half_a(); boards(); }}
@@ -395,4 +398,8 @@ if (part == "clash") intersection() {{ union() {{ half_a(); half_b(); lid(); doo
                 shell=round(z["top"], 1), lid=LID + FIN, fin_area=round(fin_area(size[0], size[1]), 4), cooling=cool,
                 fins=f"{FIN_N} x {FIN_T:g} mm at {FIN_PITCH:g} mm",
                 volume=round(size[0] * size[1] * size[2] / 1000),
-                board_z={k: round(v, 2) for k, v in z.items()})
+                board_z={k: round(v, 2) for k, v in z.items()},
+                # the same boxes the clash check uses, for the 3D view: [x, y, z, w, d, h, kind, board, reference]
+                blocks=[[round(v, 2) for v in b[:6]] + list(b[6:]) for b in blocks],
+                cards={o.slug: [[round(v, 2) for v in b[:6]] + list(b[6:]) for b in _blocks(o, z["adp"], {})] for o in others},
+                card=adapter.slug)

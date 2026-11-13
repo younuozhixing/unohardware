@@ -1,0 +1,40 @@
+board,pair,before_mm,after_mm,state
+uno_adp_gmsl,CSI0_CLK,0.425,0.000,tuned
+uno_adp_gmsl,CSI0_D0,0.077,0.077,matched as routed
+uno_adp_gmsl,CSI0_D1,0.188,0.000,tuned
+uno_adp_gmsl,SIO0,0.201,0.000,tuned
+uno_adp_gmsl,SIO1,2.724,0.000,tuned
+uno_adp_gmsl,SIO2,2.021,0.000,tuned
+uno_adp_gmsl,SIO3,0.042,0.042,matched as routed
+uno_adp_hdmi,CAM0_CLK,0.326,0.326,not fully routed
+uno_adp_hdmi,CAM0_D0,3.145,0.000,tuned
+uno_adp_hdmi,CAM0_D1,7.749,7.749,not fully routed
+uno_adp_hdmi,CAM1_CLK,0.352,0.352,not fully routed
+uno_adp_hdmi,CAM1_D0,0.138,0.138,matched as routed
+uno_adp_hdmi,CAM1_D1,8.390,8.390,not fully routed
+uno_adp_hdmi,CAM2_CLK,4.620,4.620,not fully routed
+uno_adp_hdmi,CAM2_D0,4.929,0.000,tuned
+uno_adp_hdmi,CAM2_D1,11.040,11.040,not fully routed
+uno_adp_hdmi,CAM3_CLK,8.440,8.440,not fully routed
+uno_adp_hdmi,CAM3_D0,7.238,0.000,tuned
+uno_adp_hdmi,CAM3_D1,14.124,14.124,not fully routed
+uno_adp_hdmi,CSI0_CLK,4.019,0.000,tuned
+uno_adp_hdmi,CSI0_D0,0.919,0.000,tuned
+uno_adp_hdmi,CSI0_D1,3.987,0.000,tuned
+uno_adp_hdmi,CSI1_CLK,0.934,0.000,tuned
+uno_adp_hdmi,CSI1_D0,8.846,0.000,tuned
+uno_adp_hdmi,CSI1_D1,3.877,0.000,tuned
+uno_adp_hdmi,CSI2_CLK,4.576,0.000,tuned
+uno_adp_hdmi,CSI2_D0,0.561,0.000,tuned
+uno_adp_hdmi,CSI2_D1,0.497,0.000,tuned
+uno_adp_hdmi,CSI3_CLK,2.428,0.000,tuned
+uno_adp_hdmi,CSI3_D0,5.094,0.000,tuned
+uno_adp_hdmi,CSI3_D1,11.942,11.942,no room for the missing length; reroute the pair
+uno_capture,ADP_SPARE1,0.226,0.000,tuned
+uno_capture,CSI0_D0,0.317,0.000,tuned
+uno_capture,CSI1_CLK,1.319,0.000,tuned
+uno_capture,CSI1_D0,2.377,0.000,tuned
+uno_capture,CSI2_CLK,2.050,0.000,tuned
+uno_capture,CSI2_D1,0.583,0.000,tuned
+uno_capture,CSI3_CLK,0.626,0.000,tuned
+uno_capture,CSI3_D0,2.286,0.000,tuned

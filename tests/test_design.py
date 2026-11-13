@@ -5,6 +5,8 @@ deliberately broken copy must fail it. Boards are built into a temporary folder,
 """
 import os
 import re
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -19,8 +21,10 @@ import cooling  # noqa: E402
 import gen  # noqa: E402
 import kicad  # noqa: E402
 import model  # noqa: E402
+import models3d  # noqa: E402
 import numpy as np  # noqa: E402
 import sim  # noqa: E402
+import tune_pairs  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -433,3 +437,140 @@ def test_driver_checks_what_comes_off_the_wire():
     depth = int(re.search(r"#define\s+UNO_EVT_QUEUE\s+(\d+)", header).group(1))
     assert int(re.search(r"parameter FIFO_DEPTH\s*=\s*(\d+)", top).group(1)) == depth      # one queue size, two places
     assert "level > UNO_EVT_QUEUE" in driver and "ev->source > UNO_SRC_FRAME" in driver and "bursts--" in driver
+
+
+def _pair_board(tmp_path, blocker=None):
+    """A two-layer board with one pair: P is 10 mm, N is 10 mm plus a 2 mm dog-leg."""
+    import pcbnew
+    board = pcbnew.BOARD()
+    nets = {}
+    for name in ("D_P", "D_N", "OTHER"):
+        nets[name] = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(nets[name])
+
+    def track(net, a, b):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        t.SetWidth(pcbnew.FromMM(0.1))
+        t.SetLayer(pcbnew.F_Cu)
+        t.SetNet(nets[net])
+        board.Add(t)
+
+    track("D_P", (10, 10), (20, 10))
+    track("D_N", (10, 10.3), (20, 10.3))
+    track("D_N", (20, 10.3), (20, 12.3))
+    if blocker:
+        track("OTHER", *blocker)
+    return board
+
+
+def test_pair_tuner_adds_exactly_the_missing_length(tmp_path):
+    board = _pair_board(tmp_path)
+    assert tune_pairs.skews(board) == {"D": 2_000_000}
+    added = tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000)
+    assert abs(added - 2_000_000) < 1000
+    assert tune_pairs.skews(board)["D"] < 2000                   # nanometres: rounding to the grid only
+    # the teeth go away from the partner, which runs 0.3 mm below
+    ys = [p.y for t in tune_pairs.net_tracks(board)["D_P"] for p in (t.GetStart(), t.GetEnd())]
+    assert max(ys) == 10_000_000 and min(ys) < 10_000_000
+
+
+def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
+    # a foreign track 0.25 mm above the short side: no tooth fits above it, and none below (the partner)
+    board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) == 0
+    assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
+
+
+def test_pair_tuner_tooth_geometry():
+    for gain in (1000, 50_000, tune_pairs.tooth_gain(tune_pairs.AMP_MAX)):
+        assert abs(tune_pairs.tooth_gain(tune_pairs.tooth_amp(gain)) - gain) < 1
+    assert tune_pairs.seg_seg((0, 0), (10, 0), (5, -5), (5, 5)) == 0          # crossing
+    assert tune_pairs.seg_seg((0, 0), (10, 0), (0, 3), (10, 3)) == 3          # parallel
+
+
+def test_signal_groups_fold_numbered_nets():
+    got = dict(gen.signal_groups(["CAN0_H", "CAN1_H", "CAN2_H", "CSI0_D0_P", "CSI0_D0_N", "CSI0_D1_P", "CSI1_D0_P", "CSI1_D1_P",
+                                  "RS232_0_RX", "RS232_1_RX", "CAM_I2C0_SCL", "CAM_I2C1_SCL", "US0_ECHO_3V3", "US5_ECHO_3V3",
+                                  "SPI_MOSI", "+5V"]))
+    assert got == {"CAN0-2_H": 3, "CSI0-1_D0-1": 4, "RS232_0-1_RX": 2, "CAM_I2C0-1_SCL": 2, "US0,5_ECHO_3V3": 2,
+                   "SPI_MOSI": 1, "+5V": 1}
+
+
+def test_every_camera_port_is_listed_for_the_viewer(design):
+    cap_b, hdmi, gmsl, cmp_b, gmsl12 = design["boards"]
+    for card, n in ((gmsl, 4), (gmsl12, 12), (hdmi, 4)):
+        ports = [p for p in gen.viewer_ports(card) if "amera" in p["what"]]
+        assert sorted(int(re.search(r"amera (\d+)", p["what"]).group(1)) for p in ports) == list(range(n))
+    cap = {p["ref"]: p for p in gen.viewer_ports(cap_b)}
+    assert set(cap) == {"J1", "J2", "J3", "J4"} and all(p["pinout"] for p in cap.values())
+    assert ["CAN0-9_H", 10] in cap["J3"]["signals"]
+    planned = [p for p in gen.viewer_ports(cmp_b) if p.get("planned")]
+    assert {"USB-C", "24 V in"} <= {p["ref"] for p in planned}
+    # nothing in the design is an Ethernet port: the viewer says so, and that must stay true
+    for b in design["boards"]:
+        assert not [n for n in b.nets() if re.search(r"ETH|RGMII|MDI|ECAT", str(n).upper())]
+
+
+def test_case_reports_its_blocks_for_the_3d_view(design, tmp_path, monkeypatch):
+    monkeypatch.setattr(case, "ROOT", str(tmp_path))
+    cap_b, hdmi, gmsl, cmp_b, gmsl12 = design["boards"]
+    size = case.write(cap_b, hdmi, cmp_b, others=[gmsl, gmsl12], accel=True, name="t")
+    assert all(len(b) == 9 for b in size["blocks"]) and set(size["cards"]) == {"uno_adp_gmsl", "uno_adp_gmsl12"}
+    assert {b[7] for b in size["blocks"]} == {"uno_adp_hdmi", "uno_capture", "uno_compute", "accel"}
+    assert sum(1 for b in size["cards"]["uno_adp_gmsl12"] if b[8].startswith("J")) == 12
+    assert 'if (part == "fan") fan();' in open(tmp_path / "case" / "t.scad").read()
+
+
+def _cube(lo, hi):
+    c = np.array([[x, y, z] for z in (lo, hi) for y in (lo, hi) for x in (lo, hi)], float)
+    faces = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]
+    return c[faces], np.arange(36).reshape(-1, 3)              # 36 separate corners, as an STL has them
+
+
+def test_model_packer_welds_and_round_trips(tmp_path, monkeypatch):
+    import base64
+    import json
+    monkeypatch.setattr(models3d, "OUT", str(tmp_path))
+    pts, tri = _cube(0.0, 10.0)
+    small = _cube(20.0, 22.0)
+    grey, red = np.array([90, 90, 90], np.uint8), np.array([200, 30, 30], np.uint8)
+    nv, nt = models3d.pack("t", {"board": [(pts, tri, grey)], "J1": [(small[0], small[1], red)]}, dict(kind="board"))
+    assert (nv, nt) == (16, 24)                                  # 8 corners per cube once welded
+    text = open(tmp_path / "t.js").read()
+    assert text.startswith("UNO3D(") and text.rstrip().endswith(");")
+    doc = json.loads(text[6:text.rindex(")")])
+    assert doc["palette"] == [[90, 90, 90], [200, 30, 30]] and [p[0] for p in doc["parts"]] == ["board", "J1"]
+    assert doc["parts"][1][1:3] == [36, 36] and doc["parts"][1][3] == [20.0, 20.0, 20.0, 22.0, 22.0, 22.0]
+    v = np.frombuffer(base64.b64decode(doc["v"]), "<u2").reshape(-1, 4)
+    i = np.frombuffer(base64.b64decode(doc["i"]), "<u4")
+    assert len(v) == 16 and len(i) == 72 and i.max() == 15
+    xyz = np.array(doc["min"]) + v[:, :3] / 65535 * np.array(doc["size"])
+    j1 = xyz[i[36:]]                                             # the second part's corners, back in millimetres
+    assert abs(j1.min() - 20.0) < 1e-3 and abs(j1.max() - 22.0) < 1e-3 and set(v[i[36:], 3]) == {1}
+
+
+def test_model_readers_reject_what_they_cannot_read(tmp_path):
+    stl = tmp_path / "a.stl"
+    stl.write_text("solid x\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid\n")
+    pts, tri = models3d.stl_triangles(str(stl))
+    assert pts.shape == (3, 3) and tri.tolist() == [[0, 1, 2]]
+    (tmp_path / "b.stl").write_bytes(b"\0" * 100)
+    (tmp_path / "c.glb").write_bytes(b"glTF" + b"\0" * 40)
+    with pytest.raises(SystemExit):
+        models3d.stl_triangles(str(tmp_path / "b.stl"))
+    with pytest.raises(SystemExit):
+        models3d.read_glb(str(tmp_path / "c.glb"))
+    assert np.allclose(models3d.node_matrix({"translation": [1, 2, 3], "scale": [2, 2, 2]}) @ [1, 1, 1, 1], [3, 4, 5, 1])
+    assert np.allclose(models3d.node_matrix({"rotation": [0, 0, 0.7071068, 0.7071068]}) @ [1, 0, 0, 1], [0, 1, 0, 1], atol=1e-6)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to parse the viewer's script")
+def test_viewer_script_parses(tmp_path):
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    script = re.search(r"<script>(.*)</script>", page, re.S).group(1).replace("/*DATA*/", "{}")
+    path = tmp_path / "viewer.js"
+    path.write_text(script, encoding="utf-8")
+    run = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr

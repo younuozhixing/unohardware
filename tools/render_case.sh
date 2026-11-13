@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../case"
 docker run --rm -v "$PWD":/case uno-scad sh -c '
   cd /case
   for c in uno_case uno_case_ai; do
-    for p in half_a half_b lid; do
+    for p in half_a half_b lid fan; do
       openscad -q -D "part=\"$p\"" -o ${c}_$p.stl $c.scad
     done
     # a case must not intersect any board or part, with either adapter card: empty results are a pass

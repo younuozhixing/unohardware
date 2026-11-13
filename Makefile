@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route case drivers rtl example lint test check site serve clean
+.PHONY: all boards route tune models case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -10,6 +10,12 @@ boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication f
 
 route:         ## autoroute the generated boards into routed/ (needs the uno-route image and the Freerouting jar)
 	$(KIPY) -B tools/route.py
+
+tune:          ## match the differential pairs of the routed boards; results in routed/pairs.csv
+	$(KIPY) -B tools/tune_pairs.py
+
+models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
+	$(KIPY) -B tools/models3d.py
 
 case: boards   ## STL files and renders of the case (needs the uno-scad container image)
 	tools/render_case.sh
@@ -32,10 +38,10 @@ test:          ## unit tests of the generator and its checks (pytest, with KiCad
 
 check: lint boards test rtl case   ## everything: style, design checks, tests, case clash checks
 
-site:          ## static copy of the viewer and the pictures it shows, in _site/, for any web host
+site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site
-	rsync -a --prune-empty-dirs --include='*/' --include='viewer/index.html' --include='case/*.png' --include='routed/*.png' \
-	  --include='routed/status.csv' --include='*/kicad/*.png' --exclude='*' --exclude='_site' ./ _site/
+	rsync -a --prune-empty-dirs --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
+	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
 
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/

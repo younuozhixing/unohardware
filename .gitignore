@@ -8,3 +8,5 @@ _site/
 routed/*.dsn
 routed/*.ses
 routed/*.log
+viewer/3d/
+routed/*.pair-test.kicad_pcb

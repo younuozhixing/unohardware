@@ -9,10 +9,22 @@ specification: Equation 9 for PCB insertion loss and Equation 11 for return loss
 
 | Check | Geometry | Result | Limit | Margin | Verdict |
 |---|---|---|---|---|---|
-| ADP-G PCB channel 0 | 28 mm, 0.192 mm wide | IL -0.28 dB at 3 GHz, -0.33 dB at 3.5 GHz | RL -31.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.1 dB | pass |
-| ADP-G PCB channel 1 | 19 mm, 0.192 mm wide | IL -0.20 dB at 3 GHz, -0.23 dB at 3.5 GHz | RL -24.5 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.5 dB | pass |
-| ADP-G PCB channel 2 | 22 mm, 0.192 mm wide | IL -0.23 dB at 3 GHz, -0.26 dB at 3.5 GHz | RL -25.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
-| ADP-G PCB channel 3 | 16 mm, 0.192 mm wide | IL -0.17 dB at 3 GHz, -0.20 dB at 3.5 GHz | RL -24.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 14.6 dB | pass |
+| ADP-G ch 0 (U1) | 28 mm, 0.192 mm wide | IL -0.28 dB at 3 GHz, -0.33 dB at 3.5 GHz | RL -31.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.1 dB | pass |
+| ADP-G ch 1 (U1) | 19 mm, 0.192 mm wide | IL -0.20 dB at 3 GHz, -0.23 dB at 3.5 GHz | RL -24.5 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.5 dB | pass |
+| ADP-G ch 2 (U1) | 22 mm, 0.192 mm wide | IL -0.23 dB at 3 GHz, -0.26 dB at 3.5 GHz | RL -25.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
+| ADP-G ch 3 (U1) | 16 mm, 0.192 mm wide | IL -0.17 dB at 3 GHz, -0.20 dB at 3.5 GHz | RL -24.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 14.6 dB | pass |
+| ADP-G12 ch 0 (U1) | 12 mm, 0.192 mm wide | IL -0.13 dB at 3 GHz, -0.16 dB at 3.5 GHz | RL -26.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.3 dB | pass |
+| ADP-G12 ch 1 (U1) | 13 mm, 0.192 mm wide | IL -0.14 dB at 3 GHz, -0.17 dB at 3.5 GHz | RL -26.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.0 dB | pass |
+| ADP-G12 ch 2 (U1) | 20 mm, 0.192 mm wide | IL -0.21 dB at 3 GHz, -0.24 dB at 3.5 GHz | RL -24.6 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 16.1 dB | pass |
+| ADP-G12 ch 3 (U1) | 27 mm, 0.192 mm wide | IL -0.28 dB at 3 GHz, -0.32 dB at 3.5 GHz | RL -29.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.2 dB | pass |
+| ADP-G12 ch 4 (U2) | 18 mm, 0.192 mm wide | IL -0.19 dB at 3 GHz, -0.23 dB at 3.5 GHz | RL -24.5 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.2 dB | pass |
+| ADP-G12 ch 5 (U2) | 29 mm, 0.192 mm wide | IL -0.29 dB at 3 GHz, -0.34 dB at 3.5 GHz | RL -32.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.1 dB | pass |
+| ADP-G12 ch 6 (U2) | 23 mm, 0.192 mm wide | IL -0.24 dB at 3 GHz, -0.27 dB at 3.5 GHz | RL -25.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
+| ADP-G12 ch 7 (U2) | 23 mm, 0.192 mm wide | IL -0.24 dB at 3 GHz, -0.27 dB at 3.5 GHz | RL -25.7 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
+| ADP-G12 ch 8 (U3) | 23 mm, 0.192 mm wide | IL -0.24 dB at 3 GHz, -0.27 dB at 3.5 GHz | RL -25.7 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
+| ADP-G12 ch 9 (U3) | 16 mm, 0.192 mm wide | IL -0.17 dB at 3 GHz, -0.21 dB at 3.5 GHz | RL -24.8 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 14.6 dB | pass |
+| ADP-G12 ch 10 (U3) | 20 mm, 0.192 mm wide | IL -0.21 dB at 3 GHz, -0.24 dB at 3.5 GHz | RL -24.6 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 16.3 dB | pass |
+| ADP-G12 ch 11 (U3) | 27 mm, 0.192 mm wide | IL -0.27 dB at 3 GHz, -0.31 dB at 3.5 GHz | RL -29.5 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.2 dB | pass |
 | PoC filter on the line | 650 nH, then 47 uH || 1.5 k (ADI circuit M-2L-300-01) | adds 0.15 dB at 2 MHz, 0.00 dB at 3 GHz | channel with the filter stays inside ADI's masks | IL 0.70 dB, RL 16.3 dB | pass |
 | Fabricated trace impedance | 49.9 ohm nominal, 0.192 mm wide | +/- 10% assumed | worst return loss -26.0 dB | -18.2 dB to the mask | pass |
 
@@ -20,6 +32,7 @@ specification: Equation 9 for PCB insertion loss and Equation 11 for return loss
 
 - The PoC filter is 557 ohm at 2 MHz and above 1 kohm from 4.5 MHz. ADI recommends about 1 kohm from 2 MHz, but what it requires is that the channel with the filter attached meets the loss and return-loss masks. Modelled that way, the filter costs 0.15 dB at 2 MHz, where the mask allows 0.85 dB, and the channel passes with 0.70 dB of loss margin. The inductors are ideal in this model; real ones lose impedance above their self-resonance, which only a measurement shows.
 - A +/-10% impedance spread on a 49.9 ohm trace reflects -26.0 dB, better than the loosest mask point (-7.8 dB). Impedance control matters less for return loss than for insertion loss and mode conversion, which this model does not compute.
+- Twelve cameras share the board over three chips, so each chip's four channels are longer than the four-camera card's (there the camera and its chip are side by side). The model above takes each channel's real length from the placement; the longest channels modelled on the 12-camera card cross over between 17.8 and 22.2 times per lane at 1.35 Gbps, which the eye diagram of a real link would show as jitter. That is a routing choice, not a layout fault: keep those channels short and their pairs matched.
 
 ## What this cannot show
 
@@ -36,7 +49,7 @@ specification: Equation 9 for PCB insertion loss and Equation 11 for return loss
    import, `uno_adp_gmsl.xml` is IPC-2581, `uno_adp_gmsl.step` carries the 3D bodies and the
    gerbers plus `*_job.gbrjob` are the fallback. Put S-parameter ports on the J20 to J23 centre
    contacts and the four MAX96724 SIO pins.
-3. Export the solver's `Sdd21` and `Sdd11` as Touchstone and compare with `sim/adp_gmsl_ch*_pcb.s2p`.
+3. Export the solver's `Sdd21` and `Sdd11` as Touchstone and compare with `sim/adp_gmsl*_ch*_pcb.s2p`.
    They should agree in shape; where they differ, replace the lumped discontinuity values in
    `tools/sim.py` with the solver's extracted launch.
 4. Feed the solver's Touchstone back through the mask functions here to get a routed-board verdict.

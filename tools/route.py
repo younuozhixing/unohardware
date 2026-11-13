@@ -9,8 +9,9 @@ the planes, save routed/<board>.kicad_pcb and run KiCad's rule check on it. The 
 <board>/kicad/ are never modified. Results go to routed/status.csv.
 
 This is a first pass by an autorouter: it proves the placement can be connected within the design
-rules. It does not length-match or impedance-control the differential pairs; those nets need a
-layout engineer's pass before fabrication.
+rules. It does not length-match the differential pairs (tools/tune_pairs.py does that afterwards,
+make tune) and nothing controls their impedance or coupling; those nets need a layout engineer's
+pass before fabrication.
 """
 import csv
 import json

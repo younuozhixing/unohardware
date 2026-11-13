@@ -197,12 +197,24 @@ Option A was chosen (13 Nov). The AI case is now 90.5 x 37.7 x 65.2 mm with a 31
 | Routing | compute 28 of 28, GMSL2 202 of 202, HDMI 301 of 319, capture 756 of 986 (copper_edge_clearance 6) |
 | `make test` | 47 tests pass |
 
+**Eighth pass: both GMSL2 cards simulated, pairs length-matched, 3D viewer**
+
+| What | Result |
+|---|---|
+| GMSL2 simulation | now covers both cards: the 4 channels of ADP-G and the 12 of ADP-G12 (through U1, U2, U3), each from its own receptacle to its deserializer pin. All 16 are inside ADI's loss and return-loss masks, with and without the PoC filter |
+| Differential pairs (`make tune`, `tools/tune_pairs.py`) | where the two sides of a pair differ by more than 0.15 mm, triangular teeth are added to the shorter side, each tooth tested against the tracks, vias and pads around it; a pair is kept only if KiCad's rule check reports nothing new and nothing came unconnected. 27 pairs tuned (GMSL2 card 5, HDMI card 14, capture board 8); with the pairs the router had already matched, 30 of 39 routed pairs are inside 0.15 mm |
+| Pairs not matched | 9 on the HDMI card: 8 have a side the router did not finish, and `CSI3_D1` was routed on two paths 11.9 mm apart, which needs rerouting, not a meander. `routed/pairs.csv` lists every pair |
+| What tuning does not do | it equalises length only. Several tuned pairs were routed far apart (up to 8.8 mm of difference made up with teeth), so they are matched but not coupled; impedance is not controlled. A layout engineer's pass is still needed before fabrication |
+| Viewer, 3D | every board as KiCad's own 3D model and both cases from their STL parts, rotated in the browser with no library and no server; ports listed per board with what they carry. Parts without a KiCad 3D model are drawn as boxes of their footprint and height, and say so |
+| Ports | the design has no Ethernet or EtherCAT port; a test now asserts that no such net exists, because the viewer states it |
+| `make test` | 56 tests pass |
+
 **Still open**
 
 | Item | Why it cannot be closed here |
 |---|---|
-| Routing, stack-up, impedance, gerbers | none of the four boards is routed |
+| Routing, impedance, gerbers | the boards are autorouted first passes: the capture board has 230 connections and the HDMI card 18 still open, the 12-camera card is not routed, and no pair's impedance or coupling has been checked by a layout engineer |
 | Compute board | module pad map is under NDA; power stage, Wi-Fi and USB-C parts are not chosen |
 | GMSL2 card | U.FL contact current for power over coax is not rated by Hirose; the PoC filter is ADI's recommended circuit but must be verified on the real channel |
-| FPGA logic | no RTL; the drivers have nothing to talk to |
+| FPGA logic | passes its testbench in simulation (40 checks); not synthesised for the device, not run on hardware |
 | URS P-01 to P-06, thermal, EMC, vibration | need hardware |

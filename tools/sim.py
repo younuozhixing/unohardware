@@ -201,25 +201,50 @@ def run(placed):
     at3g = int(np.argmin(np.abs(FREQS - 3e9)))
     at35g = len(FREQS) - 1
 
-    sio = {0: 23, 1: 18, 2: 10, 3: 5}           # the deserializer's SIO pin of each channel (adapters.py)
-    for n in range(4):
-        (x1, y1) = pad_xy(placed, slug, f"J{20 + n}", 1)
-        (x2, y2) = pad_xy(placed, slug, "U1", sio[n])
-        length = math.hypot(x2 - x1, y2 - y1) * 1e-3 * ROUTE_FACTOR
-        s11, s21 = channel_s(layers, er, length, w, 50.0, POC)       # as built: with the PoC filter on the line
-        il, rl = db(s21), db(s11)
-        margin_il = float(np.min(il - budget_il))
-        margin_rl = float(np.min(budget_rl - rl))
-        ok = margin_il >= 0 and margin_rl >= 0
-        write_s2p(os.path.join(out, f"adp_gmsl_ch{n}_pcb.s2p"), s11, s21, s21, s11, 50.0)
-        rows.append([f"ADP-G PCB channel {n}", f"{length * 1e3:.0f} mm, {w:.3f} mm wide",
-                     f"IL {il[at3g]:.2f} dB at 3 GHz, {il[at35g]:.2f} dB at 3.5 GHz",
-                     f"RL {rl[at3g]:.1f} dB at 3 GHz, mask {budget_rl[at3g]:.1f} dB",
-                     f"IL {margin_il:.2f} dB, RL {margin_rl:.1f} dB", "pass" if ok else "FAIL"])
-        if margin_il < 0:
-            err(f"sim: ADP-G channel {n} exceeds the ADI PCB insertion-loss mask by {-margin_il:.2f} dB")
-        if margin_rl < 0:
-            err(f"sim: ADP-G channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
+    # Every GMSL2 channel on every card that carries one: from the coax receptacle's centre pin to the
+    # deserializer's SIO pin. Cards with three deserializers report each chip's channel.
+    SIO = (23, 18, 10, 5)                       # the deserializer's SIO pin of channel 0 to 3 (adapters.py)
+    cards = [("uno_adp_gmsl", [("U1", 0)]),
+             ("uno_adp_gmsl12", [("U1", 0), ("U2", 4), ("U3", 8)])]
+    import adapters as adp
+
+    card_parts = {b.slug: b for b in (adp.gmsl(), adp.gmsl12())}
+
+    def coax_ref(card, n):
+        """The receptacle whose centre pin carries GMSL<n>_COAX. On the 12-camera card a chip's fourth
+        channel is not J20 + n; it is the receptacle the card wired to that net."""
+        net = f"GMSL{n}_COAX"
+        hits = [p.ref for p in card_parts[card].parts
+                if p.key == "UFL" and any(str(k) == "1" and v == net for k, v in p.pins.items())]
+        if len(hits) == 1:
+            return hits[0]
+        raise SystemExit(f"{card}: {len(hits)} receptacles carry {net}")
+
+    worst = {}
+    for slug, chips in cards:
+        for k, (chip, first) in enumerate(chips):
+            for lane in range(4):
+                n = first + lane                         # camera and therefore receptacle
+                (x1, y1) = pad_xy(placed, slug, coax_ref(slug, n), 1)
+                (x2, y2) = pad_xy(placed, slug, chip, SIO[lane])
+                length = math.hypot(x2 - x1, y2 - y1) * 1e-3 * ROUTE_FACTOR
+                s11, s21 = channel_s(layers, er, length, w, 50.0, POC)   # as built: with the PoC filter on the line
+                il, rl = db(s21), db(s11)
+                margin_il = float(np.min(il - budget_il))
+                margin_rl = float(np.min(budget_rl - rl))
+                ok = margin_il >= 0 and margin_rl >= 0
+                name = f"{slug[4:]}_ch{n}_pcb.s2p"
+                write_s2p(os.path.join(out, name), s11, s21, s21, s11, 50.0)
+                rows.append([f"{'ADP-G12' if slug.endswith('12') else 'ADP-G'} ch {n} ({chip})",
+                             f"{length * 1e3:.0f} mm, {w:.3f} mm wide",
+                             f"IL {il[at3g]:.2f} dB at 3 GHz, {il[at35g]:.2f} dB at 3.5 GHz",
+                             f"RL {rl[at3g]:.1f} dB at 3 GHz, mask {budget_rl[at3g]:.1f} dB",
+                             f"IL {margin_il:.2f} dB, RL {margin_rl:.1f} dB", "pass" if ok else "FAIL"])
+                worst[slug] = min(worst.get(slug, (99, 99)), (margin_il, margin_rl))
+                if margin_il < 0:
+                    err(f"sim: {slug} channel {n} exceeds the ADI PCB insertion-loss mask by {-margin_il:.2f} dB")
+                if margin_rl < 0:
+                    err(f"sim: {slug} channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
 
     # ---- power over coax ----
     # ADI requires the channel with its PoC filter to pass the loss and return-loss masks; an impedance of
@@ -263,6 +288,14 @@ def run(placed):
         f"than the loosest mask point ({budget_rl.max():.1f} dB). Impedance control matters less for return "
         f"loss than for insertion loss and mode conversion, which this model does not compute.")
 
+    crossings = sorted({round(L * 1e3 / 1.35, 1) for L in (0.024, 0.030)})   # of the 12-camera card's channels
+    findings.append(
+        "Twelve cameras share the board over three chips, so each chip's four channels are longer than the "
+        "four-camera card's (there the camera and its chip are side by side). The model above takes each "
+        "channel's real length from the placement; the longest channels modelled on the 12-camera card cross "
+        f"over between {crossings[0]} and {crossings[-1]} times per lane at 1.35 Gbps, which the eye diagram "
+        "of a real link would show as jitter. That is a routing choice, not a layout fault: keep those "
+        "channels short and their pairs matched.")
     report = ["# Pre-layout simulation", "",
               "Generated by `tools/sim.py` from the board data and the stack-up. It is a first-order model, not",
               "a field solve: each PCB trace is a lossy microstrip, each end carries one series inductance and one",
@@ -285,7 +318,7 @@ def run(placed):
                "   import, `uno_adp_gmsl.xml` is IPC-2581, `uno_adp_gmsl.step` carries the 3D bodies and the",
                "   gerbers plus `*_job.gbrjob` are the fallback. Put S-parameter ports on the J20 to J23 centre",
                "   contacts and the four MAX96724 SIO pins.",
-               "3. Export the solver's `Sdd21` and `Sdd11` as Touchstone and compare with `sim/adp_gmsl_ch*_pcb.s2p`.",
+               "3. Export the solver's `Sdd21` and `Sdd11` as Touchstone and compare with `sim/adp_gmsl*_ch*_pcb.s2p`.",
                "   They should agree in shape; where they differ, replace the lumped discontinuity values in",
                "   `tools/sim.py` with the solver's extracted launch.",
                "4. Feed the solver's Touchstone back through the mask functions here to get a routed-board verdict."]

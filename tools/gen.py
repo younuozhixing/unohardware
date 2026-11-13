@@ -14,6 +14,7 @@ It exits non-zero if any design check or KiCad's own rule check fails.
 """
 import csv
 import json
+import math
 import os
 import re
 import sim
@@ -25,7 +26,7 @@ import capture
 import case
 import compute
 import kicad
-from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, rail_volts
+from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, rail_volts
 
 KIND = {"C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
         "BUCK": "pwr", "L470n": "pwr", "LDO12": "pwr", "SW5V": "pwr", "POC_SW": "pwr", "POC_SWB": "pwr", "L_POC": "pwr", "L_POC1": "pwr",
@@ -192,16 +193,87 @@ def write_nets(b):
     table(os.path.join(ROOT, b.folder, b.slug + "_nets.csv"), ["net", "pins", "connections"], rows)
 
 
+def view_height(p):
+    """Height to draw a part at, and a note where it is not a body height from the table.
+    The mezzanine connectors have none there: they fill the gap between two boards."""
+    if height(p) or not p.key.startswith("DF40"):
+        return height(p), ""
+    stack = re.search(r"\((\d\.\d)\)", p.value)
+    if stack:
+        return float(stack.group(1)), "drawn at its mated stack height"
+    return 1.0, "drawn at a nominal 1 mm: it nests inside the receptacle"
+
+
 def viewer_board(b):
     parts = []
     for p in b.parts:
         x, y, w, h = p.box
+        z, note = view_height(p)
         parts.append(dict(ref=p.ref, side=p.side, x=round(x, 2), y=round(y, 2), w=round(w, 2), h=round(h, 2),
-                          label=p.ref, what=p.value, kind=KIND.get(p.key, "ic")))
+                          label=p.ref, what=p.value, kind=KIND.get(p.key, "ic"), z=z, zn=note))
     for x, y, w, h, text in b.drawings:
         side = "bottom" if text.startswith("bottom") else "top"
-        parts.append(dict(ref=text, side=side, x=x, y=y, w=w, h=h, label=text.split(": ")[-1], what=text, kind="zone"))
-    return dict(name=b.name, w=b.w, h=b.h, slug=b.slug, folder=b.folder, parts=parts)
+        parts.append(dict(ref=text, side=side, x=x, y=y, w=w, h=h, label=text.split(": ")[-1], what=text, kind="zone",
+                          z=case.MODULE_H if " module, " in text and side == "top" else 0))
+    return dict(name=b.name, w=b.w, h=b.h, slug=b.slug, folder=b.folder, parts=parts, ports=viewer_ports(b),
+                thickness=PCB[b.slug], flipped=b.flipped)
+
+
+PORT_NAMES = {
+    "UFL": "GMSL2 camera {n}: one coax carries video, control and camera power",
+    "HDMI_D": "Camera {n}: MIPI CSI-2 lanes, I2C and power on a micro-HDMI cable",
+    "DF40_P": "Mezzanine plug: mates with the board above it in the stack",
+}
+
+
+def signal_groups(nets):
+    """Net names folded into groups, as [name, count]: CAN0_H ... CAN9_H becomes ['CAN0-9_H', 10], and
+    CSI0_D0 ... CSI3_D1 becomes ['CSI0-3_D0-1', 8]. Numbers that are part of a name, as in RS232, stay."""
+    groups = {}
+    for n in sorted(set(nets)):
+        stem = re.sub(r"_[PN]$", "", n)
+        if stem.startswith("+"):
+            groups.setdefault(stem, set()).add(())
+            continue
+        stem = re.sub(r"(?<![A-Za-z])(RS|I)(\d+)", lambda m: m.group(1) + "".join(chr(0x2080 + int(c)) for c in m.group(2)), stem)
+        groups.setdefault(re.sub(r"\d+", "#", stem), set()).add(tuple(int(v) for v in re.findall(r"\d+", stem)))
+    out = []
+    for pattern, found in groups.items():
+        cols = [sorted({f[i] for f in found}) for i in range(pattern.count("#"))]
+        full = len(found) == math.prod(len(c) for c in cols)
+        for combo in ([None] if full else sorted(found)):
+            text = pattern
+            for i, c in enumerate(cols):
+                span = str(combo[i]) if combo else str(c[0]) if len(c) == 1 else f"{c[0]}-{c[-1]}" \
+                    if c[-1] - c[0] == len(c) - 1 else ",".join(map(str, c))
+                text = text.replace("#", span, 1)
+            text = "".join(chr(ord(ch) - 0x2080 + 48) if 0x2080 <= ord(ch) <= 0x2089 else ch for ch in text)
+            out.append([text, len(found) if full else 1])
+    return out
+
+
+def viewer_ports(b):
+    """The connectors of a board, for the 3D view: what each one is and what it carries."""
+    ports = []
+    for p in b.parts:
+        if KIND.get(p.key) != "conn" or p.ref.startswith(("TP", "FID")):
+            continue
+        nets = [str(n) for n in p.pins.values()]
+        signals = [n for n in nets if n != "GND" and not n.startswith("+")]
+        num = next((re.search(r"\d+", n).group() for n in signals if re.search(r"\d+", n)), "")
+        named = capture.CONNECTORS.get(p.ref) if b.slug == "uno_capture" else None
+        what = named[0] if named else PORT_NAMES.get(p.key, CATALOG[p.key][1]).format(n=num)
+        x, y, w, h = p.box
+        ports.append(dict(ref=p.ref, what=what, part=p.value, side=p.side, pins=len(p.pins),
+                          box=[round(x, 2), round(y, 2), round(w, 2), round(h, 2)],
+                          power=sorted({n for n in nets if n.startswith("+")}),
+                          signals=signal_groups(signals), pinout=bool(named)))
+    for x, y, w, h, text in b.drawings:                 # planned, not yet a placed part
+        side, _, label = text.partition(": ")
+        if side in ("top", "bottom") and any(k in label for k in ("USB", "24 V in", "u.FL", "fan header", "M.2", "flex")):
+            ports.append(dict(ref=label, what=label + " (planned: a reserved area, no footprint yet)", part="", side=side,
+                              pins=0, box=[x, y, w, h], power=[], signals=[], pinout=False, planned=True))
+    return ports
 
 
 def viewer_balls():
@@ -301,6 +373,8 @@ def main():
                 status={row[0]: dict(parts=row[3], nets=row[5], unrouted=row[6], violations=row[7]) for row in status})
     routed = os.path.join(ROOT, "routed", "status.csv")            # written by tools/route.py, if it has run
     data["routed"] = {r["board"]: r for r in csv.DictReader(open(routed))} if os.path.exists(routed) else {}
+    pairs = os.path.join(ROOT, "routed", "pairs.csv")              # written by tools/tune_pairs.py, if it has run
+    data["pairs"] = list(csv.DictReader(open(pairs))) if os.path.exists(pairs) else []
     data["sim"] = [dict(zip(("check", "geometry", "result", "limit", "margin", "verdict"), r)) for r in sim_rows]
     data["adp_y0"] = boards[1].y0
     data["system"] = compute.SYSTEM
