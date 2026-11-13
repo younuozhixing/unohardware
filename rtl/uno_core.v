@@ -2,8 +2,8 @@
 // src/include/uno_capture.h (the constants come from uno_regs.vh, generated from that header).
 //
 // Implemented here: identity, interrupts, the nanosecond counter, control and status, GPIO, the two
-// bit-banged I2C buses, the event-ring registers, and four event sources: UART receive, GPIO edges,
-// camera frame starts and ultrasonic echo times. Each event becomes one 80-byte record on evt_*.
+// bit-banged I2C buses, the event-ring registers, the camera frame-sync generator, and five event
+// sources: UART receive, GPIO edges, camera frame starts, frame-sync pulses and ultrasonic echo times. Each event becomes one 80-byte record on evt_*.
 //
 // Not implemented: the PCIe endpoint and the DMA engine that writes records into host memory (they
 // need Lattice's IP and Radiant), CAN-FD (licensed IP), the IMU ports, UART transmit and the CSI-2
@@ -42,6 +42,7 @@ module uno_core #(
     output wire         can_stb_a,
     output wire         can_stb_b,
     output wire         cam_rst_n,
+    output reg          cam_fsync,     // frame-sync pulse to every camera, 100 us wide
     // event records for the DMA engine
     output reg          evt_valid,
     input  wire         evt_ready,
@@ -52,8 +53,8 @@ module uno_core #(
 );
 `include "uno_regs.vh"
     localparam NUART = 8, NCAM = 12, NUS = 12;
-    localparam NSRC = NUART + 1 + NCAM + NUS;      // one pending slot per source
-    localparam GPIO_SLOT = NUART, CAM_SLOT = NUART + 1, US_SLOT = NUART + 1 + NCAM;
+    localparam NSRC = NUART + 1 + NCAM + NUS + 1;  // one pending slot per source
+    localparam GPIO_SLOT = NUART, CAM_SLOT = NUART + 1, US_SLOT = NUART + 1 + NCAM, SYNC_SLOT = NSRC - 1;
 
     // ---- time ----
     reg [63:0] time_ns;
@@ -65,6 +66,7 @@ module uno_core #(
     reg [1:0]  irq_status, irq_enable;
     reg [1:0]  i2c_reg [0:1];
     reg [31:0] evt_rd, evt_dropped;
+    reg [31:0] fsync_period, fsync_age, fsync_count;
     reg        evt_run;
     assign sens_en   = ctrl[0];
     assign can_stb_a = ctrl[1];
@@ -128,6 +130,7 @@ module uno_core #(
         if (rst) begin
             pending = {NSRC{1'b0}}; evt_valid <= 1'b0; evt_wr <= 0; evt_dropped <= 0; irq_status <= 0;
             for (i = 0; i < NCAM; i = i + 1) frame_count[i] <= 0;
+            fsync_age <= 0; fsync_count <= 0; cam_fsync <= 1'b0;
         end else begin
             // sources
             for (i = 0; i < NUART; i = i + 1)
@@ -141,6 +144,15 @@ module uno_core #(
             for (i = 0; i < NUS; i = i + 1) begin
                 if (us_s1[i] && !us_s2[i]) echo_start[i] <= time_ns;
                 if (!us_s1[i] && us_s2[i]) post(US_SLOT + i, time_ns[31:0] - echo_start[i][31:0], 8'd0, 8'd0);
+            end
+            // frame sync: the cameras expose on this edge, so its time is the time of the frame
+            if (fsync_period == 0) begin fsync_age <= 0; cam_fsync <= 1'b0; end
+            else if (fsync_age + NS_PER_TICK >= fsync_period) begin
+                fsync_age <= 0; cam_fsync <= 1'b1; fsync_count <= fsync_count + 1'b1;
+                post(SYNC_SLOT, fsync_count, 8'd0, 8'd0);
+            end else begin
+                fsync_age <= fsync_age + NS_PER_TICK;
+                if (fsync_age >= 100000 || fsync_age + NS_PER_TICK >= fsync_period / 2) cam_fsync <= 1'b0;
             end
             // write 1 to clear, before the event below can set the bit again
             if (bus_wr && bus_addr == REG_IRQ_STATUS[11:0]) irq_status <= irq_status & ~bus_wdata[1:0];
@@ -160,7 +172,8 @@ module uno_core #(
                         if (pick < GPIO_SLOT)     begin src = SRC_UART; chan = pick; len = 8'd1; end
                         else if (pick < CAM_SLOT) begin src = SRC_GPIO; chan = 8'd0; len = 8'd0; end
                         else if (pick < US_SLOT)  begin src = SRC_FRAME; chan = pick - CAM_SLOT; len = 8'd0; end
-                        else                      begin src = SRC_ULTRASONIC; chan = pick - US_SLOT; len = 8'd0; end
+                        else if (pick < SYNC_SLOT) begin src = SRC_ULTRASONIC; chan = pick - US_SLOT; len = 8'd0; end
+                        else                      begin src = SRC_FRAME; chan = FRAME_SYNC; len = 8'd0; end
                         evt_data <= {504'd0, p_byte[pick], p_id[pick], p_flag[pick], len, chan, src, p_time[pick]};
                         evt_valid <= 1'b1;
                     end
@@ -175,11 +188,12 @@ module uno_core #(
         if (rst) begin
             ctrl <= 4'b0110;                       // CAN transceivers in standby, cameras in reset, sensors off
             irq_enable <= 0; gpio_out <= 0; gpio_oe <= 0; i2c_reg[0] <= 2'b11; i2c_reg[1] <= 2'b11;
-            evt_ring_addr <= 0; evt_records <= 32'd1; evt_rd <= 0; evt_run <= 1'b0; bus_rdata <= 0; time_hi_latch <= 0;
+            fsync_period <= 0; evt_ring_addr <= 0; evt_records <= 32'd1; evt_rd <= 0; evt_run <= 1'b0; bus_rdata <= 0; time_hi_latch <= 0;
         end else begin
             if (bus_wr) case (bus_addr)
                 REG_IRQ_ENABLE[11:0]:   irq_enable <= bus_wdata[1:0];
                 REG_CTRL[11:0]:         ctrl <= bus_wdata[3:0];
+                REG_FSYNC_PERIOD[11:0]: fsync_period <= bus_wdata;
                 REG_GPIO_OUT[11:0]:     gpio_out <= bus_wdata[7:0];
                 REG_GPIO_OE[11:0]:      gpio_oe <= bus_wdata[7:0];
                 REG_I2C0[11:0]:         i2c_reg[0] <= bus_wdata[1:0];
@@ -200,6 +214,7 @@ module uno_core #(
                     REG_TIME_LO[11:0]:      begin bus_rdata <= time_ns[31:0]; time_hi_latch <= time_ns[63:32]; end
                     REG_TIME_HI[11:0]:      bus_rdata <= time_hi_latch;
                     REG_CTRL[11:0]:         bus_rdata <= {28'd0, ctrl};
+                    REG_FSYNC_PERIOD[11:0]: bus_rdata <= fsync_period;
                     REG_STATUS[11:0]:       bus_rdata <= {29'd0, pps_lock, !adp_prsnt_n, !sens_fault_n};
                     REG_GPIO_IN[11:0]:      bus_rdata <= {24'd0, gpio_s1};
                     REG_GPIO_OUT[11:0]:     bus_rdata <= {24'd0, gpio_out};

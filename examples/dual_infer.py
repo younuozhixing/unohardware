@@ -26,6 +26,8 @@ import onnxruntime as ort
 from onnx import TensorProto, helper, numpy_helper
 from tinygrad import Device, Tensor, TinyJit
 
+from frame_ring import FrameRing
+
 FRAMES, SHAPE = 60, (1, 3, 64, 64)
 
 
@@ -117,7 +119,13 @@ def run(engine, frames, out, spans, until=None):
 
 def main():
     gpu_p, npu_p = weights(1), weights(2)                       # two different networks, as in real use
-    frames = [np.random.default_rng(100 + i).standard_normal(SHAPE).astype(np.float32) for i in range(FRAMES)]
+    # the camera side writes every frame once into a shared ring; both networks read views of it
+    ring = FrameRing(SHAPE, slots=FRAMES)
+    for i in range(FRAMES):
+        ring.slot()[:] = np.random.default_rng(100 + i).standard_normal(SHAPE)
+        ring.publish()
+    frames = [ring.view(i) for i in range(FRAMES)]
+    zero_copy = all(np.shares_memory(f, ring.frames) for f in frames)
     gpu = GpuEngine(gpu_p, os.environ.get("UNO_GPU_DEVICE", Device.DEFAULT))
     npu = NpuEngine(npu_p)
     gpu(frames[0]), gpu(frames[0]), npu(frames[0])              # compile and warm up before timing
@@ -151,7 +159,10 @@ def main():
           f"both busy for {overlap * 1e3:.0f} ms of that")
     if not on_target:
         print("note: not the UNO box: this run checks the code path, not the Adreno GPU or the Hexagon NPU")
-    ok = err_gpu < 1e-3 and err_npu < 1e-3 and overlap > 0.5 * (span_gpu[-1][1] - span_gpu[0][0])
+    print(f"frames handed to both networks without a copy: {'yes' if zero_copy else 'NO'}")
+    ok = zero_copy and err_gpu < 1e-3 and err_npu < 1e-3 and overlap > 0.5 * (span_gpu[-1][1] - span_gpu[0][0])
+    del frames
+    ring.close(unlink=True)
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1
 

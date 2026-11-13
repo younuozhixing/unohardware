@@ -319,3 +319,21 @@ def test_fpga_constants_come_from_the_driver_header(tmp_path, monkeypatch):
     assert len(defines) > 40
     for name, value in defines.items():
         assert int(params[name], 16) == int(value, 0), name
+
+
+def test_frame_ring_hands_out_views_not_copies():
+    sys.path.insert(0, os.path.join(model.ROOT, "examples"))
+    from frame_ring import FrameRing
+    ring = FrameRing((2, 4, 4), slots=3)
+    try:
+        ring.slot()[:] = 7
+        first = ring.publish()
+        reader = FrameRing((2, 4, 4), slots=3, name=ring.name)          # a second reader, as another process would open it
+        view = reader.view(first)
+        assert np.shares_memory(view, reader.frames) and float(view.max()) == 7.0
+        ring.view(first)[0, 0, 0] = 9                                    # same bytes, not a copy
+        assert float(view[0, 0, 0]) == 9.0
+        del view
+        reader.close()
+    finally:
+        ring.close(unlink=True)

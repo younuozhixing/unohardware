@@ -150,7 +150,9 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 | 12-camera card | `uno_adp_gmsl12` placed and passing every check, in the same case; driver constants extended; not routed, merged-output driver mode not written |
 | GPU with NPU | `examples/dual_infer.py` runs a tinygrad network and an ONNX Runtime network together and checks both against numpy; validated on a Mac (Metal and CPU), not on the Adreno GPU or Hexagon NPU |
 | Processor | kept; a supervisor with watchdog is added to the planned parts. The faster C8750 module has one PCIe port, which cannot carry twelve cameras and the accelerator |
-| `make test` | 38 tests pass |
+| Frame sync | the FPGA logic now generates the cameras' frame-sync pulse and records its exact time (register 0x038); the testbench found and fixed a UART receiver that reported one line break as two errors. 34 testbench checks |
+| Frame hand-off | `examples/frame_ring.py`: frames written once into shared memory and read as views by both networks |
+| `make test` | 39 tests pass |
 
 **Still open**
 

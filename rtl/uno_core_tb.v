@@ -11,7 +11,7 @@ module uno_core_tb;
     reg  [7:0]  uart_rxd = 8'hff, gpio_in = 0; reg [11:0] frame_start = 0, us_echo = 0;
     reg  [1:0]  i2c_scl_in = 2'b11, i2c_sda_in = 2'b11; reg sens_fault_n = 1, adp_prsnt_n = 1, pps_in = 0;
     wire [7:0]  gpio_out, gpio_oe; wire [1:0] i2c_scl_out, i2c_sda_out;
-    wire irq, sens_en, can_stb_a, can_stb_b, cam_rst_n, evt_valid; wire [639:0] evt_data;
+    wire irq, sens_en, can_stb_a, can_stb_b, cam_rst_n, cam_fsync, evt_valid; wire [639:0] evt_data;
     wire [31:0] evt_wr, evt_records; wire [63:0] evt_ring_addr;
     reg evt_ready = 1;
 
@@ -142,6 +142,17 @@ module uno_core_tb;
         wr(REG_EVT_RD, 4); n0 = got;
         uart_rxd[1] = 0; repeat (11 * CLKS_PER_BIT) @(posedge clk); uart_rxd[1] = 1; repeat (2 * CLKS_PER_BIT) @(posedge clk);
         check(got == n0 + 1 && rec[n0][95:88] == FLAG_ERROR, "break on a UART line sets the error flag");
+
+        // frame sync every 20 us: three pulses, three records, exactly one period apart
+        wr(REG_EVT_RD, 5); n0 = got;
+        wr(REG_FSYNC_PERIOD, 32'd20000);
+        @(posedge cam_fsync); @(posedge cam_fsync); @(posedge cam_fsync); repeat (8) @(posedge clk);
+        wr(REG_FSYNC_PERIOD, 0); repeat (8) @(posedge clk);
+        check(got == n0 + 3 && `SRC(rec[n0]) == SRC_FRAME && `CHAN(rec[n0]) == FRAME_SYNC && `ID(rec[n0 + 2]) == 2,
+              "frame-sync pulses are recorded and numbered");
+        check(`TIME(rec[n0 + 1]) - `TIME(rec[n0]) == 20000 && `TIME(rec[n0 + 2]) - `TIME(rec[n0 + 1]) == 20000,
+              "frame-sync records are exactly one period apart");
+        check(!cam_fsync, "frame sync stops when the period is zero");
 
         if (failures == 0) $display("PASS: %0d checks", checks);
         else $display("FAILED: %0d of %0d checks", failures, checks);

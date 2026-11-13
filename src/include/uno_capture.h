@@ -36,6 +36,8 @@
 #define UNO_STATUS_ADAPTER	0x2		/* adapter card present (ADP_PRSNT_N low) */
 #define UNO_STATUS_PPS_LOCK	0x4		/* time counter disciplined to PPS */
 
+#define UNO_REG_FSYNC_PERIOD	0x038		/* ns between camera frame-sync pulses on CAM_FSYNC; 0 = off */
+
 #define UNO_REG_GPIO_IN		0x040		/* GPIO0-7 pin levels */
 #define UNO_REG_GPIO_OUT	0x044
 #define UNO_REG_GPIO_OE		0x048		/* 1 = output */
@@ -70,6 +72,7 @@
 #define UNO_SRC_IMU		4		/* channel 0-1; data = raw sample */
 #define UNO_SRC_GPIO		5		/* id = pin levels after the edge */
 #define UNO_SRC_FRAME		6		/* channel 0-11; frame start, id = frame number */
+#define UNO_FRAME_SYNC		255		/* channel of the record for a frame-sync pulse: all cameras expose now */
 #define UNO_NUM_CAMERAS		12		/* 12-camera card: CSI-2 port p, virtual channel v is camera 4p + v */
 
 #define UNO_FLAG_CAN_EXT	0x01		/* 29-bit identifier */

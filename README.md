@@ -44,9 +44,9 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `fab/<board>/` | Generated gerbers, drill files, ODB++, STEP, IPC-2581 and the rule-check report. Rehearsal only: not routed |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`). First pass only; see below |
-| `rtl/` | FPGA logic: register block, time counter and four event sources, with a self-checking testbench (`make rtl`, 31 checks). No PCIe or DMA yet |
+| `rtl/` | FPGA logic: register block, time counter and four event sources, with a self-checking testbench (`make rtl`, 34 checks). No PCIe or DMA yet |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 38 tests: the design passes every check, and each check fails on a deliberately broken copy |
+| `tests/` | 39 tests: the design passes every check, and each check fails on a deliberately broken copy |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer. Local only: run `python3 -m http.server 8137 --bind 127.0.0.1` in this folder and open http://127.0.0.1:8137/viewer/ |
 | `vendor/` | Lattice pinout file used for the FPGA |
