@@ -115,7 +115,8 @@ def route(slug, minutes):
         os.remove(ses)
     cmd = ["docker", "run", "--rm", "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
            "timeout", str(minutes * 60), "xvfb-run", "-a", "java", "-jar", "/jar/" + os.path.basename(JAR),
-           "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", os.environ.get("ROUTE_PASSES", str(passes)), "-mt", "1"]
+           "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", os.environ.get("ROUTE_PASSES", str(passes)),
+           "-mt", "0"]          # no optimisation pass: it gained 0.1% and sometimes never finished
     log = subprocess.run(cmd, capture_output=True, text=True)
     with open(dst[:-10] + ".route.log", "w") as f:
         f.write(log.stdout[-20000:] + log.stderr[-20000:])
