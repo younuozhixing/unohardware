@@ -5,7 +5,7 @@ Hardware for the intelligent wheelchair acquisition system, derived from `采集
 ```
 heat-sink lid with a 30 mm fan
 compute board   40 x 34 mm     Qualcomm QCS8550 module, 24 V power stage, Wi-Fi, USB-C
-   |  PCIe (2 lanes), 5 V, PPS, JTAG          60-pin mezzanine, 4.0 mm
+   |  3 camera ports, PCIe (1 lane), 5 V, PPS  60-pin mezzanine, 4.0 mm
 capture board   40 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
    |  4 x CSI-2                               60-pin mezzanine, 3.0 mm
 camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
@@ -84,9 +84,9 @@ make serve     # local viewer at http://127.0.0.1:8137/viewer/
 | F-02 10 CAN-FD | 5 dual transceivers on J3; controllers and fault detection in the FPGA |
 | F-03 12 ultrasonic | Independent trigger and echo per sensor on J4 |
 | F-04 2 IMU | IMU0 on board (6-axis, magnetometer, barometer); IMU1 external on J3 |
-| F-05 4 CSI-2 | Four 2-lane ports in FPGA bank 5 |
+| F-05 4 CSI-2 | Camera ports 0 to 2 pass through the capture board to the processor's own camera inputs; port 3 goes to the FPGA |
 | F-06 swappable adapter | Two cards on the same J2 pinout, identified by EEPROM |
-| F-07 PCIe Endpoint | FPGA hard PCIe block, two lanes used |
+| F-07 PCIe Endpoint | FPGA hard PCIe block, one lane: it carries the sensors only |
 | F-08 to F-10 | FPGA logic: aggregation, link monitoring, update over PCIe, 8 GPIO |
 | P-01 to P-06 | Architecture claims only. Nothing has been measured. |
 

@@ -45,7 +45,7 @@ not selected,,"USB 3.1 + DisplayPort, with ESD and CC parts; mid-mount (sunk) ty
 not selected,,Wi-Fi 6 module on USB: the accelerator takes the PCIe port Wi-Fi used,Wi-Fi / Bluetooth,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card",3.3 V rail,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A",5 V rail,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
-not selected,,"capacitors, 0201",Passives (any qualified maker),98,26,23,0,68,specification only,values in each board's BOM
+not selected,,"capacitors, 0201",Passives (any qualified maker),92,26,23,0,68,specification only,values in each board's BOM
 not selected,,"capacitors, 0402",Passives (any qualified maker),19,0,10,0,27,specification only,values in each board's BOM
 not selected,,"capacitors, 0603",Passives (any qualified maker),4,1,2,0,2,specification only,values in each board's BOM
 not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,0,specification only,values in each board's BOM

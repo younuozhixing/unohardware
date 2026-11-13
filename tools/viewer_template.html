@@ -320,10 +320,10 @@ function renderSys() {
   <div class="card"><h3>Architecture</h3>
    <svg viewBox="0 0 1100 372" style="width:100%;height:auto;display:block" role="img" aria-label="Block diagram: sensors feed the capture board's FPGA, which streams to the compute module over PCIe">
     <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
-    ${ins.map(([t, u], i) => box(10, 10 + i * 72, 190, 58, t, u) + arrow(200, 39 + i * 72, 318, 150 + i * 14)).join("")}
-    ${box(320, 96, 240, 180, "Capture board", "FPGA: timestamps and merges every input")}
+    ${ins.map(([t, u], i) => box(10, 10 + i * 72, 190, 58, t, u) + (i ? arrow(200, 39 + i * 72, 318, 150 + i * 14) : arrow(200, 39, 678, 84, "CSI-2 direct, zero-copy"))).join("")}
+    ${box(320, 96, 240, 180, "Capture board", "FPGA: timestamps sensors, sets frame sync")}
     <text x="440" y="250" text-anchor="middle" font-size="10.5" style="fill:var(--mute)">Lattice CertusPro-NX, 96k cells</text>
-    ${arrow(560, 186, 678, 186, "PCIe Gen3 x2")}
+    ${arrow(560, 186, 678, 186, "PCIe Gen3 x1")}
     ${box(680, 60, 250, 252, "Compute module", s.soc, true)}
     <text x="805" y="232" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${s.cores} Arm cores, ${s.npu_tops} TOPS NPU</text>
     <text x="805" y="250" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${esc(s.ram)}, ${esc(s.storage)}</text>
@@ -335,7 +335,7 @@ function renderSys() {
    <div class="card"><h3>Compute</h3><table>
     <tr><td>Architecture</td><td>${esc(s.arch)} (${esc(s.not_arch)})</td></tr><tr><td>Chip</td><td>${esc(s.soc)}, ${esc(s.process)}</td></tr><tr><td>Module</td><td>${esc(s.module)}</td></tr>
     <tr><td>CPU</td><td>${esc(s.cpu)}</td></tr><tr><td>NPU</td><td>${s.npu_tops} TOPS, ${esc(s.npu)}</td></tr><tr><td>Accelerator</td><td>${s.accel_tops} TOPS, ${esc(s.accel)}</td></tr><tr><td>GPU</td><td>${s.gpu_tops} TOPS, ${esc(s.gpu)}</td></tr><tr><td>Faster CPU option</td><td>${esc(s.cpu_option)}</td></tr>
-    <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Video</td><td>${esc(s.video)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr></table></div>
+    <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Video</td><td>${esc(s.video)}</td></tr><tr><td>Camera path</td><td>${esc(s.camera_path)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr></table></div>
    <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>

@@ -337,3 +337,24 @@ def test_frame_ring_hands_out_views_not_copies():
         reader.close()
     finally:
         ring.close(unlink=True)
+
+
+# ---- cameras go straight to the processor ----
+
+def test_camera_ports_bypass_the_fpga(design):
+    cap = design["boards"][0]
+    nets = cap.nets()
+    for port in range(3):
+        for lane in ("CLK", "D0", "D1"):
+            for s in "PN":
+                assert sorted(ref for ref, _ in nets[f"CSI{port}_{lane}_{s}"]) == ["J1", "J2"]
+    assert {ref for ref, _ in nets["CSI3_CLK_P"]} == {"J2", "U1"}                 # the fourth port still reaches the FPGA
+    j1 = capture.CONNECTORS["J1"][1]
+    assert [n for n in j1 if n.startswith("PCIE_RX")] == ["PCIE_RX0_P", "PCIE_RX0_N"]      # one PCIe lane
+    assert j1.count("+5V") == 8
+
+
+@pytest.mark.parametrize("card", [adapters.gmsl, adapters.gmsl12])
+def test_gmsl_cards_use_only_direct_camera_ports(card):
+    nets = card().nets()
+    assert not any(n.startswith("CSI3_") for n in nets if any(ref != "P1" for ref, _ in nets[n]))

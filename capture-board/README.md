@@ -5,7 +5,7 @@
 All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
 ```
- 4 cameras -> adapter card (J2) -> 4 x CSI-2 (2 lanes) --+
+ 4th HDMI camera -> adapter card (J2) -> CSI-2 port 3 --+
  10 x CAN-FD (J3) -> 5 x dual transceiver ---------------+
  8 x UART    (J3) -> RS-232 x4, RS-485 x4 ---------------+--> FPGA --> PCIe (J1) --> compute board
  12 x ultrasonic (J4) -> 5 V buffers --------------------+     |
@@ -58,6 +58,17 @@ Protection and start-up behaviour:
 | 1 | 3.3 V | 25 MHz clock, ultrasonic triggers, external IMU, GPIO6-7, JTAG |
 | 2 | 1.8 V | PCIe sideband, PPS, host interrupt (matches the compute module) |
 | 6, 0 | 3.3 V | Camera I2C, reset, frame sync; configuration, debug UART, LED |
+
+## Camera path (changed 13 Nov)
+
+Video no longer goes through the FPGA. Camera ports 0, 1 and 2 run from J2 straight to J1 and on to the processor's own camera inputs; the FPGA only sets the cameras' frame-sync pulse and records its time.
+
+- **Why:** the processor's hardware image pipeline only takes its own camera inputs, and frames then arrive in DMA buffers that the GPU and NPU can import without a copy. Over PCIe neither was possible.
+- **Lane rate:** the processor's inputs run to 2.5 Gbps per lane, against 1.5 Gbps for the FPGA's receivers, so four cameras on two lanes (about 1.35 Gbps per lane) now have real margin.
+- **J1:** one row carries PCIe (one lane) and camera port 0, the other camera ports 1 and 2. JTAG moved off J1 to the test pads already on the board; the debug UART is gone.
+- **PCIe:** one lane. The sensors produce a few Mbit/s.
+- **Port 3** still lands on the FPGA. Only the HDMI card uses it, for its fourth camera; that camera has no working path until the FPGA's camera receiver is written.
+- **To confirm:** the module's camera-input pins (in the NDA pad map) and how many cameras its image pipeline runs at once.
 
 ## Power
 

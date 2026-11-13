@@ -42,8 +42,7 @@ Limits:
 
 - **Top (faces the case floor):** twelve U.FL receptacles J20 to J31, each with the same PoC filter as the 4-camera card.
 - **Bottom (faces the capture board):** the three deserializers at I2C 0x27, 0x2E and 0x4E, three MAX20087 protectors at 0x28, 0x29 and 0x2A, and two bucks (1.0 V core, 1.8 V analogue) fed from J2's 5 V. The first chip takes its 1.8 V from J2 so the 5 V pins stay inside their rating: 0.86 A on four pins.
-- **Data rate:** four 1080p30 RAW10 cameras are about 2.5 Gbps plus overhead on two lanes, so each lane runs near 1.35 Gbps. The FPGA's D-PHY receivers reach 1.5 Gbps per lane; that margin is thin.
-- **Upstream:** twelve cameras are about 7.5 Gbps, inside PCIe Gen3 x2 (about 15.7 Gbps).
+- **Data rate:** four 1080p30 RAW10 cameras are about 2.5 Gbps plus overhead on two lanes, so each lane runs near 1.35 Gbps. The three ports go straight to the processor's camera inputs (up to 2.5 Gbps per lane), not through the FPGA.
 
 Not done for this card: the deserializer driver still programs four separate 2-lane outputs, not the merged mode; which pins carry the merged output (DA0, DA1, CKA) must be confirmed with ADI; the board is very dense (495 connections on 4 layers) and has not been routed; three deserializers add roughly 2.5 W under the capture board.
 

@@ -468,7 +468,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX0_P")
+			(net "CSI1_CLK_P")
 			(uuid "90a486a8-f7b2-4b18-b378-e3ccc6cd24bd")
 		)
 		(pad "5" smd roundrect
@@ -484,7 +484,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX0_N")
+			(net "CSI1_CLK_N")
 			(uuid "d9485f5c-404c-4866-8a7c-806e678111a0")
 		)
 		(pad "7" smd roundrect
@@ -516,7 +516,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX1_P")
+			(net "CSI1_D0_P")
 			(uuid "79b6ac43-b5a9-4964-bcfe-24322b8a0de6")
 		)
 		(pad "11" smd roundrect
@@ -532,7 +532,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX1_N")
+			(net "CSI1_D0_N")
 			(uuid "0430e204-3aa7-42da-bd55-59f1818d6027")
 		)
 		(pad "13" smd roundrect
@@ -556,7 +556,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX1_P")
+			(net "PCIE_TX0_P")
 			(uuid "552da613-78e2-44c4-aad1-ed5f4cafa7a5")
 		)
 		(pad "16" smd roundrect
@@ -564,7 +564,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX2_P")
+			(net "CSI1_D1_P")
 			(uuid "06bd52bc-ee97-4ad5-b527-e859cbb98b5c")
 		)
 		(pad "17" smd roundrect
@@ -572,7 +572,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX1_N")
+			(net "PCIE_TX0_N")
 			(uuid "d05f3a5c-ca05-4993-922e-d441574918e6")
 		)
 		(pad "18" smd roundrect
@@ -580,7 +580,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX2_N")
+			(net "CSI1_D1_N")
 			(uuid "60f9fc24-db73-4b51-bdaf-e305645ff7f8")
 		)
 		(pad "19" smd roundrect
@@ -604,7 +604,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX2_P")
+			(net "CSI0_CLK_P")
 			(uuid "14754be3-dc98-46ce-808f-ad0aed11dc3f")
 		)
 		(pad "22" smd roundrect
@@ -612,7 +612,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX3_P")
+			(net "CSI2_CLK_P")
 			(uuid "d0aa05c5-f142-46f7-a32c-6d88cf466b48")
 		)
 		(pad "23" smd roundrect
@@ -620,7 +620,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX2_N")
+			(net "CSI0_CLK_N")
 			(uuid "82ab983e-e58b-4c55-9e79-c787fbed0a69")
 		)
 		(pad "24" smd roundrect
@@ -628,7 +628,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_TX3_N")
+			(net "CSI2_CLK_N")
 			(uuid "0f32a30e-32d3-4760-9a4f-d027952d2ab7")
 		)
 		(pad "25" smd roundrect
@@ -652,7 +652,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX3_P")
+			(net "CSI0_D0_P")
 			(uuid "73694d1a-c2a0-423b-9472-526568a2f439")
 		)
 		(pad "28" smd roundrect
@@ -660,7 +660,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "JTAG_TCK")
+			(net "CSI2_D0_P")
 			(uuid "6b5dbf70-46ea-42d2-87b1-933cbed7665f")
 		)
 		(pad "29" smd roundrect
@@ -668,7 +668,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_RX3_N")
+			(net "CSI0_D0_N")
 			(uuid "e7863ba7-7175-4483-ab34-7331a2f0f761")
 		)
 		(pad "30" smd roundrect
@@ -676,7 +676,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "GND")
+			(net "CSI2_D0_N")
 			(uuid "0ab6d679-41f3-43b0-acb4-8d06b04ed408")
 		)
 		(pad "31" smd roundrect
@@ -692,7 +692,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "JTAG_TMS")
+			(net "GND")
 			(uuid "8cc37d27-789d-44f7-a940-f4d737369d89")
 		)
 		(pad "33" smd roundrect
@@ -700,7 +700,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_PERST_N")
+			(net "CSI0_D1_P")
 			(uuid "ccb6b70a-3cd8-4a19-9c1b-58c6f6db893c")
 		)
 		(pad "34" smd roundrect
@@ -708,7 +708,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "JTAG_TDI")
+			(net "CSI2_D1_P")
 			(uuid "1c532d8c-8c54-4bd9-8db5-2e468c751b8a")
 		)
 		(pad "35" smd roundrect
@@ -716,7 +716,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_CLKREQ_N")
+			(net "CSI0_D1_N")
 			(uuid "3dfd00a3-270d-4ef1-a131-783e0c035650")
 		)
 		(pad "36" smd roundrect
@@ -724,7 +724,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "JTAG_TDO")
+			(net "CSI2_D1_N")
 			(uuid "fb82f225-b398-47f1-ad59-099d8bf78062")
 		)
 		(pad "37" smd roundrect
@@ -732,7 +732,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PCIE_WAKE_N")
+			(net "GND")
 			(uuid "dc80c996-15b8-40bb-84ec-bf56a4c7351d")
 		)
 		(pad "38" smd roundrect
@@ -740,7 +740,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "CFG_PROGRAMN")
+			(net "GND")
 			(uuid "fcc37433-2152-46a2-bfee-1edb99237dd7")
 		)
 		(pad "39" smd roundrect
@@ -748,7 +748,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "HOST_IRQ_N")
+			(net "PCIE_PERST_N")
 			(uuid "6a701191-2a50-474c-a524-d657dab8e7f7")
 		)
 		(pad "40" smd roundrect
@@ -756,7 +756,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "CFG_DONE")
+			(net "PPS_OUT")
 			(uuid "51acca99-8626-4346-8ae5-f243a7ea8710")
 		)
 		(pad "41" smd roundrect
@@ -764,7 +764,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PPS_IN")
+			(net "PCIE_CLKREQ_N")
 			(uuid "36d6f24a-8d58-4b71-998b-942804de88fd")
 		)
 		(pad "42" smd roundrect
@@ -772,7 +772,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "DBG_UART_TXD")
+			(net "CFG_PROGRAMN")
 			(uuid "949605c6-aea6-4b7a-9436-04b611d4632f")
 		)
 		(pad "43" smd roundrect
@@ -780,7 +780,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "GND")
+			(net "PCIE_WAKE_N")
 			(uuid "78ddfe8f-1943-488f-8e19-cd14dbe90ba8")
 		)
 		(pad "44" smd roundrect
@@ -788,7 +788,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "DBG_UART_RXD")
+			(net "CFG_DONE")
 			(uuid "872fcd22-bacb-430b-a8ef-c6d643d1739b")
 		)
 		(pad "45" smd roundrect
@@ -796,7 +796,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "PPS_OUT")
+			(net "HOST_IRQ_N")
 			(uuid "5e134b23-5f38-456c-a131-fe8611bb61a0")
 		)
 		(pad "46" smd roundrect
@@ -812,7 +812,7 @@
 			(size 0.23 0.66)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(roundrect_rratio 0.25)
-			(net "GND")
+			(net "PPS_IN")
 			(uuid "06d105dc-9264-4145-9493-f5c2b09e4f88")
 		)
 		(pad "48" smd roundrect

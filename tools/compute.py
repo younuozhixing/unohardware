@@ -38,7 +38,10 @@ SYSTEM = dict(
                "without adding a PCIe switch", gpu_tops=12, gpu="Adreno 740, FP16; OpenCL 3.0, Vulkan 1.2",
     ram="12 GB LPDDR5X", storage="128 GB UFS 3.1", os="Linux or Android",
     video="decode 8K60 / 4K240, encode 8K30 / 4K120",
-    links="PCIe Gen3 x2 to the FPGA, PCIe Gen4 x2 to the AI accelerator, USB to Wi-Fi, USB 3.1 Type-C with DisplayPort",
+    links="cameras straight into three CSI-2 inputs (2 lanes each); PCIe Gen3 x1 to the FPGA for the sensors; "
+          "PCIe Gen4 x2 to the AI accelerator; USB to Wi-Fi; USB 3.1 Type-C with DisplayPort",
+    camera_path="Deserializer to processor with no FPGA in between: hardware image pipeline, frames in DMA buffers "
+                "the GPU and NPU import without a copy. The FPGA sets the frame-sync pulse and records its time.",
     fpga="Lattice CertusPro-NX LFCPNX-100, about 96k logic cells, hard PCIe block, 9 x 9 mm",
     io=[("Cameras", "up to 12 over GMSL2 coax (3 deserializers, 4 cameras per CSI-2 port), "
          "or 4 over HDMI cable; 1080p30 RAW10"), ("CAN-FD", "10 channels"), ("UART", "8: 4 x RS-232, 4 x RS-485"),

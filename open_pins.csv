@@ -1,14 +1,46 @@
 board,ref,part,pin,why_it_is_open
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A11,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A12,unused SerDes lane: PCIe runs on lane 0 only
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A5,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A6,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A8,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A9,unused SerDes lane: PCIe runs on lane 0 only
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B1,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B10,unused SerDes lane: PCIe runs on lane 0 only
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B2,unused shared SerDes reference clock input
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B3,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C1,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C11,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C2,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C5,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C6,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C8,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C9,unused SerDes lane: PCIe runs on lane 0 only
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T14,unused user I/O
 uno_capture,Y1,"25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm",1,enable / no-connect pad of the oscillator; confirm when the part is chosen
@@ -116,6 +148,24 @@ uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting 
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
 uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port
 uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)

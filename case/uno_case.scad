@@ -288,12 +288,6 @@ module boards() {
     color("#c9c2ae") translate([1.28, 17.59, 11.40]) cube([15.65, 4.83, 4.00]);
     color("#b08d57") translate([1.28, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([4.38, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([5.92, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([7.47, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([9.03, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([10.58, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([12.12, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
@@ -674,12 +668,6 @@ module boards_uno_adp_gmsl() {
     color("#c9c2ae") translate([1.28, 17.59, 11.40]) cube([15.65, 4.83, 4.00]);
     color("#b08d57") translate([1.28, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([4.38, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([5.92, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([7.47, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([9.03, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([10.58, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([12.12, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
@@ -1152,12 +1140,6 @@ module boards_uno_adp_gmsl12() {
     color("#c9c2ae") translate([1.28, 17.59, 11.40]) cube([15.65, 4.83, 4.00]);
     color("#b08d57") translate([1.28, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([4.38, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([5.92, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([7.47, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([9.03, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([10.58, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([12.12, 16.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 11.40]) cube([1.45, 0.75, 0.33]);

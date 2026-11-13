@@ -36,7 +36,7 @@ The module alone is roughly Jetson Orin NX class. To get near 300 TOPS the desig
 | USB-C, 24 V input, 2 x u.FL, debug pads | | No |
 | Fan header and fan | 2-pin side-entry header at the board edge, 5 V switched by the module; 30 x 30 x 7 mm fan | No |
 
-Module interfaces: PCIe Gen3 x2 to the FPGA, PCIe Gen4 x2 to the AI accelerator, USB to Wi-Fi, USB-C with DisplayPort, 1.8 V GPIO directly to PPS, interrupt and PCIe sideband.
+Module interfaces: three camera inputs (2 lanes each) fed directly by the deserializers through J1, PCIe Gen3 x1 to the FPGA, PCIe Gen4 x2 to the AI accelerator, USB to Wi-Fi, USB-C with DisplayPort, 1.8 V GPIO directly to PPS, interrupt and PCIe sideband.
 
 Estimated power is about 18 W typical and 33 W peak with the accelerator (14 W and 24 W without). The lid of the case is a finned heat sink with a 30 x 30 x 7 mm, 5 V fan, so the board needs a fan header at its edge; see `case/README.md` for the cooling estimate.
 

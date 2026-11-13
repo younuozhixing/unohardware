@@ -104,13 +104,15 @@ def gmsl():
            4: "DES_CFG0", 25: "DES_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT",
            13: "DES_LOCK", 14: "DES_ERRB",          # default functions of MFP4 and MFP5
            28: "CAM_I2C0_SDA", 29: "CAM_I2C0_SCL", 26: "CAM_I2C1_SDA", 27: "CAM_I2C1_SCL"}
-    # 4 x 2-lane mode: port n uses two data lanes and its own clock (ADI pin table)
-    for n, (d0, d1, ck) in enumerate(((31, 35, 33), (37, 41, 39), (43, 47, 45), (49, 53, 51))):
-        for lane, pin in (("D0", d0), ("D1", d1), ("CLK", ck)):
-            des[pin], des[pin + 1] = f"CSI{n}_{lane}_P", f"CSI{n}_{lane}_N"
+    # port A with two lanes (DA0, DA1, CKA) carries all four cameras on virtual channels, as on the
+    # 12-camera card: camera port 0 goes straight to the processor, so every camera gets the direct path
+    for lane, pin in (("D0", 31), ("D1", 35), ("CLK", 39)):
+        des[pin], des[pin + 1] = f"CSI0_{lane}_P", f"CSI0_{lane}_N"
     for n, (p, m) in enumerate(((23, 22), (18, 19), (10, 9), (5, 6))):
         des[p], des[m] = f"SIO{n}_P", f"SIO{n}_N"
-    b.add("U1", "DESER", 23.4, 9.0, des, nc={"2 3 12": "unused multifunction pin"})
+    b.add("U1", "DESER", 23.4, 9.0, des,
+          nc={"2 3 12": "unused multifunction pin",
+              "33 34 37 38 41 42 43 44 45 46 47 48 49 50 51 52 53 54": "CSI-2 output not used: one 2-lane port"})
     b.add("Y1", "XTAL25", 18.8, 16.2, {1: "DES_X1", 3: "DES_X2", 2: "GND", 4: "GND"})
     b.row(21.3, 15.9, [("C", "12p", "DES_X1", "GND"), ("C", "12p", "DES_X2", "GND"),
                        ("R", "402R 1%", "DES_XRES", "GND"),

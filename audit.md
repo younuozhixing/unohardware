@@ -154,6 +154,15 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 | Frame hand-off | `examples/frame_ring.py`: frames written once into shared memory and read as views by both networks |
 | `make test` | 39 tests pass |
 
+**Fifth pass: cameras straight to the processor**
+
+| What | Result |
+|---|---|
+| Camera path | ports 0 to 2 pass J2 to J1 untouched and reach the processor's camera inputs; the FPGA keeps port 3, the sensors and frame sync |
+| J1 | re-pinned: one PCIe lane, three camera ports, JTAG on test pads; six fewer parts and 24 fewer connections on the capture board |
+| GMSL2 cards | both merge their cameras onto direct ports only |
+| Checks | 42 tests, design checks and case clash checks pass; routed copies of the capture, compute and GMSL2 boards redone |
+
 **Still open**
 
 | Item | Why it cannot be closed here |
