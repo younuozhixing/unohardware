@@ -174,6 +174,16 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 | Capture board | 277 parts and 986 connections (was 285 and 1018); the SerDes and camera bank of the FPGA are unused |
 | Checks | 43 tests, design checks, simulation and case clash checks pass |
 
+**Accelerator bay: the 8 mm assumption was wrong**
+
+Axelera's data sheet gives the bare card 7.2 mm and 10 W to remove, and the card with its own fan cooler 25.8 mm. The 8 mm bay fits neither. Options:
+
+| Option | Case with the card | What it needs |
+|---|---|---|
+| A. Vendor's fan-cooled card in a taller bay | about 90 x 38 x 65 mm | only a taller plinth; the cooling is the vendor's, already rated for the card |
+| B. Bare card under a finned, fan-cooled door of our own | about 90 x 38 x 55 mm | a second heat sink and fan designed and proven by us |
+| C. Bare card beside the module on a wider compute board, under one larger lid | about 90 x 62 x 32 mm | a wider case and compute board; no plinth, no flex, card fitted before the lid |
+
 **Still open**
 
 | Item | Why it cannot be closed here |

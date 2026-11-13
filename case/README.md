@@ -42,7 +42,16 @@ The card goes in from underneath, like a laptop's drive, without opening the sta
 
 Inside, the carrier board with the M.2 socket rides in a groove in each long wall of the bay, so the two shells capture it as they slide on; no screws. `uno_case_ai_underside.png` shows the door.
 
-Not designed yet: the carrier board itself, its flat cable to the compute board (PCIe on a flex, and where it runs inside the case), and the card's cooling (3.5 to 9 W; the door is vented, and the card should be the vendor's version with its own cooler). The bay is 8 mm clear, which is an assumption: the card's mechanical drawing and cooler height could not be obtained.
+**The bay is the wrong height.** Axelera's data sheet (AX-000542-DS-10) gives:
+
+| | Height | Heat |
+|---|---|---|
+| Bare card (AXE-BME20M1AR01B02) | 7.2 mm, of which 1.9 mm under the board | 10 W design power, to be removed by the host |
+| Card with the vendor's fan cooler (AXE-BME20M1AM01A02) | 25.8 mm; the cooler is 69 x 25 mm | cooled by its own fan |
+
+The 8 mm bay drawn here was an assumption made before that data sheet was found. It is too low for the cooled card and gives the bare card no heat path, so the AI case as drawn cannot be built. Three ways forward are in `audit.md`; the choice sets the height or the footprint of this case.
+
+Also not designed: the carrier board, and its PCIe cable to the compute board. Connectors fill all four sides of the stack, so that cable has to be a flex with two narrow tails in the 3.5 mm corners of one long wall.
 
 ## Assembly
 

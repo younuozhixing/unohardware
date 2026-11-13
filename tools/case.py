@@ -32,8 +32,10 @@ R_SINK_MAX = 2.6                            # K/W, heat-sink base to air: 12 W p
 FAN, FAN_T, FAN_HOLES = 30.0, 6.5, 24.0     # Sunon MF30060V1, 30 x 30 x 6.5 mm, recessed flush into the fins
 FAN_PART = "MF30060V1-1000U-A99"
 VENTS = 9                                   # vent slots per long wall
-# AI variant: an M.2 2280 accelerator card on a carrier lies in a plinth under the stack. The clear height
-# is an assumption (5.6 mm socket, card and cooler): the vendor's mechanical drawing could not be fetched.
+# AI variant: an M.2 2280 accelerator card on a carrier lies in a plinth under the stack. Axelera's data
+# sheet (AX-000542-DS-10) gives the bare card 7.2 mm of height and 10 W to remove, and the card with the
+# vendor's fan cooler 25.8 mm. The 8 mm bay below therefore holds neither: it is too low for the cooled
+# card and has no heat path for the bare one. The bay has to be redrawn once the cooling is chosen.
 ACCEL_CARD, ACCEL_CLEAR, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), 8.0, 1.2, 2.0
 # The card is fitted from below, like a laptop's drive: a door in the plinth floor comes off with four
 # screws, the card goes into its socket at an angle and is pressed down, the door goes back. The carrier
