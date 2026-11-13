@@ -1,15 +1,14 @@
 # Capture board (采集板)
 
-40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA acts as a PCIe Endpoint: it collects 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU and 4 MIPI CSI-2 inputs, timestamps them from one counter and streams them to the compute board.
+40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA collects 8 UART, 10 CAN-FD, 12 ultrasonic and 2 IMU inputs, timestamps them from one counter and hands them to the compute board over SPI. The four camera ports pass through the board untouched.
 
 All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
 ```
- 4th HDMI camera -> adapter card (J2) -> CSI-2 port 3 --+
  10 x CAN-FD (J3) -> 5 x dual transceiver ---------------+
- 8 x UART    (J3) -> RS-232 x4, RS-485 x4 ---------------+--> FPGA --> PCIe (J1) --> compute board
+ 8 x UART    (J3) -> RS-232 x4, RS-485 x4 ---------------+--> FPGA --> SPI (J1) --> compute board
  12 x ultrasonic (J4) -> 5 V buffers --------------------+     |
- IMU0 on board, IMU1 external (J3) ----------------------+     +--> PPS, IRQ, JTAG, debug UART (J1)
+ IMU0 on board, IMU1 external (J3) ----------------------+     +--> PPS, interrupt (J1)
 ```
 
 ## Parts
@@ -56,18 +55,17 @@ Protection and start-up behaviour:
 | 3, 4 | 1.8 V | CAN, on-board IMU, ultrasonic echo, adapter-present, sensor power enable and fault, 1 spare |
 | 7 | 3.3 V | UART, RS-485 enables, GPIO0-5 |
 | 1 | 3.3 V | 25 MHz clock, ultrasonic triggers, external IMU, GPIO6-7, JTAG |
-| 2 | 1.8 V | PCIe sideband, PPS, host interrupt (matches the compute module) |
+| 2 | 1.8 V | SPI, PPS, host interrupt (matches the compute module) |
 | 6, 0 | 3.3 V | Camera I2C, reset, frame sync; configuration, debug UART, LED |
 
-## Camera path (changed 13 Nov)
+## Link to the compute board (changed 13 Nov)
 
-Video no longer goes through the FPGA. Camera ports 0, 1 and 2 run from J2 straight to J1 and on to the processor's own camera inputs; the FPGA only sets the cameras' frame-sync pulse and records its time.
-
-- **Why:** the processor's hardware image pipeline only takes its own camera inputs, and frames then arrive in DMA buffers that the GPU and NPU can import without a copy. Over PCIe neither was possible.
-- **Lane rate:** the processor's inputs run to 2.5 Gbps per lane, against 1.5 Gbps for the FPGA's receivers, so four cameras on two lanes (about 1.35 Gbps per lane) now have real margin.
-- **J1:** one row carries PCIe (one lane) and camera port 0, the other camera ports 1 and 2. JTAG moved off J1 to the test pads already on the board; the debug UART is gone.
-- **PCIe:** one lane. The sensors produce a few Mbit/s.
-- **Port 3** still lands on the FPGA. Only the HDMI card uses it, for its fourth camera; that camera has no working path until the FPGA's camera receiver is written.
+- **Cameras:** all four camera ports run from J2 straight to J1 and on to the processor's own camera inputs. Nothing on this board touches the video. The processor's hardware image pipeline handles it, frames arrive in DMA buffers that the GPU and NPU import without a copy, and its inputs run to 2.5 Gbps per lane.
+- **Sensors:** SPI (mode 0, up to 20 MHz) plus `HOST_IRQ_N`, all at 1.8 V. The FPGA queues timestamped records and the processor reads them in bursts; the protocol is in `src/include/uno_capture.h`. A few Mbit/s of sensor data do not need PCIe.
+- **Timing:** the FPGA generates the cameras' frame-sync pulse and records its exact time, so frames and sensor data share one clock.
+- **J1:** camera ports 0 and 3 in one row, 1 and 2 in the other, then SPI, interrupt, PPS and 5 V. JTAG is on the board's test pads; `SPI_MISO` uses the one spare 1.8 V pad.
+- **Now unused on the FPGA:** the SerDes and the whole 1.2 V camera bank. A much smaller FPGA would do the job; the part was kept to avoid a re-layout.
+- **This departs from URS F-07** (PCIe Endpoint). See the traceability table in the top-level README.
 - **To confirm:** the module's camera-input pins (in the NDA pad map) and how many cameras its image pipeline runs at once.
 
 ## Power

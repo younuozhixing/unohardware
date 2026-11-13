@@ -291,8 +291,6 @@ module boards() {
     color("#b08d57") translate([36.57, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([38.12, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([1.28, 17.59, 21.70]) cube([15.65, 4.83, 4.00]);
-    color("#b08d57") translate([1.28, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([2.83, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
@@ -673,8 +671,6 @@ module boards_uno_adp_gmsl() {
     color("#b08d57") translate([36.57, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([38.12, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([1.28, 17.59, 21.70]) cube([15.65, 4.83, 4.00]);
-    color("#b08d57") translate([1.28, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([2.83, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
@@ -1147,8 +1143,6 @@ module boards_uno_adp_gmsl12() {
     color("#b08d57") translate([36.57, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([38.12, 26.88, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([1.28, 17.59, 21.70]) cube([15.65, 4.83, 4.00]);
-    color("#b08d57") translate([1.28, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
-    color("#b08d57") translate([2.83, 16.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([1.28, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([2.83, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([4.38, 15.33, 21.70]) cube([1.45, 0.75, 0.33]);

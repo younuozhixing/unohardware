@@ -1,28 +1,40 @@
 board,ref,part,pin,why_it_is_open
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A11,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A12,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A12,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A14,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A15,SerDes not used: the link to the compute board is SPI
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A2,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A5,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A6,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A8,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A9,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A9,SerDes not used: the link to the compute board is SPI
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B1,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B10,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B10,SerDes not used: the link to the compute board is SPI
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B2,unused shared SerDes reference clock input
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B3,unused shared SerDes reference clock input
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C1,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C11,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C13,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C14,SerDes not used: the link to the compute board is SPI
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C2,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C5,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C6,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C8,unused SerDes lane: PCIe runs on lane 0 only
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C9,unused SerDes lane: PCIe runs on lane 0 only
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C9,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,D10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,E10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,J12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N15,unused user I/O

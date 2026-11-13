@@ -280,8 +280,8 @@ def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
 
 def test_system_facts_are_consistent():
     s = compute.SYSTEM
-    assert s["total_tops"] == s["npu_tops"] + s["accel_tops"]
-    assert "Arm" in s["arch"] and s["cores"] == 8
+    assert s["npu_tops"] is None and s["total_tops"] == s["accel_tops"]      # no invented NPU figure
+    assert "Arm" in s["arch"] and s["cores"] == 8 and "Oryon" in s["cpu"]
 
 
 # ---- twelve cameras ----
@@ -344,17 +344,29 @@ def test_frame_ring_hands_out_views_not_copies():
 def test_camera_ports_bypass_the_fpga(design):
     cap = design["boards"][0]
     nets = cap.nets()
-    for port in range(3):
+    for port in range(4):
         for lane in ("CLK", "D0", "D1"):
             for s in "PN":
                 assert sorted(ref for ref, _ in nets[f"CSI{port}_{lane}_{s}"]) == ["J1", "J2"]
-    assert {ref for ref, _ in nets["CSI3_CLK_P"]} == {"J2", "U1"}                 # the fourth port still reaches the FPGA
     j1 = capture.CONNECTORS["J1"][1]
-    assert [n for n in j1 if n.startswith("PCIE_RX")] == ["PCIE_RX0_P", "PCIE_RX0_N"]      # one PCIe lane
+    assert not any(n.startswith("PCIE") for n in j1) and not any(n.startswith("PCIE") for n in nets)   # no PCIe left
     assert j1.count("+5V") == 8
+    for net in ("SPI_SCLK", "SPI_MOSI", "SPI_MISO", "SPI_CS_N", "HOST_IRQ_N"):                # the sensor link
+        assert {"J1", "U1"} <= {ref for ref, _ in nets[net]}
 
 
 @pytest.mark.parametrize("card", [adapters.gmsl, adapters.gmsl12])
 def test_gmsl_cards_use_only_direct_camera_ports(card):
     nets = card().nets()
-    assert not any(n.startswith("CSI3_") for n in nets if any(ref != "P1" for ref, _ in nets[n]))
+    used = {n[:4] for n in nets if n.startswith("CSI") and any(ref != "P1" for ref, _ in nets[n])}
+    assert used and used <= {"CSI0", "CSI1", "CSI2", "CSI3"}
+
+
+def test_driver_and_fpga_agree_on_the_spi_protocol():
+    header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    spi = open(os.path.join(model.ROOT, "rtl", "uno_spi.v")).read()
+    assert "UNO_SPI_WRITE		0x80" in header and "UNO_SPI_EVENTS		0x40" in header
+    assert "spi_driver" in driver and "pci" not in driver.lower()
+    assert "UNO_SPI_EVENTS" in driver and "UNO_REG_EVT_LEVEL" in driver
+    assert "cmd[7]" in spi and "cmd[6]" in spi                     # the two command bits the header defines

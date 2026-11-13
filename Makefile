@@ -18,7 +18,7 @@ drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
 
 rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
-	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_core_tb.v uno_core.v uno_uart_rx.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
+	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
 
 lint:          ## Python style and unused code
 	flake8 tools/ tests/ examples/

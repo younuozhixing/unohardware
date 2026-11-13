@@ -163,6 +163,17 @@ Independent checks beyond the generator: a separate parser of the saved board fi
 | GMSL2 cards | both merge their cameras onto direct ports only |
 | Checks | 42 tests, design checks and case clash checks pass; routed copies of the capture, compute and GMSL2 boards redone |
 
+**Sixth pass: SPI link and the faster processor**
+
+| What | Result |
+|---|---|
+| Capture link | PCIe removed. SPI with an interrupt carries the sensors; all four camera ports pass straight to the processor. URS F-07 (PCIe Endpoint) is no longer met, by decision |
+| FPGA logic | SPI slave and a record queue in front of the register block; 36 testbench checks through the SPI pins |
+| Driver | `uno_capture` rewritten for SPI; compiles clean on 5.15 and 6.8; never run |
+| Processor | Thundercomm C8750 (8 Oryon cores up to 4.32 GHz). Its pad compatibility, camera inputs and NPU figure are unconfirmed, so the design claims 214 TOPS (accelerator only) |
+| Capture board | 277 parts and 986 connections (was 285 and 1018); the SerDes and camera bank of the FPGA are unused |
+| Checks | 43 tests, design checks, simulation and case clash checks pass |
+
 **Still open**
 
 | Item | Why it cannot be closed here |

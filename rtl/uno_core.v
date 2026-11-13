@@ -5,19 +5,19 @@
 // bit-banged I2C buses, the event-ring registers, the camera frame-sync generator, and five event
 // sources: UART receive, GPIO edges, camera frame starts, frame-sync pulses and ultrasonic echo times. Each event becomes one 80-byte record on evt_*.
 //
-// Not implemented: the PCIe endpoint and the DMA engine that writes records into host memory (they
-// need Lattice's IP and Radiant), CAN-FD (licensed IP), the IMU ports, UART transmit and the CSI-2
-// receivers. `bus_*` is what the PCIe wrapper must present for BAR0; `evt_*` is what its DMA engine
-// consumes.
+// Records wait in a queue here until the host reads them over SPI (uno_spi.v, joined in uno_top.v).
+//
+// Not implemented: CAN-FD (licensed IP), the IMU ports and UART transmit.
 `timescale 1ns/1ps
 module uno_core #(
     parameter NS_PER_TICK  = 10,       // clock period in ns (100 MHz)
     parameter CLKS_PER_BIT = 868,      // 115200 baud at 100 MHz
-    parameter PPS_TIMEOUT  = 150000000 // ticks without a PPS edge before the lock flag drops (1.5 s)
+    parameter PPS_TIMEOUT  = 150000000,// ticks without a PPS edge before the lock flag drops (1.5 s)
+    parameter FIFO_DEPTH   = 256       // records the queue holds; a power of two
 ) (
     input  wire         clk,
     input  wire         rst,
-    // BAR0 register bus: one cycle of read latency
+    // register bus from the SPI slave: one cycle of read latency
     input  wire [11:0]  bus_addr,
     input  wire         bus_wr,
     input  wire         bus_rd,
@@ -43,13 +43,10 @@ module uno_core #(
     output wire         can_stb_b,
     output wire         cam_rst_n,
     output reg          cam_fsync,     // frame-sync pulse to every camera, 100 us wide
-    // event records for the DMA engine
-    output reg          evt_valid,
-    input  wire         evt_ready,
-    output reg  [639:0] evt_data,      // struct uno_event, byte 0 in bits 7:0
-    output reg  [31:0]  evt_wr,
-    output reg  [63:0]  evt_ring_addr,
-    output reg  [31:0]  evt_records
+    // event queue to the SPI slave
+    input  wire         evt_pop,
+    output wire [639:0] evt_q,         // struct uno_event at the head of the queue, byte 0 in bits 7:0
+    output wire         evt_avail
 );
 `include "uno_regs.vh"
     localparam NUART = 8, NCAM = 12, NUS = 12;
@@ -65,7 +62,7 @@ module uno_core #(
     reg [3:0]  ctrl;
     reg [1:0]  irq_status, irq_enable;
     reg [1:0]  i2c_reg [0:1];
-    reg [31:0] evt_rd, evt_dropped;
+    reg [31:0] evt_dropped;
     reg [31:0] fsync_period, fsync_age, fsync_count;
     reg        evt_run;
     assign sens_en   = ctrl[0];
@@ -113,8 +110,14 @@ module uno_core #(
     reg            found;
     reg [7:0]      src, chan, len;
     reg [31:0]     lost;
-    wire [31:0]    next_wr = (evt_wr + 1'b1) & (evt_records - 1'b1);
-    wire           ring_full = next_wr == evt_rd;
+    localparam AW = $clog2(FIFO_DEPTH);
+    reg [639:0]    fifo [0:FIFO_DEPTH-1];
+    reg [AW-1:0]   fifo_wr, fifo_rd;
+    reg [AW:0]     level;
+    reg            push;
+    wire           pop = evt_pop && level != 0;
+    assign evt_q = fifo[fifo_rd];
+    assign evt_avail = level != 0;
     integer        i;
 
     task post(input integer slot, input [31:0] id, input [7:0] value, input [7:0] flags);
@@ -128,7 +131,7 @@ module uno_core #(
     always @(posedge clk) begin
         lost = 0;
         if (rst) begin
-            pending = {NSRC{1'b0}}; evt_valid <= 1'b0; evt_wr <= 0; evt_dropped <= 0; irq_status <= 0;
+            pending = {NSRC{1'b0}}; fifo_wr <= 0; fifo_rd <= 0; level <= 0; evt_dropped <= 0; irq_status <= 0;
             for (i = 0; i < NCAM; i = i + 1) frame_count[i] <= 0;
             fsync_age <= 0; fsync_count <= 0; cam_fsync <= 1'b0;
         end else begin
@@ -156,29 +159,25 @@ module uno_core #(
             end
             // write 1 to clear, before the event below can set the bit again
             if (bus_wr && bus_addr == REG_IRQ_STATUS[11:0]) irq_status <= irq_status & ~bus_wdata[1:0];
-            // one record at a time to the DMA engine
-            if (evt_valid) begin
-                if (evt_ready) begin
-                    evt_valid <= 1'b0; evt_wr <= next_wr; irq_status[0] <= 1'b1;
-                end
-            end else begin
-                found = 1'b0; pick = 0;
-                for (i = NSRC - 1; i >= 0; i = i - 1)
-                    if (pending[i]) begin found = 1'b1; pick = i[5:0]; end
-                if (found) begin
-                    pending[pick] = 1'b0;
-                    if (!evt_run || ring_full) lost = lost + 1;
-                    else begin
-                        if (pick < GPIO_SLOT)     begin src = SRC_UART; chan = pick; len = 8'd1; end
-                        else if (pick < CAM_SLOT) begin src = SRC_GPIO; chan = 8'd0; len = 8'd0; end
-                        else if (pick < US_SLOT)  begin src = SRC_FRAME; chan = pick - CAM_SLOT; len = 8'd0; end
-                        else if (pick < SYNC_SLOT) begin src = SRC_ULTRASONIC; chan = pick - US_SLOT; len = 8'd0; end
-                        else                      begin src = SRC_FRAME; chan = FRAME_SYNC; len = 8'd0; end
-                        evt_data <= {504'd0, p_byte[pick], p_id[pick], p_flag[pick], len, chan, src, p_time[pick]};
-                        evt_valid <= 1'b1;
-                    end
+            // one record per clock into the queue
+            push = 1'b0; found = 1'b0; pick = 0;
+            for (i = NSRC - 1; i >= 0; i = i - 1)
+                if (pending[i]) begin found = 1'b1; pick = i[5:0]; end
+            if (found) begin
+                pending[pick] = 1'b0;
+                if (!evt_run || level == FIFO_DEPTH) lost = lost + 1;
+                else begin
+                    if (pick < GPIO_SLOT)      begin src = SRC_UART; chan = pick; len = 8'd1; end
+                    else if (pick < CAM_SLOT)  begin src = SRC_GPIO; chan = 8'd0; len = 8'd0; end
+                    else if (pick < US_SLOT)   begin src = SRC_FRAME; chan = pick - CAM_SLOT; len = 8'd0; end
+                    else if (pick < SYNC_SLOT) begin src = SRC_ULTRASONIC; chan = pick - US_SLOT; len = 8'd0; end
+                    else                       begin src = SRC_FRAME; chan = FRAME_SYNC; len = 8'd0; end
+                    fifo[fifo_wr] <= {504'd0, p_byte[pick], p_id[pick], p_flag[pick], len, chan, src, p_time[pick]};
+                    fifo_wr <= fifo_wr + 1'b1; push = 1'b1; irq_status[0] <= 1'b1;
                 end
             end
+            if (pop) fifo_rd <= fifo_rd + 1'b1;
+            level <= level + push - pop;
             evt_dropped <= evt_dropped + lost;
         end
     end
@@ -188,7 +187,7 @@ module uno_core #(
         if (rst) begin
             ctrl <= 4'b0110;                       // CAN transceivers in standby, cameras in reset, sensors off
             irq_enable <= 0; gpio_out <= 0; gpio_oe <= 0; i2c_reg[0] <= 2'b11; i2c_reg[1] <= 2'b11;
-            fsync_period <= 0; evt_ring_addr <= 0; evt_records <= 32'd1; evt_rd <= 0; evt_run <= 1'b0; bus_rdata <= 0; time_hi_latch <= 0;
+            fsync_period <= 0; evt_run <= 1'b0; bus_rdata <= 0; time_hi_latch <= 0;
         end else begin
             if (bus_wr) case (bus_addr)
                 REG_IRQ_ENABLE[11:0]:   irq_enable <= bus_wdata[1:0];
@@ -198,10 +197,6 @@ module uno_core #(
                 REG_GPIO_OE[11:0]:      gpio_oe <= bus_wdata[7:0];
                 REG_I2C0[11:0]:         i2c_reg[0] <= bus_wdata[1:0];
                 REG_I2C0[11:0] + 12'd4: i2c_reg[1] <= bus_wdata[1:0];
-                REG_EVT_ADDR_LO[11:0]:  evt_ring_addr[31:0] <= bus_wdata;
-                REG_EVT_ADDR_HI[11:0]:  evt_ring_addr[63:32] <= bus_wdata;
-                REG_EVT_RECORDS[11:0]:  evt_records <= bus_wdata;
-                REG_EVT_RD[11:0]:       evt_rd <= bus_wdata;
                 REG_EVT_CTRL[11:0]:     evt_run <= bus_wdata[0];
                 default: ;
             endcase
@@ -221,11 +216,7 @@ module uno_core #(
                     REG_GPIO_OE[11:0]:      bus_rdata <= {24'd0, gpio_oe};
                     REG_I2C0[11:0]:         bus_rdata <= {22'd0, i2c_sda_in[0], i2c_scl_in[0], 6'd0, i2c_reg[0]};
                     REG_I2C0[11:0] + 12'd4: bus_rdata <= {22'd0, i2c_sda_in[1], i2c_scl_in[1], 6'd0, i2c_reg[1]};
-                    REG_EVT_ADDR_LO[11:0]:  bus_rdata <= evt_ring_addr[31:0];
-                    REG_EVT_ADDR_HI[11:0]:  bus_rdata <= evt_ring_addr[63:32];
-                    REG_EVT_RECORDS[11:0]:  bus_rdata <= evt_records;
-                    REG_EVT_WR[11:0]:       bus_rdata <= evt_wr;
-                    REG_EVT_RD[11:0]:       bus_rdata <= evt_rd;
+                    REG_EVT_LEVEL[11:0]:    bus_rdata <= level;
                     REG_EVT_CTRL[11:0]:     bus_rdata <= {31'd0, evt_run};
                     REG_EVT_DROPPED[11:0]:  bus_rdata <= evt_dropped;
                     default:                bus_rdata <= 32'd0;

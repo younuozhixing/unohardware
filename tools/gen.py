@@ -232,7 +232,7 @@ def stack_rows(z, size):
         (f"Heat-sink lid: {case.LID:g} mm base, {case.FIN_N} fins of {case.FIN:g} mm", "Heat sink",
          -case.C - case.WALL_END, size["length"], z["top"],
          sink_top - case.FAN_T, "#b7bec6"),
-        ("Qualcomm module (2.8 mm) under a 0.75 mm thermal pad pressed to 0.5 mm", "QCS8550 module", 0.5, 39.0, cmp_top,
+        ("Qualcomm module (2.8 mm) under a 0.75 mm thermal pad pressed to 0.5 mm", "Q-8750 module", 0.5, 39.0, cmp_top,
          z["top"] - case.PAD, "#d9ead3"),
         ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
         ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, cap_top, z["cmp"], "#f7d9b0"),

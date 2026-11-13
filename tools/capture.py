@@ -63,10 +63,9 @@ def fill(pads, nets, std, what):
     return pads[len(nets):]
 
 
-# Camera ports 0 to 2 do not touch the FPGA: they run from J2 straight to J1 and into the processor's own
-# camera inputs (hardware image pipeline, frames in DMA buffers). Only port 3 lands here, in bank 5 (1.2 V),
-# with its clock on a clock-capable pair; it serves the fourth camera of the HDMI card.
-CSI = {3: ("PB46", "PB48", "PB38")}
+# No camera port touches the FPGA: all four run from J2 straight to J1 and into the processor's own camera
+# inputs (hardware image pipeline, frames in DMA buffers). Bank 5 keeps only the two spare pairs.
+CSI = {}
 for n, (clk, d0, d1) in CSI.items():
     if "PCLK" not in PADS[clk + "A"]["dual"]:
         err(f"FPGA: CSI{n} clock pair {clk} is not clock capable")
@@ -83,7 +82,7 @@ nets18 += ["IMU0_SCLK", "IMU0_MOSI", "IMU0_MISO", "IMU0_CS_N", "IMU0_INT1", "IMU
 nets18 += [f"US{i}_ECHO" for i in range(12)]
 nets18 += ["ADP_PRSNT_N", "SENS_EN", "SENS_FAULT_N"]
 for i, pad in enumerate(fill(bank_pads(("3", "4"), "PB"), nets18, "LVCMOS18H", "banks 3/4")):
-    put(pad, f"SPARE18_{i}", "LVCMOS18H", "test pad")
+    put(pad, "SPI_MISO", "LVCMOS18H", "to compute board; also on a test pad")       # the one spare 1.8 V pad
 
 # Bank 7 (3.3 V): UART, RS-485 driver enables, GPIO0-5.
 nets7 = [f"UART{i}_{s}" for i in range(8) for s in ("TXD", "RXD")]
@@ -102,9 +101,9 @@ if fill([p for p in bank_pads(("1",), "PR") if p != "PR31A"], nets1, "LVCMOS33",
 for pad, net, std, note in (
         ("PR42A", "PPS_IN", "LVCMOS18", "PCLKT2_0, from compute board"),
         ("PR42B", "PPS_OUT", "LVCMOS18", "to compute board"),
-        ("PR44A", "PCIE_PERST_N", "LVCMOS18", "from root complex"),
-        ("PR44B", "PCIE_CLKREQ_N", "LVCMOS18", "open drain"),
-        ("PR46A", "PCIE_WAKE_N", "LVCMOS18", "open drain"),
+        ("PR44A", "SPI_SCLK", "LVCMOS18", "from compute board, up to 20 MHz"),
+        ("PR44B", "SPI_MOSI", "LVCMOS18", "from compute board"),
+        ("PR46A", "SPI_CS_N", "LVCMOS18", "from compute board"),
         ("PR46B", "HOST_IRQ_N", "LVCMOS18", "alert to compute board"),
         ("PL42A", "CAM_I2C0_SCL", "LVCMOS33", "open drain"), ("PL42B", "CAM_I2C0_SDA", "LVCMOS33", "open drain"),
         ("PL44A", "CAM_I2C1_SCL", "LVCMOS33", "open drain"), ("PL44B", "CAM_I2C1_SDA", "LVCMOS33", "open drain"),
@@ -112,12 +111,9 @@ for pad, net, std, note in (
         ("PT142B", "LED_STATUS", "LVCMOS33", "")):
     put(pad, net, std, note)
 
-# PCIe on SerDes quad 0, one lane: with the video gone the sensors need a few Mbit/s. The transmit pair
-# passes AC-coupling capacitors on this board.
-SERDES = {"SDQ0_REFCLKP": "PCIE_REFCLK_P", "SDQ0_REFCLKN": "PCIE_REFCLK_N"}
-for i in range(1):
-    SERDES.update({f"SD{i}_TXDP": f"PCIE_TX{i}_C_P", f"SD{i}_TXDN": f"PCIE_TX{i}_C_N",
-                   f"SD{i}_RXDP": f"PCIE_RX{i}_P", f"SD{i}_RXDN": f"PCIE_RX{i}_N"})
+# The SerDes is not used: with the video gone the sensors need a few Mbit/s, which SPI carries. That
+# leaves the processor's PCIe port to the AI accelerator.
+SERDES = {}
 RAIL = {"VCC": "+1V0", "VCCECLK": "+1V0", "VCCAUX": "+1V8", "VCCAUXA": "+1V8", "VCCAUXH3": "+1V8",
         "VCCAUXH4": "+1V8", "VCCAUXH5": "+1V8", "VCCADC18": "+1V8", "VCCAUXSDQ0": "+1V8_SD",
         "VCCSDCK": "+1V0_SD", "VCCIO0": "+3V3", "VCCIO1": "+3V3", "VCCIO2": "+1V8", "VCCIO3": "+1V8",
@@ -151,8 +147,8 @@ def ball_open(function):
         return "unused user I/O"
     if function.startswith("SD_EXT"):
         return "unused shared SerDes reference clock input"
-    if function[:3] in ("SD1", "SD2", "SD3") and function[4:7] in ("TXD", "RXD"):
-        return "unused SerDes lane: PCIe runs on lane 0 only"
+    if function[:2] == "SD" and function[4:7] in ("TXD", "RXD") or function.startswith("SDQ0_REFCLK"):
+        return "SerDes not used: the link to the compute board is SPI"
     return ""
 
 
@@ -189,9 +185,9 @@ def fpga_rows():
 # Differential pairs sit on neighbouring pins of one row with ground on both sides. Odd pins are
 # one row of a DF40, even pins the other, so a pair on pins n and n+1 would straddle the rows.
 def j1_pins():
-    # one row: PCIe (one lane) and camera port 0; the other row: camera ports 1 and 2. JTAG is on test pads.
-    odd = pairs(["PCIE_REFCLK", "PCIE_RX0", "PCIE_TX0", "CSI0_CLK", "CSI0_D0", "CSI0_D1"])
-    odd += ["PCIE_PERST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "HOST_IRQ_N", "PPS_IN", "+5V", "+5V", "+5V", "+5V", "GND", "GND"]
+    # camera ports 0 and 3 in one row, 1 and 2 in the other; SPI for the sensors. JTAG is on test pads.
+    odd = pairs(["CSI0_CLK", "CSI0_D0", "CSI0_D1", "CSI3_CLK", "CSI3_D0", "CSI3_D1"])
+    odd += ["SPI_SCLK", "GND", "SPI_MOSI", "SPI_MISO", "SPI_CS_N", "HOST_IRQ_N", "PPS_IN", "+5V", "+5V", "+5V", "+5V"]
     even = pairs(["CSI1_CLK", "CSI1_D0", "CSI1_D1", "CSI2_CLK", "CSI2_D0", "CSI2_D1"])
     even += ["PPS_OUT", "CFG_PROGRAMN", "CFG_DONE", "CAPT_PWR_EN", "CAPT_PGOOD", "+5V", "+5V", "+5V", "+5V", "GND", "GND"]
     return rows(odd, even)
@@ -282,7 +278,7 @@ def build():
                      ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN", "+3V3"),
                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3"),
                      ("R", "4.7k", "JTAG_EN", "+3V3")], side="top")       # JTAG_EN high: JTAG port enabled
-    for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPARE18_0")):
+    for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPI_MISO")):
         b.add(f"TP{i + 1}", "TP", 27.6 + (i % 3) * 2.2, 9.0 + (i // 3) * 2.2, {1: net})
     b.add("D20", "LED", 29.2, 23.6, {1: "GND", 2: "LED_A"})
     b.row(27.5, 25.0, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
@@ -329,7 +325,6 @@ def build():
 
     # ---- bottom side, middle: compute-board link and FPGA decoupling ----
     b.add("J1", "DF40_J4", *J1_XY, pinmap(j1_pins()), side="bottom")
-    b.row(2.0, 17.3, [("C", "220n", f"PCIE_TX0_C_{s}", f"PCIE_TX0_{s}") for s in "PN"])
     # SerDes reference: 976 ohm sets 85 ohm termination; the return pin is AC coupled to the PLL supply
     b.row(2.0, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
                                                       ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])

@@ -59,3 +59,17 @@ Hardware changes since these drivers were written, and what they mean for softwa
 - **12-camera card:** the PCIe driver now creates `uno_max96724` devices at 0x27, 0x2e and 0x4e, and `UNO_NUM_CAMERAS` is 12 (camera = 4 x CSI-2 port + virtual channel). `uno_max96724.c` still sets up four separate 2-lane outputs; the merged, virtual-channel mode this card needs is not written.
 - **FPGA logic:** `rtl/uno_core.v` implements this register map and is simulated against it (`make rtl`). `rtl/uno_regs.vh` is generated from `uno_capture.h`, so the two cannot drift apart.
 - **Cameras bypass the FPGA (13 Nov):** video arrives on the processor's own camera inputs, so it comes through Qualcomm's camera stack as DMA buffers, not through `uno_capture`. This driver still carries the sensors and the frame-sync records (`UNO_SRC_FRAME`, channel `UNO_FRAME_SYNC`) that give each frame its time. The 4-camera GMSL2 card now also needs the deserializer's merged-output mode, which is not written.
+- **SPI in place of PCIe (13 Nov):** `uno_capture` is now an SPI driver. It reads the FPGA's record queue in bursts from a threaded interrupt and keeps up to 4096 records for user space; the GPIO chip and the two bit-banged I2C buses work through SPI register accesses, so camera I2C is slow (a few kHz). It binds to a device-tree node like this:
+
+```
+&spiN {
+	capture@0 {
+		compatible = "uno,capture-fpga";
+		reg = <0>;
+		spi-max-frequency = <20000000>;
+		interrupts-extended = <&tlmm PIN IRQ_TYPE_LEVEL_LOW>;	/* HOST_IRQ_N */
+	};
+};
+```
+
+  It compiles clean (`W=1`, sparse) against 5.15 and 6.8 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 36 checks).

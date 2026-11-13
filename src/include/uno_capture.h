@@ -1,19 +1,24 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 /*
- * UNO capture board: register map of the FPGA (PCIe BAR0) and the event
+ * UNO capture board: register map of the FPGA, its SPI protocol and the event
  * record format. This file is the contract between the Linux driver and the
- * FPGA design. The FPGA design does not exist yet; it must implement exactly
- * what is written here.
+ * FPGA logic in rtl/, whose constants are generated from it.
  *
- * All registers are 32-bit little endian.
+ * SPI mode 0, most significant bit first, chip select low for one command:
+ *   write a register   [UNO_SPI_WRITE | addr 11:8] [addr 7:0] [data 31:24] ... [data 7:0]
+ *   read a register    [addr 11:8] [addr 7:0] [dummy]   then 4 bytes, data 31:24 first
+ *   read records       [UNO_SPI_EVENTS] [dummy]         then 80 bytes per record, for as
+ *                      long as chip select stays low; an empty queue returns zeros
+ * HOST_IRQ_N is low while an enabled interrupt is pending.
  */
 #ifndef UNO_CAPTURE_H
 #define UNO_CAPTURE_H
 
 #include <linux/types.h>
 
-#define UNO_PCI_VENDOR_ID	0x1204		/* Lattice Semiconductor */
-#define UNO_PCI_DEVICE_ID	0x554e		/* placeholder: set the same value in the PCIe IP */
+#define UNO_SPI_WRITE		0x80
+#define UNO_SPI_EVENTS		0x40
+#define UNO_SPI_MAX_HZ		20000000	/* the FPGA samples SCLK with its 100 MHz clock */
 
 #define UNO_REG_ID		0x000		/* reads UNO_ID_MAGIC */
 #define UNO_ID_MAGIC		0x554e4f43	/* "UNOC" */
@@ -21,7 +26,7 @@
 #define UNO_VERSION_MAJOR	1
 #define UNO_REG_IRQ_STATUS	0x010		/* write 1 to clear */
 #define UNO_REG_IRQ_ENABLE	0x014
-#define UNO_IRQ_EVENT		0x1		/* new records in the event ring */
+#define UNO_IRQ_EVENT		0x1		/* new records in the queue */
 #define UNO_IRQ_FAULT		0x2		/* a UNO_REG_STATUS bit changed */
 #define UNO_REG_TIME_LO		0x020		/* nanosecond counter; reading LO latches HI */
 #define UNO_REG_TIME_HI		0x024
@@ -50,14 +55,10 @@
 #define UNO_I2C_SDA_IN		0x200
 #define UNO_NUM_I2C		2
 
-/* Receive: the FPGA writes records into a ring in host memory by DMA. */
-#define UNO_REG_EVT_ADDR_LO	0x100		/* bus address of the ring */
-#define UNO_REG_EVT_ADDR_HI	0x104
-#define UNO_REG_EVT_RECORDS	0x108		/* ring size in records, a power of two */
-#define UNO_REG_EVT_WR		0x10c		/* next record the FPGA will write (read only) */
-#define UNO_REG_EVT_RD		0x110		/* next record the host will read */
+/* Receive: records wait in a queue in the FPGA until the host reads them with UNO_SPI_EVENTS. */
+#define UNO_REG_EVT_LEVEL	0x100		/* records waiting (read only) */
 #define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
-#define UNO_REG_EVT_DROPPED	0x118		/* records lost because the ring was full */
+#define UNO_REG_EVT_DROPPED	0x118		/* records lost because the queue was full */
 
 /* Transmit: one record at a time. */
 #define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 */

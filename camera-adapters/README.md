@@ -38,7 +38,7 @@ Limits:
 
 ## ADP-G12: twelve GMSL2 cameras (40 x 24 mm)
 
-`kicad/uno_adp_gmsl12.kicad_pcb`, 197 parts, same outline and case as the other cards. Three MAX96724 each merge their four cameras onto one 2-lane CSI-2 port using virtual channels, so three of the capture board's four ports carry twelve cameras; the fourth stays free.
+`kicad/uno_adp_gmsl12.kicad_pcb`, 197 parts, same outline and case as the other cards. Three MAX96724 each merge their four cameras onto one 2-lane CSI-2 port using virtual channels, so three of the four camera ports carry twelve cameras; the fourth stays free. All four ports go straight to the processor.
 
 - **Top (faces the case floor):** twelve U.FL receptacles J20 to J31, each with the same PoC filter as the 4-camera card.
 - **Bottom (faces the capture board):** the three deserializers at I2C 0x27, 0x2E and 0x4E, three MAX20087 protectors at 0x28, 0x29 and 0x2A, and two bucks (1.0 V core, 1.8 V analogue) fed from J2's 5 V. The first chip takes its 1.8 V from J2 so the 5 V pins stay inside their rating: 0.86 A on four pins.

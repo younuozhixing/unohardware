@@ -5,8 +5,8 @@
     python examples/dual_infer.py                 # on any machine: validates the code path
     UNO_GPU_DEVICE=QCOM python examples/dual_infer.py     # on the UNO box
 
-On the UNO box (Qualcomm QCS8550):
-- GPU: tinygrad's QCOM backend drives the Adreno 740 through OpenCL.
+On the UNO box (Qualcomm Q-8750):
+- GPU: tinygrad's QCOM backend drives the Adreno GPU through OpenCL.
 - NPU: tinygrad has no backend for the Hexagon NPU, so that network goes through ONNX Runtime's QNN
   execution provider (libQnnHtp.so from Qualcomm's AI Engine Direct SDK). The Axelera accelerator card
   would take the same place with its own runtime.

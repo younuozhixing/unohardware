@@ -1,0 +1,195 @@
+// Self-checking testbench for the UNO capture FPGA: an SPI master does what the Linux driver does,
+// and every answer is checked against src/include/uno_capture.h.   make rtl
+`timescale 1ns/1ps
+module uno_top_tb;
+`include "uno_regs.vh"
+    localparam CLKS_PER_BIT = 16, HALF = 4;                  // SCLK = clock / 8 = 12.5 MHz
+    reg clk = 0, rst = 1;
+    always #5 clk = ~clk;                                    // 100 MHz
+
+    reg  spi_sclk = 0, spi_cs_n = 1, spi_mosi = 0; wire spi_miso, host_irq_n;
+    reg  [7:0]  uart_rxd = 8'hff, gpio_in = 0; reg [11:0] frame_start = 0, us_echo = 0;
+    reg  [1:0]  i2c_scl_in = 2'b11, i2c_sda_in = 2'b11; reg sens_fault_n = 1, adp_prsnt_n = 1, pps_in = 0;
+    wire [7:0]  gpio_out, gpio_oe; wire [1:0] i2c_scl_out, i2c_sda_out;
+    wire sens_en, can_stb_a, can_stb_b, cam_rst_n, cam_fsync;
+
+    uno_top #(.CLKS_PER_BIT(CLKS_PER_BIT), .PPS_TIMEOUT(2000), .FIFO_DEPTH(8)) dut (.*);
+
+    integer checks = 0, failures = 0, got = 0, n0, k, b;
+    reg [639:0] rec [0:63];
+    reg [31:0]  q;
+    reg [7:0]   in;
+    reg [63:0]  t0, t1;
+
+    task check(input ok, input [8*56-1:0] what);
+        begin checks = checks + 1; if (!ok) begin failures = failures + 1; $display("FAIL: %0s", what); end end
+    endtask
+    task spi_byte(input [7:0] o);
+        integer i;
+        begin
+            for (i = 7; i >= 0; i = i - 1) begin
+                spi_mosi = o[i]; repeat (HALF) @(posedge clk);
+                spi_sclk = 1; in[i] = spi_miso; repeat (HALF) @(posedge clk);
+                spi_sclk = 0;
+            end
+        end
+    endtask
+    task wr(input [31:0] a, input [31:0] d);
+        begin
+            spi_cs_n = 0; repeat (HALF) @(posedge clk);
+            spi_byte(SPI_WRITE[7:0] | a[11:8]); spi_byte(a[7:0]);
+            spi_byte(d[31:24]); spi_byte(d[23:16]); spi_byte(d[15:8]); spi_byte(d[7:0]);
+            repeat (HALF) @(posedge clk); spi_cs_n = 1; repeat (2 * HALF) @(posedge clk);
+        end
+    endtask
+    task rd(input [31:0] a);
+        begin
+            spi_cs_n = 0; repeat (HALF) @(posedge clk);
+            spi_byte({4'd0, a[11:8]}); spi_byte(a[7:0]); spi_byte(8'd0);
+            spi_byte(8'd0); q[31:24] = in; spi_byte(8'd0); q[23:16] = in;
+            spi_byte(8'd0); q[15:8] = in; spi_byte(8'd0); q[7:0] = in;
+            repeat (HALF) @(posedge clk); spi_cs_n = 1; repeat (2 * HALF) @(posedge clk);
+        end
+    endtask
+    task events(input integer n);                           // read n records in one chip-select
+        begin
+            spi_cs_n = 0; repeat (HALF) @(posedge clk);
+            spi_byte(SPI_EVENTS[7:0]); spi_byte(8'd0);
+            for (k = 0; k < n; k = k + 1) begin
+                for (b = 0; b < 80; b = b + 1) begin spi_byte(8'd0); rec[got][8*b +: 8] = in; end
+                got = got + 1;
+            end
+            repeat (HALF) @(posedge clk); spi_cs_n = 1; repeat (2 * HALF) @(posedge clk);
+        end
+    endtask
+    task drain;                                             // what the driver's interrupt thread does
+        begin rd(REG_EVT_LEVEL); n0 = got; if (q != 0) events(q); end
+    endtask
+    task uart_send(input integer ch, input [7:0] v);
+        begin
+            uart_rxd[ch] = 0; repeat (CLKS_PER_BIT) @(posedge clk);
+            for (k = 0; k < 8; k = k + 1) begin uart_rxd[ch] = v[k]; repeat (CLKS_PER_BIT) @(posedge clk); end
+            uart_rxd[ch] = 1; repeat (2 * CLKS_PER_BIT) @(posedge clk);
+        end
+    endtask
+    `define SRC(r)   r[71:64]
+    `define CHAN(r)  r[79:72]
+    `define LEN(r)   r[87:80]
+    `define FLAGS(r) r[95:88]
+    `define ID(r)    r[127:96]
+    `define BYTE0(r) r[135:128]
+    `define TIME(r)  r[63:0]
+
+    initial begin
+        repeat (4) @(posedge clk); rst = 0; repeat (4) @(posedge clk);
+
+        // identity and reset state
+        rd(REG_ID);      check(q == ID_MAGIC, "ID register reads the magic number over SPI");
+        rd(REG_VERSION); check(q == {VERSION_MAJOR[15:0], 16'd0}, "version register");
+        rd(REG_CTRL);    check(q == 32'h6, "reset: CAN in standby, cameras in reset");
+        check(can_stb_a && can_stb_b && !cam_rst_n && !sens_en, "reset state of the control pins");
+        rd(REG_STATUS);  check(q == 0, "status clear: no card, no fault, no PPS");
+        rd(REG_I2C0);    check(q[1:0] == 2'b11 && q[9:8] == 2'b11, "I2C bus 0 released after reset");
+        check(host_irq_n, "interrupt line idle high");
+
+        // time counter: 64 bit, the low word latches the high word
+        rd(REG_TIME_LO); t0 = q; rd(REG_TIME_HI); t0[63:32] = q;
+        rd(REG_TIME_LO); t1 = q; rd(REG_TIME_HI); t1[63:32] = q;
+        check(t1 > t0 && (t1 - t0) % 10 == 0, "time counter counts 10 ns per clock");
+
+        // control, status, GPIO, I2C
+        wr(REG_CTRL, CTRL_SENS_EN | CTRL_CAM_RUN);
+        check(sens_en && cam_rst_n && !can_stb_a && !can_stb_b, "control bits drive their pins");
+        adp_prsnt_n = 0; sens_fault_n = 0; rd(REG_STATUS);
+        check(q == (STATUS_ADAPTER | STATUS_SENS_FAULT), "status shows adapter card and sensor fault");
+        sens_fault_n = 1;
+        pps_in = 1; repeat (5) @(posedge clk); pps_in = 0; rd(REG_STATUS);
+        check((q & STATUS_PPS_LOCK) != 0, "PPS edge sets the lock flag");
+        repeat (2100) @(posedge clk); rd(REG_STATUS);
+        check((q & STATUS_PPS_LOCK) == 0, "lock flag drops when PPS stops");
+        wr(REG_GPIO_OUT, 32'ha5); wr(REG_GPIO_OE, 32'h0f);
+        check(gpio_out == 8'ha5 && gpio_oe == 8'h0f, "GPIO output and direction");
+        wr(REG_I2C0 + 4, 32'h1);
+        check(i2c_sda_out == 2'b01 && i2c_scl_out == 2'b11, "I2C bus 1: SDA driven low, SCL released");
+        i2c_sda_in = 2'b01; rd(REG_I2C0 + 4); check(q[9] == 0 && q[8] == 1, "I2C bus 1 reads its pins back");
+        wr(REG_I2C0 + 4, 32'h3); i2c_sda_in = 2'b11;
+
+        // events are dropped, and counted, while capture is stopped
+        uart_send(0, 8'h11);
+        rd(REG_EVT_DROPPED); check(q == 1, "event dropped and counted while capture is stopped");
+        rd(REG_EVT_LEVEL);   check(q == 0, "queue empty while capture is stopped");
+
+        // start capture as the driver does
+        wr(REG_IRQ_ENABLE, IRQ_EVENT); wr(REG_EVT_CTRL, 1);
+        check(host_irq_n, "no interrupt before the first record");
+
+        // UART byte on channel 3: interrupt, queue level, record
+        rd(REG_TIME_LO); t0 = q;
+        uart_send(3, 8'ha5);
+        check(!host_irq_n, "interrupt line goes low for a new record");
+        drain;
+        check(got == 1 && `SRC(rec[0]) == SRC_UART && `CHAN(rec[0]) == 3 && `LEN(rec[0]) == 1 && `BYTE0(rec[0]) == 8'ha5,
+              "UART record: source, channel, length, data");
+        check(`TIME(rec[0]) > t0 && `TIME(rec[0]) < t0 + 64'd300000, "UART record carries the time of the byte");
+        rd(REG_EVT_LEVEL); check(q == 0, "queue empty after the record is read");
+        wr(REG_IRQ_STATUS, IRQ_EVENT); check(host_irq_n, "write 1 clears the interrupt");
+
+        // reading an empty queue returns an all-zero record, not stale data
+        n0 = got; events(1);
+        check(rec[n0] == 640'd0, "empty queue reads as zeros");
+
+        // camera 11 (12-camera card): two frame starts, numbered 0 and 1
+        frame_start[11] = 1; repeat (3) @(posedge clk); frame_start[11] = 0; repeat (8) @(posedge clk);
+        frame_start[11] = 1; repeat (3) @(posedge clk); frame_start[11] = 0; repeat (8) @(posedge clk);
+        drain;
+        check(got == n0 + 2 && `SRC(rec[n0]) == SRC_FRAME && `CHAN(rec[n0]) == 11 && `ID(rec[n0]) == 0
+              && `ID(rec[n0 + 1]) == 1, "two frame starts of camera 11 read in one transfer, numbered");
+
+        // ultrasonic echo of 10 us on channel 5
+        us_echo[5] = 1; repeat (1000) @(posedge clk); us_echo[5] = 0; repeat (8) @(posedge clk);
+        drain;
+        check(got == n0 + 1 && `SRC(rec[n0]) == SRC_ULTRASONIC && `CHAN(rec[n0]) == 5 && `ID(rec[n0]) == 10000,
+              "ultrasonic echo time in nanoseconds");
+
+        // GPIO edge
+        gpio_in = 8'h81; repeat (8) @(posedge clk);
+        drain;
+        check(got == n0 + 1 && `SRC(rec[n0]) == SRC_GPIO && `ID(rec[n0]) == 32'h81, "GPIO edge reports the pin levels");
+        rd(REG_GPIO_IN); check(q == 32'h81, "GPIO input register");
+
+        // three sources in the same clock: all three are delivered, in order
+        frame_start[2:0] = 3'b111; repeat (3) @(posedge clk); frame_start[2:0] = 0; repeat (12) @(posedge clk);
+        drain;
+        check(got == n0 + 3 && `CHAN(rec[n0]) == 0 && `CHAN(rec[n0 + 1]) == 1 && `CHAN(rec[n0 + 2]) == 2,
+              "simultaneous events are all delivered");
+
+        // queue of 8: it fills, further events are dropped and counted, nothing is overwritten
+        rd(REG_EVT_DROPPED); t0 = q;
+        repeat (12) begin frame_start[4] = 1; repeat (3) @(posedge clk); frame_start[4] = 0; repeat (8) @(posedge clk); end
+        rd(REG_EVT_LEVEL);   check(q == 8, "queue holds its eight records");
+        rd(REG_EVT_DROPPED); check(q - t0 == 4, "records lost to a full queue are counted");
+        drain;
+        check(got == n0 + 8 && `ID(rec[n0 + 7]) - `ID(rec[n0]) == 7, "the oldest eight records survive, in order");
+
+        // a break on a UART line is one error record
+        uart_rxd[1] = 0; repeat (11 * CLKS_PER_BIT) @(posedge clk); uart_rxd[1] = 1; repeat (2 * CLKS_PER_BIT) @(posedge clk);
+        drain;
+        check(got == n0 + 1 && `FLAGS(rec[n0]) == FLAG_ERROR, "break on a UART line sets the error flag once");
+
+        // frame sync every 100 us: records exactly one period apart
+        wr(REG_FSYNC_PERIOD, 32'd100000);
+        @(posedge cam_fsync); @(posedge cam_fsync); @(posedge cam_fsync); repeat (8) @(posedge clk);
+        wr(REG_FSYNC_PERIOD, 0); repeat (8) @(posedge clk);
+        drain;
+        check(got >= n0 + 3 && `SRC(rec[n0]) == SRC_FRAME && `CHAN(rec[n0]) == FRAME_SYNC && `ID(rec[n0 + 2]) == 2,
+              "frame-sync pulses are recorded and numbered");
+        check(`TIME(rec[n0 + 1]) - `TIME(rec[n0]) == 100000 && `TIME(rec[n0 + 2]) - `TIME(rec[n0 + 1]) == 100000,
+              "frame-sync records are exactly one period apart");
+        check(!cam_fsync, "frame sync stops when the period is zero");
+
+        if (failures == 0) $display("PASS: %0d checks", checks);
+        else $display("FAILED: %0d of %0d checks", failures, checks);
+        $finish;
+    end
+    initial begin #200000000; $display("FAILED: timeout"); $finish; end
+endmodule

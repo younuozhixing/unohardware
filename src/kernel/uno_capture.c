@@ -1,38 +1,41 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * UNO capture board: PCIe driver for the FPGA.
+ * UNO capture board: SPI driver for the FPGA.
  *
  * Provides
  *   /dev/uno_captureN   timestamped event records (UART, CAN, ultrasonic, IMU,
- *                       GPIO edges, frame starts); read() receives, write() sends
+ *                       GPIO edges, frame sync); read() receives, write() sends
  *   a GPIO chip         GPIO0-7 on connector J4
  *   two I2C adapters    camera I2C bus 0 and 1 on the adapter connector J2
  *   sysfs attributes    sensor power, fault and status
  *
  * It also creates the I2C devices of whichever camera adapter card is fitted.
- * Video capture (V4L2) is not implemented.
+ * Video does not pass through the FPGA: the cameras feed the processor's own
+ * camera inputs, and the frame-sync records here give each frame its time.
  *
- * The register map is in include/uno_capture.h.
+ * The register map and the SPI protocol are in include/uno_capture.h.
  */
 #include <linux/delay.h>
-#include <linux/dma-mapping.h>
 #include <linux/gpio/driver.h>
 #include <linux/i2c.h>
 #include <linux/i2c-algo-bit.h>
 #include <linux/interrupt.h>
-#include <linux/io.h>
-#include <linux/iopoll.h>
+#include <linux/kfifo.h>
 #include <linux/miscdevice.h>
+#include <linux/mod_devicetable.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
-#include <linux/pci.h>
 #include <linux/poll.h>
+#include <linux/slab.h>
+#include <linux/spi/spi.h>
 #include <linux/uaccess.h>
+#include <linux/version.h>
 #include <linux/wait.h>
 
 #include "uno_capture.h"
 
-#define UNO_RING_RECORDS	8192		/* 640 KiB */
+#define UNO_QUEUE_RECORDS	4096		/* 320 KiB waiting for user space */
+#define UNO_BURST_RECORDS	32		/* records fetched per SPI transfer */
 #define UNO_ADDR_EEPROM		0x57		/* adapter identity, both cards */
 #define UNO_ADDR_DESER		0x27		/* MAX96724 on the GMSL2 cards */
 #define UNO_ADDR_DESER_B	0x2e		/* second and third MAX96724 on the 12-camera card */
@@ -50,16 +53,16 @@ struct uno_i2c {
 };
 
 struct uno_capture {
-	struct pci_dev *pdev;
-	void __iomem *regs;
-	spinlock_t lock;		/* CTRL and GPIO read-modify-write */
+	struct spi_device *spi;
+	struct mutex lock;		/* register read-modify-write, and the two-word time read */
 	struct mutex tx_lock;
 	struct miscdevice misc;
 	unsigned long opened;
 	wait_queue_head_t wq;
-	struct uno_event *ring;
-	dma_addr_t ring_dma;
-	u32 rd;				/* next record to hand to user space */
+	DECLARE_KFIFO_PTR(queue, struct uno_event);
+	struct mutex queue_lock;	/* one reader of the queue at a time */
+	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
+	u32 overflow;			/* records lost because user space was too slow */
 	struct gpio_chip gpio;
 	struct uno_i2c i2c[UNO_NUM_I2C];
 	struct i2c_client *clients[5];		/* EEPROM plus up to three deserializers, or the mux */
@@ -67,36 +70,80 @@ struct uno_capture {
 
 static atomic_t uno_instances;
 
+/* ---- register access over SPI ------------------------------------------- */
+
+static u32 uno_rd(struct uno_capture *uno, u32 reg)
+{
+	u8 cmd[3] = { reg >> 8 & 0xf, reg & 0xff, 0 };
+	__be32 val = 0;
+	int ret = spi_write_then_read(uno->spi, cmd, sizeof(cmd), &val, sizeof(val));
+
+	if (ret)
+		dev_err_ratelimited(&uno->spi->dev, "read of register %#x failed: %d\n",
+				    reg, ret);
+	return be32_to_cpu(val);
+}
+
+static void uno_wr(struct uno_capture *uno, u32 reg, u32 val)
+{
+	u8 cmd[6] = { UNO_SPI_WRITE | (reg >> 8 & 0xf), reg & 0xff,
+		      val >> 24, val >> 16, val >> 8, val };
+	int ret = spi_write_then_read(uno->spi, cmd, sizeof(cmd), NULL, 0);
+
+	if (ret)
+		dev_err_ratelimited(&uno->spi->dev, "write of register %#x failed: %d\n",
+				    reg, ret);
+}
+
 static u32 uno_rmw(struct uno_capture *uno, u32 reg, u32 mask, u32 val)
 {
-	unsigned long flags;
 	u32 v;
 
-	spin_lock_irqsave(&uno->lock, flags);
-	v = (readl(uno->regs + reg) & ~mask) | (val & mask);
-	writel(v, uno->regs + reg);
-	spin_unlock_irqrestore(&uno->lock, flags);
+	mutex_lock(&uno->lock);
+	v = (uno_rd(uno, reg) & ~mask) | (val & mask);
+	uno_wr(uno, reg, v);
+	mutex_unlock(&uno->lock);
 	return v;
 }
 
 /* ---- event stream ------------------------------------------------------ */
 
-static u32 uno_wr(struct uno_capture *uno)
+/* Move every record the FPGA holds into the queue for user space. */
+static void uno_fetch(struct uno_capture *uno)
 {
-	return readl(uno->regs + UNO_REG_EVT_WR) & (UNO_RING_RECORDS - 1);
+	static const u8 cmd[2] = { UNO_SPI_EVENTS, 0 };
+	u32 level;
+
+	while ((level = uno_rd(uno, UNO_REG_EVT_LEVEL)) != 0) {
+		u32 i, n = min_t(u32, level, UNO_BURST_RECORDS);
+
+		if (spi_write_then_read(uno->spi, cmd, sizeof(cmd), uno->burst,
+					n * sizeof(*uno->burst)))
+			return;
+		for (i = 0; i < n; i++) {
+			struct uno_event *ev = &uno->burst[i];
+
+			/* the wire is little endian, like the structure */
+			ev->timestamp_ns = le64_to_cpu((__force __le64)ev->timestamp_ns);
+			ev->id = le32_to_cpu((__force __le32)ev->id);
+			if (!kfifo_put(&uno->queue, *ev))
+				uno->overflow++;
+		}
+	}
 }
 
 static irqreturn_t uno_irq(int irq, void *data)
 {
 	struct uno_capture *uno = data;
-	u32 status = readl(uno->regs + UNO_REG_IRQ_STATUS);
+	u32 status = uno_rd(uno, UNO_REG_IRQ_STATUS);
 
 	if (!status)
 		return IRQ_NONE;
-	writel(status, uno->regs + UNO_REG_IRQ_STATUS);
+	uno_wr(uno, UNO_REG_IRQ_STATUS, status);
 	if (status & UNO_IRQ_FAULT)
-		dev_warn_ratelimited(&uno->pdev->dev, "status changed: %#x\n",
-				     readl(uno->regs + UNO_REG_STATUS));
+		dev_warn_ratelimited(&uno->spi->dev, "status changed: %#x\n",
+				     uno_rd(uno, UNO_REG_STATUS));
+	uno_fetch(uno);
 	wake_up_interruptible(&uno->wq);
 	return IRQ_HANDLED;
 }
@@ -111,7 +158,7 @@ static int uno_open(struct inode *inode, struct file *file)
 	struct uno_capture *uno = to_uno(file);
 
 	if (test_and_set_bit(0, &uno->opened))
-		return -EBUSY;		/* one reader: the ring has one read pointer */
+		return -EBUSY;		/* one reader: records are handed out once */
 	return stream_open(inode, file);
 }
 
@@ -124,38 +171,32 @@ static int uno_release(struct inode *inode, struct file *file)
 static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
 {
 	struct uno_capture *uno = to_uno(file);
-	size_t want = count / sizeof(struct uno_event), done = 0;
-	u32 wr;
+	unsigned int copied;
+	int ret;
 
-	if (!want)
+	count -= count % sizeof(struct uno_event);
+	if (!count)
 		return -EINVAL;
-	if (uno_wr(uno) == uno->rd) {
+	if (kfifo_is_empty(&uno->queue)) {
 		if (file->f_flags & O_NONBLOCK)
 			return -EAGAIN;
-		if (wait_event_interruptible(uno->wq, uno_wr(uno) != uno->rd))
+		if (wait_event_interruptible(uno->wq, !kfifo_is_empty(&uno->queue)))
 			return -ERESTARTSYS;
 	}
-	wr = uno_wr(uno);
-	while (done < want && uno->rd != wr) {
-		u32 end = wr > uno->rd ? wr : UNO_RING_RECORDS;
-		size_t n = min_t(size_t, want - done, end - uno->rd);
-
-		if (copy_to_user(buf + done * sizeof(struct uno_event), &uno->ring[uno->rd],
-				 n * sizeof(struct uno_event)))
-			return -EFAULT;
-		done += n;
-		uno->rd = (uno->rd + n) & (UNO_RING_RECORDS - 1);
-	}
-	writel(uno->rd, uno->regs + UNO_REG_EVT_RD);
-	return done * sizeof(struct uno_event);
+	ret = mutex_lock_interruptible(&uno->queue_lock);
+	if (ret)
+		return ret;
+	ret = kfifo_to_user(&uno->queue, buf, count, &copied);
+	mutex_unlock(&uno->queue_lock);
+	return ret ? ret : copied;
 }
 
 static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
 {
 	struct uno_capture *uno = to_uno(file);
 	struct uno_event ev;
-	u32 busy, word;
-	int i, ret;
+	u32 word;
+	int i, ret, tries = 2000;
 
 	if (count != sizeof(ev))
 		return -EINVAL;
@@ -167,20 +208,21 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 	ret = mutex_lock_interruptible(&uno->tx_lock);
 	if (ret)
 		return ret;
-	ret = readl_poll_timeout(uno->regs + UNO_REG_TX_GO, busy, !busy, 50, 100000);
-	if (!ret) {
+	while (uno_rd(uno, UNO_REG_TX_GO) && --tries)
+		usleep_range(50, 100);
+	if (tries) {
 		for (i = 0; i < DIV_ROUND_UP(ev.len, 4); i++) {
 			memcpy(&word, &ev.data[4 * i], 4);
-			writel(le32_to_cpu((__force __le32)word),
-			       uno->regs + UNO_REG_TX_DATA + 4 * i);
+			uno_wr(uno, UNO_REG_TX_DATA + 4 * i,
+			       le32_to_cpu((__force __le32)word));
 		}
-		writel(ev.id, uno->regs + UNO_REG_TX_ID);
-		writel(ev.source | ev.channel << 8 | ev.len << 16 | ev.flags << 24,
-		       uno->regs + UNO_REG_TX_HDR);
-		writel(1, uno->regs + UNO_REG_TX_GO);
+		uno_wr(uno, UNO_REG_TX_ID, ev.id);
+		uno_wr(uno, UNO_REG_TX_HDR,
+		       ev.source | ev.channel << 8 | ev.len << 16 | ev.flags << 24);
+		uno_wr(uno, UNO_REG_TX_GO, 1);
 	}
 	mutex_unlock(&uno->tx_lock);
-	return ret ? ret : count;
+	return tries ? count : -ETIMEDOUT;
 }
 
 static __poll_t uno_poll(struct file *file, poll_table *wait)
@@ -188,7 +230,7 @@ static __poll_t uno_poll(struct file *file, poll_table *wait)
 	struct uno_capture *uno = to_uno(file);
 
 	poll_wait(file, &uno->wq, wait);
-	return (uno_wr(uno) != uno->rd ? EPOLLIN | EPOLLRDNORM : 0) | EPOLLOUT | EPOLLWRNORM;
+	return (kfifo_is_empty(&uno->queue) ? 0 : EPOLLIN | EPOLLRDNORM) | EPOLLOUT | EPOLLWRNORM;
 }
 
 static const struct file_operations uno_fops = {
@@ -206,7 +248,7 @@ static int uno_gpio_get(struct gpio_chip *gc, unsigned int offset)
 {
 	struct uno_capture *uno = gpiochip_get_data(gc);
 
-	return !!(readl(uno->regs + UNO_REG_GPIO_IN) & BIT(offset));
+	return !!(uno_rd(uno, UNO_REG_GPIO_IN) & BIT(offset));
 }
 
 static void uno_gpio_set(struct gpio_chip *gc, unsigned int offset, int value)
@@ -218,7 +260,7 @@ static int uno_gpio_get_direction(struct gpio_chip *gc, unsigned int offset)
 {
 	struct uno_capture *uno = gpiochip_get_data(gc);
 
-	return readl(uno->regs + UNO_REG_GPIO_OE) & BIT(offset) ?
+	return uno_rd(uno, UNO_REG_GPIO_OE) & BIT(offset) ?
 		GPIO_LINE_DIRECTION_OUT : GPIO_LINE_DIRECTION_IN;
 }
 
@@ -240,7 +282,7 @@ static int uno_gpio_output(struct gpio_chip *gc, unsigned int offset, int value)
 static void uno_i2c_out(struct uno_i2c *bus, u32 bit, int state)
 {
 	bus->out = state ? bus->out | bit : bus->out & ~bit;
-	writel(bus->out, bus->uno->regs + bus->reg);
+	uno_wr(bus->uno, bus->reg, bus->out);
 }
 
 static void uno_i2c_setsda(void *data, int state)
@@ -257,14 +299,14 @@ static int uno_i2c_getsda(void *data)
 {
 	struct uno_i2c *bus = data;
 
-	return !!(readl(bus->uno->regs + bus->reg) & UNO_I2C_SDA_IN);
+	return !!(uno_rd(bus->uno, bus->reg) & UNO_I2C_SDA_IN);
 }
 
 static int uno_i2c_getscl(void *data)
 {
 	struct uno_i2c *bus = data;
 
-	return !!(readl(bus->uno->regs + bus->reg) & UNO_I2C_SCL_IN);
+	return !!(uno_rd(bus->uno, bus->reg) & UNO_I2C_SCL_IN);
 }
 
 static int uno_i2c_add(struct uno_capture *uno, int n)
@@ -274,7 +316,7 @@ static int uno_i2c_add(struct uno_capture *uno, int n)
 	bus->uno = uno;
 	bus->reg = UNO_REG_I2C(n);
 	bus->out = UNO_I2C_SCL_OUT | UNO_I2C_SDA_OUT;
-	writel(bus->out, uno->regs + bus->reg);
+	uno_wr(uno, bus->reg, bus->out);
 	bus->bit.data = bus;
 	bus->bit.setsda = uno_i2c_setsda;
 	bus->bit.setscl = uno_i2c_setscl;
@@ -284,9 +326,9 @@ static int uno_i2c_add(struct uno_capture *uno, int n)
 	bus->bit.timeout = msecs_to_jiffies(100);
 	bus->adap.owner = THIS_MODULE;
 	bus->adap.algo_data = &bus->bit;
-	bus->adap.dev.parent = &uno->pdev->dev;
+	bus->adap.dev.parent = &uno->spi->dev;
 	snprintf(bus->adap.name, sizeof(bus->adap.name), "uno-capture %s cam%d",
-		 pci_name(uno->pdev), n);
+		 dev_name(&uno->spi->dev), n);
 	return i2c_bit_add_bus(&bus->adap);
 }
 
@@ -310,8 +352,8 @@ static void uno_adapter_card(struct uno_capture *uno)
 	};
 	int i, n = 0;
 
-	if (!(readl(uno->regs + UNO_REG_STATUS) & UNO_STATUS_ADAPTER)) {
-		dev_info(&uno->pdev->dev, "no camera adapter card\n");
+	if (!(uno_rd(uno, UNO_REG_STATUS) & UNO_STATUS_ADAPTER)) {
+		dev_info(&uno->spi->dev, "no camera adapter card\n");
 		return;
 	}
 	for (i = 0; i < ARRAY_SIZE(info); i++) {
@@ -323,7 +365,7 @@ static void uno_adapter_card(struct uno_capture *uno)
 		if (!IS_ERR(client))
 			uno->clients[n++] = client;
 	}
-	dev_info(&uno->pdev->dev, "camera adapter card: %d I2C devices\n", n);
+	dev_info(&uno->spi->dev, "camera adapter card: %d I2C devices\n", n);
 }
 
 /* ---- sysfs -------------------------------------------------------------- */
@@ -332,7 +374,7 @@ static ssize_t sensor_power_show(struct device *dev, struct device_attribute *at
 {
 	struct uno_capture *uno = dev_get_drvdata(dev);
 
-	return sysfs_emit(buf, "%d\n", !!(readl(uno->regs + UNO_REG_CTRL) & UNO_CTRL_SENS_EN));
+	return sysfs_emit(buf, "%d\n", !!(uno_rd(uno, UNO_REG_CTRL) & UNO_CTRL_SENS_EN));
 }
 
 static ssize_t sensor_power_store(struct device *dev, struct device_attribute *attr,
@@ -351,20 +393,24 @@ static DEVICE_ATTR_RW(sensor_power);
 static ssize_t status_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct uno_capture *uno = dev_get_drvdata(dev);
-	u32 s = readl(uno->regs + UNO_REG_STATUS);
+	u32 s = uno_rd(uno, UNO_REG_STATUS);
 
 	return sysfs_emit(buf, "sensor_fault %d\nadapter_present %d\npps_locked %d\ndropped %u\n",
 			  !!(s & UNO_STATUS_SENS_FAULT), !!(s & UNO_STATUS_ADAPTER),
-			  !!(s & UNO_STATUS_PPS_LOCK), readl(uno->regs + UNO_REG_EVT_DROPPED));
+			  !!(s & UNO_STATUS_PPS_LOCK), uno_rd(uno, UNO_REG_EVT_DROPPED));
 }
 static DEVICE_ATTR_RO(status);
 
 static ssize_t time_ns_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct uno_capture *uno = dev_get_drvdata(dev);
-	u32 lo = readl(uno->regs + UNO_REG_TIME_LO);	/* latches HI */
+	u32 lo, hi;
 
-	return sysfs_emit(buf, "%llu\n", (u64)readl(uno->regs + UNO_REG_TIME_HI) << 32 | lo);
+	mutex_lock(&uno->lock);
+	lo = uno_rd(uno, UNO_REG_TIME_LO);	/* latches HI */
+	hi = uno_rd(uno, UNO_REG_TIME_HI);
+	mutex_unlock(&uno->lock);
+	return sysfs_emit(buf, "%llu\n", (u64)hi << 32 | lo);
 }
 static DEVICE_ATTR_RO(time_ns);
 
@@ -380,74 +426,67 @@ ATTRIBUTE_GROUPS(uno);
 
 static void uno_stop(struct uno_capture *uno)
 {
-	writel(0, uno->regs + UNO_REG_IRQ_ENABLE);
-	writel(0, uno->regs + UNO_REG_EVT_CTRL);
+	uno_wr(uno, UNO_REG_IRQ_ENABLE, 0);
+	uno_wr(uno, UNO_REG_EVT_CTRL, 0);
 	/* sensors off, CAN transceivers in standby, cameras in reset */
-	writel(UNO_CTRL_CAN_STB_A | UNO_CTRL_CAN_STB_B, uno->regs + UNO_REG_CTRL);
+	uno_wr(uno, UNO_REG_CTRL, UNO_CTRL_CAN_STB_A | UNO_CTRL_CAN_STB_B);
 }
 
-static int uno_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+static int uno_probe(struct spi_device *spi)
 {
-	struct device *dev = &pdev->dev;
+	struct device *dev = &spi->dev;
 	struct uno_capture *uno;
-	u32 version;
+	u32 id, version;
 	int i, ret;
 
 	uno = devm_kzalloc(dev, sizeof(*uno), GFP_KERNEL);
 	if (!uno)
 		return -ENOMEM;
-	uno->pdev = pdev;
-	spin_lock_init(&uno->lock);
+	uno->spi = spi;
+	mutex_init(&uno->lock);
 	mutex_init(&uno->tx_lock);
+	mutex_init(&uno->queue_lock);
 	init_waitqueue_head(&uno->wq);
-	pci_set_drvdata(pdev, uno);
+	spi_set_drvdata(spi, uno);
 
-	ret = pcim_enable_device(pdev);
+	spi->mode = SPI_MODE_0;
+	spi->bits_per_word = 8;
+	if (!spi->max_speed_hz || spi->max_speed_hz > UNO_SPI_MAX_HZ)
+		spi->max_speed_hz = UNO_SPI_MAX_HZ;
+	ret = spi_setup(spi);
 	if (ret)
 		return ret;
-	ret = pcim_iomap_regions(pdev, BIT(0), KBUILD_MODNAME);
-	if (ret)
-		return ret;
-	uno->regs = pcim_iomap_table(pdev)[0];
+	if (!spi->irq)
+		return dev_err_probe(dev, -EINVAL,
+				     "no interrupt: HOST_IRQ_N must be described\n");
 
-	if (readl(uno->regs + UNO_REG_ID) != UNO_ID_MAGIC)
-		return dev_err_probe(dev, -ENODEV, "not a UNO capture FPGA (id %#x)\n",
-				     readl(uno->regs + UNO_REG_ID));
-	version = readl(uno->regs + UNO_REG_VERSION);
+	id = uno_rd(uno, UNO_REG_ID);
+	if (id != UNO_ID_MAGIC)
+		return dev_err_probe(dev, -ENODEV, "not a UNO capture FPGA (id %#x)\n", id);
+	version = uno_rd(uno, UNO_REG_VERSION);
 	if (version >> 16 != UNO_VERSION_MAJOR)
 		return dev_err_probe(dev, -ENODEV, "FPGA register map %u.%u, driver needs %u.x\n",
 				     version >> 16, version & 0xffff, UNO_VERSION_MAJOR);
 
-	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(64));
-	if (ret)
-		ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
+	uno->burst = devm_kcalloc(dev, UNO_BURST_RECORDS, sizeof(*uno->burst), GFP_KERNEL);
+	if (!uno->burst)
+		return -ENOMEM;
+	ret = kfifo_alloc(&uno->queue, UNO_QUEUE_RECORDS, GFP_KERNEL);
 	if (ret)
 		return ret;
-	uno->ring = dmam_alloc_coherent(dev, UNO_RING_RECORDS * sizeof(struct uno_event),
-					&uno->ring_dma, GFP_KERNEL);
-	if (!uno->ring)
-		return -ENOMEM;
-	pci_set_master(pdev);
 
 	uno_stop(uno);
-	writel(lower_32_bits(uno->ring_dma), uno->regs + UNO_REG_EVT_ADDR_LO);
-	writel(upper_32_bits(uno->ring_dma), uno->regs + UNO_REG_EVT_ADDR_HI);
-	writel(UNO_RING_RECORDS, uno->regs + UNO_REG_EVT_RECORDS);
-	uno->rd = uno_wr(uno);
-	writel(uno->rd, uno->regs + UNO_REG_EVT_RD);
-
-	ret = pci_alloc_irq_vectors(pdev, 1, 1, PCI_IRQ_MSI | PCI_IRQ_MSIX);
-	if (ret < 0)
-		return ret;
-	ret = devm_request_irq(dev, pci_irq_vector(pdev, 0), uno_irq, 0, KBUILD_MODNAME, uno);
+	ret = devm_request_threaded_irq(dev, spi->irq, NULL, uno_irq, IRQF_ONESHOT,
+					KBUILD_MODNAME, uno);
 	if (ret)
-		return ret;
+		goto err_queue;
 
 	uno->gpio.label = KBUILD_MODNAME;
 	uno->gpio.parent = dev;
 	uno->gpio.owner = THIS_MODULE;
 	uno->gpio.base = -1;
 	uno->gpio.ngpio = UNO_NUM_GPIO;
+	uno->gpio.can_sleep = true;		/* every access is an SPI transfer */
 	uno->gpio.get = uno_gpio_get;
 	uno->gpio.set = uno_gpio_set;
 	uno->gpio.get_direction = uno_gpio_get_direction;
@@ -455,10 +494,10 @@ static int uno_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	uno->gpio.direction_output = uno_gpio_output;
 	ret = devm_gpiochip_add_data(dev, &uno->gpio, uno);
 	if (ret)
-		return ret;
+		goto err_queue;
 
 	/* cameras out of reset, CAN transceivers active, sensor power still off */
-	writel(UNO_CTRL_CAM_RUN, uno->regs + UNO_REG_CTRL);
+	uno_wr(uno, UNO_REG_CTRL, UNO_CTRL_CAM_RUN);
 	msleep(20);
 	for (i = 0; i < UNO_NUM_I2C; i++) {
 		ret = uno_i2c_add(uno, i);
@@ -476,8 +515,8 @@ static int uno_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 	if (ret)
 		goto err_clients;
 
-	writel(1, uno->regs + UNO_REG_EVT_CTRL);
-	writel(UNO_IRQ_EVENT | UNO_IRQ_FAULT, uno->regs + UNO_REG_IRQ_ENABLE);
+	uno_wr(uno, UNO_REG_EVT_CTRL, 1);
+	uno_wr(uno, UNO_REG_IRQ_ENABLE, UNO_IRQ_EVENT | UNO_IRQ_FAULT);
 	dev_info(dev, "UNO capture FPGA %u.%u, /dev/%s\n", version >> 16, version & 0xffff,
 		 uno->misc.name);
 	return 0;
@@ -490,12 +529,14 @@ err_i2c:
 	while (i--)
 		i2c_del_adapter(&uno->i2c[i].adap);
 	uno_stop(uno);
+err_queue:
+	kfifo_free(&uno->queue);
 	return ret;
 }
 
-static void uno_remove(struct pci_dev *pdev)
+static void uno_teardown(struct spi_device *spi)
 {
-	struct uno_capture *uno = pci_get_drvdata(pdev);
+	struct uno_capture *uno = spi_get_drvdata(spi);
 	int i;
 
 	misc_deregister(&uno->misc);
@@ -504,29 +545,53 @@ static void uno_remove(struct pci_dev *pdev)
 	for (i = 0; i < UNO_NUM_I2C; i++)
 		i2c_del_adapter(&uno->i2c[i].adap);
 	uno_stop(uno);
+	disable_irq(spi->irq);
+	kfifo_free(&uno->queue);
 }
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0)
+static int uno_remove(struct spi_device *spi)
+{
+	uno_teardown(spi);
+	return 0;
+}
+#else
+static void uno_remove(struct spi_device *spi)
+{
+	uno_teardown(spi);
+}
+#endif
 
 /* Power-off or reboot: only make the field outputs safe, do not tear the devices down. */
-static void uno_shutdown(struct pci_dev *pdev)
+static void uno_shutdown(struct spi_device *spi)
 {
-	uno_stop(pci_get_drvdata(pdev));
+	uno_stop(spi_get_drvdata(spi));
 }
 
-static const struct pci_device_id uno_ids[] = {
-	{ PCI_DEVICE(UNO_PCI_VENDOR_ID, UNO_PCI_DEVICE_ID) },
+static const struct of_device_id uno_of_ids[] = {
+	{ .compatible = "uno,capture-fpga" },
 	{ }
 };
-MODULE_DEVICE_TABLE(pci, uno_ids);
+MODULE_DEVICE_TABLE(of, uno_of_ids);
 
-static struct pci_driver uno_driver = {
-	.name = KBUILD_MODNAME,
-	.id_table = uno_ids,
+static const struct spi_device_id uno_spi_ids[] = {
+	{ "capture-fpga" },
+	{ }
+};
+MODULE_DEVICE_TABLE(spi, uno_spi_ids);
+
+static struct spi_driver uno_driver = {
+	.driver = {
+		.name = KBUILD_MODNAME,
+		.of_match_table = uno_of_ids,
+		.dev_groups = uno_groups,
+	},
+	.id_table = uno_spi_ids,
 	.probe = uno_probe,
 	.remove = uno_remove,
 	.shutdown = uno_shutdown,
-	.driver.dev_groups = uno_groups,
 };
-module_pci_driver(uno_driver);
+module_spi_driver(uno_driver);
 
-MODULE_DESCRIPTION("UNO capture board FPGA (PCIe)");
+MODULE_DESCRIPTION("UNO capture board FPGA (SPI)");
 MODULE_LICENSE("GPL");
