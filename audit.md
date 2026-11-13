@@ -184,6 +184,8 @@ Axelera's data sheet gives the bare card 7.2 mm and 10 W to remove, and the card
 | B. Bare card under a finned, fan-cooled door of our own | about 90 x 38 x 55 mm | a second heat sink and fan designed and proven by us |
 | C. Bare card beside the module on a wider compute board, under one larger lid | about 90 x 62 x 32 mm | a wider case and compute board; no plinth, no flex, card fitted before the lid |
 
+Option A was chosen (13 Nov). The AI case is now 90.5 x 37.7 x 65.2 mm with a 31 mm bay for the vendor's fan-cooled card, exhaust slots in the plinth walls, a grille door, and grooves for a two-tail PCIe flex (one lane). It passes the clash check with all three adapter cards. The carrier board and the flex are still to be designed.
+
 **Still open**
 
 | Item | Why it cannot be closed here |

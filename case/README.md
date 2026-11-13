@@ -27,8 +27,8 @@ Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders th
 
 | Case | Outside | For |
 |---|---|---|
-| `uno_case` | 47.3 x 37.7 x 31.9 mm, 57 cm³ | The stack alone: 48 TOPS |
-| `uno_case_ai` | 90.5 x 37.7 x 42.2 mm, 144 cm³ | The stack on a plinth that holds the 22 x 80 mm Axelera Metis accelerator card: 262 TOPS |
+| `uno_case` | 47.3 x 37.7 x 31.9 mm, 57 cm³ | The stack alone |
+| `uno_case_ai` | 90.5 x 37.7 x 65.2 mm, 222 cm³ | The stack on a plinth that holds Axelera's fan-cooled Metis accelerator card: 214 TOPS |
 
 The AI case is the same generator with a plinth under the stack; the upper part, lid and fan are identical. Both cases pass the clash check with each adapter card.
 
@@ -42,16 +42,12 @@ The card goes in from underneath, like a laptop's drive, without opening the sta
 
 Inside, the carrier board with the M.2 socket rides in a groove in each long wall of the bay, so the two shells capture it as they slide on; no screws. `uno_case_ai_underside.png` shows the door.
 
-**The bay is the wrong height.** Axelera's data sheet (AX-000542-DS-10) gives:
+**Sized from Axelera's data sheet (AX-000542-DS-10).** The bay holds the card with the vendor's own fan cooler (AXE-BME20M1AM01A02): card 80 x 22 mm, cooler 69 x 25 mm and 25.8 mm high, 10 W design power. Bay height is 31 mm: 1.0 carrier, 3.0 socket, 25.8 card and cooler, 1.2 air under the fan.
 
-| | Height | Heat |
-|---|---|---|
-| Bare card (AXE-BME20M1AR01B02) | 7.2 mm, of which 1.9 mm under the board | 10 W design power, to be removed by the host |
-| Card with the vendor's fan cooler (AXE-BME20M1AM01A02) | 25.8 mm; the cooler is 69 x 25 mm | cooled by its own fan |
-
-The 8 mm bay drawn here was an assumption made before that data sheet was found. It is too low for the cooled card and gives the bare card no heat path, so the AI case as drawn cannot be built. Three ways forward are in `audit.md`; the choice sets the height or the footprint of this case.
-
-Also not designed: the carrier board, and its PCIe cable to the compute board. Connectors fill all four sides of the stack, so that cable has to be a flex with two narrow tails in the 3.5 mm corners of one long wall.
+- **Air path:** the cooler's fan draws in through the grille in the door and blows out to both sides, where twenty slanted slots in each long wall of the plinth let it leave. The box must stand on its feet so the door can breathe.
+- **Cooling is the vendor's,** rated for the card; nothing of ours carries its heat. Not confirmed: which plane Axelera measures the 25.8 mm from, and how the cooler's fan is powered.
+- **PCIe cable:** connectors fill all four sides of the stack, so the only free path down is the 3.5 mm at each corner of a long wall. The case has a 0.6 mm groove there for each of two flex tails, from the compute board to the bay. That carries one PCIe lane (about 1 GB/s); the card can use four.
+- **Still to design:** the carrier board (M.2 socket, flex connector, 3.3 V supply for up to 3.5 A) and the flex itself.
 
 ## Assembly
 

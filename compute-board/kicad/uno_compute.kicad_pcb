@@ -983,8 +983,8 @@
 		(uuid "f8bc4c8a-f605-45aa-89dd-b99db8d93df3")
 	)
 	(gr_rect
-		(start 101.5 104)
-		(end 116.5 110)
+		(start 101.5 100.5)
+		(end 116.5 106.5)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -1178,8 +1178,8 @@
 			(justify left)
 		)
 	)
-	(gr_text "bottom: level shifter, debug pads"
-		(at 101.9 104.5 0)
+	(gr_text "bottom: PCIe flex connector to the AI card"
+		(at 101.9 101 0)
 		(layer "Cmts.User")
 		(uuid "a7663ac8-79e1-43ef-b0b3-3e9da2097c29")
 		(effects

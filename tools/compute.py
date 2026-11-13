@@ -12,7 +12,9 @@ PLANNED = [
     ("5 V rail", "buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A", "not selected"),
     ("AI accelerator", "Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's "
      "one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case", "Axelera"),
-    ("M.2 socket", "M-key, 5.6 mm high, for the accelerator card", "not selected"),
+    ("M.2 socket", "M-key, 5.6 mm high, on the carrier board in the plinth of the AI case", "not selected"),
+    ("PCIe flex", "from this board to the carrier: one lane, in two 3.2 mm tails that run down the corners of one "
+     "long wall, the only path the connectors on all four sides leave free", "custom"),
     ("3.3 V rail", "buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card", "not selected"),
     ("Wi-Fi / Bluetooth", "Wi-Fi 6 module on USB: the accelerator has the only PCIe port", "not selected"),
     ("Level shifter", "none needed for the capture link: SPI, interrupt and PPS are 1.8 V at both ends", "not needed"),
@@ -34,10 +36,10 @@ SYSTEM = dict(
     cpu="8 Qualcomm Oryon cores (custom, not Cortex): prime cores up to 4.32 GHz, performance cores up to 3.53 GHz",
     cores=8, cpu_ghz=4.32,
     npu_tops=None, npu="Hexagon NPU; the vendors publish no TOPS figure for this chip", accel_tops=214, total_tops=214,
-    accel="Axelera Metis M.2 card, INT8, 3.5 to 9 W, about $290; planned, 22 x 80 mm",
+    accel="Axelera Metis M.2 card with its own fan cooler, INT8, 10 W design power, about $300",
     gpu="Adreno 830", ram="16 GB LPDDR5X", storage="128 GB UFS 3.1", os="Linux or Android 15",
     links="cameras straight into four CSI-2 inputs (2 lanes each); SPI and one interrupt to the FPGA for the sensors; "
-          "the one PCIe Gen3 x2 port to the AI accelerator; USB to Wi-Fi; USB 3.1 Type-C with DisplayPort",
+          "one lane of the PCIe Gen3 port to the AI accelerator, over a flex; USB to Wi-Fi; USB 3.1 Type-C with DisplayPort",
     camera_path="Deserializer to processor with no FPGA in between: hardware image pipeline, frames in DMA buffers "
                 "the GPU and NPU import without a copy. The FPGA sets the frame-sync pulse and records its time.",
     fpga="Lattice CertusPro-NX LFCPNX-100, about 96k logic cells, 9 x 9 mm; its SerDes and camera receivers are unused",
@@ -55,7 +57,7 @@ SYSTEM = dict(
 # Tallest part allowed in each planned area on the bottom side, in mm (matched on the area's text).
 # They share the 4.0 mm gap with the capture board's parts; tools/case.py checks the fit.
 PLANNED_HEIGHT = {"USB-C": 3.1, "buck": 2.5, "24 V in": 2.5, "fan header": 2.5, "Wi-Fi": 2.0,
-                  "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "level shifter": 1.5}
+                  "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "PCIe flex": 1.5}
 
 
 def build():
@@ -73,7 +75,7 @@ def build():
         (31.5, 14.5, 7.3, 8.0, "bottom: 5 V rail from the battery, 3 A"),
         (30.0, 23.5, 3.0, 6.5, "bottom: 2 x u.FL"),
         (33.5, 23.0, 5.3, 8.0, "bottom: 24 V in"),
-        (1.5, 24.0, 15.0, 6.0, "bottom: level shifter, debug pads"),
+        (1.5, 27.5, 15.0, 6.0, "bottom: PCIe flex connector to the AI card"),
         (0.0, 11.0, 5.0, 4.0, "bottom: fan header, side entry"),
     ]
     b.planned_height = PLANNED_HEIGHT

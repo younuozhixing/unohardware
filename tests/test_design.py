@@ -268,9 +268,11 @@ def test_case_sizes(design, tmp_path, monkeypatch):
     assert ai["length"] >= case.ACCEL_CARD[0] + 6                                          # the card fits lengthways
     assert ai["height"] - small["height"] >= case.ACCEL_CLEAR                              # and has its bay
     scad = (tmp_path / "case" / "uno_case_ai.scad").read_text()
-    assert "clash_uno_adp_gmsl12" in scad and "PT = 10.8" in scad
+    assert "clash_uno_adp_gmsl12" in scad and f"PT = {case.FLOOR + case.ACCEL_CLEAR + case.PLINTH_ROOF:g};" in scad
     assert "module door() difference()" in scad and "grooves for the carrier" in scad      # card fits from below
-    assert case.DOOR[0] - 4 >= case.ACCEL_CARD[0] and case.DOOR[1] - 6.4 >= case.ACCEL_CARD[1]   # card passes the opening
+    assert case.DOOR[0] - 4 >= case.ACCEL_CARD[0] and case.DOOR[1] - 6.4 >= case.ACCEL_COOLER[1]   # card and cooler pass the opening
+    assert case.ACCEL_CLEAR >= 1.0 + 1.9 + 0.8 + case.ACCEL_COOLER[2]            # carrier, underside parts, board, cooler
+    assert "tails of the PCIe flex" in scad and "exhaust slots beside the cooler" in scad
     small_scad = (tmp_path / "case" / "uno_case.scad").read_text()
     assert "module door() {}" in small_scad and "recesses for the feet" in small_scad
     assert f'text("{case.LOGO}"' in scad and f"rotate({case.VENT_SLANT})" in scad      # name and slanted vents are there

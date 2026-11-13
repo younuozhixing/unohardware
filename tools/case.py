@@ -32,16 +32,19 @@ R_SINK_MAX = 2.6                            # K/W, heat-sink base to air: 12 W p
 FAN, FAN_T, FAN_HOLES = 30.0, 6.5, 24.0     # Sunon MF30060V1, 30 x 30 x 6.5 mm, recessed flush into the fins
 FAN_PART = "MF30060V1-1000U-A99"
 VENTS = 9                                   # vent slots per long wall
-# AI variant: an M.2 2280 accelerator card on a carrier lies in a plinth under the stack. Axelera's data
-# sheet (AX-000542-DS-10) gives the bare card 7.2 mm of height and 10 W to remove, and the card with the
-# vendor's fan cooler 25.8 mm. The 8 mm bay below therefore holds neither: it is too low for the cooled
-# card and has no heat path for the bare one. The bay has to be redrawn once the cooling is chosen.
-ACCEL_CARD, ACCEL_CLEAR, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), 8.0, 1.2, 2.0
+# AI variant: Axelera's fan-cooled M.2 card (AXE-BME20M1AM01A02) hangs from a carrier board in a plinth
+# under the stack. From the data sheet AX-000542-DS-10: card 80 x 22 mm, 1.9 mm of parts under the board,
+# cooler 69 x 25 mm, 25.8 mm high over its screws; 10 W design power, removed by the cooler's own fan,
+# which draws air in at its face and blows it out to both sides.
+ACCEL_CARD, ACCEL_COOLER, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), (69.0, 25.0, 25.8), 1.2, 2.0
+ACCEL_SOCKET = 3.0                          # carrier to the card's board: socket height less the board
+# bay: carrier 1.0, socket gap, card with cooler, 1.2 mm of air between the fan face and the door
+ACCEL_CLEAR = 1.0 + ACCEL_SOCKET + ACCEL_COOLER[2] + 1.2
 # The card is fitted from below, like a laptop's drive: a door in the plinth floor comes off with four
 # screws, the card goes into its socket at an angle and is pressed down, the door goes back. The carrier
 # board with the socket rides in a groove in each long wall of the bay, so the shells capture it as they
 # slide on, the way they grip the other boards. Four short posts take the door screws.
-DOOR, DOOR_T, DOOR_SCREW_X, DOOR_SCREW_Y, POST_D = (86.0, 30.4), 1.0, 30.0, 13.4, 3.2
+DOOR, DOOR_T, DOOR_SCREW_X, DOOR_SCREW_Y, POST_D = (86.0, 32.4), 1.0, 30.0, 14.4, 3.2
 PLINTH_R = 5.0                              # corner radius of the plinth
 VIEW = (58, 0, 34)                          # camera angles of the renders
 FACE_DOWN = {"uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12"}
@@ -153,10 +156,11 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
     mx, my, mw, mh, _ = compute.drawings[0]                       # the module, on the compute board's top
     blocks.append((mx, my, z["cmp"] + PCB["uno_compute"], mw, mh, MODULE_H, "module"))
     if accel:                                   # carrier board and the card on it, on the plinth floor
-        cx, (cl, cw) = BW / 2, ACCEL_CARD
+        cx, cl = BW / 2, ACCEL_CARD[0]
         top = FLOOR + ACCEL_CLEAR - 0.2                          # carrier at the top of the bay, card under it
         blocks.append((cx - cl / 2 - 3, 1.5, top - 1.0, cl + 6, BH - 3.0, 1.0, "pcb"))
-        blocks.append((cx - cl / 2, BH / 2 - cw / 2, top - 6.6, cl, cw, 5.6, "module"))
+        deep = ACCEL_SOCKET + ACCEL_COOLER[2]                    # card and cooler, as one envelope 25 mm wide
+        blocks.append((cx - cl / 2, BH / 2 - ACCEL_COOLER[1] / 2, top - 1.0 - deep, cl, ACCEL_COOLER[1], deep - 0.2, "module"))
     plinth_solid = ("            hull() {                                                  // plinth, chamfered top and bottom\n"
                     "                for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])\n"
                     f"                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, {PLINTH_R - 0.8});\n"
@@ -167,6 +171,11 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
                   f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH - 4, {ACCEL_CLEAR}]);\n"
                   f"            translate([PX0 + {PLINTH_WALL}, 1.3, FL + {ACCEL_CLEAR - 1.3}])               // grooves for the carrier\n"
                   f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH - 2.6, 1.2]);\n"
+                  "            for (i = [0 : 19]) for (y = [Y0 - 0.5, BH - 2.5])            // exhaust slots beside the cooler\n"
+                  f"                translate([CX + (i - 9.5) * {VENT_PITCH}, y + 5, FL + {ACCEL_CLEAR / 2 - 1:g}]) rotate([90, 0, 0])\n"
+                  f"                    linear_extrude(5) rotate({VENT_SLANT}) rr({VENT_W}, 13, {VENT_W / 2 - 0.05});\n"
+                  "            for (x = [-C, BW + C - 3.8])                             // grooves for the two tails of the PCIe flex\n"
+                  "                translate([x, BH + C - 0.01, FL]) cube([3.8, 0.6, ZM - FL]);\n"
                   f"            translate([CX - {DOOR[0] / 2 - 2}, CY - {DOOR[1] / 2 - 3.2}, -1])        // door opening\n"
                   f"                cube([{DOOR[0] - 4}, {DOOR[1] - 6.4}, FL + 2]);\n"
                   f"            translate([CX, CY, -0.01]) linear_extrude({DOOR_T + 0.01})            // rebate: the door sits flush\n"
@@ -185,8 +194,8 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
             f"        translate([x, y, -0.01]) cylinder(d = {FOOT_D}, h = {FOOT_DEPTH});\n")
     door = ("module door() difference() {\n"
             f"    translate([CX, CY, 0]) linear_extrude({DOOR_T}) rr({DOOR[0]}, {DOOR[1]}, 1.5);\n"
-            "    for (i = [0 : 17])                                              // vents under the card and its cooler\n"
-            "        translate([CX + (i - 8.5) * 3.6, CY, -1]) linear_extrude(3) rotate(25) rr(1.4, 15, 0.65);\n"
+            "    for (i = [0 : 17])                                              // intake grille under the cooler's fan\n"
+            "        translate([CX + (i - 8.5) * 3.6, CY, -1]) linear_extrude(3) rotate(25) rr(1.6, 20, 0.75);\n"
             "    for (dx = [-1, 1]) for (dy = [-1, 1])\n"
             f"        translate([CX + dx * {DOOR_SCREW_X}, CY + dy * {DOOR_SCREW_Y}, -1]) cylinder(d = 1.9, h = 3);\n"
             "}\n" if accel else "module door() {}\n")

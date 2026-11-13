@@ -83,7 +83,8 @@ Texas Instruments supplies 12 of the 30 chosen part numbers. Every chosen part h
 | Compute board | Main buck | 18-36 V to 3.8 V at 6 A, under 2.5 mm tall; feeds the module and Wi-Fi only (about 14 W peak) | not selected |
 | Compute board | 5 V rail | buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A | not selected |
 | Compute board | AI accelerator | Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case | Axelera |
-| Compute board | M.2 socket | M-key, 5.6 mm high, for the accelerator card | not selected |
+| Compute board | M.2 socket | M-key, 5.6 mm high, on the carrier board in the plinth of the AI case | not selected |
+| Compute board | PCIe flex | from this board to the carrier: one lane, in two 3.2 mm tails that run down the corners of one long wall, the only path the connectors on all four sides leave free | custom |
 | Compute board | 3.3 V rail | buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card | not selected |
 | Compute board | Wi-Fi / Bluetooth | Wi-Fi 6 module on USB: the accelerator has the only PCIe port | not selected |
 | Compute board | Level shifter | none needed for the capture link: SPI, interrupt and PPS are 1.8 V at both ends | not needed |
