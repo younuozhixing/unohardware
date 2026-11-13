@@ -269,6 +269,9 @@ def test_case_sizes(design, tmp_path, monkeypatch):
     assert ai["height"] - small["height"] >= case.ACCEL_CLEAR                              # and has its bay
     scad = (tmp_path / "case" / "uno_case_ai.scad").read_text()
     assert "clash_uno_adp_gmsl12" in scad and "PT = 10.8" in scad
+    assert f'text("{case.LOGO}"' in scad and f"rotate({case.VENT_SLANT})" in scad      # name and slanted vents are there
+    web = case.VENT_PITCH - (case.VENT_H * 0.4226 + case.VENT_W * 0.9063)               # plastic left between slanted slots
+    assert web >= 0.8 and (case.WALL_END - case.SCREW_PILOT) / 2 >= 1.0
 
 
 def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):

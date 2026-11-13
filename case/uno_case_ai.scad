@@ -7,7 +7,7 @@ BW = 40.0; BH = 34.0; C = 0.25; WE = 3.4; WS = 1.6; FL = 1.6; LID = 2.0;
 ZA = 16.70; ZC = 20.70; ZM = 25.70; ZT = 30.20; ZS = 15.10;
 TA = 1.0; TC = 1.0; TM = 1.2;
 LIP = 1.2; LT = 1.0; LG = 0.15;
-R = 2.5;                                   // outside corner radius
+R = 3.0;                                   // outside corner radius
 FIN = 10.0; FIN_T = 0.6; FIN_P = 1.6; FIN_N = 22;   // heat-sink fins on the lid
 FAN = 30.0; FAN_T = 6.5; FAN_HOLES = 24.0; FAN_SEAT = FIN - FAN_T;   // fan sits flush in the fins
 X0 = -C - WE; X1 = BW + C + WE; Y0 = -C - WS; Y1 = BH + C + WS; SPLIT = BW / 2;
@@ -47,8 +47,11 @@ module openings() {
     translate([BW - 0.5, 2.2, ZA - 2.6]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug
     translate([X0 - 0.01, FAN_Y - 1.3, ZM - 1.7]) cube([1.3, 2.6, ZT]);                  // fan cable channel
-    for (i = [0 : 8]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents
-        hole_y(CX + (i - 4.0) * 3.2, y, ZC + TC + 2.0, 1.6, 3.6, 0.75, WS + 1.2);
+    for (i = [0 : 8]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
+        translate([CX + (i - 4.0) * 3.6, y + WS + 1.2, ZC + TC + 2.0]) rotate([90, 0, 0])
+            linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
+    for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet
+        translate([x, y, -0.01]) cylinder(d = 6.2, h = 0.5);
     for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
     for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = 1.3, h = 8.1);         // M1.6 thread-forming
@@ -58,7 +61,12 @@ module body() difference() {
         difference() {
             union() {
                 hull() { plate(0, 0.01, 0.8); plate(0.8, ZT); }        // chamfered bottom edge
-            translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0]) linear_extrude(PT) rr(PX1 - PX0, Y1 - Y0, R);
+            hull() {                                                  // plinth, chamfered top and bottom
+                for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])
+                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, R - 0.8);
+                translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0.8])
+                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, R);
+            }
             }
             translate([-C, -C, FL]) cube([BW + 2 * C, BH + 2 * C, ZT]);
             translate([PX0 + 2.0, -C, FL])
@@ -83,9 +91,14 @@ module half_b() difference() {
 // ---- lid: heat sink with a recessed fan ----
 module lid() difference() {
     union() {
-        hull() { plate(ZT, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }    // chamfered top edge
+        plate(ZT, ZT + 0.4, 0.3);                                   // a 0.3 mm reveal: shadow line above the shells
+        hull() { plate(ZT + 0.4, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }    // chamfered top edge
         intersection() {                                           // fins along the board, rounded with the lid
             plate(ZT, ZT + LID + FIN, 0.6);
+            hull() {                                               // top corners of the fins cut back at both ends
+                translate([X0, Y0, ZT + LID - 0.1]) cube([X1 - X0, Y1 - Y0, FIN - 3.0 + 0.1]);
+                translate([X0 + 4 + 3.0, Y0, ZT + LID]) cube([X1 - X0 - 8 - 6.0, Y1 - Y0, FIN + 0.01]);
+            }
             for (i = [0 : FIN_N - 1])
                 translate([X0 + 4, CY + (i - (FIN_N - 1) / 2) * FIN_P - FIN_T / 2, ZT + LID - 0.01])
                     cube([X1 - X0 - 8, FIN_T, FIN + 0.01]);
@@ -101,6 +114,10 @@ module lid() difference() {
         translate([s[0], s[1], ZT + LID]) cylinder(d = 3.4, h = FIN + 1);            // room for the head
     }
     translate([X0 - 0.01, FAN_Y - 1.3, ZT - 1]) cube([1.3, 2.6, LID + 2]);            // fan cable channel
+    // name, engraved in the face of the outer fin
+    translate([CX, 0.050, ZT + LID + 2.9])
+        rotate([90, 0, 0]) linear_extrude(0.3)
+            text("UNO", size = 4.2, font = "DejaVu Sans:style=Bold", spacing = 1.2, halign = "center");
 }
 module fan() translate([CX, CY, ZT + LID + FAN_SEAT]) {
     color("#16181b") difference() {
@@ -476,7 +493,7 @@ module references() {
     color("#8c8c8c") translate([X1 + 20, Y0 + 43, 7.25]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 1.5);
 }
 
-SHELL = "#30343b"; METAL = "#b7bec6";
+SHELL = "#2a2d33"; METAL = "#c3c9d0";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();

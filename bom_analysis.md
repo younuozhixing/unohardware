@@ -102,6 +102,7 @@ Texas Instruments supplies 12 of the 30 chosen part numbers. Every chosen part h
 | 2 | Shell, one per end | `case/uno_case_half_a.stl`, `_half_b.stl`; printed or moulded |
 | 1 | Fan Sunon MF30060V1-1000U-A99, 30 x 30 x 6.5 mm, 5 V, 0.56 W | 4.9 CFM, 42 Pa, 23.6 dB(A); catalog data |
 | 4 | Screw M1.6 x 8, pan head, thread-forming for plastic | lid to shells |
+| 4 | Foot, 6 mm, self-adhesive | in the recesses under the case |
 | 4 | Screw M3 x 9.5, pan head | fan to the tapped bosses in the lid |
 | 1 | Thermal pad 39 x 33 x 0.75 mm, soft | pressed to about 0.5 mm between module and lid |
 | 2 | Flat cable, 60-way, 0.5 mm pitch | to the breakout board; length and contact side not fixed |

@@ -168,6 +168,7 @@ def write(boards):
         [1, f"Fan Sunon {case.FAN_PART}, {case.FAN:g} x {case.FAN:g} x {case.FAN_T:g} mm, 5 V, 0.56 W",
          "4.9 CFM, 42 Pa, 23.6 dB(A); catalog data"],
         [4, "Screw M1.6 x 8, pan head, thread-forming for plastic", "lid to shells"],
+        [4, "Foot, 6 mm, self-adhesive", "in the recesses under the case"],
         [4, f"Screw M3 x {case.FAN_T + 3:g}, pan head", "fan to the tapped bosses in the lid"],
         [1, f"Thermal pad 39 x 33 x {case.PAD_FREE:g} mm, soft", f"pressed to about {case.PAD:g} mm between module and lid"],
         [2, "Flat cable, 60-way, 0.5 mm pitch", "to the breakout board; length and contact side not fixed"]])

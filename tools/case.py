@@ -20,7 +20,11 @@ LIP, LIP_T, LIP_GAP = 1.2, 1.0, 0.15        # lip reach from the wall, thickness
 MODULE_H, PAD = 2.8, 0.5                    # compute module (2.75 to 2.8 mm) and the gap the pad fills
 PAD_FREE = 0.75                             # uncompressed pad: it must be squeezed to conduct and to clamp
 PLUG_W, PLUG_H = 11.5, 8.0                  # opening for a Micro-HDMI plug with its boot (assumed size)
-RADIUS = 2.5                                # outside corner radius
+RADIUS = 3.0                                # outside corner radius: as soft as the lid screws allow
+VENT_W, VENT_H, VENT_PITCH, VENT_SLANT = 1.4, 3.4, 3.6, 25     # slanted vent slots in the long walls
+FIN_TAPER = 3.0                             # the fins' top corners are cut back at both ends
+FOOT_D, FOOT_DEPTH = 6.2, 0.5               # recesses for four 6 mm stick-on feet
+LOGO = "UNO"                                # engraved 0.15 mm deep in the face of the outer fin
 # Heat-sink fins on the lid: skived, many and thin. tools/cooling.py picked this as the best at 10 mm height
 # with gaps no narrower than 1 mm (dust): the fan pushes about as much air and the fins have twice the area.
 FIN, FIN_T, FIN_PITCH, FIN_N = 10.0, 0.6, 1.6, 22
@@ -144,8 +148,12 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
         cx, (cl, cw) = BW / 2, ACCEL_CARD
         blocks.append((cx - cl / 2 - 3, BH / 2 - cw / 2 - 2, FLOOR + 0.3, cl + 6, cw + 4, 1.0, "pcb"))
         blocks.append((cx - cl / 2, BH / 2 - cw / 2, FLOOR + 1.3, cl, cw, ACCEL_CLEAR - 2.3, "module"))
-    plinth_solid = ("            translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0]) linear_extrude(PT) rr(PX1 - PX0, Y1 - Y0, R);\n"
-                    if accel else "")
+    plinth_solid = ("            hull() {                                                  // plinth, chamfered top and bottom\n"
+                    "                for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])\n"
+                    "                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, R - 0.8);\n"
+                    "                translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0.8])\n"
+                    "                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, R);\n"
+                    "            }\n" if accel else "")
     plinth_cut = (f"            translate([PX0 + {PLINTH_WALL}, -C, FL])\n"
                   f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH + 2 * C, {ACCEL_CLEAR}]);\n"
                   "            for (e = [0, 1]) for (i = [0 : 4])              // vents over the card's ends\n"
@@ -226,8 +234,11 @@ module openings() {{
     translate([BW - 0.5, 2.2, ZA - 2.6]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug
     translate([X0 - 0.01, FAN_Y - 1.3, ZM - 1.7]) cube([1.3, 2.6, ZT]);                  // fan cable channel
-    for (i = [0 : {VENTS - 1}]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents
-        hole_y(CX + (i - {(VENTS - 1) / 2}) * 3.2, y, ZC + TC + {GAP_COMPUTE / 2}, 1.6, {GAP_COMPUTE - 0.4}, 0.75, WS + 1.2);
+    for (i = [0 : {VENTS - 1}]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
+        translate([CX + (i - {(VENTS - 1) / 2}) * {VENT_PITCH}, y + WS + 1.2, ZC + TC + {GAP_COMPUTE / 2}]) rotate([90, 0, 0])
+            linear_extrude(WS + 1.2) rotate({VENT_SLANT}) rr({VENT_W}, {VENT_H}, {VENT_W / 2 - 0.05});
+    for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet
+        translate([x, y, -0.01]) cylinder(d = {FOOT_D}, h = {FOOT_DEPTH});
     for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
     for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = {SCREW_PILOT}, h = 8.1);         // M1.6 thread-forming
@@ -257,9 +268,14 @@ module half_b() difference() {{
 // ---- lid: heat sink with a recessed fan ----
 module lid() difference() {{
     union() {{
-        hull() {{ plate(ZT, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }}    // chamfered top edge
+        plate(ZT, ZT + 0.4, 0.3);                                   // a 0.3 mm reveal: shadow line above the shells
+        hull() {{ plate(ZT + 0.4, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }}    // chamfered top edge
         intersection() {{                                           // fins along the board, rounded with the lid
             plate(ZT, ZT + LID + FIN, 0.6);
+            hull() {{                                               // top corners of the fins cut back at both ends
+                translate([X0, Y0, ZT + LID - 0.1]) cube([X1 - X0, Y1 - Y0, FIN - {FIN_TAPER} + 0.1]);
+                translate([X0 + 4 + {FIN_TAPER}, Y0, ZT + LID]) cube([X1 - X0 - 8 - {2 * FIN_TAPER}, Y1 - Y0, FIN + 0.01]);
+            }}
             for (i = [0 : FIN_N - 1])
                 translate([X0 + 4, CY + (i - (FIN_N - 1) / 2) * FIN_P - FIN_T / 2, ZT + LID - 0.01])
                     cube([X1 - X0 - 8, FIN_T, FIN + 0.01]);
@@ -275,6 +291,10 @@ module lid() difference() {{
         translate([s[0], s[1], ZT + LID]) cylinder(d = {SCREW_HEAD + 0.4}, h = FIN + 1);            // room for the head
     }}
     translate([X0 - 0.01, FAN_Y - 1.3, ZT - 1]) cube([1.3, 2.6, LID + 2]);            // fan cable channel
+    // name, engraved in the face of the outer fin
+    translate([CX, {BH / 2 - (FIN_N - 1) / 2 * FIN_PITCH - FIN_T / 2 + 0.15:.3f}, ZT + LID + {(FIN - 4.2) / 2:g}])
+        rotate([90, 0, 0]) linear_extrude(0.3)
+            text("{LOGO}", size = 4.2, font = "DejaVu Sans:style=Bold", spacing = 1.2, halign = "center");
 }}
 module fan() translate([CX, CY, ZT + LID + FAN_SEAT]) {{
     color("#16181b") difference() {{
@@ -311,7 +331,7 @@ module references() {{
     color("#8c8c8c") translate([X1 + 20, Y0 + 43, 7.25]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 1.5);
 }}
 
-SHELL = "#30343b"; METAL = "#b7bec6";
+SHELL = "#2a2d33"; METAL = "#c3c9d0";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();

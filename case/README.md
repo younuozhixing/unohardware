@@ -14,6 +14,15 @@ One enclosure for the three-board stack with either camera adapter card: two dar
 
 Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders the STL and PNG files with OpenSCAD in a local container and fails if the case intersects any board or part.
 
+## Details
+
+- **Corners:** 3 mm outside radius, the most the lid screws allow, with chamfered top and bottom edges.
+- **Shadow line:** the lid stands 0.3 mm inside the shells for its first 0.4 mm, so the joint reads as a fine dark line.
+- **Vents:** nine slots per long wall, slanted 25 degrees, 1.4 x 3.4 mm at 3.6 mm pitch, level with the gap between the capture and compute boards.
+- **Fins:** the top corners are cut back 3 mm at both ends. The cooling model does not account for this; it removes about 1% of the fin area.
+- **Name:** "UNO" engraved 0.15 mm deep in the face of the outer fin (laser marking on the real part).
+- **Feet:** four 6 mm recesses under the case for stick-on feet.
+
 ## Two cases
 
 | Case | Outside | For |
