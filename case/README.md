@@ -58,7 +58,19 @@ The boards have no screw holes, which is what let them shrink from 47.5 to 40 mm
 3. Put a 0.75 mm soft thermal pad on the module; the lid presses it to about 0.5 mm. Fit the lid with four M1.6 x 8 pan-head thread-forming screws, two into each shell. The lid ties the shells together and presses the compute board onto its ledge.
 4. Screw the fan into the pocket (four M3 into tapped bosses, 24 mm spacing) and run its cable down the channel in end wall A to the fan header on the compute board.
 
-Openings: four Micro-HDMI plugs (two per end), two 60-way flat cables, USB-C, 24 V cable, camera-supply cable, fan plug. Print each shell standing on its end wall.
+Openings, all generated from the boards (`case.wall_ports`) and checked against the lips and the flat-cable slots:
+
+| Wall | Opening |
+|---|---|
+| Both end walls | Two Micro-HDMI plug openings (11.5 x 8 mm with the boot) for the HDMI card, half way up the card |
+| Both end walls | Two USB-C shells (9.4 x 3.4 mm) with an overmould notch, between the compute board and the capture board; two ports at each end, four in all |
+| Long walls | One coax pigtail opening per GMSL camera (2.4 mm), behind its receptacle, under the whole card, so both cards' pigtails are served |
+| Long walls | Camera-supply (VCAM) lead opening on the card side, near its solder pad |
+| Long walls | 24 V input (4.6 mm) and two antenna pigtails, under the compute board's edge |
+| Long walls | 10 slanted vents each, placed in the stretches no opening uses; two 60-way flat-cable slots in the middle |
+| One end wall | Fan header plug |
+
+Print each shell standing on its end wall.
 
 ## Cooling
 
@@ -88,8 +100,8 @@ So the module should be workable in a 40 °C ambient at peak load on these numbe
 
 - **FPGA has no heat path of its own.** It dissipates about 2 W on the side of the capture board that faces the adapter card, in still air apart from the vents. Check its temperature first when hardware exists.
 - **Dust and water.** The vents and the fan make the case open; a wheelchair is used outdoors. A sealed version would need a larger heat sink.
-- **Both adapter cards use this case.** The GMSL2 card has the same outline and edge strips as the HDMI card and its tallest part is 2.5 mm, so it sits in the same place; its four coax pigtails leave through the plug openings. `tools/render_case.sh` runs the clash check with each card. The 1 mm gaps between the fins assume a skived heat sink.
+- **Both adapter cards use this case.** The GMSL2 card has the same outline and edge strips as the HDMI card and its tallest part is 2.5 mm, so it sits in the same place; its coax pigtails leave through the plug openings. `tools/render_case.sh` runs the clash check with each card. The 1 mm gaps between the fins assume a skived heat sink.
 - **Plug opening is an assumption:** 11.5 x 8 mm for a Micro-HDMI plug with its boot. Measure the cables you will use.
-- **USB-C, 24 V, fan header and antenna positions are provisional.** The compute board is not laid out. There is no antenna feed-through.
+- **USB-C, 24 V and antenna positions are provisional.** The compute board is not laid out; the openings are where its planned areas will be. The antennas connect through their two pigtail openings, which is worse than a real feed-through for range.
 - **Strength and vibration are not analysed.** The end walls are mostly openings, and the boards are held by 0.95 mm of each short edge.
 - **Part heights** used for the fit check are nominal package values, not measured.

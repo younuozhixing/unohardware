@@ -209,6 +209,15 @@ Option A was chosen (13 Nov). The AI case is now 90.5 x 37.7 x 65.2 mm with a 31
 | Ports | the design has no Ethernet or EtherCAT port; a test now asserts that no such net exists, because the viewer states it |
 | `make test` | 56 tests pass |
 
+**Ninth pass: every port to the outside, four USB-C on the compute board**
+
+| What | Result |
+|---|---|
+| Case openings | generated from the boards (`case.wall_ports`): HDMI plug openings at both ends, coax pigtails on the long walls (so both adapter cards fit), the camera-supply lead, four USB-C shells between the compute and capture boards, the 24 V input and two antenna pigtails. A check stops openings that overlap, cut into the floor rim, cover a flat-cable slot, or clash with the lips; the lips are cut where an opening passes them, and the side vents move into the stretches no opening uses |
+| USB-C | four on the compute board, as on a laptop: three full function and one data-only. Where they can sit is set by the 4.0 mm gap: the capture board's parts leave exactly the 2.6 mm a mid-mount receptacle sinks only along the edges, and a depth map of the gap found the positions. The plan is checked against itself and against the mezzanine plug (`case.check_plan`) |
+| Camera power | does not cross J2: twelve cameras at 0.3 A is 3.6 A, too much for its 0.3 A pins. It comes in on the card's own two-wire lead, and its opening is generated from the card's solder pad |
+| Still model-level | openings are assumptions of plug size, and the compute board's ports are planned areas, not footprints |
+
 **Still open**
 
 | Item | Why it cannot be closed here |

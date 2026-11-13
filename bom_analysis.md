@@ -81,15 +81,16 @@ Texas Instruments supplies 12 of the 30 chosen part numbers. Every chosen part h
 | Compute board | Compute module | TurboX C8750 (Qualcomm Dragonwing Q-8750, 8 Oryon cores up to 4.32 GHz), 16 GB + 128 GB, 39 x 33 mm LGA | Thundercomm |
 | Compute board | Input protection | TVS + ideal-diode controller + eFuse for the 24 V battery | not selected |
 | Compute board | Main buck | 18-36 V to 3.8 V at 6 A, under 2.5 mm tall; feeds the module and Wi-Fi only (about 14 W peak) | not selected |
-| Compute board | 5 V rail | buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A | not selected |
+| Compute board | 5 V rail | buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.7 A, VCAM for the camera cards up to 3.6 A at 12 V (1.5 A from 5 V), and the USB-C ports | not selected |
+| Compute board | Camera supply | quiet 5 V (HDMI card) or 12 V (GMSL cards) for the camera cards, clean enough for the images, on J2's VCAM pins: 0.3 A per camera | not selected |
 | Compute board | AI accelerator | Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case | Axelera |
 | Compute board | M.2 socket | M-key, 5.6 mm high, on the carrier board in the plinth of the AI case | not selected |
 | Compute board | PCIe flex | from this board to the carrier: one lane, in two 3.2 mm tails that run down the corners of one long wall, the only path the connectors on all four sides leave free | custom |
 | Compute board | 3.3 V rail | buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card | not selected |
 | Compute board | Wi-Fi / Bluetooth | Wi-Fi 6 module on USB: the accelerator has the only PCIe port | not selected |
 | Compute board | Level shifter | none needed for the capture link: SPI, interrupt and PPS are 1.8 V at both ends | not needed |
-| Compute board | USB-C receptacle | USB 3.1 + DisplayPort, with ESD and CC parts; mid-mount (sunk) type, at most 3.1 mm below the board: a standard 3.2 mm top-mount receptacle does not fit the 4.0 mm gap | not selected |
-| Compute board | Battery input | 2-pin locking power connector, 3 A | not selected |
+| Compute board | USB-C receptacles | three, like a laptop: two full-function (USB 3.1 + DisplayPort + 5 V in or out), one data-only; each with ESD and CC parts. Mid-mount (sunk) type, at most 3.1 mm below the board, because the capture board hangs 4.0 mm underneath and parts reach 1.1 mm up into that gap; a standard 3.2 mm top-mount receptacle does not fit | not selected |
+| Compute board | Battery input | 2-pin locking power connector rated 5 A (the accelerators alone take 3.4 A at 3.3 V), or 24 V in and out through two of the USB-C ports at 100 W each, as a laptop does | not selected |
 | Compute board | Antenna connectors | 2 x u.FL | not selected |
 | Compute board | Supervisor and watchdog | voltage supervisor with a window watchdog on the module's reset line: restarts the processor if it hangs or its supply sags | not selected |
 | Compute board | Fan header | 2-pin side-entry at the board edge, 5 V switched by the module (PWM) | not selected |

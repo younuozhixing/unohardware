@@ -9,7 +9,10 @@ PLANNED = [
      "39 x 33 mm LGA", "Thundercomm"),
     ("Input protection", "TVS + ideal-diode controller + eFuse for the 24 V battery", "not selected"),
     ("Main buck", "18-36 V to 3.8 V at 6 A, under 2.5 mm tall; feeds the module and Wi-Fi only (about 14 W peak)", "not selected"),
-    ("5 V rail", "buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A", "not selected"),
+    ("5 V rail", "buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.7 A, VCAM "
+     "for the camera cards up to 3.6 A at 12 V (1.5 A from 5 V), and the USB-C ports", "not selected"),
+    ("Camera supply", "quiet 5 V (HDMI card) or 12 V (GMSL cards) for the camera cards, clean enough for the "
+     "images, on J2's VCAM pins: 0.3 A per camera", "not selected"),
     ("AI accelerator", "Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's "
      "one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case", "Axelera"),
     ("M.2 socket", "M-key, 5.6 mm high, on the carrier board in the plinth of the AI case", "not selected"),
@@ -18,9 +21,12 @@ PLANNED = [
     ("3.3 V rail", "buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card", "not selected"),
     ("Wi-Fi / Bluetooth", "Wi-Fi 6 module on USB: the accelerator has the only PCIe port", "not selected"),
     ("Level shifter", "none needed for the capture link: SPI, interrupt and PPS are 1.8 V at both ends", "not needed"),
-    ("USB-C receptacle", "USB 3.1 + DisplayPort, with ESD and CC parts; mid-mount (sunk) type, at most 3.1 mm "
-     "below the board: a standard 3.2 mm top-mount receptacle does not fit the 4.0 mm gap", "not selected"),
-    ("Battery input", "2-pin locking power connector, 3 A", "not selected"),
+    ("USB-C receptacles", "three, like a laptop: two full-function (USB 3.1 + DisplayPort + 5 V in or out), one "
+     "data-only; each with ESD and CC parts. Mid-mount (sunk) type, at most 3.1 mm below the board, because the "
+     "capture board hangs 4.0 mm underneath and parts reach 1.1 mm up into that gap; a standard 3.2 mm top-mount "
+     "receptacle does not fit", "not selected"),
+    ("Battery input", "2-pin locking power connector rated 5 A (the accelerators alone take 3.4 A at 3.3 V), or "
+     "24 V in and out through two of the USB-C ports at 100 W each, as a laptop does", "not selected"),
     ("Antenna connectors", "2 x u.FL", "not selected"),
     ("Supervisor and watchdog", "voltage supervisor with a window watchdog on the module's reset line: "
      "restarts the processor if it hangs or its supply sags", "not selected"),
@@ -56,27 +62,39 @@ SYSTEM = dict(
 
 # Tallest part allowed in each planned area on the bottom side, in mm (matched on the area's text).
 # They share the 4.0 mm gap with the capture board's parts; tools/case.py checks the fit.
-PLANNED_HEIGHT = {"USB-C": 3.1, "buck": 2.5, "24 V in": 2.5, "fan header": 2.5, "Wi-Fi": 2.0,
+# A USB-C receptacle sinks 2.6 mm through the board (mid-mount); its shell then stands across the board's
+# lower face, so that is what the 4.0 mm gap must take, not the 3.2 mm of a top-mount body.
+PLANNED_HEIGHT = {"USB-C": 2.6, "buck": 2.5, "24 V in": 2.5, "fan header": 2.5, "Wi-Fi": 2.0,
                   "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "PCIe flex": 1.5}
 
 
 def build():
     b = Board("uno_compute", "compute-board", "Compute board", BW, BH, layers=8, thickness=1.2, flipped=True)
-    b.keep = [("bottom", 2.0, 32.0)]     # rests on a ledge of the case; the lid clamps it from above
+    # rests on a ledge of the case; the lid clamps it from above. The 1.5 mm strip at each short edge is
+    # free for the sunk body of the USB-C receptacles, which must reach the wall.
+    b.keep = [("bottom", 2.0, 32.0)]
     # the capture board hangs face-down below this board, so its J1 appears mirrored in y
     p1 = b.add("P1", "DF40_P", capture.J1_XY[0], BH - capture.J1_XY[1], {"MP": "GND"}, side="bottom")
     p1.mate = ("uno_capture", "J1")
     b.drawings = [
         (0.5, 0.5, 39.0, 33.0, "top: Thundercomm C8750 module, 39 x 33 mm LGA (pad map under NDA)"),
-        (1.5, 1.0, 10.0, 9.0, "bottom: TVS, ideal diode, eFuse"),
-        (12.0, 1.0, 19.0, 12.0, "bottom: 24 V to 3.8 V / 6 A buck"),
-        (31.5, 4.5, 7.3, 9.0, "bottom: USB-C"),
-        (17.5, 23.0, 12.0, 10.0, "bottom: Wi-Fi 6 / BT module"),
-        (31.5, 14.5, 7.3, 8.0, "bottom: 5 V rail from the battery, 3 A"),
-        (30.0, 23.5, 3.0, 6.5, "bottom: 2 x u.FL"),
-        (33.5, 23.0, 5.3, 8.0, "bottom: 24 V in"),
-        (1.5, 27.5, 15.0, 6.0, "bottom: PCIe flex connector to the AI card"),
-        (0.0, 11.0, 5.0, 4.0, "bottom: fan header, side entry"),
+        # Underside plan, all of it facing the capture board across the 4.0 mm gap. Four USB-C ports, as on
+        # a laptop, one or two per wall the case opens. Where a port can sit is set by that gap: a USB-C
+        # needs the 2.6 mm its mid-mount body sinks through the board, and the capture board's tallest
+        # parts (1.1 mm) leave exactly that much only along the edges. Nothing may sit on the mezzanine
+        # plug P1 (x 1.8-16.4, y 17.8-22.2).
+        (0.0, 6.0, 8.0, 8.0, "bottom: USB-C 1, full function"),
+        (32.0, 14.0, 8.0, 8.0, "bottom: USB-C 2, full function"),
+        (10.0, 0.0, 8.0, 8.0, "bottom: USB-C 3, full function"),
+        (22.0, 26.0, 8.0, 8.0, "bottom: USB-C 4, data"),
+        (1.0, 27.0, 8.0, 6.5, "bottom: 24 V in"),
+        (10.0, 27.0, 7.0, 6.5, "bottom: 2 x u.FL"),
+        (19.0, 2.0, 8.0, 7.0, "bottom: TVS, ideal diode, eFuse"),
+        (19.0, 10.0, 12.0, 8.0, "bottom: 24 V to 3.8 V / 6 A buck"),
+        (31.0, 2.0, 8.0, 7.0, "bottom: 5 V rail from the battery, 4 A"),
+        (10.0, 9.0, 8.0, 6.0, "bottom: Wi-Fi 6 / BT module"),
+        (10.0, 15.5, 3.0, 1.6, "bottom: PCIe flex connector to the AI card"),
+        (0.5, 15.9, 3.0, 1.4, "bottom: fan header, side entry"),
     ]
     b.planned_height = PLANNED_HEIGHT
     b.notes = ["Outline and capture-board link only. Layout waits for the module pad map."]

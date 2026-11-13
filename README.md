@@ -4,7 +4,7 @@ Hardware for the intelligent wheelchair acquisition system, derived from `采集
 
 ```
 heat-sink lid with a 30 mm fan
-compute board   40 x 34 mm     Qualcomm Q-8750 module (8 Oryon cores), 24 V power stage, Wi-Fi, USB-C
+compute board   40 x 34 mm     Qualcomm Q-8750 module (8 Oryon cores), 24 V power stage, Wi-Fi, 4 x USB-C
    |  4 camera ports, SPI, 5 V, PPS            60-pin mezzanine, 4.0 mm
 capture board   40 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
    |  4 x CSI-2                               60-pin mezzanine, 3.0 mm

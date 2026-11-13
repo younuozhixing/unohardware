@@ -28,7 +28,7 @@ The AI accelerator is an **Axelera Metis M.2 card** (214 TOPS INT8, 3.5 to 9 W, 
 | 5 V rail | Buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A | No |
 | AI accelerator | Axelera Metis M.2 2280 on an M-key socket, the module's PCIe port (Gen3, 2 lanes), own 3.3 V 4 A buck from the battery | Card chosen; socket and buck not |
 | Wi-Fi / Bluetooth | Wi-Fi 6 module on USB | No |
-| USB-C, 24 V input, 2 x u.FL, debug pads | | No |
+| USB-C x 4, 24 V input, 2 x u.FL, debug pads | Four USB-C ports, as on a laptop: three full function (USB 3.1 + DisplayPort + 5 V in or out) and one data-only. All are mid-mount, sunk 2.6 mm, because the capture board hangs 4.0 mm underneath | No |
 | Fan header and fan | 2-pin side-entry header at the board edge, 5 V switched by the module; 30 x 30 x 7 mm fan | No |
 
 Module interfaces: four camera inputs (2 lanes each) fed directly by the deserializers through J1; SPI, interrupt and PPS to the FPGA at 1.8 V; PCIe Gen3 x2 to the AI accelerator; USB to Wi-Fi; USB-C with DisplayPort.

@@ -353,6 +353,7 @@ def main():
     write_rtl_header()
     table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
     case.check_heights(boards[0], [boards[1], boards[2], boards[4]], boards[3])
+    case.check_plan(boards[3])
     size = case.write(boards[0], boards[1], boards[3], others=[boards[2], boards[4]])
     ai = case.write(boards[0], boards[1], boards[3], others=[boards[2], boards[4]], accel=True, name="uno_case_ai")
     print(f"case with the AI accelerator card: {ai['length']:g} x {ai['width']:g} x {ai['height']:g} mm, {ai['volume']} cm3")

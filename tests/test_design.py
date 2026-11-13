@@ -507,7 +507,8 @@ def test_every_camera_port_is_listed_for_the_viewer(design):
     assert set(cap) == {"J1", "J2", "J3", "J4"} and all(p["pinout"] for p in cap.values())
     assert ["CAN0-9_H", 10] in cap["J3"]["signals"]
     planned = [p for p in gen.viewer_ports(cmp_b) if p.get("planned")]
-    assert {"USB-C", "24 V in"} <= {p["ref"] for p in planned}
+    refs = {p["ref"] for p in planned}
+    assert len([r for r in refs if r.startswith("USB-C")]) == 4 and "24 V in" in refs, refs
     # nothing in the design is an Ethernet port: the viewer says so, and that must stay true
     for b in design["boards"]:
         assert not [n for n in b.nets() if re.search(r"ETH|RGMII|MDI|ECAT", str(n).upper())]

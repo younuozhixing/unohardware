@@ -8,6 +8,7 @@ thermal pad. A 30 mm fan sits flush in a pocket in the fins and blows down onto 
 Coordinates in the model: X along the boards (0..BW), Z up from the outside of the floor,
 Y = BH - y of the stack frame, so the capture board's part side faces down.
 """
+import json
 import os
 
 import cooling
@@ -20,6 +21,12 @@ LIP, LIP_T, LIP_GAP = 1.2, 1.0, 0.15        # lip reach from the wall, thickness
 MODULE_H, PAD = 2.8, 0.5                    # compute module (2.75 to 2.8 mm) and the gap the pad fills
 PAD_FREE = 0.75                             # uncompressed pad: it must be squeezed to conduct and to clamp
 PLUG_W, PLUG_H = 11.5, 8.0                  # opening for a Micro-HDMI plug with its boot (assumed size)
+USBC_W, USBC_H = 9.4, 3.4                   # the receptacle's shell: 8.94 x 3.26 mm, with tolerance
+USBC_BOOT_W, USBC_BOOT_H = 12.5, 7.0        # room for the plug's overmould
+WALL_EDGE = 2.6                             # clear of the corner radius at the foot; the walls are chamfered
+PIGTAIL_R = 2.0                             # U.FL pigtail: 1.13 mm coax with its bend radius, plus room
+ANT_D, ANT_H = 3.2, 4.0                     # u.FL antenna plug, 3.2 mm across by 4 mm long
+POWER_D, POWER_H = 4.6, 6.0                 # 24 V connector: 4.6 mm circle for the 3 A/5 A plug
 RADIUS = 3.0                                # outside corner radius: as soft as the lid screws allow
 VENT_W, VENT_H, VENT_PITCH, VENT_SLANT = 1.4, 3.4, 3.6, 25     # slanted vent slots in the long walls
 FIN_TAPER = 3.0                             # the fins' top corners are cut back at both ends
@@ -31,7 +38,7 @@ FIN, FIN_T, FIN_PITCH, FIN_N = 10.0, 0.6, 1.6, 22
 R_SINK_MAX = 2.6                            # K/W, heat-sink base to air: 12 W peak then rises about 30 K
 FAN, FAN_T, FAN_HOLES = 30.0, 6.5, 24.0     # Sunon MF30060V1, 30 x 30 x 6.5 mm, recessed flush into the fins
 FAN_PART = "MF30060V1-1000U-A99"
-VENTS = 9                                   # vent slots per long wall
+VENTS = 10                                  # vent slots per long wall, less any near a port opening
 # AI variant: Axelera's fan-cooled M.2 card (AXE-BME20M1AM01A02) hangs from a carrier board in a plinth
 # under the stack. From the data sheet AX-000542-DS-10: card 80 x 22 mm, 1.9 mm of parts under the board,
 # cooler 69 x 25 mm, 25.8 mm high over its screws; 10 W design power, removed by the cooler's own fan,
@@ -56,6 +63,30 @@ def stack_box(b, p):
     x, y, w, h = p.box
     (xa, ya), (xb, yb) = b.stack_xy(x, y), b.stack_xy(x + w, y + h)
     return min(xa, xb), min(ya, yb), max(xa, xb), max(ya, yb)
+
+
+def check_plan(compute):
+    """Planned areas may not sit on each other, on a placed part, or leave the board: the viewer and
+    the case read them as if they were footprints, and a port in the wrong place opens the wrong wall."""
+    areas = [(x, y, x + w, y + h, text) for x, y, w, h, text in compute.drawings]
+    for x0, y0, x1, y1, text in areas:
+        if x0 < -0.01 or y0 < -0.01 or x1 > compute.w + 0.01 or y1 > compute.h + 0.01:
+            err(f"uno_compute: planned area '{text}' leaves the board")
+    if len([a for a in areas if a[4].startswith("top:")]) > 1:
+        err("uno_compute: more than one planned area is on the top side")
+    areas = [a for a in areas if a[4].startswith("bottom:")]      # the module's area is the whole top side
+    for i, (x0, y0, x1, y1, text) in enumerate(areas):
+        for x2, y2, x3, y3, other in areas[i + 1:]:
+            if x0 < x3 and x2 < x1 and y0 < y3 and y2 < y1:
+                err(f"uno_compute: planned areas '{text}' and '{other}' overlap")
+        if text.startswith("top:"):                 # the module's own area: only the top side is left
+            continue
+        for p in compute.parts:
+            if not p.box:
+                continue
+            bx, by, bw, bh = p.box
+            if p.side == "bottom" and x0 < bx + bw and bx < x1 and y0 < by + bh and by < y1:
+                err(f"uno_compute: planned area '{text}' sits on {p.ref}")
 
 
 def check_heights(capture, adapters, compute):
@@ -94,6 +125,103 @@ def check_heights(capture, adapters, compute):
     for p in capture.parts:           # the compute board's own parts need the rest of that gap
         if p.side == "bottom" and height(p) > 1.2:
             err(f"uno_capture {p.ref}: {height(p)} mm tall, limit on the bottom side is 1.2 mm")
+
+
+WALLS = ("x0", "x1", "y0", "y1")      # the two end walls, then the two long walls
+
+
+def wall_ports(adapter, compute, z):
+    """Every opening the ports need, each on the wall nearest its part: [(wall, a, z, w, h, depth, full, label)].
+    a is measured along that wall (y for the end walls, x for the long walls); z from the outer floor.
+    Micro-HDMI sockets sit at the end of the card, so they open at the end wall behind them. Coax
+    pigtails leave the floor side of the adapter card and go out under it through a long wall, which
+    keeps the lips that grip the card's ends whole. Compute-board ports are planned areas on its
+    underside: the USB-C shells open between it and the capture board, the 24 V plug above that."""
+    rows = []
+
+    def nearest(x0, x1, y0, y1, walls=("x0", "x1", "y0", "y1")):
+        d = {"x0": x0, "x1": BW - x1, "y0": y0, "y1": BH - y1}
+        return min((w for w in walls), key=lambda w: d[w])
+
+    def put(wall, a, zz, w, h, d, full, label):
+        # the shell's floor stands 1.6 mm above the outside, on an 0.8 mm chamfer: an opening that would
+        # reach below the floor starts at it instead, so the wall keeps its foot
+        zz = max(zz, FLOOR + h / 2) if full else zz
+        a = BH - a if wall in ("x0", "x1") else a          # the SCAD measures Y from BH down, as the stack does
+        rows.append((wall, round(a, 2), round(zz, 2), round(w, 2), round(h, 2), round(d, 2), bool(full), label))
+
+    def box(b, p):
+        x, y, w, h = p.box
+        (xa, ya), (xb, yb) = b.stack_xy(x, y), b.stack_xy(x + w, y + h)
+        return min(xa, xb), min(ya, yb), max(xa, xb), max(ya, yb)
+
+    for p in adapter.parts:
+        if not p.box:
+            continue
+        x0, y0, x1, y1 = box(adapter, p)
+        if p.key == "HDMI_D":                       # plug enters along x, so the end wall it points at
+            wall = "x0" if (x0 + x1) / 2 < BW / 2 else "x1"
+            put(wall, (y0 + y1) / 2, z["sock"], PLUG_W, PLUG_H, WALL_END + 2.1, True,
+                f"Micro-HDMI {p.ref} with its plug boot")
+        elif p.key == "UFL":                        # pigtail dives under the card and out sideways
+            wall = "y0" if (y0 + y1) / 2 < BH / 2 else "y1"
+            put(wall, (x0 + x1) / 2, z["adp"] - 1.25, 2 * PIGTAIL_R, 2.5, WALL_SIDE + 2.1, True,
+                f"coax pigtail of {p.ref}")
+        elif p.key == "PAD2" and "VCAM" in p.pins.values():
+            # camera power comes in over its own two-wire lead (J2's pins are 0.3 A each: too few),
+            # soldered to the card and led out through the nearest wall
+            wall = nearest(x0, x1, y0, y1)
+            put(wall, (y0 + y1) / 2 if wall in ("x0", "x1") else (x0 + x1) / 2, z["adp"] - 1.25, 2.4, 2.4,
+                WALL_END + 2.1 if wall in ("x0", "x1") else WALL_SIDE + 2.1, True, "camera supply (VCAM) lead")
+    for x, y, w, h, text in getattr(compute, "drawings", ()) or ():
+        if not text.startswith("bottom") or not any(k in text for k in ("USB-C", "u.FL", "24 V in")):
+            continue
+        (xa, ya), (xb, yb) = compute.stack_xy(x, y), compute.stack_xy(x + w, y + h)
+        x0, x1, y0, y1 = min(xa, xb), max(xa, xb), min(ya, yb), max(ya, yb)
+        if w < 6:                                   # the fan header is the only planned area that narrow
+            continue
+        wall, name = nearest(x0, x1, y0, y1), text.split(": ")[-1]
+        a = (y0 + y1) / 2 if wall in ("x0", "x1") else (x0 + x1) / 2
+        if "USB-C" in text:                         # sunk receptacle: shell across the board's lower face
+            zz = z["cmp"] - USBC_H / 2               # the whole mouth below the board's face: the module covers the top
+            put(wall, a, zz, USBC_W, USBC_H, WALL_END + 2.1 if wall in ("x0", "x1") else WALL_SIDE + 2.1, True, name)
+            put(wall, a, zz, USBC_BOOT_W, USBC_BOOT_H, 2.6, False, name + ", plug boot")
+        elif "u.FL" in text:                        # its plug is below the board, so only a coax leaves
+            put(wall, a, z["cmp"] - 1.25, 2 * PIGTAIL_R, 2.5, WALL_SIDE + 2.1, True, "antenna pigtail")
+        else:                                       # 24 V: a plug of its own, just under the board
+            put(wall, a, z["cmp"] - 1.0, POWER_D, POWER_H, WALL_SIDE + 2.1, True, "24 V input")
+    return rows
+
+
+def lip_segments(keep, z0, openings):
+    """The intervals along a lip ledge left after the openings at that end cut through its level."""
+    spans = [keep]
+    for wall, a, zz, w, h, d, full, name in openings:
+        if wall not in ("x0", "x1") or not (zz - h / 2 < z0 + LIP_T and zz + h / 2 > z0):
+            continue
+        cut0, cut1 = a - w / 2 - 0.4, a + w / 2 + 0.4
+        spans = [piece for lo, hi in spans
+                 for piece in ((lo, min(hi, cut0)), (max(lo, cut1), hi)) if piece[1] - piece[0] > 1.5]
+    return [(round(lo, 2), round(hi, 2)) for lo, hi in spans]
+
+
+def check_wall_ports(z, rows):
+    """Two openings may not overlap on one wall, must stay between the floor and the top of the shell,
+    and must clear the flat-cable slots in the long walls (they share the adapter level)."""
+    for wall in WALLS:
+        items = [r for r in rows if r[0] == wall]
+        for i, (_, a, zz, w, h, _, full, name) in enumerate(items):
+            lo = FLOOR if wall in ("x0", "x1") else FLOOR + 0.2
+            edge = max(lo, WALL_EDGE) if wall in ("y0", "y1") else lo
+            if full and (zz - h / 2 < edge - 1e-6 or zz + h / 2 > z["top"] - 1.2 + 1e-6):
+                err(f"case: the opening for {name} on the {wall} wall leaves the shell "
+                    f"({zz - h / 2:.1f} to {zz + h / 2:.1f} mm, shell {lo:.1f} to {z['top'] - 1.2:.1f})")
+            for _, a2, z2, w2, h2, _, full2, n2 in items[i + 1:]:
+                if full and full2 and abs(a - a2) < (w + w2) / 2 - 1e-6 and abs(zz - z2) < (h + h2) / 2 - 1e-6:
+                    err(f"case: the openings for {name} and {n2} overlap on the {wall} wall")
+    for _, a, zz, w, h, _, full, name in (r for r in rows if r[0] in ("y0", "y1")):
+        if full and abs(a - BW / 2) < (BW - 8) / 2 + w / 2 and abs(zz - (z["cap"] - 1.25)) < h / 2 + 1.05:
+            err(f"case: the opening for {name} covers the flat-cable slot on its long wall")
 
 
 def levels(adapter, lift=0.0):
@@ -201,10 +329,27 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
             "    for (dx = [-1, 1]) for (dy = [-1, 1])\n"
             f"        translate([CX + dx * {DOOR_SCREW_X}, CY + dy * {DOOR_SCREW_Y}, -1]) cylinder(d = 1.9, h = 3);\n"
             "}\n" if accel else "module door() {}\n")
-    sockets = [(0 if p.x < BW / 2 else 1, BH - (p.y + adapter.y0)) for p in adapter.parts if p.key == "HDMI_D"]
-    usb = next(d for d in compute.drawings if "USB-C" in d[4])
-    power = next(d for d in compute.drawings if "24 V in" in d[4])
-    cap_keep = capture.keep[0]
+    ports = wall_ports(adapter, compute, z)
+    check_wall_ports(z, ports)
+    # side vents: at the height of the board gap, in the stretches of each long wall that no port
+    # opening uses (the 24 V plug and the antenna pigtail are on one of them)
+    vz = z["cap"] + PCB["uno_capture"] + GAP_COMPUTE / 2
+    slots = [round(BW / 2 + (i - (VENTS - 1) / 2) * VENT_PITCH, 2) for i in range(VENTS)]
+    vents = {}
+    for wall in ("y0", "y1"):
+        busy = [(a, ww) for wh, a, zz, ww, h, _, full, _ in ports
+                if full and wh == wall and abs(zz - vz) < h / 2 + VENT_H / 2]
+        vents[wall] = [x for x in slots if all(abs(x - a) > ww / 2 + VENT_W / 2 + 0.6 for a, ww in busy)]
+        if not vents[wall]:
+            err(f"case: no room for a side vent on the {wall} wall")
+    cap_keep = (BH - capture.keep[0][2] + 0.2, BH - capture.keep[0][1] - 0.2)
+    cap_lips = "\n".join(
+        f"    lip({e}, {a:.2f}, {b:.2f}, ZC - LG - LT);\n    lip({e}, {a:.2f}, {b:.2f}, ZC + TC + LG);"
+        for e in (0, 1) for a, b in lip_segments(cap_keep, z["cap"] - LIP_GAP - LIP_T, ports))
+    cmp_keep = (2.2, BH - 2.2)                              # the compute board's ledge, as the lips module writes it
+    cmp_lips = "\n".join(
+        f"    lip({e}, {a:.2f}, {b:.2f}, ZM - LG - LT);"
+        for e in (0, 1) for a, b in lip_segments(cmp_keep, z["cmp"] - LIP_GAP - LIP_T, ports))
     extra = ""                                  # the other cards, each in the same case
     for o in others:
         if o.keep != adapter.keep or o.h != adapter.h:
@@ -218,9 +363,10 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
         extra += (f"module boards_{o.slug}() {{\n{body}\n}}\n"
                   f'if (part == "clash_{o.slug}") '
                   f"intersection() {{ union() {{ half_a(); half_b(); lid(); door(); }} boards_{o.slug}(); }}\n")
-    adp_lips = "\n".join(
-        f"    lip(e, {a:.2f}, {b:.2f}, ZA - LG - LT);\n    lip(e, {a:.2f}, {b:.2f}, ZA + TA + LG);"
-        for a, b in ((BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep))
+    adp_keep = [(BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep][0]
+    adp_lips = "\n".join(                       # the adapter card's lips, cut where a plug leaves through them
+        f"    lip({e}, {a:.2f}, {b:.2f}, ZA - LG - LT);\n    lip({e}, {a:.2f}, {b:.2f}, ZA + TA + LG);"
+        for e in (0, 1) for a, b in lip_segments(adp_keep, z["adp"] - LIP_GAP - LIP_T, ports))
     fan_hdr = next(d for d in compute.drawings if "fan header" in d[4])
     cubes = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
                       for x, y, zz, w, d, h, k, *_ in blocks)
@@ -244,8 +390,12 @@ X0 = -C - WE; X1 = BW + C + WE; Y0 = -C - WS; Y1 = BH + C + WS; SPLIT = BW / 2;
 CX = BW / 2; CY = BH / 2;
 PT = {pt:g}; PX0 = {px0:g}; PX1 = {px1:g};       // plinth top and ends (the case ends when there is no plinth)
 SCREWS = [[X0 + WE / 2, 0.9], [X0 + WE / 2, BH - 0.9], [X1 - WE / 2, 0.9], [X1 - WE / 2, BH - 0.9]];
-SOCKETS = {[list(s) for s in sockets]};   // [end, y] of each Micro-HDMI socket
-USB_Y = {usb[1] + usb[3] / 2:g}; PWR_Y = {power[1] + power[3] / 2:g}; FAN_Y = {fan_hdr[1] + fan_hdr[3] / 2:g};
+// openings: [wall, a, z, width, height, depth, full]; a is y for the end walls and x for the long walls
+// corner radius of each opening: a port, not a porthole
+PORTS = {json.dumps([[w, a, zz, ww, hh, d, 1 if full else 0, round(min(1.6, hh / 2 - 0.3), 2)]
+                     for w, a, zz, ww, hh, d, full, _ in ports])};
+FAN_Y = {fan_hdr[1] + fan_hdr[3] / 2:g};
+VENTS_Y0 = {json.dumps(vents["y0"])}; VENTS_Y1 = {json.dumps(vents["y1"])}; VENT_Z = {round(vz, 2)};
 
 // ---- helpers ----
 module rr(w, h, r) offset(r = r) square([w - 2 * r, h - 2 * r], center = true);       // rounded rectangle
@@ -259,26 +409,25 @@ module lip(end, y0, y1, z0) translate([end == 0 ? -C : BW + C - LIP, y0, z0]) cu
 module lips() for (e = [0, 1]) {{
     // adapter card: the strips of its short edges that carry no connector
 {adp_lips}
-    // capture board: between its two flat-cable connectors
-    lip(e, {BH - cap_keep[2] + 0.2:g}, {BH - cap_keep[1] - 0.2:g}, ZC - LG - LT);
-    lip(e, {BH - cap_keep[2] + 0.2:g}, {BH - cap_keep[1] - 0.2:g}, ZC + TC + LG);
-    // compute board: a ledge underneath; the lid holds it down through the module
-    lip(e, 2.2, BH - 2.2, ZM - LG - LT);
+    // capture board: between its two flat-cable connectors, less any opening that passes its level
+{cap_lips}
+    // compute board: a ledge underneath, less any opening that passes its level; the lid holds it down
+{cmp_lips}
 }}
 module openings() {{
-    for (s = SOCKETS)                                              // Micro-HDMI plugs with their boots
-        hole_x(s[0] == 0 ? X0 - 1 : BW + C - 0.02, s[1], ZS, {PLUG_W}, {PLUG_H}, 1.6, WE + 1.02);
+    for (o = PORTS)                                                // every port: sockets, pigtails, USB-C, 24 V, antennas
+        if (o[0] == "x0" || o[0] == "x1")
+            hole_x(o[0] == "x0" ? X0 - 1 : BW + C - 0.02, o[1], o[2], o[3], o[4], o[7], o[5]);
+        else                                                       // from outside the long wall, through it, into the cavity
+            hole_y(o[1], o[0] == "y0" ? Y0 - 1 : Y1 + 1 - (WS + 2.2), o[2], o[3], o[4], o[7], WS + 2.2);
     for (y = [Y0 - 1, BH + C - 0.2])                               // 60-way flat cables, one slot per long wall
         hole_y(CX, y, ZC - 1.25, BW - 8, 2.1, 0.9, WS + 1.2);
-    hole_x(BW + C - 0.02, USB_Y, ZM - 1.6, 9.4, 3.6, 1.2, WE + 1.02);                    // USB-C shell
-    hole_x(X1 - 1.5, USB_Y, ZM - 1.6, 12.5, 7, 1.8, 1.6);                              // USB-C plug boot
-    translate([BW - 0.5, PWR_Y, ZM - 2]) rotate([0, 90, 0]) cylinder(d = 4.5, h = WE + 2);     // 24 V cable
-    translate([BW - 0.5, 2.2, ZA - 2.6]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug
     translate([X0 - 0.01, FAN_Y - 1.3, ZM - 1.7]) cube([1.3, 2.6, ZT]);                  // fan cable channel
-    for (i = [0 : {VENTS - 1}]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
-        translate([CX + (i - {(VENTS - 1) / 2}) * {VENT_PITCH}, y + WS + 1.2, ZC + TC + {GAP_COMPUTE / 2}]) rotate([90, 0, 0])
-            linear_extrude(WS + 1.2) rotate({VENT_SLANT}) rr({VENT_W}, {VENT_H}, {VENT_W / 2 - 0.05});
+    for (i = VENTS_Y0) translate([i, Y0 - 1 + WS + 1.2, VENT_Z]) rotate([90, 0, 0])   // slanted side vents
+        linear_extrude(WS + 1.2) rotate({VENT_SLANT}) rr({VENT_W}, {VENT_H}, {VENT_W / 2 - 0.05});
+    for (i = VENTS_Y1) translate([i, BH + C - 0.2 + WS + 1.2, VENT_Z]) rotate([90, 0, 0])
+        linear_extrude(WS + 1.2) rotate({VENT_SLANT}) rr({VENT_W}, {VENT_H}, {VENT_W / 2 - 0.05});
 {feet}{post_holes}    for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
     for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = {SCREW_PILOT}, h = 8.1);         // M1.6 thread-forming

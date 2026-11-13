@@ -195,6 +195,9 @@ def j1_pins():
 
 def j2_pins():
     lanes = lambda ports: [f"CSI{n}_{lane}" for n in ports for lane in ("CLK", "D0", "D1")]
+    # Camera power does not cross this connector: twelve cameras at 0.3 A on 12 V is 3.6 A, fifteen of
+    # these 0.3 A pins. The adapter card takes it over its own two-wire lead (VCAM), and the case opens
+    # for that lead. J2 carries the video pairs, I2C, reset and the logic rails only.
     odd = pairs(lanes((0, 1)) + ["ADP_SPARE0"])
     odd += ["CAM_I2C0_SCL", "CAM_I2C0_SDA", "CAM_RST_N", "ADP_PRSNT_N", "+5V", "+5V", "+3V3", "+1V8"]
     even = pairs(lanes((2, 3)) + ["ADP_SPARE1"])

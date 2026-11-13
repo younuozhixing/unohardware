@@ -14,8 +14,11 @@ X0 = -C - WE; X1 = BW + C + WE; Y0 = -C - WS; Y1 = BH + C + WS; SPLIT = BW / 2;
 CX = BW / 2; CY = BH / 2;
 PT = 0; PX0 = -3.65; PX1 = 43.65;       // plinth top and ends (the case ends when there is no plinth)
 SCREWS = [[X0 + WE / 2, 0.9], [X0 + WE / 2, BH - 0.9], [X1 - WE / 2, 0.9], [X1 - WE / 2, BH - 0.9]];
-SOCKETS = [[0, 24.5], [0, 9.5], [1, 24.5], [1, 9.5]];   // [end, y] of each Micro-HDMI socket
-USB_Y = 9; PWR_Y = 27; FAN_Y = 13;
+// openings: [wall, a, z, width, height, depth, full]; a is y for the end walls and x for the long walls
+// corner radius of each opening: a port, not a porthole
+PORTS = [["x0", 24.5, 5.6, 11.5, 8.0, 5.5, 1, 1.6], ["x0", 9.5, 5.6, 11.5, 8.0, 5.5, 1, 1.6], ["x1", 24.5, 5.6, 11.5, 8.0, 5.5, 1, 1.6], ["x1", 9.5, 5.6, 11.5, 8.0, 5.5, 1, 1.6], ["y0", 20.0, 5.15, 2.4, 2.4, 3.7, 1, 0.9], ["x0", 10.0, 13.7, 9.4, 3.4, 5.5, 1, 1.4], ["x0", 10.0, 13.7, 12.5, 7.0, 2.6, 0, 1.6], ["x1", 18.0, 13.7, 9.4, 3.4, 5.5, 1, 1.4], ["x1", 18.0, 13.7, 12.5, 7.0, 2.6, 0, 1.6], ["y1", 14.0, 13.7, 9.4, 3.4, 3.7, 1, 1.4], ["y1", 14.0, 13.7, 12.5, 7.0, 2.6, 0, 1.6], ["y0", 26.0, 13.7, 9.4, 3.4, 3.7, 1, 1.4], ["y0", 26.0, 13.7, 12.5, 7.0, 2.6, 0, 1.6], ["y0", 5.0, 14.4, 4.6, 6.0, 3.7, 1, 1.6], ["y0", 13.5, 14.15, 4.0, 2.5, 3.7, 1, 0.95]];
+FAN_Y = 16.6;
+VENTS_Y0 = [18.2, 32.6, 36.2]; VENTS_Y1 = [3.8, 7.4, 21.8, 25.4, 29.0, 32.6, 36.2]; VENT_Z = 13.4;
 
 // ---- helpers ----
 module rr(w, h, r) offset(r = r) square([w - 2 * r, h - 2 * r], center = true);       // rounded rectangle
@@ -28,28 +31,30 @@ module hole_y(xc, y, zc, w, h, r, d) translate([xc, y + d, zc]) rotate([90, 0, 0
 module lip(end, y0, y1, z0) translate([end == 0 ? -C : BW + C - LIP, y0, z0]) cube([LIP, y1 - y0, LT]);
 module lips() for (e = [0, 1]) {
     // adapter card: the strips of its short edges that carry no connector
-    lip(e, 15.30, 18.70, ZA - LG - LT);
-    lip(e, 15.30, 18.70, ZA + TA + LG);
-    // capture board: between its two flat-cable connectors
-    lip(e, 7.7, 26.3, ZC - LG - LT);
-    lip(e, 7.7, 26.3, ZC + TC + LG);
-    // compute board: a ledge underneath; the lid holds it down through the module
-    lip(e, 2.2, BH - 2.2, ZM - LG - LT);
+    lip(0, 15.65, 18.35, ZA - LG - LT);
+    lip(0, 15.65, 18.35, ZA + TA + LG);
+    lip(1, 15.65, 18.35, ZA - LG - LT);
+    lip(1, 15.65, 18.35, ZA + TA + LG);
+    // capture board: between its two flat-cable connectors, less any opening that passes its level
+
+    // compute board: a ledge underneath, less any opening that passes its level; the lid holds it down
+    lip(0, 24.65, 31.80, ZM - LG - LT);
+    lip(1, 24.65, 31.80, ZM - LG - LT);
 }
 module openings() {
-    for (s = SOCKETS)                                              // Micro-HDMI plugs with their boots
-        hole_x(s[0] == 0 ? X0 - 1 : BW + C - 0.02, s[1], ZS, 11.5, 8.0, 1.6, WE + 1.02);
+    for (o = PORTS)                                                // every port: sockets, pigtails, USB-C, 24 V, antennas
+        if (o[0] == "x0" || o[0] == "x1")
+            hole_x(o[0] == "x0" ? X0 - 1 : BW + C - 0.02, o[1], o[2], o[3], o[4], o[7], o[5]);
+        else                                                       // from outside the long wall, through it, into the cavity
+            hole_y(o[1], o[0] == "y0" ? Y0 - 1 : Y1 + 1 - (WS + 2.2), o[2], o[3], o[4], o[7], WS + 2.2);
     for (y = [Y0 - 1, BH + C - 0.2])                               // 60-way flat cables, one slot per long wall
         hole_y(CX, y, ZC - 1.25, BW - 8, 2.1, 0.9, WS + 1.2);
-    hole_x(BW + C - 0.02, USB_Y, ZM - 1.6, 9.4, 3.6, 1.2, WE + 1.02);                    // USB-C shell
-    hole_x(X1 - 1.5, USB_Y, ZM - 1.6, 12.5, 7, 1.8, 1.6);                              // USB-C plug boot
-    translate([BW - 0.5, PWR_Y, ZM - 2]) rotate([0, 90, 0]) cylinder(d = 4.5, h = WE + 2);     // 24 V cable
-    translate([BW - 0.5, 2.2, ZA - 2.6]) rotate([0, 90, 0]) cylinder(d = 3.5, h = WE + 2);     // camera supply
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug
     translate([X0 - 0.01, FAN_Y - 1.3, ZM - 1.7]) cube([1.3, 2.6, ZT]);                  // fan cable channel
-    for (i = [0 : 8]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
-        translate([CX + (i - 4.0) * 3.6, y + WS + 1.2, ZC + TC + 2.0]) rotate([90, 0, 0])
-            linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
+    for (i = VENTS_Y0) translate([i, Y0 - 1 + WS + 1.2, VENT_Z]) rotate([90, 0, 0])   // slanted side vents
+        linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
+    for (i = VENTS_Y1) translate([i, BH + C - 0.2 + WS + 1.2, VENT_Z]) rotate([90, 0, 0])
+        linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
     for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet
         translate([x, y, -0.01]) cylinder(d = 6.2, h = 0.5);
     for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
