@@ -68,6 +68,8 @@ module body() difference() {
     }
     openings();
 }
+module door() {}
+
 module tongue(g) translate([SPLIT - 0.01, 3 - g, FL / 2 - g]) cube([3.01 + g, BH - 6 + 2 * g, FL / 2 + g + 0.01]);
 module half_a() union() {
     intersection() { body(); translate([PX0 - 1, Y0 - 1, -1]) cube([SPLIT - PX0 + 1, Y1 - Y0 + 2, ZT + 2]); }
@@ -485,10 +487,11 @@ SHELL = "#2a2d33"; METAL = "#c3c9d0";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
-if (part == "assembly") { color(SHELL) { half_a(); half_b(); } color(METAL) lid(); fan(); boards(); }
+if (part == "door") door();
+if (part == "assembly") { color(SHELL) { half_a(); half_b(); door(); } color(METAL) lid(); fan(); boards(); }
 if (part == "dimensions") { color(SHELL) { half_a(); half_b(); } color(METAL) lid(); fan(); dimensions(); references(); }
 if (part == "open") { color(SHELL) half_a(); boards(); }
-if (part == "clash") intersection() { union() { half_a(); half_b(); lid(); } boards(); }   // must be empty
+if (part == "clash") intersection() { union() { half_a(); half_b(); lid(); door(); } boards(); }   // must be empty
 module boards_uno_adp_gmsl() {
     color("#2f7d3b") translate([0.00, 5.00, 6.40]) cube([40.00, 24.00, 1.00]);
     color("#3a3a3a") translate([34.44, 25.73, 5.80]) cube([4.31, 2.55, 0.60]);
@@ -836,7 +839,7 @@ module boards_uno_adp_gmsl() {
     color("#2f7d3b") translate([0.00, 0.00, 15.40]) cube([40.00, 34.00, 1.20]);
     color("#8fa3b8") translate([0.50, 0.50, 16.60]) cube([39.00, 33.00, 2.80]);
 }
-if (part == "clash_uno_adp_gmsl") intersection() { union() { half_a(); half_b(); lid(); } boards_uno_adp_gmsl(); }
+if (part == "clash_uno_adp_gmsl") intersection() { union() { half_a(); half_b(); lid(); door(); } boards_uno_adp_gmsl(); }
 module boards_uno_adp_gmsl12() {
     color("#2f7d3b") translate([0.00, 5.00, 6.40]) cube([40.00, 24.00, 1.00]);
     color("#3a3a3a") translate([34.15, 5.82, 7.40]) cube([4.31, 2.55, 0.60]);
@@ -1306,11 +1309,12 @@ module boards_uno_adp_gmsl12() {
     color("#2f7d3b") translate([0.00, 0.00, 15.40]) cube([40.00, 34.00, 1.20]);
     color("#8fa3b8") translate([0.50, 0.50, 16.60]) cube([39.00, 33.00, 2.80]);
 }
-if (part == "clash_uno_adp_gmsl12") intersection() { union() { half_a(); half_b(); lid(); } boards_uno_adp_gmsl12(); }
+if (part == "clash_uno_adp_gmsl12") intersection() { union() { half_a(); half_b(); lid(); door(); } boards_uno_adp_gmsl12(); }
 if (part == "exploded") {
     color(SHELL) translate([-30, 0, 0]) half_a();
     color(SHELL) translate([30, 0, 0]) half_b();
     color(METAL) translate([0, 0, 14]) lid();
     translate([0, 0, 30]) fan();
+    color(SHELL) translate([0, 0, -16]) door();
     boards();
 }

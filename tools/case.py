@@ -35,6 +35,12 @@ VENTS = 9                                   # vent slots per long wall
 # AI variant: an M.2 2280 accelerator card on a carrier lies in a plinth under the stack. The clear height
 # is an assumption (5.6 mm socket, card and cooler): the vendor's mechanical drawing could not be fetched.
 ACCEL_CARD, ACCEL_CLEAR, PLINTH_ROOF, PLINTH_WALL = (80.0, 22.0), 8.0, 1.2, 2.0
+# The card is fitted from below, like a laptop's drive: a door in the plinth floor comes off with four
+# screws, the card goes into its socket at an angle and is pressed down, the door goes back. The carrier
+# board with the socket rides in a groove in each long wall of the bay, so the shells capture it as they
+# slide on, the way they grip the other boards. Four short posts take the door screws.
+DOOR, DOOR_T, DOOR_SCREW_X, DOOR_SCREW_Y, POST_D = (86.0, 30.4), 1.0, 30.0, 13.4, 3.2
+PLINTH_R = 5.0                              # corner radius of the plinth
 VIEW = (58, 0, 34)                          # camera angles of the renders
 FACE_DOWN = {"uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12"}
 COLOR = {"pcb": "#2f7d3b", "ic": "#3a3a3a", "conn": "#c9c2ae", "passive": "#b08d57", "module": "#8fa3b8"}
@@ -146,19 +152,42 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
     blocks.append((mx, my, z["cmp"] + PCB["uno_compute"], mw, mh, MODULE_H, "module"))
     if accel:                                   # carrier board and the card on it, on the plinth floor
         cx, (cl, cw) = BW / 2, ACCEL_CARD
-        blocks.append((cx - cl / 2 - 3, BH / 2 - cw / 2 - 2, FLOOR + 0.3, cl + 6, cw + 4, 1.0, "pcb"))
-        blocks.append((cx - cl / 2, BH / 2 - cw / 2, FLOOR + 1.3, cl, cw, ACCEL_CLEAR - 2.3, "module"))
+        top = FLOOR + ACCEL_CLEAR - 0.2                          # carrier at the top of the bay, card under it
+        blocks.append((cx - cl / 2 - 3, 1.5, top - 1.0, cl + 6, BH - 3.0, 1.0, "pcb"))
+        blocks.append((cx - cl / 2, BH / 2 - cw / 2, top - 6.6, cl, cw, 5.6, "module"))
     plinth_solid = ("            hull() {                                                  // plinth, chamfered top and bottom\n"
                     "                for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])\n"
-                    "                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, R - 0.8);\n"
+                    f"                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, {PLINTH_R - 0.8});\n"
                     "                translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0.8])\n"
-                    "                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, R);\n"
+                    f"                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, {PLINTH_R});\n"
                     "            }\n" if accel else "")
-    plinth_cut = (f"            translate([PX0 + {PLINTH_WALL}, -C, FL])\n"
-                  f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH + 2 * C, {ACCEL_CLEAR}]);\n"
+    plinth_cut = (f"            translate([PX0 + {PLINTH_WALL}, 2, FL])\n"
+                  f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH - 4, {ACCEL_CLEAR}]);\n"
+                  f"            translate([PX0 + {PLINTH_WALL}, 1.3, FL + {ACCEL_CLEAR - 1.3}])               // grooves for the carrier\n"
+                  f"                cube([PX1 - PX0 - {2 * PLINTH_WALL}, BH - 2.6, 1.2]);\n"
+                  f"            translate([CX - {DOOR[0] / 2 - 2}, CY - {DOOR[1] / 2 - 3.2}, -1])        // door opening\n"
+                  f"                cube([{DOOR[0] - 4}, {DOOR[1] - 6.4}, FL + 2]);\n"
+                  f"            translate([CX, CY, -0.01]) linear_extrude({DOOR_T + 0.01})            // rebate: the door sits flush\n"
+                  f"                rr({DOOR[0] + 0.4}, {DOOR[1] + 0.4}, 1.7);\n"
                   "            for (e = [0, 1]) for (i = [0 : 4])              // vents over the card's ends\n"
                   "                translate([(e ? X1 + 3 : PX0 + 4) + i * 3, CY - 8, PT - 2]) cube([1.6, 16, 3]);\n"
                   if accel else "")
+    posts = ("    for (dx = [-1, 1]) for (dy = [-1, 1])                           // posts for the door screws\n"
+             f"        translate([CX + dx * {DOOR_SCREW_X}, CY + dy * {DOOR_SCREW_Y}, {DOOR_T}])\n"
+             f"            cylinder(d = {POST_D}, h = 4.2);\n" if accel else "")
+    post_holes = ("    for (dx = [-1, 1]) for (dy = [-1, 1])                           // door screws, M1.6 thread-forming\n"
+                  f"        translate([CX + dx * {DOOR_SCREW_X}, CY + dy * {DOOR_SCREW_Y}, -0.1]) cylinder(d = {SCREW_PILOT}, h = 5);\n"
+                  if accel else "")
+    feet = ("" if accel else                       # the AI case carries its feet on the door
+            "    for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet\n"
+            f"        translate([x, y, -0.01]) cylinder(d = {FOOT_D}, h = {FOOT_DEPTH});\n")
+    door = ("module door() difference() {\n"
+            f"    translate([CX, CY, 0]) linear_extrude({DOOR_T}) rr({DOOR[0]}, {DOOR[1]}, 1.5);\n"
+            "    for (i = [0 : 17])                                              // vents under the card and its cooler\n"
+            "        translate([CX + (i - 8.5) * 3.6, CY, -1]) linear_extrude(3) rotate(25) rr(1.4, 15, 0.65);\n"
+            "    for (dx = [-1, 1]) for (dy = [-1, 1])\n"
+            f"        translate([CX + dx * {DOOR_SCREW_X}, CY + dy * {DOOR_SCREW_Y}, -1]) cylinder(d = 1.9, h = 3);\n"
+            "}\n" if accel else "module door() {}\n")
     sockets = [(0 if p.x < BW / 2 else 1, BH - (p.y + adapter.y0)) for p in adapter.parts if p.key == "HDMI_D"]
     usb = next(d for d in compute.drawings if "USB-C" in d[4])
     power = next(d for d in compute.drawings if "24 V in" in d[4])
@@ -175,7 +204,7 @@ def write(capture, adapter, compute, others=(), accel=False, name="uno_case"):
                          for x, y, zz, w, d, h, k in rows)
         extra += (f"module boards_{o.slug}() {{\n{body}\n}}\n"
                   f'if (part == "clash_{o.slug}") '
-                  f"intersection() {{ union() {{ half_a(); half_b(); lid(); }} boards_{o.slug}(); }}\n")
+                  f"intersection() {{ union() {{ half_a(); half_b(); lid(); door(); }} boards_{o.slug}(); }}\n")
     adp_lips = "\n".join(
         f"    lip(e, {a:.2f}, {b:.2f}, ZA - LG - LT);\n    lip(e, {a:.2f}, {b:.2f}, ZA + TA + LG);"
         for a, b in ((BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep))
@@ -237,9 +266,7 @@ module openings() {{
     for (i = [0 : {VENTS - 1}]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
         translate([CX + (i - {(VENTS - 1) / 2}) * {VENT_PITCH}, y + WS + 1.2, ZC + TC + {GAP_COMPUTE / 2}]) rotate([90, 0, 0])
             linear_extrude(WS + 1.2) rotate({VENT_SLANT}) rr({VENT_W}, {VENT_H}, {VENT_W / 2 - 0.05});
-    for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet
-        translate([x, y, -0.01]) cylinder(d = {FOOT_D}, h = {FOOT_DEPTH});
-    for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
+{feet}{post_holes}    for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
     for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = {SCREW_PILOT}, h = 8.1);         // M1.6 thread-forming
 }}
@@ -252,9 +279,10 @@ module body() difference() {{
             translate([-C, -C, FL]) cube([BW + 2 * C, BH + 2 * C, ZT]);
 {plinth_cut}        }}
         lips();
-    }}
+{posts}    }}
     openings();
 }}
+{door}
 module tongue(g) translate([SPLIT - 0.01, 3 - g, FL / 2 - g]) cube([3.01 + g, BH - 6 + 2 * g, FL / 2 + g + 0.01]);
 module half_a() union() {{
     intersection() {{ body(); translate([PX0 - 1, Y0 - 1, -1]) cube([SPLIT - PX0 + 1, Y1 - Y0 + 2, ZT + 2]); }}
@@ -335,15 +363,17 @@ SHELL = "#2a2d33"; METAL = "#c3c9d0";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
-if (part == "assembly") {{ color(SHELL) {{ half_a(); half_b(); }} color(METAL) lid(); fan(); boards(); }}
+if (part == "door") door();
+if (part == "assembly") {{ color(SHELL) {{ half_a(); half_b(); door(); }} color(METAL) lid(); fan(); boards(); }}
 if (part == "dimensions") {{ color(SHELL) {{ half_a(); half_b(); }} color(METAL) lid(); fan(); dimensions(); references(); }}
 if (part == "open") {{ color(SHELL) half_a(); boards(); }}
-if (part == "clash") intersection() {{ union() {{ half_a(); half_b(); lid(); }} boards(); }}   // must be empty
+if (part == "clash") intersection() {{ union() {{ half_a(); half_b(); lid(); door(); }} boards(); }}   // must be empty
 {extra}if (part == "exploded") {{
     color(SHELL) translate([-30, 0, 0]) half_a();
     color(SHELL) translate([30, 0, 0]) half_b();
     color(METAL) translate([0, 0, 14]) lid();
     translate([0, 0, 30]) fan();
+    color(SHELL) translate([0, 0, -16]) door();
     boards();
 }}
 """

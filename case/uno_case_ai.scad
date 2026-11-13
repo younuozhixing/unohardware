@@ -50,8 +50,8 @@ module openings() {
     for (i = [0 : 8]) for (y = [Y0 - 1, BH + C - 0.2])                         // side vents, slanted
         translate([CX + (i - 4.0) * 3.6, y + WS + 1.2, ZC + TC + 2.0]) rotate([90, 0, 0])
             linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
-    for (x = [PX0 + 5, PX1 - 5]) for (y = [Y0 + 5, Y1 - 5])                              // recesses for the feet
-        translate([x, y, -0.01]) cylinder(d = 6.2, h = 0.5);
+    for (dx = [-1, 1]) for (dy = [-1, 1])                           // door screws, M1.6 thread-forming
+        translate([CX + dx * 30.0, CY + dy * 13.4, -0.1]) cylinder(d = 1.3, h = 5);
     for (x = [6, 10.5, 15, 25, 29.5, 34])                                                // floor vents
         translate([x, CY, -1]) linear_extrude(FL + 2) rr(1.6, 16, 0.75);
     for (s = SCREWS) translate([s[0], s[1], ZT - 8]) cylinder(d = 1.3, h = 8.1);         // M1.6 thread-forming
@@ -63,21 +63,38 @@ module body() difference() {
                 hull() { plate(0, 0.01, 0.8); plate(0.8, ZT); }        // chamfered bottom edge
             hull() {                                                  // plinth, chamfered top and bottom
                 for (z = [0, PT - 0.01]) translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, z])
-                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, R - 0.8);
+                    linear_extrude(0.01) rr(PX1 - PX0 - 1.6, Y1 - Y0 - 1.6, 4.2);
                 translate([(PX0 + PX1) / 2, (Y0 + Y1) / 2, 0.8])
-                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, R);
+                    linear_extrude(PT - 1.6) rr(PX1 - PX0, Y1 - Y0, 5.0);
             }
             }
             translate([-C, -C, FL]) cube([BW + 2 * C, BH + 2 * C, ZT]);
-            translate([PX0 + 2.0, -C, FL])
-                cube([PX1 - PX0 - 4.0, BH + 2 * C, 8.0]);
+            translate([PX0 + 2.0, 2, FL])
+                cube([PX1 - PX0 - 4.0, BH - 4, 8.0]);
+            translate([PX0 + 2.0, 1.3, FL + 6.7])               // grooves for the carrier
+                cube([PX1 - PX0 - 4.0, BH - 2.6, 1.2]);
+            translate([CX - 41.0, CY - 12.0, -1])        // door opening
+                cube([82.0, 24.0, FL + 2]);
+            translate([CX, CY, -0.01]) linear_extrude(1.01)            // rebate: the door sits flush
+                rr(86.4, 30.799999999999997, 1.7);
             for (e = [0, 1]) for (i = [0 : 4])              // vents over the card's ends
                 translate([(e ? X1 + 3 : PX0 + 4) + i * 3, CY - 8, PT - 2]) cube([1.6, 16, 3]);
         }
         lips();
+    for (dx = [-1, 1]) for (dy = [-1, 1])                           // posts for the door screws
+        translate([CX + dx * 30.0, CY + dy * 13.4, 1.0])
+            cylinder(d = 3.2, h = 4.2);
     }
     openings();
 }
+module door() difference() {
+    translate([CX, CY, 0]) linear_extrude(1.0) rr(86.0, 30.4, 1.5);
+    for (i = [0 : 17])                                              // vents under the card and its cooler
+        translate([CX + (i - 8.5) * 3.6, CY, -1]) linear_extrude(3) rotate(25) rr(1.4, 15, 0.65);
+    for (dx = [-1, 1]) for (dy = [-1, 1])
+        translate([CX + dx * 30.0, CY + dy * 13.4, -1]) cylinder(d = 1.9, h = 3);
+}
+
 module tongue(g) translate([SPLIT - 0.01, 3 - g, FL / 2 - g]) cube([3.01 + g, BH - 6 + 2 * g, FL / 2 + g + 0.01]);
 module half_a() union() {
     intersection() { body(); translate([PX0 - 1, Y0 - 1, -1]) cube([SPLIT - PX0 + 1, Y1 - Y0 + 2, ZT + 2]); }
@@ -467,8 +484,8 @@ module boards() {
     color("#3a3a3a") translate([34.88, 1.08, 21.70]) cube([2.65, 2.25, 0.80]);
     color("#2f7d3b") translate([0.00, 0.00, 25.70]) cube([40.00, 34.00, 1.20]);
     color("#8fa3b8") translate([0.50, 0.50, 26.90]) cube([39.00, 33.00, 2.80]);
-    color("#2f7d3b") translate([-23.00, 4.00, 1.90]) cube([86.00, 26.00, 1.00]);
-    color("#8fa3b8") translate([-20.00, 6.00, 2.90]) cube([80.00, 22.00, 5.70]);
+    color("#2f7d3b") translate([-23.00, 1.50, 8.40]) cube([86.00, 31.00, 1.00]);
+    color("#8fa3b8") translate([-20.00, 6.00, 2.80]) cube([80.00, 22.00, 5.60]);
 }
 
 // ---- dimensions and size references, for the "dimensions" picture only ----
@@ -497,10 +514,11 @@ SHELL = "#2a2d33"; METAL = "#c3c9d0";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
-if (part == "assembly") { color(SHELL) { half_a(); half_b(); } color(METAL) lid(); fan(); boards(); }
+if (part == "door") door();
+if (part == "assembly") { color(SHELL) { half_a(); half_b(); door(); } color(METAL) lid(); fan(); boards(); }
 if (part == "dimensions") { color(SHELL) { half_a(); half_b(); } color(METAL) lid(); fan(); dimensions(); references(); }
 if (part == "open") { color(SHELL) half_a(); boards(); }
-if (part == "clash") intersection() { union() { half_a(); half_b(); lid(); } boards(); }   // must be empty
+if (part == "clash") intersection() { union() { half_a(); half_b(); lid(); door(); } boards(); }   // must be empty
 module boards_uno_adp_gmsl() {
     color("#2f7d3b") translate([0.00, 5.00, 16.70]) cube([40.00, 24.00, 1.00]);
     color("#3a3a3a") translate([34.44, 25.73, 16.10]) cube([4.31, 2.55, 0.60]);
@@ -847,10 +865,10 @@ module boards_uno_adp_gmsl() {
     color("#3a3a3a") translate([34.88, 1.08, 21.70]) cube([2.65, 2.25, 0.80]);
     color("#2f7d3b") translate([0.00, 0.00, 25.70]) cube([40.00, 34.00, 1.20]);
     color("#8fa3b8") translate([0.50, 0.50, 26.90]) cube([39.00, 33.00, 2.80]);
-    color("#2f7d3b") translate([-23.00, 4.00, 1.90]) cube([86.00, 26.00, 1.00]);
-    color("#8fa3b8") translate([-20.00, 6.00, 2.90]) cube([80.00, 22.00, 5.70]);
+    color("#2f7d3b") translate([-23.00, 1.50, 8.40]) cube([86.00, 31.00, 1.00]);
+    color("#8fa3b8") translate([-20.00, 6.00, 2.80]) cube([80.00, 22.00, 5.60]);
 }
-if (part == "clash_uno_adp_gmsl") intersection() { union() { half_a(); half_b(); lid(); } boards_uno_adp_gmsl(); }
+if (part == "clash_uno_adp_gmsl") intersection() { union() { half_a(); half_b(); lid(); door(); } boards_uno_adp_gmsl(); }
 module boards_uno_adp_gmsl12() {
     color("#2f7d3b") translate([0.00, 5.00, 16.70]) cube([40.00, 24.00, 1.00]);
     color("#3a3a3a") translate([34.15, 5.82, 17.70]) cube([4.31, 2.55, 0.60]);
@@ -1319,14 +1337,15 @@ module boards_uno_adp_gmsl12() {
     color("#3a3a3a") translate([34.88, 1.08, 21.70]) cube([2.65, 2.25, 0.80]);
     color("#2f7d3b") translate([0.00, 0.00, 25.70]) cube([40.00, 34.00, 1.20]);
     color("#8fa3b8") translate([0.50, 0.50, 26.90]) cube([39.00, 33.00, 2.80]);
-    color("#2f7d3b") translate([-23.00, 4.00, 1.90]) cube([86.00, 26.00, 1.00]);
-    color("#8fa3b8") translate([-20.00, 6.00, 2.90]) cube([80.00, 22.00, 5.70]);
+    color("#2f7d3b") translate([-23.00, 1.50, 8.40]) cube([86.00, 31.00, 1.00]);
+    color("#8fa3b8") translate([-20.00, 6.00, 2.80]) cube([80.00, 22.00, 5.60]);
 }
-if (part == "clash_uno_adp_gmsl12") intersection() { union() { half_a(); half_b(); lid(); } boards_uno_adp_gmsl12(); }
+if (part == "clash_uno_adp_gmsl12") intersection() { union() { half_a(); half_b(); lid(); door(); } boards_uno_adp_gmsl12(); }
 if (part == "exploded") {
     color(SHELL) translate([-30, 0, 0]) half_a();
     color(SHELL) translate([30, 0, 0]) half_b();
     color(METAL) translate([0, 0, 14]) lid();
     translate([0, 0, 30]) fan();
+    color(SHELL) translate([0, 0, -16]) door();
     boards();
 }

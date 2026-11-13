@@ -261,13 +261,14 @@ function renderPcb() {
 
 let caseSel = "dimensions", caseAi = true;
 function renderCase() {
-  [["dimensions","Dimensions"],["assembly","Assembled"],["open","Lid and one shell removed"],["exploded","Exploded"]].forEach(([k, n]) => toolBtn(n, k === caseSel, () => { caseSel = k; render(); }));
-  toolBtn("Small case", !caseAi, () => { caseAi = false; render(); }); toolBtn("With AI card", caseAi, () => { caseAi = true; if (caseSel !== "assembly") caseSel = "dimensions"; render(); });
-  if (caseAi && caseSel !== "assembly" && caseSel !== "dimensions") caseSel = "dimensions";
+  const caseViews = caseAi ? [["dimensions","Dimensions"],["assembly","Assembled"],["underside","Door for the AI card"],["exploded","Exploded"]] : [["dimensions","Dimensions"],["assembly","Assembled"],["open","Lid and one shell removed"],["exploded","Exploded"]];
+  if (!caseViews.some(([k]) => k === caseSel)) caseSel = "dimensions";
+  caseViews.forEach(([k, n]) => toolBtn(n, k === caseSel, () => { caseSel = k; render(); }));
+  toolBtn("Small case", !caseAi, () => { caseAi = false; render(); }); toolBtn("With AI card", caseAi, () => { caseAi = true; render(); });
   svg.appendChild(el("image", {href: `../case/uno_case${caseAi ? "_ai" : ""}_${caseSel}.png`, x: 0, y: 0, width: 160, height: 120}));
   fit(160, 120, 2);
   const c = caseAi ? DATA.case_ai : DATA.case;
-  side.innerHTML = `<h2>${caseAi ? "Case with the AI accelerator" : "Case"}</h2><div class="mute">${caseAi ? `The same stack on a plinth that holds the ${DATA.system.accel_tops} TOPS accelerator card. The bay height is an assumption.` : "One case for the stack with either camera adapter card."} Rendered by OpenSCAD from <code>case/uno_case${caseAi ? "_ai" : ""}.scad</code>.</div>
+  side.innerHTML = `<h2>${caseAi ? "Case with the AI accelerator" : "Case"}</h2><div class="mute">${caseAi ? `The same stack on a plinth that holds the ${DATA.system.accel_tops} TOPS accelerator card. The card goes in through a door underneath: four screws, no need to open the stack. The bay height is an assumption.` : "One case for the stack with either camera adapter card."} Rendered by OpenSCAD from <code>case/uno_case${caseAi ? "_ai" : ""}.scad</code>.</div>
   <h3>Size</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm (${c.volume} cm³)</td></tr><tr><td>Shells</td><td>${c.shell} mm tall</td></tr><tr><td>Heat-sink lid</td><td>${c.lid} mm tall, ${c.fins}, ${c.fin} mm high</td></tr><tr><td>Boards</td><td>${DATA.boards.capture.w} x ${DATA.boards.capture.h} mm</td></tr><tr><td>For scale</td><td>Bank card 85.6 x 54 mm underneath; AA cell 14.5 x 50.5 mm beside it</td></tr></table>
   <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Finned heat-sink lid, to be machined from aluminium</td></tr><tr><td>Fan</td><td>${c.fan} mm, 5 V, flush in the fins</td></tr><tr><td>4 x M1.6 x 8, 4 x M3</td><td>Lid screws; fan screws</td></tr></table>
   <h3>How it holds the boards</h3><div>The boards have no screw holes. The two shells slide onto the mated stack from the short ends; lips on their end walls grip each board's short edges. The lid screws into both shells and presses on the compute module through a thermal pad.</div>

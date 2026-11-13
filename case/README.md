@@ -30,7 +30,19 @@ Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders th
 | `uno_case` | 47.3 x 37.7 x 31.9 mm, 57 cm³ | The stack alone: 48 TOPS |
 | `uno_case_ai` | 90.5 x 37.7 x 42.2 mm, 144 cm³ | The stack on a plinth that holds the 22 x 80 mm Axelera Metis accelerator card: 262 TOPS |
 
-The AI case is the same generator with a plinth under the stack; the upper part, lid and fan are identical. Its bay is 8 mm clear, which is an assumption: the card's mechanical drawing and cooler height could not be obtained. The carrier board for the card, its PCIe flex to the compute board and the card's own cooling (3.5 to 9 W into the plinth) are not designed. Both cases pass the clash check with each adapter card.
+The AI case is the same generator with a plinth under the stack; the upper part, lid and fan are identical. Both cases pass the clash check with each adapter card.
+
+### Fitting the accelerator card
+
+The card goes in from underneath, like a laptop's drive, without opening the stack:
+
+1. Turn the box over and take off the door (`uno_case_ai_door.stl`, four M1.6 x 5 screws).
+2. Push the card into the socket at an angle, press it flat and fit its one screw.
+3. Put the door back. Its slanted slots are under the card and its cooler.
+
+Inside, the carrier board with the M.2 socket rides in a groove in each long wall of the bay, so the two shells capture it as they slide on; no screws. `uno_case_ai_underside.png` shows the door.
+
+Not designed yet: the carrier board itself, its flat cable to the compute board (PCIe on a flex, and where it runs inside the case), and the card's cooling (3.5 to 9 W; the door is vented, and the card should be the vendor's version with its own cooler). The bay is 8 mm clear, which is an assumption: the card's mechanical drawing and cooler height could not be obtained.
 
 ## Assembly
 
