@@ -32,6 +32,7 @@ localparam [31:0] I2C_SCL_IN = 32'h00000100;
 localparam [31:0] I2C_SDA_IN = 32'h00000200;
 localparam [31:0] NUM_I2C = 32'h00000002;
 localparam [31:0] REG_EVT_LEVEL = 32'h00000100;
+localparam [31:0] EVT_QUEUE = 32'h00000100;
 localparam [31:0] REG_EVT_CTRL = 32'h00000114;
 localparam [31:0] REG_EVT_DROPPED = 32'h00000118;
 localparam [31:0] REG_TX_HDR = 32'h00000200;

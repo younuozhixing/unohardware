@@ -424,6 +424,10 @@
       },
       {
         "netclass": "POWER",
+        "pattern": "CAM??_PWR"
+      },
+      {
+        "netclass": "POWER",
         "pattern": "CAM?_5V"
       }
     ]

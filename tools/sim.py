@@ -110,8 +110,12 @@ def trace_width(layers, ohms):
     return kicad.trace(ohms, layers)
 
 
-def channel_s(layers, er, length, w, z_ref):
-    """S-parameters of one PCB channel: pin, pad, trace, pad, pin."""
+POC = (650e-9, 47e-6, 1500.0)    # the filter on the board: L1 on the line, then L2 in parallel with R (adapters.py)
+
+
+def channel_s(layers, er, length, w, z_ref, poc=None):
+    """S-parameters of one PCB channel: pin, pad, the PoC filter hanging on the line, trace, pad, pin.
+    `poc` is (L1, L2, R); the filter's far end is the camera supply, an AC ground."""
     h = IMPEDANCE[layers][0]
     ls = DISCONTINUITY["series_nH"] * 1e-9
     cp = DISCONTINUITY["shunt_pF"] * 1e-12
@@ -119,7 +123,8 @@ def channel_s(layers, er, length, w, z_ref):
     pin = abcd_series(1j * w_ * ls)
     pad = abcd_shunt(1j * w_ * cp)
     trace = abcd_line(FREQS, w, h, er, length)
-    s11, s21, _, _ = to_s(*chain(pin, pad, trace, pad, pin), z_ref)
+    blocks = [pin, pad] + ([abcd_shunt(1 / poc_impedance(*poc))] if poc else []) + [trace, pad, pin]
+    s11, s21, _, _ = to_s(*chain(*blocks), z_ref)
     return s11, s21
 
 
@@ -201,7 +206,7 @@ def run(placed):
         (x1, y1) = pad_xy(placed, slug, f"J{20 + n}", 1)
         (x2, y2) = pad_xy(placed, slug, "U1", sio[n])
         length = math.hypot(x2 - x1, y2 - y1) * 1e-3 * ROUTE_FACTOR
-        s11, s21 = channel_s(layers, er, length, w, 50.0)
+        s11, s21 = channel_s(layers, er, length, w, 50.0, POC)       # as built: with the PoC filter on the line
         il, rl = db(s21), db(s11)
         margin_il = float(np.min(il - budget_il))
         margin_rl = float(np.min(budget_rl - rl))
@@ -217,25 +222,29 @@ def run(placed):
             err(f"sim: ADP-G channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
 
     # ---- power over coax ----
-    l1, l2, r = 650e-9, 47e-6, 1500.0
-    z = poc_impedance(l1, l2, r)
+    # ADI requires the channel with its PoC filter to pass the loss and return-loss masks; an impedance of
+    # about 1 kohm from 2 MHz is their recommendation for getting there, not the requirement itself.
+    z = poc_impedance(*POC)
     mag = np.abs(z)
-    rev_band = (FREQS >= 2e6) & (FREQS <= 400e6)
-    fwd_band = FREQS >= 100e6
-    ok = mag >= 1000.0
-    cross = float(FREQS[ok][0]) if ok.any() else float("inf")
-    rows.append(["PoC filter, 650 nH, then 47 uH || 1.5 k", "per ADI Table 5, circuit M-2L-300-01",
-                 f"{mag[0]:.0f} ohm at 2 MHz, {mag[rev_band].min():.0f} ohm worst in the reverse band",
-                 f"1 kohm from {cross / 1e6:.1f} MHz up", "reverse band lowest", "note"])
+    bare11, bare21 = channel_s(layers, er, 0.02, w, 50.0)
+    with11, with21 = channel_s(layers, er, 0.02, w, 50.0, POC)
+    added = db(bare21) - db(with21)
+    margin_il = float(np.min(db(with21) - budget_il))
+    margin_rl = float(np.min(budget_rl - db(with11)))
+    ok = margin_il >= 0 and margin_rl >= 0
+    rows.append(["PoC filter on the line", "650 nH, then 47 uH || 1.5 k (ADI circuit M-2L-300-01)",
+                 f"adds {added[0]:.2f} dB at 2 MHz, {added[at3g]:.2f} dB at 3 GHz",
+                 "channel with the filter stays inside ADI's masks",
+                 f"IL {margin_il:.2f} dB, RL {margin_rl:.1f} dB", "pass" if ok else "FAIL"])
+    if not ok:
+        err(f"sim: with the PoC filter the channel misses ADI's masks (IL {margin_il:.2f} dB, RL {margin_rl:.1f} dB)")
     findings.append(
-        f"The PoC filter is {mag[0]:.0f} ohm at 2 MHz and exceeds 1 kohm from {cross / 1e6:.1f} MHz. "
-        f"ADI's guidance is about 1 kohm across 2 MHz to 3.5 GHz, and the reverse channel starts at 2 MHz, "
-        f"so the low end of the reverse band is below that figure: {mag[rev_band].min():.0f} ohm at its worst "
-        f"and {mag[fwd_band].min():.0f} ohm in the forward band. This is ADI's own recommended circuit, which "
-        f"they evaluated against the channel specification, so the guidance is conservative at the band edge "
-        f"rather than the circuit being wrong. "
-        f"If the first reverse-channel measurements show trouble, a larger L2 (the 600 mA circuits use 10 to "
-        f"22 uH at a lower current) trades reverse-band impedance for forward-band attenuation.")
+        f"The PoC filter is {mag[0]:.0f} ohm at 2 MHz and above 1 kohm from {float(FREQS[mag >= 1000][0]) / 1e6:.1f} MHz. "
+        f"ADI recommends about 1 kohm from 2 MHz, but what it requires is that the channel with the filter "
+        f"attached meets the loss and return-loss masks. Modelled that way, the filter costs "
+        f"{added[0]:.2f} dB at 2 MHz, where the mask allows {-budget_il[0]:.2f} dB, and the channel passes "
+        f"with {margin_il:.2f} dB of loss margin. The inductors are ideal in this model; real ones lose "
+        f"impedance above their self-resonance, which only a measurement shows.")
     with open(os.path.join(out, "poc_filter.s1p"), "w") as f:
         f.write("! PoC filter impedance at the coax, as a one-port S11; generated by tools/sim.py\n"
                 "# Hz S RI R 50\n")

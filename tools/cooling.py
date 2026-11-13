@@ -40,6 +40,10 @@ def _nu(a):
 def evaluate(fin, fin_t, pitch, n, plenum, pocket, run, fan="MF30060V1-1000U-A99"):
     """Operating point and resistance. Lengths in mm: fin height, fin thickness, fin pitch, number of
     fins, height of the channel left under the fan, side of the fan pocket, length of the fins."""
+    if fan not in FANS:
+        raise ValueError(f"unknown fan {fan!r}; known: {', '.join(FANS)}")
+    if min(fin, fin_t, n, plenum, pocket) <= 0 or pitch <= fin_t or run <= pocket:
+        raise ValueError("fins need a positive size, a gap between them and a run longer than the fan pocket")
     gap = pitch - fin_t
     cut = sum(1 for i in range(n) if abs((i - (n - 1) / 2) * pitch) < pocket / 2)      # fins under the fan
     under, beyond = pocket / 4, (run - pocket) / 2          # mean path under the fan; path past the pocket

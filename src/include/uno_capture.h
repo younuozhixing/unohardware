@@ -57,6 +57,7 @@
 
 /* Receive: records wait in a queue in the FPGA until the host reads them with UNO_SPI_EVENTS. */
 #define UNO_REG_EVT_LEVEL	0x100		/* records waiting (read only) */
+#define UNO_EVT_QUEUE		256		/* the most records the FPGA holds */
 #define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
 #define UNO_REG_EVT_DROPPED	0x118		/* records lost because the queue was full */
 

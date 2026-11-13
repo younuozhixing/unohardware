@@ -63,6 +63,7 @@ struct uno_capture {
 	struct mutex queue_lock;	/* one reader of the queue at a time */
 	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
 	u32 overflow;			/* records lost because user space was too slow */
+	u32 bad;			/* records or queue levels that made no sense */
 	struct gpio_chip gpio;
 	struct uno_i2c i2c[UNO_NUM_I2C];
 	struct i2c_client *clients[5];		/* EEPROM plus up to three deserializers, or the mux */
@@ -114,8 +115,16 @@ static void uno_fetch(struct uno_capture *uno)
 	static const u8 cmd[2] = { UNO_SPI_EVENTS, 0 };
 	u32 level;
 
-	while ((level = uno_rd(uno, UNO_REG_EVT_LEVEL)) != 0) {
+	int bursts = 2 * UNO_EVT_QUEUE / UNO_BURST_RECORDS;	/* never loop for ever on a stuck line */
+
+	while ((level = uno_rd(uno, UNO_REG_EVT_LEVEL)) != 0 && bursts--) {
 		u32 i, n = min_t(u32, level, UNO_BURST_RECORDS);
+
+		if (level > UNO_EVT_QUEUE) {	/* MISO stuck high, or not our FPGA */
+			uno->bad++;
+			dev_err_ratelimited(&uno->spi->dev, "impossible queue level %u\n", level);
+			return;
+		}
 
 		if (spi_write_then_read(uno->spi, cmd, sizeof(cmd), uno->burst,
 					n * sizeof(*uno->burst)))
@@ -123,6 +132,11 @@ static void uno_fetch(struct uno_capture *uno)
 		for (i = 0; i < n; i++) {
 			struct uno_event *ev = &uno->burst[i];
 
+			/* an empty or damaged record: drop it, never hand it to user space */
+			if (!ev->source || ev->source > UNO_SRC_FRAME || ev->len > UNO_DATA_MAX) {
+				uno->bad++;
+				continue;
+			}
 			/* the wire is little endian, like the structure */
 			ev->timestamp_ns = le64_to_cpu((__force __le64)ev->timestamp_ns);
 			ev->id = le32_to_cpu((__force __le32)ev->id);
@@ -395,9 +409,11 @@ static ssize_t status_show(struct device *dev, struct device_attribute *attr, ch
 	struct uno_capture *uno = dev_get_drvdata(dev);
 	u32 s = uno_rd(uno, UNO_REG_STATUS);
 
-	return sysfs_emit(buf, "sensor_fault %d\nadapter_present %d\npps_locked %d\ndropped %u\n",
+	return sysfs_emit(buf, "sensor_fault %d\nadapter_present %d\npps_locked %d\ndropped %u\n"
+			  "queue_overflow %u\nbad_records %u\n",
 			  !!(s & UNO_STATUS_SENS_FAULT), !!(s & UNO_STATUS_ADAPTER),
-			  !!(s & UNO_STATUS_PPS_LOCK), uno_rd(uno, UNO_REG_EVT_DROPPED));
+			  !!(s & UNO_STATUS_PPS_LOCK), uno_rd(uno, UNO_REG_EVT_DROPPED),
+			  uno->overflow, uno->bad);
 }
 static DEVICE_ATTR_RO(status);
 

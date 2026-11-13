@@ -114,6 +114,15 @@ module uno_top_tb;
         i2c_sda_in = 2'b01; rd(REG_I2C0 + 4); check(q[9] == 0 && q[8] == 1, "I2C bus 1 reads its pins back");
         wr(REG_I2C0 + 4, 32'h3); i2c_sda_in = 2'b11;
 
+        // a write cut short by chip select changes nothing; read-only and unmapped addresses are harmless
+        spi_cs_n = 0; repeat (HALF) @(posedge clk);
+        spi_byte(SPI_WRITE[7:0] | REG_GPIO_OUT[11:8]); spi_byte(REG_GPIO_OUT[7:0]); spi_byte(8'hff); spi_byte(8'hff);
+        repeat (HALF) @(posedge clk); spi_cs_n = 1; repeat (2 * HALF) @(posedge clk);
+        rd(REG_GPIO_OUT); check(q == 32'ha5, "a write aborted half way leaves the register alone");
+        wr(REG_ID, 32'hdeadbeef); rd(REG_ID); check(q == ID_MAGIC, "the ID register is read only");
+        wr(32'hffc, 32'h1); rd(32'hffc); check(q == 0, "an unmapped address reads zero and takes no write");
+        rd(REG_CTRL); check(q == (CTRL_SENS_EN | CTRL_CAM_RUN), "stray accesses did not disturb the control register");
+
         // events are dropped, and counted, while capture is stopped
         uart_send(0, 8'h11);
         rd(REG_EVT_DROPPED); check(q == 1, "event dropped and counted while capture is stopped");

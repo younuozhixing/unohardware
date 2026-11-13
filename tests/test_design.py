@@ -212,6 +212,21 @@ def test_channel_model_is_physical():
     assert sim.db(long)[-1] < sim.db(s21)[-1]                                    # longer is lossier
 
 
+def test_channel_with_poc_filter_meets_the_masks():
+    w = kicad.trace(50, 4)
+    er = model.IMPEDANCE[4][1]
+
+    def margins(poc):
+        s11, s21 = sim.channel_s(4, er, 0.02, w, 50.0, poc)
+        return (float(np.min(sim.db(s21) - sim.mask_pcb_il(sim.FREQS))),
+                float(np.min(sim.mask_return_loss(sim.FREQS) - sim.db(s11))))
+    il, rl = margins(sim.POC)
+    assert il > 0 and rl > 0                                   # the filter on the board passes
+    il, rl = margins((0.0, 1e-6, 1e9))                         # a lone 1 uH inductor shorts the reverse channel
+    assert il < 0 and rl < 0
+    assert sim.POC == (650e-9, 47e-6, 1500.0)                  # the values placed on the cards
+
+
 def test_poc_filter_blocks_both_data_bands():
     z = np.abs(sim.poc_impedance(650e-9, 47e-6, 1500.0))
     assert z[sim.FREQS >= 100e6].min() > 1000          # forward channel
@@ -379,3 +394,42 @@ def test_driver_and_fpga_agree_on_the_spi_protocol():
     assert "spi_driver" in driver and "pci" not in driver.lower()
     assert "UNO_SPI_EVENTS" in driver and "UNO_REG_EVT_LEVEL" in driver
     assert "cmd[7]" in spi and "cmd[6]" in spi                     # the two command bits the header defines
+
+
+# ---- functions refuse bad input ----
+
+def test_cooling_model_rejects_impossible_fins():
+    with pytest.raises(ValueError):
+        lid(fin_t=1.6, pitch=1.6)                   # no gap between fins
+    with pytest.raises(ValueError):
+        lid(fan="no-such-fan")
+    with pytest.raises(ValueError):
+        lid(plenum=0)
+
+
+def test_frame_ring_guards_its_frames():
+    sys.path.insert(0, os.path.join(model.ROOT, "examples"))
+    from frame_ring import FrameRing
+    with pytest.raises(ValueError):
+        FrameRing((0, 4), slots=2)
+    with FrameRing((2, 2), slots=2) as ring:
+        for value in range(4):
+            ring.slot()[:] = value
+            ring.publish()
+        assert float(ring.view(3).max()) == 3.0
+        with pytest.raises(IndexError):
+            ring.view(0)                            # overwritten two frames ago
+        with pytest.raises(IndexError):
+            ring.view(-1)
+    ring.close()                                    # closing twice is harmless
+    with pytest.raises(ValueError):
+        ring.view(3)
+
+
+def test_driver_checks_what_comes_off_the_wire():
+    header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
+    depth = int(re.search(r"#define\s+UNO_EVT_QUEUE\s+(\d+)", header).group(1))
+    assert int(re.search(r"parameter FIFO_DEPTH\s*=\s*(\d+)", top).group(1)) == depth      # one queue size, two places
+    assert "level > UNO_EVT_QUEUE" in driver and "ev->source > UNO_SRC_FRAME" in driver and "bursts--" in driver

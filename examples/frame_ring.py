@@ -12,6 +12,8 @@ import numpy as np
 
 class FrameRing:
     def __init__(self, shape, dtype=np.float32, slots=8, name=None):
+        if slots < 1 or any(n < 1 for n in shape):
+            raise ValueError("a ring needs at least one slot and a non-empty frame shape")
         self.shape, self.dtype, self.slots = tuple(shape), np.dtype(dtype), slots
         size = int(np.prod(self.shape)) * self.dtype.itemsize
         self.shm = shared_memory.SharedMemory(name=name, create=name is None, size=size * slots if name is None else 0)
@@ -28,10 +30,23 @@ class FrameRing:
 
     def view(self, index):
         """Frame `index` as a view, without copying. Valid until `slots` newer frames are published."""
+        if self.frames is None:
+            raise ValueError("the ring is closed")
+        if index < 0 or (self.count and index < self.count - self.slots):
+            raise IndexError(f"frame {index} is no longer in the ring")
         return self.frames[index % self.slots]
 
     def close(self, unlink=False):
+        """Release the memory; safe to call twice."""
+        if self.frames is None:
+            return
         self.frames = None
         self.shm.close()
         if unlink:
             self.shm.unlink()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close(unlink=True)

@@ -186,6 +186,17 @@ Axelera's data sheet gives the bare card 7.2 mm and 10 W to remove, and the card
 
 Option A was chosen (13 Nov). The AI case is now 90.5 x 37.7 x 65.2 mm with a 31 mm bay for the vendor's fan-cooled card, exhaust slots in the plinth walls, a grille door, and grooves for a two-tail PCIe flex (one lane). It passes the clash check with all three adapter cards. The carrier board and the flex are still to be designed.
 
+**Seventh pass: functions hardened**
+
+| What | Result |
+|---|---|
+| PoC filter check | now ADI's real requirement: the channel with the filter attached stays inside the loss and return-loss masks (0.70 dB of loss margin). The earlier "note" compared it with a recommendation |
+| Driver | rejects impossible queue levels, empty or damaged records and endless fetch loops; counts them in sysfs |
+| FPGA logic | aborted writes, read-only and unmapped addresses tested; 40 testbench checks |
+| Python tools | cooling model, frame ring, fabrication export and router refuse bad input with a clear error |
+| Routing | compute 28 of 28, GMSL2 202 of 202, HDMI 301 of 319, capture 756 of 986 (copper_edge_clearance 6) |
+| `make test` | 47 tests pass |
+
 **Still open**
 
 | Item | Why it cannot be closed here |

@@ -377,10 +377,13 @@ def fab(path, layers):
     subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
                     "-o", os.path.join(out, "drc.json"), path], check=True, capture_output=True)
     step = os.path.join(out, folder + ".step")
-    subprocess.run([CLI, "pcb", "export", "step", "--subst-models", "--force", "-o", step, path],
-                   check=False, capture_output=True)
-    subprocess.run([CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, folder + ".xml"), path],
-                   check=False, capture_output=True)
+    optional = [("STEP", step, [CLI, "pcb", "export", "step", "--subst-models", "--force", "-o", step, path]),
+                ("IPC-2581", os.path.join(out, folder + ".xml"),
+                 [CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, folder + ".xml"), path])]
+    for what, target, cmd in optional:               # report an export that silently produced nothing
+        subprocess.run(cmd, check=False, capture_output=True)
+        if not os.path.exists(target) or not os.path.getsize(target):
+            err(f"{folder}: {what} export produced no file")
     # ODB++ is what Ansys SIwave imports directly; it needs a directory, then one archive for the report
     odb = os.path.join(out, folder + ".odb")
     if os.path.isdir(odb):

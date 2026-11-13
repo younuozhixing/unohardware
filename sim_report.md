@@ -9,16 +9,16 @@ specification: Equation 9 for PCB insertion loss and Equation 11 for return loss
 
 | Check | Geometry | Result | Limit | Margin | Verdict |
 |---|---|---|---|---|---|
-| ADP-G PCB channel 0 | 28 mm, 0.192 mm wide | IL -0.28 dB at 3 GHz, -0.33 dB at 3.5 GHz | RL -32.1 dB at 3 GHz, mask -8.0 dB | IL 0.80 dB, RL 20.1 dB | pass |
-| ADP-G PCB channel 1 | 19 mm, 0.192 mm wide | IL -0.20 dB at 3 GHz, -0.23 dB at 3.5 GHz | RL -24.7 dB at 3 GHz, mask -8.0 dB | IL 0.82 dB, RL 15.7 dB | pass |
-| ADP-G PCB channel 2 | 22 mm, 0.192 mm wide | IL -0.23 dB at 3 GHz, -0.26 dB at 3.5 GHz | RL -25.7 dB at 3 GHz, mask -8.0 dB | IL 0.81 dB, RL 17.7 dB | pass |
-| ADP-G PCB channel 3 | 16 mm, 0.192 mm wide | IL -0.17 dB at 3 GHz, -0.20 dB at 3.5 GHz | RL -25.1 dB at 3 GHz, mask -8.0 dB | IL 0.82 dB, RL 14.7 dB | pass |
-| PoC filter, 650 nH, then 47 uH || 1.5 k | per ADI Table 5, circuit M-2L-300-01 | 557 ohm at 2 MHz, 557 ohm worst in the reverse band | 1 kohm from 4.5 MHz up | reverse band lowest | note |
+| ADP-G PCB channel 0 | 28 mm, 0.192 mm wide | IL -0.28 dB at 3 GHz, -0.33 dB at 3.5 GHz | RL -31.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.1 dB | pass |
+| ADP-G PCB channel 1 | 19 mm, 0.192 mm wide | IL -0.20 dB at 3 GHz, -0.23 dB at 3.5 GHz | RL -24.5 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 15.5 dB | pass |
+| ADP-G PCB channel 2 | 22 mm, 0.192 mm wide | IL -0.23 dB at 3 GHz, -0.26 dB at 3.5 GHz | RL -25.4 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 17.3 dB | pass |
+| ADP-G PCB channel 3 | 16 mm, 0.192 mm wide | IL -0.17 dB at 3 GHz, -0.20 dB at 3.5 GHz | RL -24.9 dB at 3 GHz, mask -8.0 dB | IL 0.70 dB, RL 14.6 dB | pass |
+| PoC filter on the line | 650 nH, then 47 uH || 1.5 k (ADI circuit M-2L-300-01) | adds 0.15 dB at 2 MHz, 0.00 dB at 3 GHz | channel with the filter stays inside ADI's masks | IL 0.70 dB, RL 16.3 dB | pass |
 | Fabricated trace impedance | 49.9 ohm nominal, 0.192 mm wide | +/- 10% assumed | worst return loss -26.0 dB | -18.2 dB to the mask | pass |
 
 ## Notes
 
-- The PoC filter is 557 ohm at 2 MHz and exceeds 1 kohm from 4.5 MHz. ADI's guidance is about 1 kohm across 2 MHz to 3.5 GHz, and the reverse channel starts at 2 MHz, so the low end of the reverse band is below that figure: 557 ohm at its worst and 1573 ohm in the forward band. This is ADI's own recommended circuit, which they evaluated against the channel specification, so the guidance is conservative at the band edge rather than the circuit being wrong. If the first reverse-channel measurements show trouble, a larger L2 (the 600 mA circuits use 10 to 22 uH at a lower current) trades reverse-band impedance for forward-band attenuation.
+- The PoC filter is 557 ohm at 2 MHz and above 1 kohm from 4.5 MHz. ADI recommends about 1 kohm from 2 MHz, but what it requires is that the channel with the filter attached meets the loss and return-loss masks. Modelled that way, the filter costs 0.15 dB at 2 MHz, where the mask allows 0.85 dB, and the channel passes with 0.70 dB of loss margin. The inductors are ideal in this model; real ones lose impedance above their self-resonance, which only a measurement shows.
 - A +/-10% impedance spread on a 49.9 ohm trace reflects -26.0 dB, better than the loosest mask point (-7.8 dB). Impedance control matters less for return loss than for insertion loss and mode conversion, which this model does not compute.
 
 ## What this cannot show

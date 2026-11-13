@@ -3,7 +3,7 @@
 module uno_top #(
     parameter CLKS_PER_BIT = 868,
     parameter PPS_TIMEOUT  = 150000000,
-    parameter FIFO_DEPTH   = 256
+    parameter FIFO_DEPTH   = 256      // UNO_EVT_QUEUE in the driver's header
 ) (
     input  wire        clk,
     input  wire        rst,

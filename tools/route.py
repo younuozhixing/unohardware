@@ -155,6 +155,13 @@ def save(rows):
 
 def main():
     names = sys.argv[1:] or list(BOARDS)
+    unknown = [n for n in names if n not in BOARDS]
+    if unknown:
+        raise SystemExit(f"unknown board {', '.join(unknown)}; choose from {', '.join(BOARDS)}")
+    if not os.path.exists(JAR):
+        raise SystemExit(f"Freerouting jar not found at {JAR}; set FREEROUTING_JAR")
+    if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
+        raise SystemExit(f"container image {IMAGE} not found, or Docker is not running")
     minutes = int(os.environ.get("ROUTE_MINUTES", "20"))
     rows = []
     for slug in names:
