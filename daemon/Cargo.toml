@@ -1,0 +1,25 @@
+[package]
+name = "uno-daemon"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+license = "GPL-2.0-only"
+description = "Bridge from the UNO capture board to unomsg topics"
+
+[lib]
+name = "uno_daemon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "uno-daemon"
+path = "src/main.rs"
+
+[dependencies]
+# The workspace facade of the middleware checkout. The path is a sibling of this repository;
+# change it if the checkout moves. `unomsg` is the only dependency the daemon needs.
+unomsg = { package = "unomsg-workspace", path = "../../unomsg-rs/crates/unomsg", version = "=8.0.4" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

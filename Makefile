@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route tune models case drivers rtl example lint test check site serve clean
+.PHONY: all boards route tune release cosim rtl-units models case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -14,6 +14,9 @@ route:         ## autoroute the generated boards into routed/ (needs the uno-rou
 tune:          ## match the differential pairs of the routed boards; results in routed/pairs.csv
 	$(KIPY) -B tools/tune_pairs.py
 
+release:       ## gate the routed boards for fabrication; writes fab/release/<board>/ or refuses
+	$(KIPY) -B tools/fab_release.py
+
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
 	$(KIPY) -B tools/models3d.py
 
@@ -24,7 +27,15 @@ drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
 
 rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
-	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
+	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v uno_can_rx.v uno_sensor_spi.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
+
+rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver, sensor SPI master)
+	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && \
+	  iverilog -g2012 -Wall -o /tmp/can uno_can_rx_tb.v uno_can_rx.v && vvp -n /tmp/can | tee /dev/stderr | grep -q "^PASS" && \
+	  iverilog -g2012 -Wall -o /tmp/spi uno_sensor_spi_tb.v uno_sensor_spi.v && vvp -n /tmp/spi | tee /dev/stderr | grep -q "^PASS"'
+
+cosim:         ## run the unmodified Linux driver against the FPGA logic in the simulator (uno-kbuild22 + uno-rtl images)
+	cosim/run.sh records.bin | tee /dev/stderr | grep -q '^PASS'
 
 lint:          ## Python style and unused code
 	flake8 tools/ tests/ examples/
@@ -36,7 +47,7 @@ example:       ## run a GPU network (tinygrad) and an NPU network together; need
 test:          ## unit tests of the generator and its checks (pytest, with KiCad's Python)
 	$(KIPY) -B -m pytest -c pytest.ini --rootdir=$(CURDIR) --confcutdir=$(CURDIR)
 
-check: lint boards test rtl case   ## everything: style, design checks, tests, case clash checks
+check: lint boards test rtl rtl-units cosim case   ## everything: style, design checks, tests, case clash checks
 
 site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site

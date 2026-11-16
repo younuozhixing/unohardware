@@ -146,7 +146,7 @@ document.getElementById("theme").onclick = () => { const r = document.documentEl
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const nav = document.getElementById("nav");
 VIEWS.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.dataset.v = k; b.onclick = () => { view = k; sideSel = "top"; render(); }; nav.appendChild(b); });
 
@@ -244,7 +244,7 @@ let connSel = H.get("conn") || "J1";
 function renderConn() {
   const refs = Object.keys(DATA.connectors); refs.forEach(r => toolBtn(r, r === connSel, () => { connSel = r; render(); }));
   const c = DATA.connectors[connSel], n = c.pins.length, cols = n / 2, g = el("g"); svg.appendChild(g);
-  const colr = s => /^GND$/.test(s) ? BANKCOL.GND : /^\+/.test(s) || /VCC/.test(s) ? BANKCOL.PWR : /_P$|_N$|_H$|_L$|_A$|_B$/.test(s) ? "#b4e197" : "#cfe3f7";
+  const colr = s => /^GND$/.test(s) ? BANKCOL.GND : /^\+/.test(s) || /VCC/.test(s) || s === "VCAM" ? BANKCOL.PWR : /_P$|_N$|_H$|_L$|_A$|_B$/.test(s) ? "#b4e197" : "#cfe3f7";
   g.appendChild(el("rect", {x: -1, y: -1, width: cols * 3 + 1, height: 15, rx: .5, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .1}));
   c.pins.forEach((s, i) => {
     const col = Math.floor(i / 2), row = i % 2, x = col * 3, y = row ? 7 : 0;
@@ -295,10 +295,109 @@ function renderCase() {
 const pairsOf = slug => (DATA.pairs || []).filter(r => r.board === slug), pairOk = r => r.state === "tuned" || r.state === "matched as routed";
 function pairNote() { const all = DATA.pairs || []; if (!all.length) return "Autorouter first pass. The differential pairs have not been length-matched (run make tune).";
   const ok = all.filter(pairOk), worst = Math.max(0, ...ok.map(r => +r.after_mm));
-  return `Autorouter first pass. ${ok.length} of the ${all.length} routed differential pairs are length-matched (worst ${worst.toFixed(2)} mm); the other ${all.length - ok.length} need rerouting. Impedance and coupling still need a layout engineer.`; }
+  const unrouted = all.filter(r => r.state === "not fully routed").length, short = all.length - ok.length - unrouted;
+  return `Autorouter first pass. ${ok.length} of the ${all.length} tracked differential pairs are length-matched (worst ${worst.toFixed(2)} mm)`
+    + (unrouted ? `; ${unrouted} are not routed yet` : "") + (short ? ` and ${short} need rerouting before they can be tuned` : "")
+    + `. Impedance and coupling still need a layout engineer.`; }
 function pairTable(slug) { const rows = pairsOf(slug); if (!rows.length) return "";
   return `<h3>Differential pairs, length difference</h3><table><tr><th>Pair</th><th>As routed</th><th>Now</th><th></th></tr>${rows.map(r => `<tr><td><code>${esc(r.pair)}</code></td><td>${(+r.before_mm).toFixed(2)} mm</td><td>${(+r.after_mm).toFixed(2)} mm</td><td>${pairOk(r) ? `<span style="color:var(--good)">✓ ${esc(r.state === "tuned" ? "tuned" : "matched")}</span>` : `<span style="color:var(--warn)">! ${esc(r.state)}</span>`}</td></tr>`).join("")}</table>`; }
+function renderBom() {
+  const B = DATA.bom;
+  if (!B) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>BOM</h2><div class="mute">No BOM data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
+  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
+  const NAME = Object.fromEntries(BOARDS);
+  const lines = [].concat(...BOARDS.map(([s]) => (B.boards[s] || []).map(r => Object.assign({board: s}, r))));
+  const risky = lines.filter(r => r.risk).length, unpriced = lines.filter(r => r.usd == null && !r.dnp).length;
+  const tot = lines.reduce((s, r) => s + (r.dnp ? 0 : +(r.ext || 0)), 0);
+  const tabs = BOARDS.map(([s, n]) => `<button data-btab="${s}" class="${bomSel === s ? "on" : ""}">${esc(n)} <span style="opacity:.65">${(B.boards[s] || []).length}</span></button>`).join("");
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+   <div class="tile"><div class="l">BOM lines, all five boards</div><div class="v">${lines.length}</div><div class="n">${lines.reduce((s, r) => s + r.qty, 0).toLocaleString()} placements</div></div>
+   <div class="tile"><div class="l">Lines not ready to order</div><div class="v" style="color:${risky ? "var(--warn)" : "var(--good)"}">${risky}</div><div class="n">placeholder value, generic part or a source still to confirm</div></div>
+   <div class="tile"><div class="l">Fitted lines without a price</div><div class="v" style="color:${unpriced ? "var(--warn)" : "var(--good)"}">${unpriced}</div><div class="n">${unpriced ? "see the Cost tab" : "every fitted line priced"}</div></div>
+   <div class="tile"><div class="l">Fitted parts, all boards</div><div class="v">$${tot.toFixed(0)}</div><div class="n">distributor prices; not a quote</div></div>
+   <div class="tile"><div class="l">Distinct vendors</div><div class="v">${B.vendors.filter(v => v.vendor !== "not selected").length}</div><div class="n">${B.planned.length} parts are planned for the compute board and not yet placed</div></div>
+  </div>
+  <div class="card"><h3>BOM, by board</h3>
+   <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${tabs}</div>
+   <input type="search" id="bomq" placeholder="Filter by reference, part, function, vendor or footprint">
+   <div style="max-height:62vh;overflow:auto"><table id="bomt"><tr><th>Refs</th><th>Qty</th><th>Part</th><th>What it does</th><th>Footprint</th><th>Vendor</th><th>Status</th><th class="num">Unit</th><th class="num">Total</th></tr></table></div>
+   <div class="mute" style="margin-top:8px;font-size:12px">Not-fitted-by-default lines are shown greyed with a zero total. A status in orange is why a line cannot be ordered as it stands; the text is the same one <code>bom_analysis.md</code> gives. The per-board files are <code>&lt;board&gt;/*_bom.csv</code>; prices are in <code>cost.csv</code> and the Cost tab has the totals.</div>
+   <button class="lnk" data-goto="cost">What the parts add up to</button></div>
+  <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+   <div class="card"><h3>Vendors</h3><table><tr><th>Vendor</th><th>Parts</th><th class="num">Placements</th></tr>
+    ${B.vendors.map(v => `<tr><td>${v.website ? `<a href="${esc(v.website)}" target="_blank" rel="noopener">${esc(v.vendor)}</a>` : esc(v.vendor)}</td><td>${v.parts}</td><td class="num">${v.total}</td></tr>`).join("")}</table>
+    <div class="mute" style="margin-top:8px;font-size:12px">ICs, connectors and inductors only: passives are bought by value and size from any qualified maker, and are not listed against one house.</div></div>
+   <div class="card"><h3>Planned, not on any board</h3><table><tr><th>Function</th><th>What it needs</th><th>Vendor</th></tr>
+    ${B.planned.map(p => `<tr><td>${esc(p.function)}</td><td>${esc(p.need)}</td><td>${esc(p.vendor)}</td></tr>`).join("")}</table>
+    <div class="mute" style="margin-top:8px;font-size:12px">The compute board has one placed part. These ${B.planned.length} lines are what it still needs, and none of them has a part number yet.</div></div>
+  </div></div>`);
+  const draw = () => {
+    const q = (document.getElementById("bomq").value || "").toLowerCase();
+    const rows = (B.boards[bomSel] || []).filter(r => !q || (r.refs.join(" ") + " " + r.part + " " + r.function + " " + r.footprint + " " + r.vendor).toLowerCase().includes(q));
+    document.getElementById("bomt").innerHTML = `<tr><th>Refs</th><th>Qty</th><th>Part</th><th>What it does</th><th>Footprint</th><th>Vendor</th><th>Status</th><th class="num">Unit</th><th class="num">Total</th></tr>`
+      + (rows.length ? rows.map(r => `<tr${r.dnp ? ' style="opacity:.5"' : ""}><td><code>${esc(r.refs.length > 6 ? r.refs.slice(0, 6).join(" ") + " +" + (r.refs.length - 6) : r.refs.join(" "))}</code></td><td class="num">${r.qty}</td><td>${esc(r.part)}</td><td>${esc(r.function || "")}</td><td class="mute">${esc(r.footprint)}</td><td>${esc(r.vendor)}</td>
+        <td>${r.dnp ? "not fitted" : r.risk ? `<span style="color:var(--warn)">! ${esc(r.risk)}</span>` : r.usd == null ? `<span style="color:var(--warn)">no price</span>` : `<span style="color:var(--good)">✓ ready</span>`}${r.typical ? `<div class="mute" style="font-size:11px">${esc(r.typical)}</div>` : ""}</td>
+        <td class="num">${r.usd == null ? "—" : "$" + (+r.usd).toFixed(r.usd < 0.01 ? 4 : 3)}</td><td class="num">${r.ext == null ? "—" : "$" + (+r.ext).toFixed(2)}</td></tr>`).join("")
+         : `<tr><td colspan="9" class="mute">No line matches that.</td></tr>`);
+  };
+  document.getElementById("bomq").oninput = draw;
+  main.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { view = b.dataset.goto; render(); });
+  main.querySelectorAll("[data-btab]").forEach(b => b.onclick = () => { bomSel = b.dataset.btab; render(); });
+  draw();
+}
+function renderCost() {
+  const C = DATA.cost, c = DATA.case;
+  if (!C) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Cost</h2><div class="mute">No price list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
+  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
+  const NAME = Object.fromEntries(BOARDS);
+  const money = v => "$" + (+v).toFixed(2);
+  const est = new Set(C.estimated);
+  const boards = BOARDS.map(([s, n]) => `<div class="card" style="padding:12px 14px"><div class="l mute" style="font-size:12px">${esc(n)}</div><div class="v" style="font-size:22px;font-weight:650;margin:2px 0 4px">${money(C.boards[s].total)}</div><div class="mute" style="font-size:12px">${C.boards[s].lines} BOM line${C.boards[s].lines === 1 ? "" : "s"}, ${C.boards[s].placements} placement${C.boards[s].placements === 1 ? "" : "s"} fitted; ${C.boards[s].priced === C.boards[s].lines ? "every line priced" : `${C.boards[s].priced} of ${C.boards[s].lines} priced`}</div></div>`).join("");
+  const sys = C.systems.map(s => `<div class="row" data-sys="${esc(s.boards.join(","))}" title="Open the capture board"><div class="name">${esc(s.name)}</div><div class="mute" style="font-size:12px">${s.boards.map(b => NAME[b]).join(" + ")}</div><div class="num">${money(s.total)}</div></div>`).join("");
+  const top = C.items.slice().sort((a, b) => (+(b.ext || 0)) - (+(a.ext || 0))).slice(0, 12);
+  const topRows = top.map(i => `<tr><td>${esc(NAME[i.board] || i.board)}</td><td><code>${esc(i.part)}</code></td><td class="num">${i.qty}</td><td class="num">${i.ext == null ? "—" : money(i.ext)}</td><td>${est.has(i.part) ? `<span style="color:var(--warn)">estimated</span>` : esc(i.source || "")}</td></tr>`).join("");
+  const CAT = {ic: "ICs", connector: "Connectors", inductor: "Inductors", clock: "Clock and LED",
+               capacitor: "Capacitors", resistor: "Resistors", ferrite: "Ferrite beads", led: "Clock and LED"};
+  function delta() {
+    const base = +C.systems[0].total, out = C.systems.slice(1).map(x => `<tr><td>${esc(x.name)} instead of the HDMI card</td><td class="num">${(+x.total - base >= 0 ? "+" : "\u2212") + "$" + Math.abs(+x.total - base).toFixed(2)}</td></tr>`).join("");
+    return `<h3>What the camera side costs</h3><table>${out}</table><div class="mute" style="margin-top:6px;font-size:12px">The twelve-camera card carries three deserializers instead of one and three coax receptacles per camera, which is most of the difference.</div>`;
+  }
+  const F = {}; C.items.forEach(i => { const k = CAT[i.cls] || "Other"; F[k] = (F[k] || 0) + (+i.ext || 0); });
+  const fmax = Math.max(...Object.values(F));
+  const frows = Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="cursor:default"><div class="name">${esc(k)}</div><div class="meter"><i style="width:${(v / fmax * 100).toFixed(1)}%"></i></div><div class="num">${money(v)}</div></div>`).join("");
+  const estNote = C.estimated.length ? `<li>${C.estimated.map(p => `<code>${esc(p)}</code>`).join(", ")}: no distributor publishes a price; the figure is a placeholder to be quoted.</li>` : "";
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${boards}
+   <div class="tile" style="background:var(--accent);color:#fff;border:0;cursor:pointer" data-sys="${esc(C.systems[2].boards.join(","))}" title="The twelve-camera stack">
+    <div class="l" style="color:#ffffffcc">Twelve-camera system</div><div class="v">${money(C.systems[2].total)}</div>
+    <div class="n" style="color:#ffffffb3">electronics only: no board, assembly or case</div></div>
+  </div>
+  <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+   <div class="card"><h3>One system, three ways to build it</h3>${sys}
+    <div class="mute" style="margin-top:8px;font-size:12px">Capture board, compute board and one adapter card, electronics only. The Thundercomm module, the case parts, the flat cables and the bare boards are not in any BOM, so they are not in these totals: a real unit costs well above the number here.</div>
+    ${delta()}</div>
+   <div class="card"><h3>Where the money goes</h3>${frows}
+    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all five boards, at the prices below. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
+  </div>
+  <div class="card"><h3>The twelve most expensive lines</h3><table><tr><th>Board</th><th>Part</th><th>Qty</th><th>Total</th><th>Price from</th></tr>${topRows}</table></div>
+  <div class="card"><h3>What this total is, and is not</h3>
+   <table><tr><td>Prices</td><td>Distributor unit prices looked up on ${esc(C.date.join(", ") || "an unrecorded date")}, at the ${C.breaks.slice().sort((a, b) => a - b).map(n => n.toLocaleString("en-US")).join(", ")}-piece breaks where the distributor publishes one, and at single-unit price where it does not. They are not a quote: volume, the contract manufacturer and what is in stock on the day all move them. ${C.priced} of ${C.lines} fitted BOM lines carry one.</td></tr>
+   <tr><td>Passives</td><td>Priced by value and size, not by maker: a 10k 0201 resistor is costed at a representative 0201 resistor. Any qualified maker will do, so that is the honest figure.</td></tr>
+   <tr><td>Not included</td><td>Bare boards (8-layer HDI, 4-layer), assembly and test, the case (aluminium lid, printed shells, fan, screws), the flat cables, the breakout board, cables and cameras. The compute board's own BOM has one connector, so its line above is that connector, not the module: ${C.planned} more parts are planned and priced nowhere.</td></tr>
+   <tr><td>Volume</td><td>One unit, at a small-quantity break. A production order would price the FPGA, the deserializers and the connectors far better; nothing here models that.</td></tr></table>
+   <ul class="open" style="margin-top:8px">${estNote}<li>The case parts, screws and thermal pad are listed in <code>bom_analysis.md</code> without prices.</li></ul></div>
+  </div></div>`);
+  main.querySelectorAll("[data-sys]").forEach(e => e.onclick = () => { view = "pcb"; pcbSel = e.dataset.sys.split(",")[0]; render(); });
+}
 function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug].unrouted; return r && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
+function releasedLine() {
+  const REL = DATA.released || [], NAME = {uno_capture: "capture", uno_compute: "compute", uno_adp_hdmi: "HDMI", uno_adp_gmsl: "GMSL2", uno_adp_gmsl12: "12-camera"};
+  const left = Object.entries(DATA.routed).filter(([k, r]) => r.unrouted !== "" && +r.unrouted > 0)
+    .sort((a, b) => a[1].unrouted - b[1].unrouted).map(([k, r]) => `${+r.unrouted} on ${esc(NAME[k] || k)}`).join(", ");
+  if (REL.length) return `<b>${REL.length} board${REL.length > 1 ? "s" : ""} released for fabrication</b> (${REL.map(d => esc(NAME[d] || d)).join(", ")}) in <code>fab/release/</code>. ${left ? `Still routing: ${left}.` : ""}`;
+  return `<b>No board can be fabricated yet.</b> ${left ? `The router leaves ${left} open` : "The router finishes no board"}; <code>make release</code> refuses every board until they are closed.`;
+}
 function renderHome() {
   const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + DATA.status[b.slug].parts, 0);
   const tot = B.reduce((s, b) => s + DATA.status[b.slug].unrouted, 0), left = B.reduce((s, b) => { const r = DATA.routed[b.slug]; return s + (r && r.unrouted !== "" ? +r.unrouted : DATA.status[b.slug].unrouted); }, 0);
@@ -314,16 +413,23 @@ function renderHome() {
     <div class="tile"><div class="l">Connections autorouted</div><div class="v">${(tot - left).toLocaleString()} / ${tot.toLocaleString()}</div><div class="n">first pass, ${left} left</div></div>
     <div class="tile"><div class="l">Heat sink to air</div><div class="v">${c.cooling.r_sink} K/W</div><div class="n">modelled: fan at ${c.cooling.flow_cfm} CFM, ${Math.round(12 * c.cooling.r_sink)} K rise at 12 W</div></div>
     <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst of ${ch.length} channels on both cards against ADI's mask, modelled</div></div>
-    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on four boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
+    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on five boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
+    ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">$${(+DATA.cost.systems[2].total).toFixed(0)}</div><div class="n">electronics at distributor prices; not a quote</div></div>` : ""}
    </div>
-   <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
+   <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? "stale" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
    <div class="mute" style="margin-top:8px">${pairNote()}</div></div>
    <div class="card"><h3>Checks</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${DATA.sim.map(r => `<span class="badge ${r.verdict === "pass" ? "good" : "warn"}" title="${esc(r.result)}"><b>${r.verdict === "pass" ? "✓ pass" : "! note"}</b>${esc(r.check)}</span>`).join("")}</div>
-   <h3>Still open</h3><ul class="open"><li>Compute board layout waits for the module's pad map (NDA).</li><li>The FPGA logic passes its testbench in simulation; it has not been built for the device or run on one.</li><li>The accelerator's carrier board, flex and 3.3 V supply are not designed.</li><li>Nothing is built or measured: thermal, EMC and the URS performance items need hardware.</li></ul></div>
+   <h3>Still open</h3><ul class="open">
+   <li>${releasedLine()}</li>
+   <li>Compute board layout waits for the module's pad map (NDA): ${DATA.cost ? DATA.cost.planned : 17} parts are planned and not placed.</li>
+   <li>The FPGA logic passes its testbenches in simulation and is run against the driver in the simulator; it has not been synthesised for the device or run on one.</li>
+   <li>Nothing is built or measured: thermal, EMC and the URS performance items need hardware.</li>
+   <li>Cost is a distributor price list, not a quote; the case, bare boards, assembly and the module are not in it.</li></ul></div>
   </div></div>`);
   main.querySelectorAll("[data-go]").forEach(e => e.onclick = () => { view = "pcb"; pcbSel = e.dataset.go; render(); });
   document.getElementById("go3d").onclick = () => { view = "model"; M3.sel = "uno_case_ai"; render(); };
   main.querySelectorAll("[data-sys]").forEach(e => { e.style.cursor = "pointer"; e.onclick = () => { view = "sys"; render(); }; });
+  main.querySelectorAll("[data-go-cost]").forEach(e => e.onclick = () => { view = "cost"; render(); });
 }
 function renderSys() {
   const s = DATA.system, c = DATA.case;
@@ -362,9 +468,71 @@ function renderSys() {
    <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
-  </div></div>`);
+  </div>${sensorPanel()}</div>`);
 }
-let rot = {x: 60, z: -38}, explode = 1.1, adpSel = "adp_h";
+function sensorPanel() {
+  const S = DATA.sources;
+  if (!S) return "";
+  const n = S.counts, total = n.uart + n.can + n.us + n.imu + n.cam + 2;
+  const row = (what, how, streams) => `<tr><td>${what}</td><td>${esc(how)}</td><td class="num">${streams}</td></tr>`;
+  return `<div class="card"><h3>Every sensor, one path to user space</h3>
+   <div class="mute" style="margin-bottom:8px;font-size:12px">The FPGA writes an ${S.record}-byte record per event, the driver hands records up in read(), and the bridge daemon publishes each sensor on its own <code>uno.</code> topic through unomsg shared memory. Nothing in this path needs a per-sensor driver of its own.</div>
+   <table><tr><th>Source</th><th>How it is captured</th><th>Streams</th></tr>
+    ${row("Cameras", "frame-sync pulse and frame-start, timed by the FPGA counter", n.cam + 1)}
+    ${row("CAN-FD", "the FPGA receives on all enabled channels by itself; the host only sets the bit rate", n.can)}
+    ${row("UART", "8 lines, RS-232 and RS-485 transceivers", n.uart)}
+    ${row("Ultrasonic", "the FPGA fires the trigger burst on every masked channel; the echo comes back as an event", n.us)}
+    ${row("IMU", "SPI master in the FPGA, two ports; a poll period repeats the last read", n.imu)}
+    ${row("GPIO", "8 pins, edge events", n.gpio)}
+    </table>
+   <div class="mute" style="margin-top:8px;font-size:12px">${total} topics in the daemon's table, the same count the generator checks against the channel ranges in the driver. ${S.registers} register words in the map, generated into the logic's header so driver and FPGA cannot disagree.</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${S.topics.slice(0, 14).map(t => `<span class="chip">${esc(t)}</span>`).join("")}<span class="chip">…</span></div>
+   <div class="mute" style="margin-top:8px;font-size:12px">On the board: ${S.sensors.map(x => `${esc(x[0])} (${esc(x[1])})`).join("; ")}.</div>
+   <div class="mute" style="margin-top:6px;font-size:12px">Sysfs knobs: ${S.sysfs.map(x => `<code>${esc(x)}</code>`).join(", ")}.</div>
+   <div class="mute" style="margin-top:10px;font-size:12px">The driver has not run on hardware. It is compiled for two kernels and run unmodified against the logic in the simulator (<code>make cosim</code>: probe, interrupt, read, every sysfs attribute, GPIO, I2C, unbind).</div></div>`;
+}
+function renderPower() {
+  const P = DATA.power || [], c = DATA.case;
+  const rail = (x, y, w, h, r, hot) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${hot ? "var(--accent)" : "var(--panel2)"}" stroke="${hot ? "var(--accent)" : "var(--line)"}"/>
+    <text x="${x + w / 2}" y="${y + h / 2 - 4}" text-anchor="middle" font-size="13" font-weight="650" style="fill:${hot ? "#fff" : "var(--ink)"}">${esc(r.rail)}</text>
+    <text x="${x + w / 2}" y="${y + h / 2 + 13}" text-anchor="middle" font-size="10.5" style="fill:${hot ? "#ffffffcc" : "var(--mute)"}">${r.volts} V${r.load_a ? ", " + r.load_a + " A" : ""}</text></g>`;
+  const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ph)"/>`;
+  const svgP = P.map((r, i) => {
+    const y = 14 + i * 46, hot = r.ok === true;
+    const carried = r.contacts.length ? `${r.contacts.map(x => `${x.ref} ${x.pins} pins`).join(" + ")} = ${r.capacity_a} A`
+      + (r.margin == null ? "" : `, ${r.margin >= 0 ? "+" : ""}${Math.round(r.margin * 100)}% spare`) : "";
+    return `<text x="10" y="${y + 23}" font-size="10.5" style="fill:var(--mute)">${esc(r.made_by)}</text>`
+      + rail(300, y, 150, 38, r, hot) + line(450, y + 19, 596, y + 19)
+      + (carried ? `<text x="604" y="${y + 12}" font-size="10.5" style="fill:${r.ok === false ? "var(--warn)" : "var(--ink2)"}">${esc(carried)}</text>` : "")
+      + `<text x="604" y="${y + 29}" font-size="10.5" style="fill:var(--mute)">${esc(r.goes)}</text>`;
+  }).join("");
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <div class="tile"><div class="l">Camera power</div><div class="v">12 V, in the connector</div><div class="n">16 contacts + 4 returns each on J1 and J2, 4.8 A for 3.53 A of cameras</div></div>
+    <div class="tile"><div class="l">Sensor power</div><div class="v">5 V, in the connector</div><div class="n">+5V_SENS on 12 J4 pins and 4 J3 pins, behind one switch</div></div>
+    <div class="tile"><div class="l">Supply contacts</div><div class="v">${P.reduce((s, r) => s + r.contacts.reduce((a, x) => a + x.pins, 0), 0)}</div><div class="n">across the connectors; every one carries at most 0.3 A</div></div>
+  </div>
+  <div class="card"><h3>Where the power is made, and how it reaches the load</h3>
+   <svg viewBox="0 0 1000 ${P.length * 46 + 20}" style="width:100%;height:auto;display:block" role="img" aria-label="Power tree: each rail, the board that makes it, the connector contacts that carry it and the spare capacity">
+    <defs><marker id="ph" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
+    <text x="10" y="6" font-size="10" style="fill:var(--mute)">MADE BY</text><text x="300" y="6" font-size="10" style="fill:var(--mute)">RAIL</text><text x="604" y="6" font-size="10" style="fill:var(--mute)">CARRIED BY, AND WHERE IT GOES</text>
+    ${svgP}</svg></div>
+  <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+   <div class="card"><h3>Rails</h3><table><tr><th>Rail</th><th>Made by</th><th>Carried by</th><th>Load</th><th>Margin</th></tr>
+    ${P.map(r => `<tr><td><code>${esc(r.rail)}</code>, ${r.volts} V</td><td>${esc(r.made_by)}</td><td>${r.contacts.length ? r.contacts.map(x => `${x.ref} ${x.pins} pins`).join(", ") : "on the board"}</td><td>${r.load_a ? r.load_a + " A" : "—"}</td><td>${r.margin == null ? "—" : `<span style="color:${r.ok ? "var(--good)" : "var(--warn)"}">${r.ok ? "✓" : "!"} ${r.capacity_a} A of contacts, ${Math.round(r.margin * 100)}% spare</span>`}</td></tr>`).join("")}
+   </table></div>
+   <div class="card"><h3>Why it is wired this way</h3>
+    <table><tr><td>Camera power</td><td>Twelve GMSL2 cameras draw 3.53 A at 12 V at the protector's limit. A DF40 contact carries 0.3 A, so the rail needs 16 contacts and returns; the two 60-pin mezzanines had none to spare, so both are 80-pin DF40 of the same family and stack height. The 47.3 x 37.7 x 31.9 mm case is unchanged.</td></tr>
+    <tr><td>Every sensor in its connector</td><td>Cameras on J1/J2, ultrasonics and the external IMU on J4 and J3. No sensor has a supply lead of its own, so the case needs no opening for one.</td></tr>
+    <tr><td>HDMI card</td><td>Its port switches take at most 6.5 V, so the card makes its own 5 V from the 12 V rail with a TPS563200 buck: 2.1 A at 5 V from 0.95 A at 12 V.</td></tr>
+    <tr><td>Field buses</td><td>CAN-FD, RS-232 and RS-485 carry no power to the field: those devices are self-powered. Only the transceivers on the capture board take supply, from its own rails.</td></tr></table></div>
+  </div></div>`);
+  side.innerHTML = `<h2>Power</h2><div class="mute">One tree for the whole box: the compute board makes 12 V and 5 V from the 24 V battery, the capture board makes the FPGA rails and switches the sensor one, and the adapter card regulates its own camera 5 V.</div>
+  <h3>Contact budget</h3><div class="mute">Each supply row is checked by <code>tools/gen.py</code> before a board is written: the load times 1.25 must fit the pins times 0.3 A, and the build fails otherwise. Loads are worst case from the data sheets, not measured.</div>
+  <h3>Adapter card</h3><div class="mute">With the 12-camera card fitted, the card draws 3.53 A at 12 V (cameras), 0.86 A at 5 V and 0.40 A at 1.8 V, all through J2's own pins.</div>`;
+}
+
+let rot = {x: 60, z: -38}, explode = 1.1, adpSel = "adp_h", bomSel = "uno_capture";
 function render3d() {
   toolBtn("HDMI card", adpSel === "adp_h", () => { adpSel = "adp_h"; render(); });
   toolBtn("GMSL2 card", adpSel === "adp_g", () => { adpSel = "adp_g"; render(); });
@@ -634,12 +802,12 @@ function renderModel() {
 function render() {
   svg.innerHTML = ""; tools.innerHTML = ""; scene.innerHTML = ""; hideTip(); side.onclick = side.onchange = null;
   const ov = document.getElementById("ov"); if (ov) ov.remove();
-  const home = view === "home" || view === "sys", three = view === "3d", model = view === "model";
+  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom", three = view === "3d", model = view === "model";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   gl3.hidden = !model; lbl.hidden = true;
   history.replaceState(null, "", "#view=" + view + (model ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : ""));
   if (model) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return renderModel(); }
-  if (home) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return view === "sys" ? renderSys() : renderHome(); }
+  if (home) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "cost" ? renderCost() : renderHome(); }
   if (three) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return render3d(); }
   nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);

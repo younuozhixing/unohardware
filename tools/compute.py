@@ -9,10 +9,11 @@ PLANNED = [
      "39 x 33 mm LGA", "Thundercomm"),
     ("Input protection", "TVS + ideal-diode controller + eFuse for the 24 V battery", "not selected"),
     ("Main buck", "18-36 V to 3.8 V at 6 A, under 2.5 mm tall; feeds the module and Wi-Fi only (about 14 W peak)", "not selected"),
-    ("5 V rail", "buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.7 A, VCAM "
-     "for the camera cards up to 3.6 A at 12 V (1.5 A from 5 V), and the USB-C ports", "not selected"),
-    ("Camera supply", "quiet 5 V (HDMI card) or 12 V (GMSL cards) for the camera cards, clean enough for the "
-     "images, on J2's VCAM pins: 0.3 A per camera", "not selected"),
+    ("5 V rail", "buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.45 A, "
+     "the USB-C ports and the 12 V camera buck", "not selected"),
+    ("Camera supply", "12 V at up to 4 A for the camera cards, quiet enough for the images: one buck from the "
+     "battery, protected, on J1's VCAM pins. It crosses J1, runs through the capture board and leaves on J2, so "
+     "each camera card takes its power from the same connector it plugs into: no supply lead, no case opening", "not selected"),
     ("AI accelerator", "Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's "
      "one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case", "Axelera"),
     ("M.2 socket", "M-key, 5.6 mm high, on the carrier board in the plinth of the AI case", "not selected"),
@@ -65,7 +66,7 @@ SYSTEM = dict(
 # A USB-C receptacle sinks 2.6 mm through the board (mid-mount); its shell then stands across the board's
 # lower face, so that is what the 4.0 mm gap must take, not the 3.2 mm of a top-mount body.
 PLANNED_HEIGHT = {"USB-C": 2.6, "buck": 2.5, "24 V in": 2.5, "fan header": 2.5, "Wi-Fi": 2.0,
-                  "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "PCIe flex": 1.5}
+                  "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "PCIe flex": 1.5, "camera buck": 2.5}
 
 
 def build():
@@ -82,7 +83,7 @@ def build():
         # a laptop, one or two per wall the case opens. Where a port can sit is set by that gap: a USB-C
         # needs the 2.6 mm its mid-mount body sinks through the board, and the capture board's tallest
         # parts (1.1 mm) leave exactly that much only along the edges. Nothing may sit on the mezzanine
-        # plug P1 (x 1.8-16.4, y 17.8-22.2).
+        # plug P1 (x 1.2-20.8, y 17.8-22.2); it meets the capture board's 80-pin J1.
         (0.0, 6.0, 8.0, 8.0, "bottom: USB-C 1, full function"),
         (32.0, 14.0, 8.0, 8.0, "bottom: USB-C 2, full function"),
         (10.0, 0.0, 8.0, 8.0, "bottom: USB-C 3, full function"),
@@ -90,8 +91,9 @@ def build():
         (1.0, 27.0, 8.0, 6.5, "bottom: 24 V in"),
         (10.0, 27.0, 7.0, 6.5, "bottom: 2 x u.FL"),
         (19.0, 2.0, 8.0, 7.0, "bottom: TVS, ideal diode, eFuse"),
-        (19.0, 10.0, 12.0, 8.0, "bottom: 24 V to 3.8 V / 6 A buck"),
+        (19.2, 9.9, 12.8, 7.4, "bottom: 24 V to 3.8 V / 6 A buck"),
         (31.0, 2.0, 8.0, 7.0, "bottom: 5 V rail from the battery, 4 A"),
+        (21.4, 18.4, 10.0, 7.0, "bottom: 24 V to 12 V camera buck, 4 A"),
         (10.0, 9.0, 8.0, 6.0, "bottom: Wi-Fi 6 / BT module"),
         (10.0, 15.5, 3.0, 1.6, "bottom: PCIe flex connector to the AI card"),
         (0.5, 15.9, 3.0, 1.4, "bottom: fan header, side entry"),

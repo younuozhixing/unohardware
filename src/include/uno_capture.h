@@ -18,7 +18,7 @@
 
 #define UNO_SPI_WRITE		0x80
 #define UNO_SPI_EVENTS		0x40
-#define UNO_SPI_MAX_HZ		20000000	/* the FPGA samples SCLK with its 100 MHz clock */
+#define UNO_SPI_MAX_HZ		5000000		/* the FPGA samples SCLK with its 25 MHz clock: a fifth of it */
 
 #define UNO_REG_ID		0x000		/* reads UNO_ID_MAGIC */
 #define UNO_ID_MAGIC		0x554e4f43	/* "UNOC" */
@@ -39,7 +39,7 @@
 #define UNO_REG_STATUS		0x034
 #define UNO_STATUS_SENS_FAULT	0x1		/* SENS_FAULT_N asserted */
 #define UNO_STATUS_ADAPTER	0x2		/* adapter card present (ADP_PRSNT_N low) */
-#define UNO_STATUS_PPS_LOCK	0x4		/* time counter disciplined to PPS */
+#define UNO_STATUS_PPS_LOCK	0x4		/* a PPS edge arrived within 1.5 s (presence, not discipline) */
 
 #define UNO_REG_FSYNC_PERIOD	0x038		/* ns between camera frame-sync pulses on CAM_FSYNC; 0 = off */
 
@@ -48,12 +48,20 @@
 #define UNO_REG_GPIO_OE		0x048		/* 1 = output */
 #define UNO_NUM_GPIO		8
 
-#define UNO_REG_I2C(n)		(0x050 + 4 * (n))	/* camera I2C bus 0 and 1, bit-banged */
+#define UNO_REG_I2C(n)		(0x050 + 4 * (n))	/* camera I2C bus 0 and 1, bit-banged; bus 2 is the
+							 * on-board sensor bus (IMU0_AUX_*, U21 and U22) */
 #define UNO_I2C_SCL_OUT		0x001		/* 1 = released, 0 = driven low */
 #define UNO_I2C_SDA_OUT		0x002
 #define UNO_I2C_SCL_IN		0x100
 #define UNO_I2C_SDA_IN		0x200
-#define UNO_NUM_I2C		2
+#define UNO_NUM_I2C		3
+
+/* Ultrasonic triggers. The FPGA pulses TRIG on the enabled channels every UNO_REG_US_PERIOD ns,
+ * so the echoes arrive as UNO_SRC_ULTRASONIC records without the host doing anything per sample.
+ * The record's id is the echo width in ns, which is the round trip the sensor measured. */
+#define UNO_REG_US_PERIOD	0x060		/* ns between trigger bursts; 0 = off */
+#define UNO_REG_US_MASK		0x064		/* bit n = channel n is triggered; reset all twelve */
+#define UNO_REG_US_WIDTH	0x068		/* ns the trigger stays high; reset 10000 */
 
 /* Receive: records wait in a queue in the FPGA until the host reads them with UNO_SPI_EVENTS. */
 #define UNO_REG_EVT_LEVEL	0x100		/* records waiting (read only) */
@@ -61,11 +69,29 @@
 #define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
 #define UNO_REG_EVT_DROPPED	0x118		/* records lost because the queue was full */
 
-/* Transmit: one record at a time. */
+/* Transmit: one record at a time. The register map reserves these, but rtl/uno_core.v does not
+ * implement them yet, so write() returns -EOPNOTSUPP and the device never reports write-ready. */
 #define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 */
 #define UNO_REG_TX_ID		0x204
 #define UNO_REG_TX_DATA		0x210		/* 16 words, 64 bytes */
 #define UNO_REG_TX_GO		0x250		/* write 1 to send; reads 1 while busy */
+
+/* CAN receive. The FPGA receives classic frames on the channels UNO_REG_CAN_MASK enables and
+ * queues them as UNO_SRC_CAN records; it does not transmit and does not do CAN FD. */
+#define UNO_REG_CAN_MASK	0x070		/* bit n = channel n is received; reset all ten */
+#define UNO_REG_CAN_TIMING	0x074		/* bit 31 = enable, bits 15:0 clocks per bit; reset off */
+
+/* Sensor SPI. The FPGA is the SPI master on the on-board IMU (port 0) and the J3 IMU (port 1),
+ * so one transfer is described in registers rather than bit-banged from the host. A read transfer
+ * of len bytes becomes an UNO_SRC_IMU record; UNO_REG_IMU_POLL repeats the last transfer. */
+#define UNO_REG_IMU_CTRL	0x080		/* [0] start (reads 1 while busy), [1] write,
+						 * [9:8] port, [22:16] len (1..64); reading [2:1] gives
+						 * per-port completion */
+#define UNO_REG_IMU_ADDR	0x084		/* first byte sent, as the sensor wants it */
+#define UNO_REG_IMU_TX		0x0a0		/* 16 words of MOSI data: 0x0a0-0x0dc */
+#define UNO_REG_IMU_POLL	0x120		/* ns between automatic repeats; 0 = one shot */
+#define UNO_REG_IMU_RX		0x140		/* 16 words of MISO data from the last transfer: 0x140-0x17c */
+#define UNO_IMU_PORTS		2
 
 /* Record sources */
 #define UNO_SRC_UART		1		/* channel 0-7; data = received bytes */

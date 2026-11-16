@@ -21,17 +21,24 @@ import sim
 import sys
 
 import adapters
-import bom
+import bom as bommod
+import cost
 import capture
 import case
 import compute
 import kicad
-from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, rail_volts
+from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
 
-KIND = {"C": "passive", "R": "passive", "FB": "passive", "LED": "passive",
-        "BUCK": "pwr", "L470n": "pwr", "LDO12": "pwr", "SW5V": "pwr", "POC_SW": "pwr", "POC_SWB": "pwr", "L_POC": "pwr", "L_POC1": "pwr",
-        "DF40_J4": "conn", "DF40_J3": "conn", "DF40_P": "conn", "FFC60": "conn", "HDMI_D": "conn",
-        "TP": "conn", "PAD2": "conn", "UFL": "conn"}
+# Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
+POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1")
+COLOR_KIND = {"capacitor": "passive", "resistor": "passive", "ferrite": "passive", "led": "passive",
+              "connector": "conn", "copper": "conn"}
+
+
+def kind(part):
+    return "pwr" if part.key in POWER_KEYS else COLOR_KIND.get(part_class(part.key, part.fp), "ic")
+
+
 OVERHANG = ("HDMI_D",)                  # connectors that reach past the board edge
 
 
@@ -100,7 +107,7 @@ def check_adapter(b):
     and the I2C devices it puts on camera bus 0 need distinct addresses that match the Linux driver."""
     j2 = capture.CONNECTORS["J2"][1]
     own = [p for p in b.parts if not getattr(p, "mate", None)]
-    for rail in sorted({n for p in own for n in p.pins.values() if n in ("+5V", "+3V3", "+1V8")}):
+    for rail in sorted({n for p in own for n in p.pins.values() if n in ("+5V", "+3V3", "+1V8", "VCAM")}):
         if rail not in b.j2_load:
             err(f"{b.slug}: no current budget for {rail}, which it takes from J2")
         elif j2.count(rail) * 0.3 < b.j2_load[rail] * 1.25:
@@ -126,10 +133,110 @@ def check_driver(b):
     most = max(c.cameras for c in (adapters.hdmi(), adapters.gmsl(), adapters.gmsl12()))
     if num.get("UNO_NUM_CAMERAS") != most:
         err(f"driver: UNO_NUM_CAMERAS is {num.get('UNO_NUM_CAMERAS')} but the largest adapter card has {most} cameras")
-    for define, pattern in (("UNO_NUM_GPIO", r"GPIO\d+$"), ("UNO_NUM_I2C", r"CAM_I2C\d+_SCL$")):
+    for define, pattern in (("UNO_NUM_GPIO", r"GPIO\d+$"), ("UNO_NUM_I2C", r"(CAM_I2C\d+|IMU0_AUX)_SCL$")):
         have = sum(1 for n in b.nets() if re.match(pattern, n))
         if num.get(define) != have:
             err(f"driver: {define} is {num.get(define)} but the capture board has {have}")
+
+
+def check_register_map(b):
+    """The register map is a flat 12-bit space and several registers are blocks of 16 words. Two
+    blocks that overlap make one of them unreadable and the other silently wrong: the IMU receive
+    window at 0x0e0 once ran through 0x11c and swallowed the whole event-queue block. Every range
+    the header declares must be disjoint from every other, and inside the address space."""
+    text = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
+    regs = {m.group(1): int(m.group(2), 0) for m in
+            re.finditer(r"#define\s+UNO_REG_(\w+)\s+(0x[0-9a-fA-F]+)", text)}
+    regs["I2C0"] = int(re.search(r"#define\s+UNO_REG_I2C\(n\)\s+\((0x[0-9a-fA-F]+)", text).group(1), 16)
+    # A word block is 16 registers of 4 bytes; an I2C bus is its own register plus the input bits
+    # read from the same address; everything else is one register.
+    word_blocks = {"TX_DATA", "IMU_TX", "IMU_RX"}
+    span = {name: (64 if name in word_blocks else 4) for name in regs}
+    taken = {}
+    for name in sorted(regs, key=regs.get):
+        addr = regs[name]
+        if addr + span[name] > 0x1000:
+            err(f"{b.slug}: driver UNO_REG_{name} at {addr:#x} runs past the 12-bit register space")
+        for other, (start, end) in taken.items():
+            if addr < end and start < addr + span[name]:
+                err(f"{b.slug}: driver UNO_REG_{name} ({addr:#x}-{addr + span[name] - 1:#x}) "
+                    f"overlaps UNO_REG_{other} ({start:#x}-{end - 1:#x})")
+        taken[name] = (addr, addr + span[name])
+
+
+def viewer_bom(boards):
+    """Every BOM line of every board, with its price, vendor and ordering risk, plus the vendor
+    roll-up. Built from the same bom_lines() the CSVs are written from, and priced by the same
+    cost.price() the totals use, so the tab tracks the files rather than restating them."""
+    import cost as costmod
+    prices = costmod.load()
+    out, vend = {}, {}
+    for b in boards:
+        rows = []
+        for r in bom_lines(b):
+            if r["cls"] == "copper":
+                continue                                   # a test pad is copper, not a part
+            p, typical = costmod.price(r["part"], r["cls"], prices)
+            unit = p["usd"] if p else None
+            rows.append(dict(refs=r["refs"], qty=r["qty"], part=r["part"], function=r["function"],
+                             footprint=r["footprint"], dnp=r["dnp"], source=r["source"],
+                             cls=r["cls"], vendor=bommod.vendor(r["part"]), risk=bommod.risk(r),
+                             usd=None if unit is None else f"{unit:.4f}",
+                             ext=None if unit is None or r["dnp"] else f"{unit * r['qty']:.2f}",
+                             typical=typical, note=(p["note"] if p else "")))
+            if r["dnp"] or r["cls"] in ("capacitor", "resistor", "ferrite"):
+                continue
+            v = vend.setdefault(bommod.vendor(r["part"]),
+                                dict(vendor=bommod.vendor(r["part"]), parts=set(), qty={}))
+            v["parts"].add(r["part"])
+            v["qty"][b.slug] = v["qty"].get(b.slug, 0) + r["qty"]
+        out[b.slug] = rows
+    vendors = [dict(vendor=v["vendor"], parts=len(v["parts"]),
+                    website=bommod.VENDORS.get(next(iter(v["parts"])).split()[0], ("", ""))[1],
+                    qty={s: n for s, n in v["qty"].items()},
+                    total=sum(n for n in v["qty"].values()),
+                    names=sorted(v["parts"])) for v in vend.values()]
+    vendors.sort(key=lambda v: (v["vendor"] == bommod.NONE, -v["total"]))
+    return dict(boards=out, vendors=vendors,
+                planned=[dict(function=f, need=n, vendor=bommod.VENDORS.get(w, (w,))[0])
+                         for f, n, w in compute.PLANNED])
+
+
+def viewer_sources():
+    """The sensor path as the driver, the FPGA logic and the bridge actually implement it.
+
+    Read out of the three source files rather than retyped, so the viewer cannot claim a channel
+    the logic has no port for. Fails the build if one of them stops matching the others."""
+    hdr = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
+    vh = open(os.path.join(ROOT, "rtl", "uno_regs.vh")).read()
+    drv = open(os.path.join(ROOT, "src", "kernel", "uno_capture.c")).read()
+    rs = open(os.path.join(ROOT, "daemon", "src", "topics.rs")).read()
+    num = lambda name: int(re.search(rf"#define\s+UNO_{name}\s+(\d+)", hdr).group(1))
+    # The driver's uno_channel_ok() is the contract for each source's channel range; read the
+    # limits from it so a channel count here cannot drift from the one the driver enforces.
+    limits = dict((m.group(1), (m.group(2) == "<=", m.group(3))) for m in
+                  re.finditer(r"UNO_SRC_(\w+):\s*return channel\s*(<=?)\s*(\w+)", drv))
+
+    def bound(name):
+        """Channel count from the driver's guard: `<= 7` admits eight channels, `< 12` twelve."""
+        inclusive, value = limits[name]
+        return (num(value) if not value.isdigit() else int(value)) + (1 if inclusive else 0)
+    counts = dict(uart=bound("UART"), can=bound("CAN"), us=bound("ULTRASONIC"),
+                  imu=bound("IMU"), cam=num("NUM_CAMERAS"), gpio=1)
+    regs = sorted({m.group(1) for m in re.finditer(r"localparam \[31:0\] REG_(\w+)", vh)})
+    topics = [m.group(1) for m in re.finditer(r'Topic::new\("(uno\.[\w.]+)"', rs)]
+    if len(topics) != counts["uart"] + counts["can"] + counts["us"] + counts["imu"] + counts["cam"] + 2:
+        err(f"daemon publishes {len(topics)} topics; the FPGA has "
+            f"{counts['uart'] + counts['can'] + counts['us'] + counts['imu'] + counts['cam'] + 2} streams")
+    return dict(counts=counts, registers=len(regs), topics=topics,
+                # 8 timestamp + 3 + 1 pad + 4 id + DATA_MAX; sizeof(struct uno_event) on the wire
+                record=16 + num("DATA_MAX"),
+                buses=num("NUM_I2C"),
+                sensors=[["TDK ICM-45686", "6-axis IMU, SPI, on FPGA port 0"],
+                         ["Bosch BMM350", "magnetometer, 0x14 on the sensor I2C bus"],
+                         ["Bosch BMP581", "barometer, 0x47 on the same bus"]],
+                sysfs=["us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask",
+                       "sensor_spi", "imu_poll_ns", "fsync_period_ns", "sensor_power", "status", "time_ns"])
 
 
 def write_rtl_header():
@@ -146,16 +253,49 @@ def write_rtl_header():
         f.write("\n".join(out) + "\n")
 
 
+def rtl_port(net):
+    """The port of rtl/uno_top.v a board net lands on, or None if the logic has no port for it yet.
+    The constraint file binds by port name, so this must follow the top level, not the board net."""
+    if re.fullmatch(r"UART\d+_RXD", net):
+        return f"uart_rxd[{int(net[4])}]"
+    if re.fullmatch(r"US\d+_ECHO", net):
+        return f"us_echo[{int(net[2:].split('_')[0])}]"
+    if re.fullmatch(r"US\d+_TRIG", net):
+        return f"us_trig[{int(net[2:].split('_')[0])}]"
+    if re.fullmatch(r"GPIO\d", net):
+        return f"gpio[{int(net[4])}]"
+    if re.fullmatch(r"CAM_I2C[01]_(SCL|SDA)", net):
+        return f"i2c{net[7]}_{net[9:].lower()}"
+    if net in ("IMU0_AUX_SCL", "IMU0_AUX_SDA"):
+        return f"i2c2_{net[9:].lower()}"
+    if re.fullmatch(r"IMU0_(SCLK|MOSI|MISO|CS_N)", net):
+        return {"SCLK": "imu0_sclk", "MOSI": "imu0_mosi", "MISO": "imu0_miso", "CS_N": "imu0_cs_n"}[net[5:]]
+    if re.fullmatch(r"IMU1_(SCLK_SCL|MOSI_SDA|MISO_RXD|CS_TXD)", net):
+        return {"SCLK_SCL": "imu1_sclk_scl", "MOSI_SDA": "imu1_mosi_sda",
+                "MISO_RXD": "imu1_miso_rxd", "CS_TXD": "imu1_cs_txd"}[net[5:]]
+    if re.fullmatch(r"CAN\d+_(RXD|TXD)", net):
+        return f"can_{net[5:].lower()}[{int(net[3])}]"
+    return {"CLK25_TCXO": "clk", "SPI_SCLK": "spi_sclk", "SPI_MOSI": "spi_mosi", "SPI_MISO": "spi_miso",
+            "SPI_CS_N": "spi_cs_n", "HOST_IRQ_N": "host_irq_n", "PPS_IN": "pps_in", "SENS_EN": "sens_en",
+            "SENS_FAULT_N": "sens_fault_n", "ADP_PRSNT_N": "adp_prsnt_n", "CAN_STB_A": "can_stb_a",
+            "CAN_STB_B": "can_stb_b", "CAM_RST_N": "cam_rst_n", "CAM_FSYNC_INT": "cam_fsync"}.get(net)
+
+
 def write_pdc():
     """Lattice Radiant pin constraints from the FPGA pin plan. Differential inputs are placed by
-    their positive pin; configuration, JTAG and SerDes pins are dedicated and need no constraint."""
+    their positive pin; configuration, JTAG and SerDes pins are dedicated and need no constraint.
+    Pins the logic has no port for yet are written as comments, so the file stays a true picture of
+    what is constrained without a bare-board pin silently going unplaced."""
     out = ["# Generated by tools/gen.py from tools/capture.py. Not yet run through Lattice Radiant.",
-           "# Port names are the board net names in lower case; differential ports drop _p."]
+           "# get_ports names are the ports of rtl/uno_top.v; a pin with no port there is commented out."]
     for ball, _, bank, _, net, std, note in capture.fpga_rows():
         pair = std.startswith(("MIPI", "SLVS"))
         if not std or bank == "SERDES" or note == "configuration / JTAG" or (pair and net.endswith("_N")):
             continue
-        port = (net[:-2] if pair else net).lower()
+        port = rtl_port(net[:-2] if pair else net)
+        if port is None:
+            out.append(f"# {ball} {net}: no port in uno_top.v yet" + (f" ({std})" if "/" in std else ""))
+            continue
         out.append(f"ldc_set_location -site {{{ball}}} [get_ports {{{port}}}]")
         if "/" in std:
             out.append(f"# {port}: {std}, choose the I/O type when the spare pair is given a use")
@@ -171,7 +311,9 @@ def natural(ref):
     return prefix, int(ref[len(prefix):] or 0)
 
 
-def write_bom(b):
+def bom_lines(b):
+    """The board's BOM as rows, one per distinct value, footprint and fit — the same grouping and
+    order as the written _bom.csv, so the viewer's table and the file cannot disagree."""
     groups = {}
     for p in b.parts:
         if p.key != "FID":
@@ -181,9 +323,16 @@ def write_bom(b):
         _, function, _, source = CATALOG.get(parts[0].key, ("", {"C": "Capacitor", "R": "Resistor",
                                                                  "FB": "Ferrite bead"}.get(parts[0].key), "", ""))
         refs = sorted((p.ref for p in parts), key=natural)
-        rows.append([" ".join(refs), len(parts), value, function, fp.split(":")[1],
-                     "not fitted by default" if dnp else "", source])
-    rows.sort(key=lambda r: (natural(r[0].split()[0])[0], -r[1]))
+        rows.append(dict(refs=refs, qty=len(parts), part=value, function=function,
+                         footprint=fp.split(":")[1], dnp=dnp, source=source, key=parts[0].key, fp=fp,
+                         cls=part_class(parts[0].key, fp)))
+    rows.sort(key=lambda r: (natural(r["refs"][0])[0], -r["qty"]))
+    return rows
+
+
+def write_bom(b):
+    rows = [[" ".join(r["refs"]), r["qty"], r["part"], r["function"], r["footprint"],
+             "not fitted by default" if r["dnp"] else "", r["source"]] for r in bom_lines(b)]
     table(os.path.join(ROOT, b.folder, b.slug + "_bom.csv"),
           ["refs", "qty", "part", "function", "footprint", "fit", "source"], rows)
 
@@ -204,13 +353,48 @@ def view_height(p):
     return 1.0, "drawn at a nominal 1 mm: it nests inside the receptacle"
 
 
+def viewer_power(boards):
+    """The power tree, for the viewer: who makes each rail, which connector contacts carry it, and
+    how much of their 0.3 A per contact it uses. Rail that cross a board are in series, so the weakest
+    connector sets the limit; a rail that fans out to two connectors adds them."""
+    cards = [b for b in boards if b.j2_load]
+
+    def from_cards(rail):
+        return max((b.j2_load.get(rail, 0.0) for b in cards), default=0.0)
+
+    rows = [
+        ("+5V", 5.0, "Compute board: 5 V buck from the battery", "J1 into the capture board",
+         [("J1", 8)], capture.LOAD_5V_A, "series"),
+        ("VCAM", 12.0, "Compute board: protected 24 V to 12 V buck, 4 A", "J1, through the capture "
+         "board, out on J2 into the adapter card's own plug", [("J1", 16), ("J2", 16)], capture.LOAD_VCAM_A, "series"),
+        ("+3V3", 3.3, "Capture board: TPS62823 buck from +5V", "local logic and J2 to the adapter card",
+         [("J2", 2)], from_cards("+3V3"), "series"),
+        ("+1V8", 1.8, "Capture board: TPS62823 buck from +5V", "local logic and J2 to the adapter card",
+         [("J2", 2)], from_cards("+1V8"), "series"),
+        ("+1V0", 1.0, "Capture board: TPS62823 buck from +5V", "the FPGA core and its camera bank", [], 0.0, "series"),
+        ("+1V2", 1.2, "Capture board: TLV75512 LDO from +1V8", "the FPGA's camera receivers", [], 0.0, "series"),
+        ("+5V_SENS", 5.0, "Capture board: TPS2553 switch on +5V, about 1.0 A", "J4 to the twelve ultrasonics, "
+         "J3 to the external IMU", [("J4", 12), ("J3", 4)], capture.SENS_RAIL_A, "fan-out"),
+    ]
+    out = []
+    for rail, volts, made_by, goes, contacts, load, mode in rows:
+        capacity = [n * 0.3 for _, n in contacts]
+        amps = None if not capacity else round(min(capacity) if mode == "series" else sum(capacity), 2)
+        out.append(dict(rail=rail, volts=volts, made_by=made_by, goes=goes, mode=mode,
+                        contacts=[dict(ref=ref, pins=n, amps=round(n * 0.3, 2)) for ref, n in contacts],
+                        load_a=load, capacity_a=amps,
+                        ok=None if amps is None or not load else amps >= load * 1.25,
+                        margin=None if not amps or not load else round(amps / load - 1, 2)))
+    return out
+
+
 def viewer_board(b):
     parts = []
     for p in b.parts:
         x, y, w, h = p.box
         z, note = view_height(p)
         parts.append(dict(ref=p.ref, side=p.side, x=round(x, 2), y=round(y, 2), w=round(w, 2), h=round(h, 2),
-                          label=p.ref, what=p.value, kind=KIND.get(p.key, "ic"), z=z, zn=note))
+                          label=p.ref, what=p.value, kind=kind(p), z=z, zn=note))
     for x, y, w, h, text in b.drawings:
         side = "bottom" if text.startswith("bottom") else "top"
         parts.append(dict(ref=text, side=side, x=x, y=y, w=w, h=h, label=text.split(": ")[-1], what=text, kind="zone",
@@ -222,7 +406,7 @@ def viewer_board(b):
 PORT_NAMES = {
     "UFL": "GMSL2 camera {n}: one coax carries video, control and camera power",
     "HDMI_D": "Camera {n}: MIPI CSI-2 lanes, I2C and power on a micro-HDMI cable",
-    "DF40_P": "Mezzanine plug: mates with the board above it in the stack",
+    "DF40_P": "Mezzanine plug: the video pairs, I2C and the 12 V camera supply, all from the capture board",
 }
 
 
@@ -256,17 +440,20 @@ def viewer_ports(b):
     """The connectors of a board, for the 3D view: what each one is and what it carries."""
     ports = []
     for p in b.parts:
-        if KIND.get(p.key) != "conn" or p.ref.startswith(("TP", "FID")):
+        if part_class(p.key, p.fp) != "connector" or p.ref.startswith(("TP", "FID")):
             continue
         nets = [str(n) for n in p.pins.values()]
-        signals = [n for n in nets if n != "GND" and not n.startswith("+")]
+        # VCAM is a rail on every board that carries it, including the capture board, which only passes
+        # it through and so has no voltage of its own to name it by
+        supply = lambda n: n == "VCAM" or rail_volts(n, getattr(b, "vcam", None)) is not None
+        signals = [n for n in nets if n != "GND" and not supply(n)]
         num = next((re.search(r"\d+", n).group() for n in signals if re.search(r"\d+", n)), "")
         named = capture.CONNECTORS.get(p.ref) if b.slug == "uno_capture" else None
         what = named[0] if named else PORT_NAMES.get(p.key, CATALOG[p.key][1]).format(n=num)
         x, y, w, h = p.box
         ports.append(dict(ref=p.ref, what=what, part=p.value, side=p.side, pins=len(p.pins),
                           box=[round(x, 2), round(y, 2), round(w, 2), round(h, 2)],
-                          power=sorted({n for n in nets if n.startswith("+")}),
+                          power=sorted({n for n in nets if supply(n)}),
                           signals=signal_groups(signals), pinout=bool(named)))
     for x, y, w, h, text in b.drawings:                 # planned, not yet a placed part
         side, _, label = text.partition(": ")
@@ -295,10 +482,19 @@ def viewer_balls():
     return balls
 
 
-def stack_rows(z, size):
-    """Side elevation for the viewer, in mm above the outside of the case floor."""
+def stack_rows(z, size, boards):
+    """Side elevation for the viewer, in mm above the outside of the case floor. The mezzanine and the
+    HDMI sockets are measured off the placed parts, so a change of connector cannot leave the drawing
+    showing the old one."""
+    cap, hdmi = boards[0], boards[1]
     cap_top, cmp_top = z["cap"] + PCB["uno_capture"], z["cmp"] + PCB["uno_compute"]
+
+    def span(board, ref):
+        x0, _, x1, _ = case.stack_box(board, next(p for p in board.parts if p.ref == ref))
+        return round(x0, 2), round(x1 - x0, 2)
+
     sink_top = z["top"] + case.LID + case.FIN
+    hdmi_x, hdmi_w = span(hdmi, "J10")
     rows = (
         (f"Fan 30 x 30 x {case.FAN_T:g} mm, flush in the fins", "Fan", 5.0, 30.0, sink_top - case.FAN_T, sink_top, "#8a9099"),
         (f"Heat-sink lid: {case.LID:g} mm base, {case.FIN_N} fins of {case.FIN:g} mm", "Heat sink",
@@ -307,12 +503,12 @@ def stack_rows(z, size):
         ("Qualcomm module (2.8 mm) under a 0.75 mm thermal pad pressed to 0.5 mm", "Q-8750 module", 0.5, 39.0, cmp_top,
          z["top"] - case.PAD, "#d9ead3"),
         ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
-        ("Mezzanine J1 / P1 (4.0 mm)", "J1", 1.3, 15.6, cap_top, z["cmp"], "#f7d9b0"),
+        (f"Mezzanine J1 / P1 ({case.GAP_COMPUTE:g} mm)", "J1", *span(cap, "J1"), cap_top, z["cmp"], "#f7d9b0"),
         ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], cap_top, "#6fae63"),
-        ("Mezzanine J2 / P1 (3.0 mm)", "J2", 33.9, 4.8, z["adp"] + 1.0, z["cap"], "#f7d9b0"),
+        (f"Mezzanine J2 / P1 ({case.GAP_ADAPTER:g} mm)", "J2", *span(cap, "J2"), z["adp"] + 1.0, z["cap"], "#f7d9b0"),
         ("Camera adapter PCB (1.0 mm)", "Camera adapter", 0.0, BW, z["adp"], z["adp"] + 1.0, "#6fae63"),
-        ("Micro-HDMI sockets (3.2 mm, estimate)", "HDMI", 0.0, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
-        ("Micro-HDMI sockets, other end", "HDMI", BW - 8.7, 8.7, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
+        ("Micro-HDMI sockets (3.2 mm, estimate)", "HDMI", hdmi_x, hdmi_w, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
+        ("Micro-HDMI sockets, other end", "HDMI", BW - hdmi_x - hdmi_w, hdmi_w, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
         ("Case floor (1.6 mm)", "Floor", -case.C - case.WALL_END, size["length"], 0.0, case.FLOOR, "#d9d4c7"))
     return [dict(name=n, short=sh, x=x, w=w, z0=round(z0, 2), z1=round(z1, 2), color=c)
             for n, sh, x, w, z0, z1, c in rows]
@@ -346,9 +542,11 @@ def main():
                        "; ".join(f"{k} {n}" for k, n in sorted(kinds.items()))])
         print(f"{b.slug}: {len(fitted)} parts, {len(b.nets())} nets, {unrouted} unrouted connections, "
               f"KiCad rule violations: {kinds or 'none'}")
-    bom.write(boards)
+    bommod.write(boards)
+    system_cost = cost.write(boards, planned=compute.PLANNED)
     sim_rows = sim.run(placed)
     check_driver(boards[0])
+    check_register_map(boards[0])
     write_pdc()
     write_rtl_header()
     table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
@@ -369,16 +567,26 @@ def main():
 
     data = dict(boards={k: viewer_board(b) for k, b in zip(("capture", "adp_h", "adp_g", "base", "adp_g12"), boards)},
                 balls=viewer_balls(),
-                stack=stack_rows(size["board_z"], size), case=size,
+                stack=stack_rows(size["board_z"], size, boards), case=size,
                 connectors={k: dict(desc=d, pins=p) for k, (d, p) in capture.CONNECTORS.items()},
+                power=viewer_power(boards),
                 status={row[0]: dict(parts=row[3], nets=row[5], unrouted=row[6], violations=row[7]) for row in status})
     routed = os.path.join(ROOT, "routed", "status.csv")            # written by tools/route.py, if it has run
     data["routed"] = {r["board"]: r for r in csv.DictReader(open(routed))} if os.path.exists(routed) else {}
     pairs = os.path.join(ROOT, "routed", "pairs.csv")              # written by tools/tune_pairs.py, if it has run
     data["pairs"] = list(csv.DictReader(open(pairs))) if os.path.exists(pairs) else []
+    # Boards whose gerbers are actually in fab/release/: the viewer must not claim a board is
+    # unreleasable when a release is sitting there, nor that one is released when the gate refused it.
+    rel = os.path.join(ROOT, "fab", "release")
+    data["released"] = sorted(d for d in os.listdir(rel)
+                              if os.path.isdir(os.path.join(rel, d))
+                              and os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))) if os.path.isdir(rel) else []
+    data["cost"] = system_cost
     data["sim"] = [dict(zip(("check", "geometry", "result", "limit", "margin", "verdict"), r)) for r in sim_rows]
     data["adp_y0"] = boards[1].y0
     data["system"] = compute.SYSTEM
+    data["sources"] = viewer_sources()
+    data["bom"] = viewer_bom(boards)
     data["case_ai"] = ai
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
     os.makedirs(os.path.join(ROOT, "viewer"), exist_ok=True)

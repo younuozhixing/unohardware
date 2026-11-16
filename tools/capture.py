@@ -184,24 +184,34 @@ def fpga_rows():
 # ---- Connector pinouts ----------------------------------------------------
 # Differential pairs sit on neighbouring pins of one row with ground on both sides. Odd pins are
 # one row of a DF40, even pins the other, so a pair on pins n and n+1 would straddle the rows.
+# Camera supply (VCAM, 12 V) crosses both mezzanine connectors. Twelve GMSL2 cameras draw up to
+# 272 mA each (294 mA at the MAX20087's current-limit worst case), 3.53 A, and a DF40 contact carries
+# 0.3 A, so 16 contacts with the project's 25 % margin plus four returns. The 60-pin parts have no
+# contact to spare, so J1 and J2 are the 80-pin ones; the board has room for those once J1 moves.
+VCAM_PINS = 16
+
+
 def j1_pins():
     # camera ports 0 and 3 in one row, 1 and 2 in the other; SPI for the sensors. JTAG is on test pads.
     odd = pairs(["CSI0_CLK", "CSI0_D0", "CSI0_D1", "CSI3_CLK", "CSI3_D0", "CSI3_D1"])
     odd += ["SPI_SCLK", "GND", "SPI_MOSI", "SPI_MISO", "SPI_CS_N", "HOST_IRQ_N", "PPS_IN", "+5V", "+5V", "+5V", "+5V"]
+    odd += ["VCAM"] * (VCAM_PINS // 2) + ["GND"] * 2
     even = pairs(["CSI1_CLK", "CSI1_D0", "CSI1_D1", "CSI2_CLK", "CSI2_D0", "CSI2_D1"])
     even += ["PPS_OUT", "CFG_PROGRAMN", "CFG_DONE", "CAPT_PWR_EN", "CAPT_PGOOD", "+5V", "+5V", "+5V", "+5V", "GND", "GND"]
+    even += ["VCAM"] * (VCAM_PINS // 2) + ["GND"] * 2
     return rows(odd, even)
 
 
 def j2_pins():
     lanes = lambda ports: [f"CSI{n}_{lane}" for n in ports for lane in ("CLK", "D0", "D1")]
-    # Camera power does not cross this connector: twelve cameras at 0.3 A on 12 V is 3.6 A, fifteen of
-    # these 0.3 A pins. The adapter card takes it over its own two-wire lead (VCAM), and the case opens
-    # for that lead. J2 carries the video pairs, I2C, reset and the logic rails only.
+    # VCAM passes from J1 to this connector untouched: the card's plug takes its camera power from the
+    # same pins, so the card needs no supply lead of its own and the case has no opening for one.
     odd = pairs(lanes((0, 1)) + ["ADP_SPARE0"])
     odd += ["CAM_I2C0_SCL", "CAM_I2C0_SDA", "CAM_RST_N", "ADP_PRSNT_N", "+5V", "+5V", "+3V3", "+1V8"]
+    odd += ["VCAM"] * (VCAM_PINS // 2) + ["GND"] * 2
     even = pairs(lanes((2, 3)) + ["ADP_SPARE1"])
     even += ["CAM_I2C1_SCL", "CAM_I2C1_SDA", "CAM_FSYNC_INT", "GND", "+5V", "+5V", "+3V3", "+1V8"]
+    even += ["VCAM"] * (VCAM_PINS // 2) + ["GND"] * 2
     return rows(odd, even)
 
 
@@ -232,20 +242,42 @@ def j4_pins():
 
 
 CONNECTORS = {
-    "J1": ("Compute-board link, Hirose DF40 60-pin, bottom side", j1_pins()),
-    "J2": ("Camera adapter, Hirose DF40 60-pin, top side", j2_pins()),
+    "J1": ("Compute-board link, Hirose DF40 80-pin, bottom side", j1_pins()),
+    "J2": ("Camera adapter, Hirose DF40 80-pin, top side", j2_pins()),
     "J3": ("CAN-FD x10, UART x8, external IMU; Amphenol F32Q 60-pin flat cable", j3_pins()),
     "J4": ("Ultrasonic x12, GPIO x8; Amphenol F32Q 60-pin flat cable", j4_pins()),
 }
 for ref, (_, pins) in CONNECTORS.items():
-    if len(pins) != 60:
-        err(f"capture {ref}: {len(pins)} signals for 60 pins")
-LOAD_5V_A = 1.7                          # estimate, see capture-board/README.md
+    n = 80 if ref in ("J1", "J2") else 60
+    if len(pins) != n:
+        err(f"capture {ref}: {len(pins)} signals for {n} pins")
+LOAD_5V_A = 1.45                         # logic, sensors and the field buffers; camera power is on VCAM
+LOAD_VCAM_A = 3.53                       # 12 GMSL2 cameras at the protector's current-limit maximum
 if CONNECTORS["J1"][1].count("+5V") * 0.3 < LOAD_5V_A * 1.25:
     err("capture J1: 5 V pins cannot carry the load with 25% margin")
+if CONNECTORS["J1"][1].count("VCAM") * 0.3 < LOAD_VCAM_A * 1.25:
+    err("capture J1: VCAM pins cannot carry the camera load with 25% margin")
+if CONNECTORS["J2"][1].count("VCAM") < CONNECTORS["J1"][1].count("VCAM"):
+    err("capture: J2 carries fewer VCAM pins than J1, so the camera cards would starve")
+if CONNECTORS["J2"][1].count("+5V") * 0.3 < 0.86 * 1.25:
+    err("capture J2: 5 V pins cannot carry the 12-camera card's logic rails with 25% margin")
+# Every sensor connector carries its own supply, so no sensor needs a separate lead: J4 for the
+# ultrasonics, J3 for the external IMU. One TPS2553 feeds both (+5V_SENS, 24.9 k, about 1.0 A).
+SENS_RAIL_A = 1.0
+for ref in ("J3", "J4"):
+    pins = CONNECTORS[ref][1]
+    if not pins.count("+5V_SENS"):
+        err(f"capture {ref}: no sensor supply pin, so its sensors would need a power lead of their own")
+    if not pins.count("GND"):
+        err(f"capture {ref}: no ground return next to its sensor supply")
+sens_pins = CONNECTORS["J3"][1].count("+5V_SENS") + CONNECTORS["J4"][1].count("+5V_SENS")
+if sens_pins * 0.3 < SENS_RAIL_A * 1.25:
+    err("capture J3/J4: the sensor supply pins cannot carry the rail's switch limit with 25% margin")
 
-# Positions shared with the boards that mate with this one.
-J1_XY = (9.1, 14.0)                      # bottom side
+# Positions shared with the boards that mate with this one. The 80-pin bodies are 19.6 mm long: J1
+# starts at the grip strip of the left short edge, J2 runs along the right edge between the two
+# flat-cable connectors, so neither enters a strip the case grips.
+J1_XY = (11.1, 14.0)                     # bottom side
 J2_XY = (36.3, BH / 2)                   # top side, rotated 90 degrees
 
 
@@ -289,8 +321,8 @@ def build():
     b.row(27.5, 25.9, [("R", "2.2k", "CAM_I2C1_SCL", "+3V3"), ("R", "2.2k", "CAM_I2C1_SDA", "+3V3"),
                        ("R", "10k", "ADP_PRSNT_N", "+1V8")], side="top")
     # idle levels while the FPGA is unconfigured: RS-232 inputs at mark; RS-485 receive lines
-    # defined while the receiver is disabled during transmit
-    b.row(26.9, 26.8, [("R", "10k", f"UART{i}_TXD", "+3V3") for i in range(4)]
+    # defined while the receiver is disabled during transmit. Clear of J2's longer body.
+    b.row(14.0, 26.8, [("R", "10k", f"UART{i}_TXD", "+3V3") for i in range(4)]
           + [("R", "10k", f"UART{i}_RXD", "+3V3") for i in range(4, 8)], side="top", per_row=8)
 
     # ---- bottom side, lower strip (next to J3): CAN, RS-232, RS-485 ----
@@ -331,8 +363,13 @@ def build():
     # SerDes reference: 976 ohm sets 85 ohm termination; the return pin is AC coupled to the PLL supply
     b.row(2.0, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
                                                       ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])
-    b.caps(17.7, 12.35, ["+1V0"] * 12 + ["+1V8"] * 8 + ["+3V3"] * 8 + ["+1V2"] * 4
-           + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4, per_row=5)
+    # The 80-pin J1 occupies the middle of the bottom side, so the FPGA decoupling has moved to the
+    # three areas still free: two columns beside the connector, two rows below it (both directly under
+    # the FPGA), and a strip on the top side beside the FPGA's edge.
+    b.caps(22.5, 11.97, ["+1V0"] * 6 + ["+1V8"] * 4, per_row=2)
+    b.caps(14.4, 16.9, ["+1V0"] * 6 + ["+1V8"] * 4 + ["+3V3"] * 2, per_row=6)
+    b.caps(4.6, 24.85, ["+3V3"] * 6 + ["+1V2"] * 4 + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4,
+           per_row=9, side="top")
     b.caps(17.7, 19.75, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
     # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
     can_tx = [f"CAN{i}_TXD" for i in range(10)]

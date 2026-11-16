@@ -17,12 +17,16 @@ import adapters  # noqa: E402
 import capture  # noqa: E402
 import case  # noqa: E402
 import compute  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+import cost  # noqa: E402
 import cooling  # noqa: E402
 import gen  # noqa: E402
 import kicad  # noqa: E402
 import model  # noqa: E402
 import models3d  # noqa: E402
 import numpy as np  # noqa: E402
+import route  # noqa: E402
 import sim  # noqa: E402
 import tune_pairs  # noqa: E402
 
@@ -81,7 +85,7 @@ def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate)
     placed = design["placed"]
     socket = [(x, y, pad.GetNetname()) for num, pad, x, y in placed["uno_capture"][mate] if num.isdigit()]
     plug = [(x, y, pad.GetNetname()) for num, pad, x, y in placed[slug][ref] if num.isdigit()]
-    assert len(plug) == len(socket) == 60
+    assert len(plug) == len(socket) == 80
     for x, y, net in plug:
         d, want = min((abs(x - sx) + abs(y - sy), snet) for sx, sy, snet in socket)
         assert d < 0.2 and net == want
@@ -91,7 +95,48 @@ def test_fpga_balls_are_used_once():
     balls = [r[0] for r in capture.fpga_rows()]
     assert len(balls) == len(set(balls))
     for ref, (_, pins) in capture.CONNECTORS.items():
-        assert len(pins) == 60, ref
+        assert len(pins) == (80 if ref in ("J1", "J2") else 60), ref
+
+
+def test_every_part_is_classified_from_its_footprint(design):
+    """The BOM, the case and the viewer each used to keep their own list of part keys, so a new part
+    fell through whichever list was not edited. They now all read model.part_class."""
+    import bom
+    seen = {}
+    for b in design["boards"]:
+        for p in b.parts:
+            cls = model.part_class(p.key, p.fp)
+            assert cls in ("capacitor", "resistor", "ferrite", "inductor", "led", "clock", "connector",
+                           "copper", "ic"), (p.key, p.fp, cls)
+            assert cls not in ("copper",) or p.key in bom.NO_PART, (p.key, cls)
+            seen.setdefault(p.key, cls)
+    for key in model.CATALOG:
+        assert model.part_class(key, model.CATALOG[key][2]) == seen.get(key, model.part_class(key, model.CATALOG[key][2]))
+    for key, cls in seen.items():                      # a part must not be an IC just because nobody looked
+        if key not in bom.NO_PART:                     # copper has no BOM line to categorise
+            assert bom.category(cls) in bom.CATEGORIES, (key, cls)
+    assert seen["L3u3"] == "inductor" and seen["L_POC1"] == "inductor" and seen["FB"] == "ferrite"
+    assert seen["DF40_P"] == "connector" and seen["UFL"] == "connector" and seen["TP"] == "copper"
+
+
+def test_stack_view_measures_the_connectors_it_draws(design):
+    """The side elevation used to carry the 60-pin mezzanine widths as literals and went stale when
+    both parts became 80-pin. It now reads the placed parts, so the drawing cannot disagree with the boards."""
+    cap_b, hdmi = design["boards"][:2]
+
+    z = {"cap": 10.4, "cmp": 15.4, "adp": 6.4, "top": 19.9}
+    rows = gen.stack_rows(z, {"length": 47.3}, design["boards"])
+    by_name = {r["name"]: r for r in rows}
+    for name, board, ref in (("Mezzanine J1", cap_b, "J1"), ("Mezzanine J2", cap_b, "J2"),
+                             ("Micro-HDMI sockets (", hdmi, "J10"), ("Micro-HDMI sockets, other end", hdmi, "J12")):
+        row = next(r for n, r in by_name.items() if n.startswith(name))
+        x0, _, x1, _ = case.stack_box(board, next(p for p in board.parts if p.ref == ref))
+        assert abs(row["x"] - x0) < 0.01 and abs(row["w"] - (x1 - x0)) < 0.01, (name, row)
+    j1 = next(r for n, r in by_name.items() if n.startswith("Mezzanine J1"))
+    j2 = next(r for n, r in by_name.items() if n.startswith("Mezzanine J2"))
+    assert j1["w"] > 15.6 and j2["w"] > 4.8            # the 80-pin parts, not the old 60-pin spans
+    assert abs(j1["z1"] - j1["z0"] - case.GAP_COMPUTE) < 0.01
+    assert abs(j2["z1"] - j2["z0"] - case.GAP_ADAPTER) < 0.01
 
 
 def test_urs_channel_counts(design):
@@ -140,7 +185,9 @@ def test_uncompressed_thermal_pad_is_rejected(design, monkeypatch):
     (lambda b: b.i2c.update({"U1": (0x26, "UNO_ADDR_DESER")}), "driver's UNO_ADDR_DESER"),
     (lambda b: b.i2c.pop("U2"), "but not both"),
     (lambda b: b.j2_load.update({"+1V8": 0.6}), "too much for 2 pins"),
+    (lambda b: b.j2_load.update({"VCAM": 4.1}), "too much for 16 pins"),
     (lambda b: b.j2_load.pop("+5V"), "no current budget"),
+    (lambda b: b.j2_load.pop("VCAM"), "no current budget"),
 ])
 def test_adapter_card_checks_reject(change, expect):
     b = adapters.gmsl()
@@ -324,6 +371,27 @@ def test_twelve_camera_card(design):
     for k in range(3):                                                                # one 2-lane port per chip
         assert {f"CSI{k}_CLK_P", f"CSI{k}_D0_P", f"CSI{k}_D1_P"} <= set(nets)
     assert g12.j2_load["+5V"] * 1.25 <= 4 * 0.3                                       # inside J2's four 5 V pins
+    # camera power crosses both mezzanines: 12 cameras at the protector's 294 mA worst case is 3.53 A,
+    # and a DF40 contact carries 0.3 A, so 16 contacts with the project's 25% margin plus four returns
+    assert g12.j2_load["VCAM"] == pytest.approx(3.53)
+    assert capture.LOAD_VCAM_A * 1.25 <= capture.CONNECTORS["J1"][1].count("VCAM") * 0.3
+    assert capture.CONNECTORS["J1"][1].count("VCAM") == capture.CONNECTORS["J2"][1].count("VCAM") == 16
+
+
+def test_camera_power_arrives_inside_the_connector(design):
+    """VCAM reaches every adapter card on J2's own pins, so no card needs a supply lead or the case an
+    opening for one. The HDMI card's switches top out at 6.5 V, so it makes its own 5 V from 12 V."""
+    hdmi, gmsl, gmsl12 = design["boards"][1], design["boards"][2], design["boards"][4]
+    for card in (hdmi, gmsl, gmsl12):
+        assert card.vcam == 12.0                       # one rail for every card: the compute board sets it
+        nets = card.nets()
+        plug = [net for ref, net in nets.get("VCAM", []) if ref == "P1"]
+        assert plug                                   # VCAM on the plug itself
+        assert all(p.key != "PAD2" for p in card.parts)   # no solder pad for a supply lead
+        assert "VCAM" in card.j2_load
+    hdmi_sw = [p for p in hdmi.parts if p.key == "SW5V"]
+    assert hdmi_sw and all(p.pins["6"] == "+5V_CAM" for p in hdmi_sw)
+    assert any(p.key == "BUCK12" and p.pins["3"] == "VCAM" for p in hdmi.parts)
 
 
 def test_driver_camera_count_must_match(monkeypatch):
@@ -434,9 +502,117 @@ def test_driver_checks_what_comes_off_the_wire():
     header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
     driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
     top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
-    depth = int(re.search(r"#define\s+UNO_EVT_QUEUE\s+(\d+)", header).group(1))
-    assert int(re.search(r"parameter FIFO_DEPTH\s*=\s*(\d+)", top).group(1)) == depth      # one queue size, two places
+    # one queue size, and it now comes from the generated register header instead of a second literal
+    assert re.search(r"parameter\s+FIFO_DEPTH\s*=\s*EVT_QUEUE", top)
+    assert re.search(r"#define\s+UNO_EVT_QUEUE\s+256", header)
     assert "level > UNO_EVT_QUEUE" in driver and "ev->source > UNO_SRC_FRAME" in driver and "bursts--" in driver
+
+
+def test_driver_lifecycle_and_contracts():
+    """Bugs found by review that the compiler cannot catch: a reader left asleep on freed memory,
+    a level-low interrupt re-entered for ever, and a transmit path the logic does not have."""
+    src = os.path.join(model.ROOT, "src")
+    driver = open(os.path.join(src, "kernel", "uno_capture.c")).read()
+    header = open(os.path.join(src, "include", "uno_capture.h")).read()
+    core = open(os.path.join(model.ROOT, "rtl", "uno_core.v")).read()
+
+    # teardown: wake a blocked reader before the queue goes, and wait for it to let go
+    assert "WRITE_ONCE(uno->gone, true)" in driver and "wake_up_interruptible_all(&uno->wq)" in driver
+    assert "wait_for_completion_timeout(&uno->detached" in driver and "atomic_inc(&uno->readers)" in driver
+    teardown = driver[driver.index("static void uno_teardown"):driver.index("static int uno_remove")]
+    assert teardown.index("cancel_work_sync(&uno->fault_work)") < teardown.index("i2c_del_adapter")
+    assert teardown.index("disable_irq(spi->irq)") < teardown.index("kfifo_free(&uno->queue)")
+    # a level-low IRQ with nothing to clear must not spin: bounded, then masked
+    assert "disable_irq_nosync(irq)" in driver and "spurious" in driver
+    # write() refuses rather than silently dropping what it was given
+    assert "-EOPNOTSUPP" in driver and "EPOLLOUT" not in driver
+    # a record's channel must be inside its source's documented range
+    assert "uno_channel_ok(ev->source, ev->channel)" in driver
+    # the frame-sync register is reachable, so the feature the header documents can happen
+    assert "fsync_period_ns" in driver and "UNO_REG_FSYNC_PERIOD" in driver
+    # regmap results in the deserializer setup are not discarded
+    gmsl = open(os.path.join(src, "gmsl", "uno_max96724.c")).read()
+    setup = gmsl[gmsl.index("static int max96724_setup"):gmsl.index("static int max96724_s_stream")]
+    writes = re.findall(r"^\t+regmap_(?:write|update_bits)\(", setup, re.M)
+    unguarded = [w for w in writes if "REG_PWR1" not in w]
+    assert len(re.findall(r"if \(ret\)\n\t+return ret;", setup)) >= 10, unguarded
+    # the time base is the board's 25 MHz crystal, stated in both directions
+    assert "25_000_000" in core and "SPI_MAX_HZ = 32'h004c4b40" in open(
+        os.path.join(model.ROOT, "rtl", "uno_regs.vh")).read()
+    assert "sampled SCLK with its 25 MHz clock" in header or "25 MHz clock" in header
+
+
+def test_rtl_timing_comes_from_the_board_clock():
+    """The capture board's only oscillator is a 25 MHz TCXO: no 100 MHz clock exists anywhere on it, and
+    no PLL is instantiated, so the time counter and UART divisor must derive from 25 MHz."""
+    core = open(os.path.join(model.ROOT, "rtl", "uno_core.v")).read()
+    top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
+    rows = {r[4]: r for r in capture.fpga_rows()}
+    assert "25 MHz" in rows["CLK25_TCXO"][6] and rows["CLK25_TCXO"][0] == "G1"
+    assert not re.search(r"EHXPLL|CLKDIV|PLL_", core + top, re.IGNORECASE)     # nothing doubles it
+    assert re.search(r"parameter\s+CLK_HZ\s*=\s*25_000_000", top)
+    assert "25_000_000" in core and "NS_PER_TICK" in core and "CLKS_PER_BIT" in core
+    assert "1_000_000_000 / CLK_HZ" in core                  # derived, not a hand-written 10 or 868
+    # the driver's ceiling must match what the slave can sample at 25 MHz
+    hdr = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    max_hz = int(re.search(r"#define\s+UNO_SPI_MAX_HZ\s+(\d+)", hdr).group(1))
+    assert max_hz <= 25_000_000 // 5, max_hz
+
+
+def test_pdc_binds_only_ports_the_rtl_has():
+    """The constraint file used to name board nets (uart0_rxd) that are not ports of uno_top, so no
+    location would bind. Every get_ports name must be a port the logic declares."""
+    top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
+    ports = set(re.findall(r"\b(?:input|output|inout)\s+wire\s+(?:\[[^\]]+\]\s+)?(\w+)", top))
+    pdc = open(os.path.join(model.ROOT, "capture-board", "uno_capture.pdc")).read()
+    named = set(re.findall(r"\[get_ports\s+\{(\w+)", pdc))
+    assert named and named <= ports, sorted(named - ports)
+    for net in ("uart0_rxd", "us0_echo", "gpio0"):
+        assert net not in named
+
+
+def test_every_record_source_has_a_way_onto_the_wire():
+    """An event source the FPGA has no pin for, or no register to start it, is a source that can
+    never produce data. Every UNO_SRC_* the header documents must be produced by uno_core, and the
+    inputs it needs (CAN, ultrasonic trigger, sensor SPI, the sensor I2C bus) must be ports of the
+    top level so the .pdc can place them."""
+    header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    core = open(os.path.join(model.ROOT, "rtl", "uno_core.v")).read()
+    top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
+    sources = re.findall(r"#define\s+UNO_SRC_(\w+)\s+\d", header)
+    assert sources == ["UART", "CAN", "ULTRASONIC", "IMU", "GPIO", "FRAME"]
+    for source in sources:                      # the record builder names every one of them
+        assert f"SRC_{source}" in core, source
+    ports = set(re.findall(r"\b(?:input|output|inout)\s+wire\s+(?:\[[^\]]+\]\s+)?(\w+)", top))
+    # the pins each source needs, and the register block that starts it
+    for port in ("can_rxd", "can_txd", "us_trig", "us_echo", "imu0_sclk", "imu0_mosi", "imu0_miso",
+                 "imu0_cs_n", "imu1_sclk_scl", "imu1_mosi_sda", "imu1_miso_rxd", "imu1_cs_txd",
+                 "i2c2_scl", "i2c2_sda", "uart_rxd"):
+        assert port in ports, port
+    for reg in ("REG_US_PERIOD", "REG_US_MASK", "REG_US_WIDTH", "REG_CAN_MASK", "REG_CAN_TIMING",
+                "REG_IMU_CTRL", "REG_IMU_ADDR", "REG_IMU_RX", "REG_IMU_POLL"):
+        assert f"#define UNO_{reg}" in header and reg in core, reg
+    # and every one of those registers is reachable from user space, not just latched in the FPGA
+    driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    for attr in ("us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask",
+                 "sensor_spi", "imu_poll_ns"):
+        assert f"DEVICE_ATTR_RW({attr})" in driver, attr
+
+
+def test_sensor_bus_reaches_the_sensors_it_names(design):
+    """The magnetometer and barometer are wired to their own I2C bus, and the driver creates their
+    devices there. Their addresses are the board's, so it is the board that has to agree."""
+    b = design["boards"][0]
+    driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    header = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    assert re.search(r"#define\s+UNO_NUM_I2C\s+3", header)
+    nets = b.nets()
+    assert {p for p, _ in nets["IMU0_AUX_SCL"]} >= {"U21", "U22"}    # both sensors on the bus
+    mag = int(re.search(r"#define\s+UNO_ADDR_MAG\s+(0x[0-9a-f]+)", driver).group(1), 16)
+    baro = int(re.search(r"#define\s+UNO_ADDR_BARO\s+(0x[0-9a-f]+)", driver).group(1), 16)
+    assert (mag, baro) == (0x14, 0x47)
+    assert 'I2C_BOARD_INFO("bmm350"' in driver and 'I2C_BOARD_INFO("bmp581"' in driver
+    assert "uno_sensor_bus(uno, true)" in driver and "uno_sensor_bus(uno, false)" in driver
 
 
 def _pair_board(tmp_path, blocker=None):
@@ -476,6 +652,126 @@ def test_pair_tuner_adds_exactly_the_missing_length(tmp_path):
     assert max(ys) == 10_000_000 and min(ys) < 10_000_000
 
 
+def test_pair_tuner_leaves_a_terminated_coax_input_alone(tmp_path):
+    """SIOn_P / SIOn_N on a GMSL2 coax input are not a pair: N is a stub to its 50 ohm termination.
+    A board that has the termination net <base>_T must not have that name pair measured or tuned."""
+    import pcbnew
+    board = _pair_board(tmp_path)
+    assert "D" in tune_pairs.skews(board)
+    board.Add(pcbnew.NETINFO_ITEM(board, "D_T"))
+    assert tune_pairs.single_ended(board, "D") and tune_pairs.skews(board) == {}
+
+
+def test_jumper_search_refuses_every_way_a_via_or_track_can_be_wrong():
+    """The jumper that closes a boxed-in net is searched, not stored, and each candidate must clear
+    other nets on every layer, stay out of pads, keep a drill's width from other vias and stay on
+    the board. Each rule is shown to refuse."""
+    edges = (0.0, 0.0, 20.0, 20.0)
+    empty = ({}, [], [])
+    assert route.via_fits((10, 10), empty, edges)
+    assert not route.via_fits((0.3, 10), empty, edges)                      # off the edge of the board
+    pad = ("r", (10.0, 10.0, 1.0, 1.0, 1.0, 0.0))
+    assert not route.via_fits((10, 10), ({}, [pad], []), edges)             # via in a pad, even its own net's
+    assert not route.via_fits((10.7, 10), ({}, [pad], []), edges)           # and not hard against one
+    assert route.via_fits((11.0, 10), ({}, [pad], []), edges)
+    assert not route.via_fits((10.3, 10), ({}, [], [(10.0, 10.0)]), edges)  # drills too close
+    inner = {2: [("s", (0.0, 10.0), (20.0, 10.0), 0.1)]}                    # another net on an inner layer
+    assert not route.via_fits((10, 10.2), (inner, [], []), edges)           # a via is on every layer
+    assert route.via_fits((10, 10.5), (inner, [], []), edges)
+    assert not route.track_fits((10, 9), (10, 11), 2, (inner, [], []))      # crossing it on its layer
+    assert route.track_fits((10, 9), (10, 11), 0, (inner, [], []))          # but not on another
+    assert not route.track_fits((0, 10.15), (20, 10.15), 2, (inner, [], []))   # running too close beside it
+    assert route.JUMPERS and all(isinstance(v, dict) for v in route.JUMPERS.values())
+
+
+def test_via_search_models_a_round_land_as_a_circle():
+    """The FPGA's lands are 0.30 mm circles on a 0.50 mm pitch, and the only room for a fanout via is
+    the diagonal gap between four of them. Modelled as the square around each circle the gap reads
+    0.06 mm smaller and no via fits; the model has to keep the circle."""
+    import math
+    import pcbnew
+    board = pcbnew.BOARD()
+    fp = pcbnew.FOOTPRINT(board)
+    for name, x, y in (("1", 0.0, 0.0), ("2", 0.5, 0.0), ("3", 0.0, 0.5), ("4", 0.5, 0.5)):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(name)
+        pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(layers)
+        fp.Add(pad)
+    board.Add(fp)
+    box = (-0.5, -0.5, 1.0, 1.0)
+    _, pads, _ = route._copper(board, "SIG", box)
+    assert all(isinstance(s, tuple) and s[0] == "c" for s in pads)           # circles, not rects
+    centre = (0.25, 0.25)
+    # each land's edge is 0.2036 mm from the four-land centre; as a square it would read 0.1436
+    assert min(route._dist(s, centre) for s in pads) == pytest.approx(math.hypot(0.25, 0.25) - 0.15)
+    assert min(route._dist(s, centre) for s in pads) > 0.25 - 0.15           # the square would be smaller
+    rules = route.Rules(0.075, 0.09, 0.20, 0.10, 0.40)
+    assert min(route._dist(s, centre) for s in pads) >= rules.via_d / 2 + rules.clear   # the gap fits
+
+
+def test_via_search_keeps_the_drill_from_other_copper():
+    """A via whose copper clears a neighbouring track can still put its drill too close to it: the
+    board's hole-clearance rule is measured from the drill, not the pad. A stitch that broke it was
+    made on the 12-camera card before the search checked it."""
+    edges = (0.0, 0.0, 20.0, 20.0)
+    via = route.Rules(0.09, 0.09, 0.30, 0.20, 0.50, 0.20)      # 0.30 mm via, 0.20 mm drill
+    track = {0: [("s", (0.0, 10.0), (20.0, 10.0), 0.05)]}      # another net's track, edge 0.05 wide
+    # copper edge to the track: 0.15 + 0.09 = 0.24 needed; drill edge: 0.10 + 0.20 = 0.30 needed
+    assert not route.via_fits((10, 10.30), (track, [], []), edges, via)     # copper clears, the drill does not
+    assert route.via_fits((10, 10.30), (track, [], []), edges, via._replace(hole_clear=0.0))
+    assert route.via_fits((10, 10.36), (track, [], []), edges, via)
+
+
+def test_fanout_puts_a_via_in_the_gap_beside_an_interior_ball():
+    """The fanout step is what makes a fine-pitch array routable at all: every interior ball of a
+    0.5 mm array gets a via in the diagonal gap beside it before the router runs."""
+    import math
+    import pcbnew
+    board = pcbnew.BOARD()
+    for a, b in (((0, 0), (20, 0)), ((20, 0), (20, 20)), ((20, 20), (0, 20)), ((0, 20), (0, 0))):
+        edge = pcbnew.PCB_SHAPE(board)                    # the search keeps vias off the board's edge
+        edge.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        edge.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        edge.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        edge.SetLayer(pcbnew.Edge_Cuts)
+        board.Add(edge)
+    net = pcbnew.NETINFO_ITEM(board, "SIG")
+    board.Add(net)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U1")
+    for r in "ABCD":                                  # 4 x 4: the step only looks at arrays of 16 or more
+        for c in "1234":
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber(r + c)
+            pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+            pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+            pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10 + int(c) * 0.5), pcbnew.FromMM(10 + "ABCD".index(r) * 0.5)))
+            layers = pcbnew.LSET()
+            layers.AddLayer(pcbnew.F_Cu)
+            pad.SetLayerSet(layers)
+            pad.SetNet(net)
+            fp.Add(pad)
+    board.Add(fp)
+    rules = route.Rules(0.075, 0.09, 0.20, 0.10, 0.40)
+    added = route.fanout(board, rules)
+    assert added == 4                                   # the 2 x 2 interior balls; the ring escapes outward
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == 4 and all(v.GetDrillValue() == pcbnew.FromMM(0.10) for v in vias)
+    # every via sits a quarter pitch from its own ball, in a diagonal gap
+    pads = {p.GetNumber(): p.GetPosition() for p in fp.Pads() if p.GetNumber()}
+    for v in vias:
+        d = min(abs(math.hypot((v.GetPosition().x - q.x) / 1e6, (v.GetPosition().y - q.y) / 1e6)
+                    - math.hypot(0.25, 0.25)) for q in pads.values())
+        assert d <= 0.01
+    tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+    assert len(tracks) == 4 and all(t.GetNetname() == "SIG" for t in tracks)
+
+
 def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
     # a foreign track 0.25 mm above the short side: no tooth fits above it, and none below (the partner)
     board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
@@ -501,8 +797,10 @@ def test_signal_groups_fold_numbered_nets():
 def test_every_camera_port_is_listed_for_the_viewer(design):
     cap_b, hdmi, gmsl, cmp_b, gmsl12 = design["boards"]
     for card, n in ((gmsl, 4), (gmsl12, 12), (hdmi, 4)):
-        ports = [p for p in gen.viewer_ports(card) if "amera" in p["what"]]
-        assert sorted(int(re.search(r"amera (\d+)", p["what"]).group(1)) for p in ports) == list(range(n))
+        # "GMSL2 camera 0", "Camera 0": the number after the word is what identifies a physical port,
+        # not the mezzanine plug, whose description mentions the camera supply but carries no port
+        ports = [p for p in gen.viewer_ports(card) if re.search(r"camera (\d+)", p["what"], re.IGNORECASE)]
+        assert sorted(int(re.search(r"camera (\d+)", p["what"], re.IGNORECASE).group(1)) for p in ports) == list(range(n))
     cap = {p["ref"]: p for p in gen.viewer_ports(cap_b)}
     assert set(cap) == {"J1", "J2", "J3", "J4"} and all(p["pinout"] for p in cap.values())
     assert ["CAN0-9_H", 10] in cap["J3"]["signals"]
@@ -575,3 +873,182 @@ def test_viewer_script_parses(tmp_path):
     path.write_text(script, encoding="utf-8")
     run = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
+
+
+# ---- BOM cost ----
+
+def test_cost_prices_passives_but_never_guesses_an_ic():
+    """A passive is bought by value and size, so a 10k 0201 resistor falls back to the typical 0201
+    resistor price. An IC shares nothing with another IC: without its own row it must stay unpriced
+    rather than inherit a neighbour's price and quietly move the total."""
+    prices = {"resistor 0201": dict(usd=cost.Decimal("0.01"), qty="100", source="x", date="d", note=""),
+              "TI TCXO": dict(usd=cost.Decimal("2.00"), qty="100", source="x", date="d", note="")}
+    assert cost.price("10k 0201", "resistor", prices)[0]["usd"] == cost.Decimal("0.01")
+    assert cost.price("TI TCXO", "ic", prices)[0]["usd"] == cost.Decimal("2.00")
+    assert cost.price("TI OTHER", "ic", prices)[0] is None
+    assert cost.price("47R 0402", "resistor", prices)[0] is None      # no 0402 row: not a 0201 price
+
+
+def test_cost_list_is_well_formed():
+    prices = cost.load()
+    assert prices, "tools/prices.csv is missing or empty"
+    for part, p in prices.items():
+        assert p["usd"] >= 0, part
+        assert p["date"], part                                        # an undated price cannot be trusted later
+        assert p["source"] in ("DigiKey", "estimate"), part
+        if p["source"] == "estimate":
+            assert "NOT FOUND" in p["note"].upper() or "PLACEHOLDER" in p["note"].upper(), part
+
+
+def test_viewer_bom_tracks_the_written_bom_files(design):
+    """The viewer's BOM table must be the same lines the fabricator would read: same grouping, same
+    quantity, same ordering, same footprint and fit flag, on every board."""
+    import csv
+    import tempfile
+    boards = design["boards"]
+    data = gen.viewer_bom(boards)
+    root = gen.ROOT                                    # write_bom reads gen.ROOT, not kicad.ROOT
+    gen.ROOT = tempfile.mkdtemp()
+    try:
+        for b in boards:
+            os.makedirs(os.path.join(gen.ROOT, b.folder), exist_ok=True)
+            gen.write_bom(b)
+            written = list(csv.DictReader(open(os.path.join(gen.ROOT, b.folder, b.slug + "_bom.csv"))))
+            seen = data["boards"][b.slug]
+            by_refs = {" ".join(r["refs"]): r for r in seen}
+            for w in written:                            # copper is deliberately not in the viewer's list
+                if w["part"].startswith("test pad"):
+                    continue
+                v = by_refs[w["refs"]]
+                assert int(w["qty"]) == v["qty"], (b.slug, w["refs"])
+                assert w["part"] == v["part"] and w["footprint"] == v["footprint"]
+                assert (w["fit"] != "") == v["dnp"], (b.slug, w["refs"], w["fit"], v["dnp"])
+    finally:
+        kicad.ROOT = root
+
+
+def test_viewer_bom_flags_exactly_the_lines_the_analysis_calls_unready(design):
+    """The orange status in the viewer and the 'Lines not ready to order' count in bom_analysis.md
+    are the same number from the same function; a part going generic or a source becoming
+    'to confirm' must move both."""
+    import bom
+    boards = design["boards"]
+    data = gen.viewer_bom(boards)
+    flagged = {(s, r["part"]) for s, rows in data["boards"].items() for r in rows if r["risk"]}
+    expected = {(r["board"], r["part"]) for r in bom.lines(boards) if bom.risk(r)}
+    assert flagged == expected
+    # and the flag fires: a part with no maker and a part with an undrawn land are both refused,
+    # so an empty result above means every line is genuinely orderable, not that the check is asleep
+    probe = dict(key="U9", part="ACME X1", function="", source="", fp="Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm")
+    assert "generic" in bom.risk(probe)
+    probe["part"] = "TI TCAN1046AVDYYRQ1"
+    probe["source"] = "land pattern not drawn: the stock land is the wrong variant"
+    assert bom.risk(probe).startswith("land pattern not drawn")
+
+
+def test_viewer_bom_vendor_rollup_matches_the_vendor_file(design):
+    """Every chosen maker in vendors.csv appears in the viewer's roll-up with the same placement
+    count, so a vendor cannot be dropped from the tab without being dropped from the file."""
+    import bom
+    import csv
+    boards = design["boards"]
+    data = gen.viewer_bom(boards)
+    root = bom.ROOT                                   # bom.write() reads bom.ROOT, not kicad.ROOT
+    bom.ROOT = __import__("tempfile").mkdtemp()
+    try:
+        bom.write(boards)
+        rows = list(csv.DictReader(open(os.path.join(bom.ROOT, "vendors.csv"))))
+    finally:
+        bom.ROOT = root
+    slugs = [b.slug for b in boards]
+    per = {}
+    for r in rows:
+        if r["vendor"] == bom.NONE or r["selection"] != "chosen":
+            continue
+        per[r["vendor"]] = per.get(r["vendor"], 0) + sum(int(r["qty_" + s]) for s in slugs)
+    got = {v["vendor"]: v["total"] for v in data["vendors"] if v["vendor"] != bom.NONE}
+    assert got == per
+
+
+def test_every_fitted_bom_line_has_a_price(design):
+    """Unpriced lines are reported honestly, but a new part reaching a board without a price should
+    be a test failure, not a quiet drop from the total."""
+    boards = design["boards"]
+    costed = cost.lines(cost.board_lines(boards), cost.load())
+    missing = sorted({c["part"] for c in costed if c["usd"] is None})
+    assert not missing, "no price in tools/prices.csv for: " + ", ".join(missing)
+    per = cost.by_board(costed, boards)
+    for slug, d in per.items():
+        assert d["total"] == sum((c["ext"] for c in costed if c["board"] == slug), Decimal(0))
+    assert all(d["placements"] > 0 for slug, d in per.items() if slug != "uno_compute")
+
+
+# ---- fabrication release gate ----
+
+def _routed(slug):
+    path = os.path.join(model.ROOT, "routed", slug + ".kicad_pcb")
+    if not os.path.exists(path):
+        pytest.skip(f"{slug} has not been routed (make route)")
+    return path
+
+
+def test_placement_only_fab_files_cannot_be_mistaken_for_an_order(tmp_path):
+    """fab/<board>/ is exported from the unrouted board. Every file a fabricator would read must
+    carry the stamp in its name, and the notice must say where the real set is."""
+    out = tmp_path / "uno_x"
+    out.mkdir()
+    for name in ("uno_x-F_Cu.gtl", "uno_x-PTH.drl", "uno_x-job.gbrjob", "uno_x.step", "drc.json"):
+        (out / name).write_text("x")
+    kicad._stamp_not_for_fabrication(str(out), "uno_x")
+    names = sorted(os.listdir(out))
+    assert "FAB-NOTICE.txt" in names and "drc.json" in names
+    for name in names:
+        if name not in ("FAB-NOTICE.txt", "drc.json"):
+            assert kicad.STAMP in name, name
+    assert "make release" in (out / "FAB-NOTICE.txt").read_text()
+    kicad._stamp_not_for_fabrication(str(out), "uno_x")            # stamping twice changes nothing
+    assert sorted(os.listdir(out)) == names
+
+
+def test_release_gate_refuses_a_board_with_parts_still_to_place():
+    """The compute board routes cleanly, but its module, power stage and USB-C are planned, not
+    placed. A clean rule check on a board with one connector on it is not a release."""
+    import fab_release
+    _routed("uno_compute")
+    ok, msg = fab_release.release("uno_compute")
+    assert not ok and "design incomplete" in msg
+    assert not os.path.isdir(os.path.join(model.ROOT, "fab", "release", "uno_compute"))
+
+
+def test_release_gate_dfm_checks_can_fail(monkeypatch):
+    """A check that cannot fail proves nothing: tighten each limit past what the board has and the
+    matching finding must appear; at the real limits the board is clean."""
+    import fab_release
+    import pcbnew
+    board = pcbnew.LoadBoard(_routed("uno_compute"))
+    assert fab_release.dfm(board) == []
+    for name, value, kind in (("MIN_ANNULAR", 0.2, "annular"), ("MIN_PASTE", 0.5, "paste"),
+                              ("MIN_EDGE", 5.0, "edge"), ("MIN_DRILL", 0.3, "drill")):
+        monkeypatch.setattr(fab_release, name, value)
+        assert kind in {what for what, _ in fab_release.dfm(board)}, kind
+        monkeypatch.undo()
+
+
+def test_release_gate_names_every_reason(monkeypatch, tmp_path):
+    """An unrouted net, a rule violation and an unmatched pair each stop a release on their own."""
+    import fab_release
+    path = _routed("uno_compute")
+    ok, reasons = fab_release.board_gates(path)
+    assert ok, reasons
+    pairs = tmp_path / "routed" / "pairs.csv"
+    pairs.parent.mkdir()
+    pairs.write_text("board,pair,before_mm,after_mm,state\nuno_compute,X,1,1,not fully routed\n")
+    copy = tmp_path / "routed" / "uno_compute.kicad_pcb"
+    copy.write_bytes(open(path, "rb").read())
+    for ext in (".kicad_pro",):
+        (tmp_path / "routed" / ("uno_compute" + ext)).write_bytes(open(path[:-10] + ext, "rb").read())
+    monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
+    ok, reasons = fab_release.board_gates(str(copy))
+    assert not ok and any("pair X" in r for r in reasons)
+    monkeypatch.setattr(fab_release, "PAIR_WAIVERS", {"X": "test"})
+    assert fab_release.board_gates(str(copy))[0]

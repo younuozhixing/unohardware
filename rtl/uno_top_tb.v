@@ -3,17 +3,46 @@
 `timescale 1ns/1ps
 module uno_top_tb;
 `include "uno_regs.vh"
-    localparam CLKS_PER_BIT = 16, HALF = 4;                  // SCLK = clock / 8 = 12.5 MHz
+    localparam CLKS_PER_BIT = 16, HALF = 3;                  // SCLK = clock / 6: faster than the 25 MHz board can offer (clk/5)
     reg clk = 0, rst = 1;
-    always #5 clk = ~clk;                                    // 100 MHz
+    always #5 clk = ~clk;                                    // 100 MHz in simulation only
 
     reg  spi_sclk = 0, spi_cs_n = 1, spi_mosi = 0; wire spi_miso, host_irq_n;
-    reg  [7:0]  uart_rxd = 8'hff, gpio_in = 0; reg [11:0] frame_start = 0, us_echo = 0;
-    reg  [1:0]  i2c_scl_in = 2'b11, i2c_sda_in = 2'b11; reg sens_fault_n = 1, adp_prsnt_n = 1, pps_in = 0;
-    wire [7:0]  gpio_out, gpio_oe; wire [1:0] i2c_scl_out, i2c_sda_out;
+    reg  [7:0]  uart_rxd = 8'hff; reg [11:0] frame_start = 0, us_echo = 0;
+
+    // The board's pads. This models the outside world: pull-ups on the I2C lines, an external driver
+    // on GPIO, and nothing else driving them while the FPGA has its output enable on.
+    wire [7:0]  gpio;
+    reg  [7:0]  gpio_ext = 8'h00;
+    assign gpio = gpio_ext;
+    wire i2c0_scl, i2c0_sda, i2c1_scl, i2c1_sda, i2c2_scl, i2c2_sda;
+    pullup (i2c0_scl); pullup (i2c0_sda); pullup (i2c1_scl); pullup (i2c1_sda);
+    pullup (i2c2_scl); pullup (i2c2_sda);
+    reg  i2c1_sda_ext = 1'bz;
+    assign i2c1_sda = i2c1_sda_ext;
+    reg  sens_fault_n = 1, adp_prsnt_n = 1, pps_in = 0;
     wire sens_en, can_stb_a, can_stb_b, cam_rst_n, cam_fsync;
 
-    uno_top #(.CLKS_PER_BIT(CLKS_PER_BIT), .PPS_TIMEOUT(2000), .FIFO_DEPTH(8)) dut (.*);
+    // CAN: the transceiver's RXD is idle recessive, and the FPGA drives TXD.
+    wire [9:0] can_rxd;
+    wire [9:0] can_txd;
+    assign can_rxd = 10'h3ff;
+
+    // Sensor SPI: the two sensors answer on MISO. They are silent here except for the IMU test, which
+    // drives one port with a fixed byte pattern.
+    reg  imu0_miso = 1'b0, imu1_miso_rxd = 1'b0;
+    wire imu0_sclk, imu0_mosi, imu0_cs_n, imu1_sclk_scl, imu1_mosi_sda, imu1_cs_txd;
+    wire [11:0] us_trig;
+    // Trigger pulse width, measured between the pad's own edges rather than by counting clocks
+    // after a posedge (which reads the value from before the edge and counts one too many).
+    integer trig_rise = 0, trig_width = 0;
+    always @(posedge us_trig[0]) trig_rise = $time;
+    always @(negedge us_trig[0]) trig_width = ($time - trig_rise) / 10;   // 10 ns per clock here
+
+    // The real design derives its timing from a 25 MHz clock; here the clock runs at 100 MHz so a run is
+    // short, and the two divisors are overridden to match what the enumerations below expect.
+    uno_top #(.CLK_HZ(100_000_000), .FIFO_DEPTH(8), .SCLK_DIV(8),
+              .CLKS_PER_BIT_OVERRIDE(CLKS_PER_BIT), .PPS_TIMEOUT_OVERRIDE(2000)) dut (.*);
 
     integer checks = 0, failures = 0, got = 0, n0, k, b;
     reg [639:0] rec [0:63];
@@ -81,7 +110,10 @@ module uno_top_tb;
     `define TIME(r)  r[63:0]
 
     initial begin
-        repeat (4) @(posedge clk); rst = 0; repeat (4) @(posedge clk);
+        // the top level holds reset until its power-on counter has run: wait for it to release
+        repeat (4) @(posedge clk); rst = 0;
+        wait (dut.rst_i == 1'b0);
+        repeat (4) @(posedge clk);
 
         // identity and reset state
         rd(REG_ID);      check(q == ID_MAGIC, "ID register reads the magic number over SPI");
@@ -108,11 +140,13 @@ module uno_top_tb;
         repeat (2100) @(posedge clk); rd(REG_STATUS);
         check((q & STATUS_PPS_LOCK) == 0, "lock flag drops when PPS stops");
         wr(REG_GPIO_OUT, 32'ha5); wr(REG_GPIO_OE, 32'h0f);
-        check(gpio_out == 8'ha5 && gpio_oe == 8'h0f, "GPIO output and direction");
+        repeat (3) @(posedge clk);                      // through the synchroniser
+        check(gpio == 8'ha5, "GPIO drives its output pins and leaves the inputs released");
         wr(REG_I2C0 + 4, 32'h1);
-        check(i2c_sda_out == 2'b01 && i2c_scl_out == 2'b11, "I2C bus 1: SDA driven low, SCL released");
-        i2c_sda_in = 2'b01; rd(REG_I2C0 + 4); check(q[9] == 0 && q[8] == 1, "I2C bus 1 reads its pins back");
-        wr(REG_I2C0 + 4, 32'h3); i2c_sda_in = 2'b11;
+        repeat (3) @(posedge clk);
+        check(i2c1_sda === 1'b0 && i2c1_scl === 1'b1, "I2C bus 1: SDA driven low, SCL released");
+        i2c1_sda_ext = 1'b1; rd(REG_I2C0 + 4); check(q[9] == 0 && q[8] == 1, "I2C bus 1 reads its pins back");
+        i2c1_sda_ext = 1'bz; wr(REG_I2C0 + 4, 32'h3); repeat (3) @(posedge clk);
 
         // a write cut short by chip select changes nothing; read-only and unmapped addresses are harmless
         spi_cs_n = 0; repeat (HALF) @(posedge clk);
@@ -161,7 +195,8 @@ module uno_top_tb;
               "ultrasonic echo time in nanoseconds");
 
         // GPIO edge
-        gpio_in = 8'h81; repeat (8) @(posedge clk);
+        wr(REG_GPIO_OE, 32'h00);                        // release all pins so the board can drive them
+        repeat (3) @(posedge clk); gpio_ext = 8'h81; repeat (8) @(posedge clk);
         drain;
         check(got == n0 + 1 && `SRC(rec[n0]) == SRC_GPIO && `ID(rec[n0]) == 32'h81, "GPIO edge reports the pin levels");
         rd(REG_GPIO_IN); check(q == 32'h81, "GPIO input register");
@@ -195,6 +230,63 @@ module uno_top_tb;
         check(`TIME(rec[n0 + 1]) - `TIME(rec[n0]) == 100000 && `TIME(rec[n0 + 2]) - `TIME(rec[n0 + 1]) == 100000,
               "frame-sync records are exactly one period apart");
         check(!cam_fsync, "frame sync stops when the period is zero");
+
+        // a read cut short must not destroy the record: it is popped only after its last byte
+        uart_send(6, 8'h5a);
+        rd(REG_EVT_LEVEL); check(q == 1, "one record queued for the aborted read");
+        spi_cs_n = 0; repeat (HALF) @(posedge clk);
+        spi_byte(SPI_EVENTS[7:0]); spi_byte(8'd0);
+        for (b = 0; b < 10; b = b + 1) spi_byte(8'd0);        // ten bytes of eighty, then give up
+        spi_cs_n = 1; repeat (2 * HALF) @(posedge clk);
+        rd(REG_EVT_LEVEL); check(q == 1, "an aborted record read leaves the record queued");
+        n0 = got; events(1);
+        check(got == n0 + 1 && `CHAN(rec[n0]) == 6 && `BYTE0(rec[n0]) == 8'h5a, "and it reads whole afterwards");
+        rd(REG_EVT_LEVEL); check(q == 0, "a complete read does pop it");
+
+        // a status change raises IRQ_FAULT, as the driver's header says. An earlier check left the pin
+        // low, so put it high first: the change that matters is the one below.
+        adp_prsnt_n = 1; repeat (6) @(posedge clk);
+        wr(REG_IRQ_ENABLE, IRQ_FAULT); wr(REG_IRQ_STATUS, IRQ_EVENT | IRQ_FAULT); repeat (3) @(posedge clk);
+        check(host_irq_n, "fault interrupt clear");
+        adp_prsnt_n = 0; repeat (6) @(posedge clk);
+        check(!host_irq_n, "pulling the adapter-present pin raises the fault interrupt");
+        rd(REG_IRQ_STATUS); check(q[1], "the fault bit is set");
+        wr(REG_IRQ_STATUS, IRQ_FAULT); check(host_irq_n, "and it clears on write 1");
+        adp_prsnt_n = 1; repeat (6) @(posedge clk);
+        check(!host_irq_n, "its removal raises it again");
+        wr(REG_IRQ_STATUS, IRQ_FAULT); repeat (2) @(posedge clk);
+
+        // the third I2C bus is the on-board sensor bus; it reads its pins back like the camera buses
+        wr(REG_I2C0 + 8, 32'h1); repeat (3) @(posedge clk);
+        check(i2c2_sda === 1'b0 && i2c2_scl === 1'b1, "I2C bus 2: SDA driven low, SCL released");
+        rd(REG_I2C0 + 8); check(q[9] == 0 && q[8] == 1, "I2C bus 2 reads its pins back");
+        wr(REG_I2C0 + 8, 32'h3); repeat (3) @(posedge clk);
+
+        // ultrasonic triggers: enabled channels pulse for the programmed width, every period
+        rd(REG_US_MASK);  check(q == 12'hfff, "all twelve ultrasonic channels are enabled at reset");
+        rd(REG_US_WIDTH); check(q == 10000, "the trigger width resets to 10 us");
+        rd(REG_US_PERIOD); check(q == 0, "no trigger bursts until a period is set");
+        check(us_trig == 12'd0, "no trigger before the period is programmed");
+        wr(REG_US_MASK, 32'h005); wr(REG_US_WIDTH, 32'd800); wr(REG_US_PERIOD, 32'd8000);
+        repeat (40) @(posedge clk);                     // 400 ns per clock at 100 MHz in simulation
+        n0 = 0;
+        @(posedge us_trig[0]);
+        check(us_trig == 12'h005, "the trigger burst drives exactly the enabled channels");
+        @(negedge us_trig[0]);
+        check(trig_width == 80, "the trigger width is the programmed number of clocks");   // 800 ns at 10 ns
+        wr(REG_US_MASK, 32'h000); repeat (20) @(posedge clk);
+        check(us_trig == 12'd0, "masking every channel stops the triggers");
+        wr(REG_US_PERIOD, 0); repeat (4) @(posedge clk);
+
+        // CAN and IMU registers read back what they were given, as the driver's header says
+        wr(REG_CAN_MASK, 32'h3ff); rd(REG_CAN_MASK); check(q == 32'h3ff, "CAN mask register");
+        wr(REG_CAN_TIMING, 32'h80000032); rd(REG_CAN_TIMING);
+        check(q == 32'h80000032, "CAN timing: enable bit and clocks per bit");
+        wr(REG_IMU_ADDR, 32'h2f); rd(REG_IMU_ADDR); check(q == 32'h2f, "IMU address register");
+        wr(REG_IMU_TX + 4, 32'hcafebabe);
+        check(dut.core.imu_tx_r[0][63:32] == 32'hcafebabe, "IMU transmit word lands in port 0's buffer");
+        wr(REG_IMU_POLL, 32'd1000000); rd(REG_IMU_POLL); check(q == 32'd1000000, "IMU poll period");
+        wr(REG_IMU_POLL, 0);
 
         if (failures == 0) $display("PASS: %0d checks", checks);
         else $display("FAILED: %0d of %0d checks", failures, checks);

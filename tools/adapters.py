@@ -30,7 +30,7 @@ def hdmi():
     """ADP-H: four Micro-HDMI sockets carrying CSI-2 over HDMI cables, one retimer per port.
     Every cable line has ESD protection and every camera its own current-limited 5 V switch."""
     h = 24.0        # four sockets do not fit in 18 mm
-    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=5.0)
+    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=12.0)
     b.keep = [(None, 9.2, 14.8)]         # the tab between the two sockets at each end
     places = [(2.94, h / 2 - 7.5, 270, 14.5, 10.3), (2.94, h / 2 + 7.5, 270, 14.5, 10.3),
               (BW - 2.94, h / 2 - 7.5, 90, BW - 14.5, BW - 10.3), (BW - 2.94, h / 2 + 7.5, 90, BW - 14.5, BW - 10.3)]
@@ -65,9 +65,9 @@ def hdmi():
         # camera power: 0.52 A limit per port (49.9k), on when the capture board's 3.3 V is up
         xs = 10.0 + 6.0 * n
         b.add(f"U{10 + n}", "SW5V", xs, h / 2, {1: cam + "_5V", 2: cam + "_ILIM", 3: "CAM_PWR_FAULT_N",
-                                                4: "+3V3", 5: "GND", 6: "VCAM", 7: "GND"}, side="bottom")
+                                                4: "+3V3", 5: "GND", 6: "+5V_CAM", 7: "GND"}, side="bottom")
         b.row(xs - 0.8, h / 2 + 2.1, [("R", "49.9k", cam + "_ILIM", "GND"), ("C", "1u", cam + "_5V", "GND"),
-                                      ("C", "100n", "VCAM", "GND")])
+                                      ("C", "100n", "+5V_CAM", "GND")])
     # TCA9546A: channel n is on pins (SDn, SCn) = (4, 5), (6, 7), (9, 10), (11, 12); pin 8 is ground
     mux = {1: "GND", 2: "GND", 13: "GND", 3: "+3V3", 8: "GND", 14: "CAM_I2C0_SCL", 15: "CAM_I2C0_SDA", 16: "+3V3"}
     for n, (sd, sc) in enumerate(((4, 5), (6, 7), (9, 10), (11, 12))):
@@ -76,17 +76,21 @@ def hdmi():
     b.row(32.6, 10.6, pulls + [("C", "100n", "+3V3", "GND")], side="top", per_row=4)
     b.row(32.0, h / 2, [("R", "10k", "CAM_PWR_FAULT_N", "+3V3")])
     b.add("TP3", "TP", 32.0, 9.0, {1: "CAM_PWR_FAULT_N"}, side="bottom")
-    b.add("TP1", "PAD2", 20.0, 2.0, {1: "VCAM"})
-    b.add("TP2", "PAD2", 20.0, 5.3, {1: "GND"})
-    b.two("C", "10u", "VCAM", "GND", 20.0, 3.0, size="0603")
+    # VCAM is 12 V, above the port switches' 6.5 V limit, so the card makes its own 5 V: TPS563200
+    # (17 V in, 3 A), 3.3 uH, 22 uF out. R_top = 100k x (5 / 0.765 - 1) = 554k. The cell sits in the
+    # band clear of the capture board's J3, which faces this card's lower edge across the 3.0 mm gap.
+    b.buck12("U20", 16.0, 2.0, "+5V_CAM", "554k", "VCAM")
+    b.add("TP1", "TP", 18.0, 1.35, {1: "VCAM"}, side="top")
+    b.add("TP2", "TP", 20.1, 1.35, {1: "GND"}, side="top")
     b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (21.7, 22.9)])
     b.fiducials("bottom", [(5.0, 4.0), (5.0, 20.0), (31.0, 21.0)])
     b.label = ("UNO-ADP-H", 5.6, 10.7, "top")
-    # four retimers at 150 mW each (TI maximum-configuration figure); the 3.3 V parts are pull-ups and logic
-    b.j2_load = {"+1V8": 0.34, "+3V3": 0.05}
+    # four retimers at 150 mW each (TI maximum-configuration figure); the 3.3 V parts are pull-ups and logic;
+    # VCAM (12 V) feeds the local 5 V buck: four ports at their 0.52 A limit is 2.1 A at 5 V, 0.95 A at 12 V
+    b.j2_load = {"+1V8": 0.34, "+3V3": 0.05, "VCAM": 0.95}
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U5": (0x70, "UNO_ADDR_MUX")}
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
-               "VCAM must be 5 V (6.5 V absolute limit of the port switches)."]
+               "VCAM is 12 V from the compute board; U20 makes the 5 V the port switches need."]
     return b
 
 
@@ -130,8 +134,8 @@ def gmsl():
     b.add("U4", "LDO12", 32.0, 14.6, {1: "+1V2", 2: "GND", 3: "+1V8", 4: "+1V8", 5: "GND"})
     b.row(34.0, 14.1, [("C", "1u", "+1V8", "GND"), ("C", "1u", "+1V2", "GND")], side="top", size="0402",
           per_row=1, dy=1.05)
-    b.add("TP2", "PAD2", 32.0, 10.5, {1: "VCAM"})
-    b.add("TP3", "PAD2", 35.4, 10.5, {1: "GND"})
+    b.add("TP2", "TP", 32.0, 10.5, {1: "VCAM"})
+    b.add("TP3", "TP", 35.4, 10.5, {1: "GND"})
     b.dx, b.dy = 0.0, 0.0
 
     # U2 sits 1.2 mm from U1 to leave room to escape the deserializer's SIO and supply pins
@@ -164,12 +168,12 @@ def gmsl():
     b.fiducials("bottom", [(2.0, 2.0), (2.0, 22.0), (30.0, 12.0)])
     b.label = ("UNO-ADP-G", 20.0, 21.6, "top")
     # ADI maxima, four 6 Gbps links: 325 mA on VDD18 plus 70 mA for VTERM through the LDO; 725 mA at 1.0 V
-    # through the buck is 0.17 A at 5 V
-    b.j2_load = {"+1V8": 0.40, "+5V": 0.17, "+3V3": 0.05}
+    # through the buck is 0.17 A at 5 V. Four cameras at the 45.3k current limit pull 1.18 A from VCAM.
+    b.j2_load = {"+1V8": 0.40, "+5V": 0.17, "+3V3": 0.05, "VCAM": 1.18}
     # deserializer: CFG0 = 10 k to ground (ADI Table 7); power protector: ADDR low, /VY+ "A" option (ADI Table 1)
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x28, None)}
     b.notes = ["Placement and nets only. Not routed. J20 to J23 take coax pigtails to panel connectors.",
-               "VCAM is the camera supply, 3 to 15 V (12 V assumed)."]
+               "VCAM is 12 V from the compute board, on J2's own pins; no supply lead."]
     return b
 
 
@@ -179,7 +183,7 @@ def gmsl12():
     Coax side on top (faces the case floor): twelve receptacles with their PoC filters. Chip side on the
     bottom (faces the capture board): deserializers, power protectors and the card's own regulators."""
     h = 24.0
-    b = _card("uno_adp_gmsl12", "12-camera GMSL2 adapter (ADP-G12)", h, (36.3, 21.9), (33.02, 8.0), vcam=12.0,
+    b = _card("uno_adp_gmsl12", "12-camera GMSL2 adapter (ADP-G12)", h, (36.3, 22.65), (33.02, 8.0), vcam=12.0,
               side="bottom", passives=(33.3, 20.7, 1))
     b.keep = [(None, 9.2, 14.8)]         # same tab of each short edge as the other cards
     b.cameras = 12
@@ -227,8 +231,9 @@ def gmsl12():
     b.buck("U9", 11.65, 11.3, "+1V8_L", "200k", "+3V3", "")                     # two chips' analogue supply and the LDO
     b.add("U10", "LDO12", 23.8, 12.5, {1: "+1V2", 2: "GND", 3: "+1V8_L", 4: "+1V8_L", 5: "GND"}, side="bottom")
     b.row(25.8, 12.0, [("C", "1u", "+1V8_L", "GND"), ("C", "1u", "+1V2", "GND")], size="0402", per_row=1, dy=1.1)
-    b.add("TP2", "PAD2", 33.9, 2.0, {1: "VCAM"}, side="bottom")
-    b.add("TP3", "PAD2", 37.2, 2.0, {1: "GND"}, side="bottom")
+    # VCAM now arrives on the plug's own pins, so these are probe pads, not solder points
+    b.add("TP2", "TP", 33.0, 1.1, {1: "VCAM"}, side="bottom")
+    b.add("TP3", "TP", 35.3, 1.1, {1: "GND"}, side="bottom")
 
     # Top: twelve identical cells in two rows, coax receptacle at the long edge, PoC filter behind it
     # (ADI circuit M-2L-300-01: 650 nH on the line, then 47 uH || 1.5 k to the protected supply).
@@ -250,7 +255,7 @@ def gmsl12():
     b.fiducials("bottom", [(2.2, 0.9), (30.5, 0.9), (33.0, 18.5)])
     # ADI maxima for three chips at 6 Gbps: 1.0 V core 2.2 A and the local 1.8 V rail 0.79 A, both through
     # bucks from 5 V (0.52 A + 0.34 A); the first chip's 1.8 V comes from J2 as on the 4-camera card
-    b.j2_load = {"+1V8": 0.40, "+5V": 0.86, "+3V3": 0.08}
+    b.j2_load = {"+1V8": 0.40, "+5V": 0.86, "+3V3": 0.08, "VCAM": 3.53}
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x2E, "UNO_ADDR_DESER_B"),
              "U3": (0x4E, "UNO_ADDR_DESER_C"), "U4": (0x28, None), "U5": (0x29, None), "U6": (0x2A, None)}
     b.notes = ["Placement and nets only. Not routed. Twelve coax pigtails on J20 to J31.",

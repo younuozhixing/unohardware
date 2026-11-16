@@ -4,26 +4,28 @@ Hardware for the intelligent wheelchair acquisition system, derived from `采集
 
 ```
 heat-sink lid with a 30 mm fan
-compute board   40 x 34 mm     Qualcomm Q-8750 module (8 Oryon cores), 24 V power stage, Wi-Fi, 4 x USB-C
-   |  4 camera ports, SPI, 5 V, PPS            60-pin mezzanine, 4.0 mm
+compute board   40 x 34 mm     Qualcomm Q-8750 module (8 Oryon cores), 24 V power stage, 12 V camera buck, Wi-Fi, 4 x USB-C
+   |  4 camera ports, SPI, 5 V, 12 V cameras   80-pin mezzanine, 4.0 mm
 capture board   40 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
-   |  4 x CSI-2                               60-pin mezzanine, 3.0 mm
+   |  4 x CSI-2, 12 V cameras                  80-pin mezzanine, 3.0 mm
 camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 ```
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **None is ready to fabricate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes. `status.csv` holds the current numbers:
+Every board has a KiCad 10 project with real footprints and nets. **Only the GMSL2 adapter is ready to fabricate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes, three of which still leave connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
 
-| Board | KiCad project | Parts | Nets | Connections to route | State |
+| Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 285 | 302 | 1018 | All parts placed with nets |
-| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 69 | 90 | 319 | All parts placed with nets |
-| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 220 | Placed, with four low-profile coax receptacles and PoC filters |
-| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 147 | 495 | Placed: three deserializers, twelve coax inputs |
-| Compute | `compute-board/kicad/uno_compute` | 1 | 36 | 28 | Outline and mezzanine only; blocked on the module pad map (NDA) |
+| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 126, rule check clean |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | 15, rule check clean |
+| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
+| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 147 | 515 | 98, rule check clean |
+| Compute | `compute-board/kicad/uno_compute` | 1 | 38 | 46 | 0, but blocked on the module pad map (NDA) |
 
-KiCad's rule check reports no violations on any board. That check covers placement and pads only, since there is no copper yet. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
+KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
+
+The capture board's 126 are concentrated in two places, both written up in `audit.md`: 41 balls of the FPGA's 0.5 mm array that no dogbone via reaches, and plane or signal pads the router boxed in. The HDMI card's 15 are all in the four micro-HDMI connectors' 0.4 mm-pitch fanout, which needs a layout engineer's pass rather than a router.
 
 The boards have no mounting holes. Removing the two screw strips shortened every board from 47.5 to 40 mm (16% less area); the case holds each board by its short edges instead.
 
@@ -37,16 +39,20 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
 | `<board>/*_bom.csv`, `*_nets.csv`, `*_pos.csv` | Generated bill of materials, netlist and pick-and-place file |
 | `audit.md`, `status.csv`, `open_pins.csv` | Audit report, per-board counts, pads left open with reasons |
-| `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack (no prices) |
+| `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack |
+| `tools/prices.csv`, `cost.csv` | Hand-kept distributor prices, with the date and source of each, and the costed BOM generated from them. A quote was never asked for. The Viewer's **BOM and vendors** and **Cost** tabs are the readable versions: every line of every board with its member part, vendor, ordering status and price, searchable, plus the vendor roll-up |
 | `capture-board/fpga_pins.csv`, `connectors.csv`, `uno_capture.pdc` | Generated FPGA ball plan, J1-J4 pinouts and Lattice Radiant pin constraints |
-| `src/` | Linux drivers: capture-board FPGA (PCIe) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
+| `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
-| `fab/<board>/` | Generated gerbers, drill files, ODB++, STEP, IPC-2581 and the rule-check report. Rehearsal only: not routed |
+| `fab/<board>/` | Exports from the **placement-only** boards: a rehearsal of the fabrication pipeline, with every file named `NOT-FOR-FABRICATION` and a `FAB-NOTICE.txt`, because most of their nets are unconnected |
+| `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here. **`uno_adp_gmsl` is the one board released so far**; the other four do not yet pass |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`), and their differential pairs length-matched where the router finished them, with `pairs.csv` (`make tune`). First pass only; see below |
-| `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and the event sources, with a self-checking testbench (`make rtl`, 40 checks). Simulated only |
+| `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and every event source — UART, classic CAN, ultrasonic trigger and echo, IMU over SPI, GPIO and frame start — with a self-checking testbench (`make rtl`, 63 checks) and unit testbenches for the CAN receiver and the sensor SPI master (`make rtl-units`). Simulated only |
+| `daemon/` | `uno-daemon`: reads the event records and publishes each on its own `unomsg` topic, so consumers subscribe to a sensor rather than parse the wire format. Built and tested against a sibling `unomsg-rs` checkout; see `daemon/README.md` |
+| `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 56 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
+| `tests/` | 81 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
@@ -59,9 +65,12 @@ make case      # STL files and renders of the case (needs the local uno-scad con
 make drivers   # Linux modules, against the kernel headers in KDIR
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
+make release   # gate each routed board for fabrication: writes fab/release/<board>/ or says why not
 make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
 make lint      # Python style check
 make rtl       # simulate the FPGA logic against its testbench (needs the uno-rtl container image)
+make rtl-units # simulate the CAN receiver and the sensor SPI master on their own testbenches
+make cosim     # run the unmodified Linux driver against the FPGA logic (uno-kbuild22 and uno-rtl images)
 make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)
 make test      # unit tests of the generator and its checks (pytest)
 make check     # lint, boards, tests and the case clash checks in one go
@@ -83,7 +92,7 @@ make serve     # local viewer at http://127.0.0.1:8137/viewer/
 | URS | Where it is met |
 |---|---|
 | F-01 8 UART | 4 x RS-232 + 4 x RS-485 on J3 (the level split is an assumption) |
-| F-02 10 CAN-FD | 5 dual transceivers on J3; controllers and fault detection in the FPGA |
+| F-02 10 CAN-FD | 5 dual CAN-FD transceivers on J3; the FPGA receives classic CAN 2.0A/2.0B on all ten channels. FD needs a Bosch-licensed controller, and there is none |
 | F-03 12 ultrasonic | Independent trigger and echo per sensor on J4 |
 | F-04 2 IMU | IMU0 on board (6-axis, magnetometer, barometer); IMU1 external on J3 |
 | F-05 4 CSI-2 | All four camera ports pass through the capture board to the processor's own camera inputs |

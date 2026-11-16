@@ -65,7 +65,6 @@ Openings, all generated from the boards (`case.wall_ports`) and checked against 
 | Both end walls | Two Micro-HDMI plug openings (11.5 x 8 mm with the boot) for the HDMI card, half way up the card |
 | Both end walls | Two USB-C shells (9.4 x 3.4 mm) with an overmould notch, between the compute board and the capture board; two ports at each end, four in all |
 | Long walls | One coax pigtail opening per GMSL camera (2.4 mm), behind its receptacle, under the whole card, so both cards' pigtails are served |
-| Long walls | Camera-supply (VCAM) lead opening on the card side, near its solder pad |
 | Long walls | 24 V input (4.6 mm) and two antenna pigtails, under the compute board's edge |
 | Long walls | 10 slanted vents each, placed in the stretches no opening uses; two 60-way flat-cable slots in the middle |
 | One end wall | Fan header plug |

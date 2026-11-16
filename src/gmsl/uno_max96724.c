@@ -93,30 +93,62 @@ static int max96724_setup(struct max96724 *priv)
 	ret = regmap_update_bits(map, REG_BACKTOP12, CSI_OUT_EN, 0);
 	if (ret)
 		return ret;
-	/* all links GMSL2; enable only the fitted ones so the others do not hunt for lock */
-	regmap_write(map, REG_LINK, 0xf0 | priv->links);
+	/* all links GMSL2; enable only the fitted ones so the others do not hunt for lock.
+	 * Every write is checked: a chip that NAKs one of these has links that never lock, and
+	 * a bare -ENOLINK at stream time would not say why. */
+	ret = regmap_write(map, REG_LINK, 0xf0 | priv->links);
+	if (ret)
+		return ret;
 	/* four independent 2-lane D-PHY ports */
-	regmap_update_bits(map, REG_PHY0, PHY_4X2 | PHY_2X4, PHY_4X2);
+	ret = regmap_update_bits(map, REG_PHY0, PHY_4X2 | PHY_2X4, PHY_4X2);
+	if (ret)
+		return ret;
 
 	for (n = 0; n < MAX96724_LINKS; n++) {
 		unsigned int shift = 4 * (n & 1), dest = n | n << 2 | n << 4;
 
-		regmap_update_bits(map, REG_PIPE_SEL(n), 0xf << shift,
-				   (n << 2 | SER_PIPE_Z) << shift);
-		regmap_update_bits(map, REG_TX10(n), 0xe0, 1 << 6);
-		regmap_update_bits(map, REG_DPLL(n), 0x3f, BIT(5) | priv->mbps / 100);
+		ret = regmap_update_bits(map, REG_PIPE_SEL(n), 0xf << shift,
+					 (n << 2 | SER_PIPE_Z) << shift);
+		if (ret)
+			return ret;
+		ret = regmap_update_bits(map, REG_TX10(n), 0xe0, 1 << 6);
+		if (ret)
+			return ret;
+		ret = regmap_update_bits(map, REG_DPLL(n), 0x3f, BIT(5) | priv->mbps / 100);
+		if (ret)
+			return ret;
 		/* route the video data type and its frame start / end to controller n */
-		regmap_write(map, REG_MAP_SRC(n, 0), priv->data_type);
-		regmap_write(map, REG_MAP_DST(n, 0), priv->data_type);
-		regmap_write(map, REG_MAP_SRC(n, 1), DT_FRAME_START);
-		regmap_write(map, REG_MAP_DST(n, 1), DT_FRAME_START);
-		regmap_write(map, REG_MAP_SRC(n, 2), DT_FRAME_END);
-		regmap_write(map, REG_MAP_DST(n, 2), DT_FRAME_END);
-		regmap_write(map, REG_MAP_DEST(n), dest);
-		regmap_write(map, REG_MAP_EN_L(n), 0x07);
+		ret = regmap_write(map, REG_MAP_SRC(n, 0), priv->data_type);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_DST(n, 0), priv->data_type);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_SRC(n, 1), DT_FRAME_START);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_DST(n, 1), DT_FRAME_START);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_SRC(n, 2), DT_FRAME_END);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_DST(n, 2), DT_FRAME_END);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_DEST(n), dest);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_EN_L(n), 0x07);
+		if (ret)
+			return ret;
 	}
-	regmap_update_bits(map, REG_PIPE_EN, 0x0f, priv->links);
-	regmap_update_bits(map, REG_PHY2, 0xf0, priv->links << 4);
+	ret = regmap_update_bits(map, REG_PIPE_EN, 0x0f, priv->links);
+	if (ret)
+		return ret;
+	ret = regmap_update_bits(map, REG_PHY2, 0xf0, priv->links << 4);
+	if (ret)
+		return ret;
 	/* restart link training with the new settings */
 	return regmap_write(map, REG_ONESHOT, priv->links);
 }
@@ -188,10 +220,12 @@ static int max96724_probe(struct i2c_client *client)
 	device_property_read_u32(dev, "uno,links", &priv->links);
 	device_property_read_u32(dev, "uno,csi-mbps-per-lane", &priv->mbps);
 	device_property_read_u32(dev, "uno,csi-data-type", &priv->data_type);
-	/* the capture FPGA receives at most 1.5 Gbps per lane */
+	/* the capture FPGA receives at most 1.5 Gbps per lane; the DPLL register takes the rate in
+	 * units of 100 Mbps, so a rate that is not a multiple of 100 cannot be programmed as asked */
 	if (!priv->links || priv->links > 0xf || priv->mbps < 100 || priv->mbps > 1500 ||
-	    priv->data_type > 0x3f)
-		return dev_err_probe(dev, -EINVAL, "invalid link, rate or data type property\n");
+	    priv->mbps % 100 || priv->data_type > 0x3f)
+		return dev_err_probe(dev, -EINVAL,
+				     "invalid link, rate or data type property (rate must be a multiple of 100 Mbps)\n");
 
 	ret = max96724_setup(priv);
 	if (ret)

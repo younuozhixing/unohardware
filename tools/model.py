@@ -32,7 +32,8 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "BUF": 1.0, "ESD8": 0.8, "IMU": 0.81, "MAG": 0.5, "BARO": 0.8, "BUCK": 1.0, "L470n": 1.0,
           "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
-          "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9}
+          "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
+          "BUCK12": 1.2, "L3u3": 1.2}
 
 
 def height(part):
@@ -45,12 +46,14 @@ def height(part):
 CATALOG = {
     "FPGA": ("Lattice LFCPNX-100-9ASG256I", "FPGA, 256-ball 9x9 mm, 0.5 mm pitch",
              "uno:Lattice_ASG256_9x9mm_P0.5mm",
-             "Lattice pinout FPGA-SC-02022; 0.25 mm pad to confirm in Lattice layout guide"),
+             "Lattice TN1074 (FPGA-TN-02024-5.3) Table 3.1: 0.300 mm NSMD land for the 256-ball "
+             "FOWLP; pinout from FPGA-SC-02022, which is the ball map, not a land drawing"),
     "FLASH": ("Winbond W25Q128JVPIQ", "QSPI flash 128 Mbit, 3.3 V",
               "Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm", "Winbond data sheet rev I"),
-    "TCXO": ("25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm", "Timestamp clock",
+    "TCXO": ("ECS-TXO-2016-33-250-TR", "25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",
              "Oscillator:Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm",
-             "generic part; pad order 1 NC, 2 GND, 3 OUT, 4 VDD to confirm when chosen"),
+             "ECS ECS-TXO-2016 data sheet Rev.2019: pads 1 tri-state (high or open = active), 2 GND, "
+             "3 out, 4 Vdd; pin 1 is left open, which the sheet defines as active"),
     "CAN": ("TI TCAN1046AVDYYRQ1", "Dual CAN-FD transceiver, 8 Mbps",
             "uno:Texas_DYY0014A_SOT-23-THIN-14", "TI data sheet SLLSFL8A (pins and land pattern)"),
     "CAN_ESD": ("TI ESD2CAN24DCKRQ1", "CAN bus ESD diode pair, 24 V, 3 pF",
@@ -69,60 +72,84 @@ CATALOG = {
     "MAG": ("Bosch BMM350", "3-axis magnetometer",
             "Package_CSP:WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm", "Bosch data sheet BST-BMM350-DS001"),
     "BARO": ("Bosch BMP581", "Barometer",
-             "Package_LGA:ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y",
-             "Bosch data sheet BST-BMP581-DS004; same land pattern turned 90 degrees, confirm land sizes"),
+             "uno:Bosch_BMP581_LGA-10",
+             "Bosch BST-BMP581-DS004 Figure 32: 0.325 x 0.30 lands on a 1.525 mm frame, 0.20 mm apart; "
+             "no vias or tracks under the part (section 8.2)"),
     "BUCK": ("TI TPS62823DLCR", "Buck converter 3 A, adjustable",
              "Package_SON:Texas_VSON-HR-8_1.5x2mm_P0.5mm", "TI data sheet SLVSDV6C"),
     "L470n": ("Murata DFE201610P-R47M", "Inductor 470 nH, 2.0x1.6 mm",
-              "Inductor_SMD:L_Murata_DFE201610P", "value from TI data sheet; confirm saturation current"),
+              "Inductor_SMD:L_Murata_DFE201610P",
+              "Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A "
+              "max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it"),
     "LDO12": ("TI TLV75512PDQNR", "LDO 1.2 V, 500 mA",
               "Package_SON:Texas_X2SON-4_1x1mm_P0.65mm", "TI data sheet (TLV755P)"),
     "SW5V": ("TI TPS2553DRVR", "Current-limited 5 V switch",
              "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm", "TI data sheet (TPS2553)"),
-    "DF40_J4": ("Hirose DF40HC(4.0)-60DS-0.4V(51)", "60-pin mezzanine receptacle, 4.0 mm stack",
-                "Connector_Hirose_DF40:Hirose_DF40HC(4.0)-60DS-0.4V_2x30_P0.4mm", "KiCad library (Hirose drawing)"),
-    "DF40_J3": ("Hirose DF40HC(3.0)-60DS-0.4V(51)", "60-pin mezzanine receptacle, 3.0 mm stack",
-                "Connector_Hirose_DF40:Hirose_DF40HC(3.0)-60DS-0.4V_2x30_P0.4mm", "KiCad library (Hirose drawing)"),
-    "DF40_P": ("Hirose DF40C-60DP-0.4V(51)", "60-pin mezzanine plug",
-               "Connector_Hirose_DF40:Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_J4": ("Hirose DF40HC(4.0)-80DS-0.4V(51)", "80-pin mezzanine receptacle, 4.0 mm stack",
+                "Connector_Hirose_DF40:Hirose_DF40HC(4.0)-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_J3": ("Hirose DF40HC(3.0)-80DS-0.4V(51)", "80-pin mezzanine receptacle, 3.0 mm stack",
+                "Connector_Hirose_DF40:Hirose_DF40HC(3.0)-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_P": ("Hirose DF40C-80DP-0.4V(51)", "80-pin mezzanine plug",
+               "Connector_Hirose_DF40:Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm", "KiCad library (Hirose drawing)"),
+    "BUCK12": ("TI TPS563200DDCR", "Buck converter, 17 V in, 3 A, fixed 650 kHz",
+               "Package_TO_SOT_SMD:SOT-23-6", "TI data sheet SLVSDB4C"),
+    "L3u3": ("Bourns SRP3012TA-3R3M", "Inductor 3.3 uH, 3.5x3.2x1.2 mm, 3.1 A saturation",
+             "uno:Bourns_SRP3012TA",
+             "Bourns SRP3012TA data sheet: 3.3 uH +/-20 %, Isat 3.1 A (30 % drop), Irms 2.0 A, DCR "
+             "210 mOhm max, AEC-Q200; land from its Recommended Layout figure"),
     "FFC60": ("Amphenol F32Q-1A7H1-11060", "60-pin 0.5 mm flat-cable connector",
               "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal",
               "KiCad library (Amphenol drawing)"),
     "TP": ("test pad 1.0 mm", "Test / solder pad", "TestPoint:TestPoint_Pad_D1.0mm", "no part"),
     "PAD2": ("solder pad 2.0 mm", "Wire solder pad", "TestPoint:TestPoint_Pad_D2.0mm", "no part"),
-    "LED": ("green LED 0402", "Status LED", "LED_SMD:LED_0402_1005Metric", "generic"),
+    "LED": ("ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18", "Status LED, green, 0402",
+            "LED_SMD:LED_0402_1005Metric",
+            "ams OSRAM data sheet: 530 nm green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"),
     "HDMI_D": ("Molex 46765-0001", "Micro-HDMI (type D) receptacle, SMT",
                "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx",
-               "KiCad library (Molex drawing); board-edge offset to confirm"),
+               "Molex SD-46765-001 rev D, sheet 4 (recommended PCB layout): contact pad row 6.05 mm "
+               "from the board's front edge; this footprint places its pads 6.35 mm from the edge the "
+               "socket faces, 0.30 mm further in"),
     "RETIMER": ("TI SN65DPHY440SSRHRR", "MIPI D-PHY retimer, 1.5 Gbps per lane",
                 "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm", "TI data sheet SLLSEO9D"),
     "I2CMUX": ("TI TCA9546APWR", "4-channel I2C multiplexer",
                "Package_SO:TSSOP-16_4.4x5mm_P0.65mm", "TI data sheet SCPS205B"),
     "EEPROM": ("ST M24C02-RMC6TG", "I2C EEPROM 2 kbit with address pins (card identity, 0x57)",
-               "Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm",
-               "standard 24C02 pinout; ST UFDFPN8 land assumed, confirm against the ST drawing"),
+               "uno:ST_UFDFPN8_2x3mm",
+               "ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, "
+               "rows 1.40 from centre, 1.60 centre pad on VSS)"),
     "ESD4": ("TI TPD4E05U06DQAR", "4-channel ESD array, 0.5 pF, for high-speed pairs",
              "Package_SON:USON-10_2.5x1.0mm_P0.5mm", "KiCad symbol and footprint; TI data sheet not read"),
     "DESER": ("ADI MAX96724GTN/VY+", "Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",
-              "Package_DFN_QFN:QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm",
-              "ADI data sheet; VY order code (side-wettable T5688Y); exposed-pad size and lane order to confirm"),
+              "uno:ADI_MAX96724_TQFN-56",
+              "ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with "
+              "pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; "
+              "/V is automotive, Y is wettable flank"),
     "POC_SW": ("ADI MAX20087ATPA/VY+", "Quad camera power protector",
-               "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
-               "ADI data sheet (pin numbers); exposed-pad size to confirm"),
+               "uno:ADI_MAX20087_TQFN-20",
+               "ADI 90-0409 Rev E: 0.60 x 0.30 pads at 0.50 pitch, rows 3.85 apart, 2.85 mm exposed "
+               "pad, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x28 with ADDR low (19-100154 Table 1)"),
     "UFL": ("Hirose U.FL-R-SMT-1(10)", "Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",
             "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical",
-            "KiCad library (Hirose drawing); Hirose gives no contact current rating: confirm 0.3 A power over coax"),
+            "Hirose spec sheet D31209: 60 V AC rated, 25 mOhm centre / 15 mOhm outer contact, 30 cycles, "
+            "and no contact current rating is published: 0.3 A over the contact dissipates 2.3 mW, but "
+            "that is a design decision to record, not a rating to check"),
     "POC_SWB": ("ADI MAX20087ATPB/VY+", "Quad camera power protector, I2C address 0x2A",
-                "Package_DFN_QFN:TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm",
-                "ADI data sheet (pin numbers, ordering table); exposed-pad size to confirm"),
-    "XTAL25": ("25 MHz crystal 2.0x1.6 mm", "Deserializer reference",
-               "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm", "generic; load capacitors per crystal"),
+                "uno:ADI_MAX20087_TQFN-20",
+                "ADI 90-0409 Rev E land, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x2A with ADDR low, "
+                "0x2B with it high (data sheet 19-100154 Table 1)"),
+    "XTAL25": ("Abracon ABM11-25.000MHZ-D2X-T3", "Deserializer reference, 25 MHz, CL 10 pF",
+               "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm",
+               "Abracon data sheet: CL 10 pF, +/-20 ppm, ESR 100 ohm; the board's 12 pF load caps give "
+               "CL about 9 pF with 3 pF stray, 1 pF low: inside the deserializer's reference tolerance"),
     # ADI GMSL2 hardware design guide, Table 5, circuit M-2L-300-01 (300 mA): L1 on the coax line, then L2 || 1.5 k
     "L_POC1": ("Murata LQW18CNR65J00D", "PoC filter L1, 650 nH, 430 mA, 0603",
                "Inductor_SMD:L_0603_1608Metric", "ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series"),
     "L_POC": ("Murata LQW32FT470M0HL", "PoC filter L2, 47 uH, 300 mA (L change), 1210",
               "Inductor_SMD:L_1210_3225Metric",
-              "ADI guide Table 5 circuit M-2L-300-01; rated current differs by criterion (Murata 300 mA, distributors 100 mA): confirm"),
+              "Murata JELF243A-9147G: 300 mA is the inductance-change limit (+/-30 %) and coincides "
+              "with the 105 C temperature-rise rating; 100 mA is the 125 C rating distributors quote. "
+              "The PoC line carries far less than either"),
 }
 PASSIVE_FP = {
     ("C", "0201"): "Capacitor_SMD:C_0201_0603Metric", ("C", "0402"): "Capacitor_SMD:C_0402_1005Metric",
@@ -130,6 +157,31 @@ PASSIVE_FP = {
     ("FB", "0402"): "Inductor_SMD:L_0402_1005Metric",
 }
 PITCH = {"0201": 1.55, "0402": 2.0}     # centre spacing that keeps courtyards apart
+
+# What a part is, decided from its footprint library so that the BOM, the case and the viewer cannot
+# disagree, and a new catalogue entry needs no second list kept in step with it.
+FP_CLASS = {"Capacitor_SMD": "capacitor", "Resistor_SMD": "resistor", "Inductor_SMD": "inductor",
+            "LED_SMD": "led", "Oscillator": "clock", "Crystal": "clock"}
+# A part whose class its footprint library does not give: the two custom land patterns are in uno:,
+# which says nothing about what sits on them.
+KEY_CLASS = {"FB": "ferrite",           # the same land pattern as an inductor, a different part
+             "L3u3": "inductor"}        # the HDMI card's buck inductor, on a uno: land pattern
+PASSIVE_CLASS = ("capacitor", "resistor", "ferrite")
+
+
+def part_class(key, fp):
+    """capacitor, resistor, ferrite, inductor, led, clock, connector, copper or ic."""
+    if key in KEY_CLASS:
+        return KEY_CLASS[key]
+    lib = fp.split(":")[0]
+    if lib in FP_CLASS:
+        return FP_CLASS[lib]
+    if lib.startswith("Connector"):
+        return "connector"
+    if lib in ("TestPoint", "Fiducial"):
+        return "copper"                 # copper only, nothing to buy
+    return "ic"
+
 
 # Assumed build of the outer layers, used for the controlled-impedance widths: (prepreg mm, Er, pair gap mm).
 # A fabricator's stack-up replaces these; the widths are IPC-2141 estimates.
@@ -166,7 +218,7 @@ SUPPLY = {
     "FLASH": {8: (2.7, 3.6)}, "CAN": {3: (4.5, 5.5), 11: (1.7, 5.5)}, "RS232": {14: (3.0, 5.5)},
     "RS485": {8: (3.0, 5.5)}, "BUF": {20: (1.6, 5.5)}, "IMU": {5: (1.08, 3.6), 8: (1.71, 3.6)},
     "MAG": {"B3": (1.72, 3.6), "C1": (1.72, 1.98)}, "BARO": {1: (1.08, 3.6), 10: (1.71, 3.6)},
-    "BUCK": {7: (2.4, 5.5)}, "LDO12": {4: (1.45, 5.5)}, "SW5V": {6: (2.5, 6.5)},
+    "BUCK": {7: (2.4, 5.5)}, "BUCK12": {3: (4.5, 17.0)}, "LDO12": {4: (1.45, 5.5)}, "SW5V": {6: (2.5, 6.5)},
     "RETIMER": {11: (1.62, 1.98)}, "I2CMUX": {16: (1.65, 5.5)}, "EEPROM": {8: (1.8, 5.5)},
     "DESER": {7: (1.7, 1.9), 21: (1.7, 1.9), 24: (1.7, 3.6), 30: (1.14, 1.26), 55: (0.95, 1.05), 56: (0.95, 1.05)},
     "POC_SW": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
@@ -255,6 +307,21 @@ class Board:
         self.two("R", r_top, rail, fb, x + 0.8, y + 4.9, side=side)
         self.two("R", "100k", fb, "GND", x + 2.35, y + 4.9, side=side)
         self.two("C", "120p", rail, fb, x + 3.9, y + 4.9, side=side)
+
+    def buck12(self, ref, x, y, rail, r_top, enable, side="bottom", vin="VCAM"):
+        """TPS563200 cell, about 9.1 x 6.4 mm: a 17 V-capable buck (SOT-23-6) with its 3.3 uH inductor
+        (3 x 3 mm, the largest part), bootstrap capacitor, 25 V input capacitor, output capacitor and
+        the feedback divider. Vout = 0.765 V x (1 + r_top / 100k)."""
+        sw, fb, bst = f"{rail}_SW", f"{rail}_FB", f"{rail}_BST"
+        self.add(ref, "BUCK12", x + 2.1, y + 1.75,
+                 {1: "GND", 2: sw, 3: vin, 4: fb, 5: enable, 6: bst}, side=side)
+        self.add("L" + ref[1:], "L3u3", x + 6.6, y + 1.8, {1: sw, 2: rail}, side=side)
+        self.two("C", "10u 25V", vin, "GND", x + 1.0, y + 4.6, size="0603", side=side)
+        self.two("C", "22u", rail, "GND", x + 6.6, y + 4.6, size="0603", side=side)
+        self.two("C", "100n", bst, sw, x + 4.0, y + 4.2, size="0402", side=side)
+        self.two("R", r_top, rail, fb, x + 1.0, y + 6.0, side=side)
+        self.two("R", "100k 1%", fb, "GND", x + 2.55, y + 6.0, side=side)
+        self.two("C", "100p", rail, fb, x + 4.1, y + 6.0, side=side)
 
     def nets(self):
         """net -> [(ref, pin)]"""

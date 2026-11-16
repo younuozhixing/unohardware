@@ -1,8 +1,10 @@
 # Capture board (采集板)
 
-40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA collects 8 UART, 10 CAN-FD, 12 ultrasonic and 2 IMU inputs, timestamps them from one counter and hands them to the compute board over SPI. The four camera ports pass through the board untouched.
+40 x 34 mm, double-sided, 8 layers, no mounting holes. One FPGA collects 8 UART, 10 CAN, 12 ultrasonic and 2 IMU inputs, timestamps them from one counter and hands them to the compute board over SPI. The four camera ports pass through the board untouched.
 
-All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
+The CAN transceivers are CAN-FD parts (TCAN1046AV); the FPGA logic receives classic CAN 2.0A/2.0B only, because an FD controller needs a Bosch licence. The transceivers are wired for FD, so adding the controller later is a logic change, not a board change.
+
+All 277 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is not routed. Source: `tools/capture.py`. Audit results: `../audit.md`.
 
 ```
  10 x CAN-FD (J3) -> 5 x dual transceiver ---------------+
@@ -17,7 +19,7 @@ All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is
 |---|---|---|
 | U1 | Lattice LFCPNX-100-9ASG256I | FPGA, 9 x 9 mm, 0.5 mm pitch; hard PCIe, soft MIPI D-PHY |
 | U2 | Winbond W25Q128JVPIQ | Configuration flash (golden + primary image) |
-| Y1 | 25 MHz TCXO, 2.0 x 1.6 mm | Timestamp clock, disciplined to PPS |
+| Y1 | 25 MHz TCXO, 2.0 x 1.6 mm | Timestamp clock; free-runs, PPS is detected but not yet used to discipline it |
 | U3-U7, D1-D10 | TI TCAN1046AVDYY, ESD2CAN24DCK | CAN-FD transceivers and bus protection |
 | U8-U9 | TI TRSF3232EIRGT | RS-232, UART 0-3 |
 | U14-U17 | TI THVD1420DRL | RS-485 half duplex, UART 4-7 |
@@ -26,7 +28,7 @@ All 285 parts are placed with their nets in `kicad/uno_capture.kicad_pcb`. It is
 | U20, U21, U22 | TDK ICM-45686, Bosch BMM350, BMP581 | On-board IMU, magnetometer, barometer |
 | U30-U32 | TI TPS62823DLC + 470 nH | 1.0 V, 1.8 V, 3.3 V bucks |
 | U33, U34 | TI TLV75512, TPS2553 | 1.2 V LDO; 1 A switch for sensor power |
-| J1, J2 | Hirose DF40HC 60-pin, 4.0 and 3.0 mm | Compute-board link (bottom), camera adapter (top) |
+| J1, J2 | Hirose DF40HC 80-pin, 4.0 and 3.0 mm | Compute-board link (bottom), camera adapter (top) |
 | J3, J4 | Amphenol F32Q 60-pin flat cable | Field I/O to a breakout board |
 
 Full list with footprints: `uno_capture_bom.csv`. Pinouts: `connectors.csv`. FPGA balls: `fpga_pins.csv`; Radiant pin constraints: `uno_capture.pdc` (generated, not yet run through Radiant).
@@ -63,14 +65,16 @@ Protection and start-up behaviour:
 - **Cameras:** all four camera ports run from J2 straight to J1 and on to the processor's own camera inputs. Nothing on this board touches the video. The processor's hardware image pipeline handles it, frames arrive in DMA buffers that the GPU and NPU import without a copy, and its inputs run to 2.5 Gbps per lane.
 - **Sensors:** SPI (mode 0, up to 20 MHz) plus `HOST_IRQ_N`, all at 1.8 V. The FPGA queues timestamped records and the processor reads them in bursts; the protocol is in `src/include/uno_capture.h`. A few Mbit/s of sensor data do not need PCIe.
 - **Timing:** the FPGA generates the cameras' frame-sync pulse and records its exact time, so frames and sensor data share one clock.
-- **J1:** camera ports 0 and 3 in one row, 1 and 2 in the other, then SPI, interrupt, PPS and 5 V. JTAG is on the board's test pads; `SPI_MISO` uses the one spare 1.8 V pad.
+- **J1:** camera ports 0 and 3 in one row, 1 and 2 in the other, then SPI, interrupt, PPS and 5 V. JTAG is on the board's test pads; `SPI_MISO` uses the one spare 1.8 V pad. Sixteen VCAM pins and four returns run the length of both rows: camera power comes in from the compute board and goes straight out to the adapter card, so every camera takes its power from the same connector it plugs into.
 - **Now unused on the FPGA:** the SerDes and the whole 1.2 V camera bank. A much smaller FPGA would do the job; the part was kept to avoid a re-layout.
 - **This departs from URS F-07** (PCIe Endpoint). See the traceability table in the top-level README.
 - **To confirm:** the module's camera-input pins (in the NDA pad map) and how many cameras its image pipeline runs at once.
 
 ## Power
 
-5 V arrives on J1 (8 pins, 2.4 A capacity; estimated load 1.7 A, not measured). The compute board's `CAPT_PWR_EN` enables the three bucks and their shared power-good returns as `CAPT_PGOOD`. Camera power does not pass through this board.
+5 V arrives on J1 (8 pins, 2.4 A capacity; estimated load 1.45 A, not measured). The compute board's `CAPT_PWR_EN` enables the three bucks and their shared power-good returns as `CAPT_PGOOD`.
+
+Camera power (VCAM) passes through this board without being used: it arrives on 16 J1 pins (12 V, 4.8 A capacity for 3.53 A of cameras) and leaves on 16 J2 pins. It is not switched or fused here; the compute board protects it and each card protects its own cameras. Four VCAM returns on each connector carry the current back.
 
 | Rail | Source | Loads |
 |---|---|---|

@@ -1,5 +1,6 @@
 board,routed,unrouted,tracks,vias,violations
-uno_adp_gmsl,yes,0,873,132,none
-uno_adp_hdmi,partly,18,1446,230,none
-uno_compute,yes,0,53,17,none
-uno_capture,partly,230,3258,590,copper_edge_clearance 6
+uno_adp_gmsl,yes,0,895,134,none
+uno_adp_hdmi,partly,15,1788,233,none
+uno_adp_gmsl12,partly,98,1546,185,none
+uno_compute,yes,0,79,18,none
+uno_capture,partly,126,4453,808,none

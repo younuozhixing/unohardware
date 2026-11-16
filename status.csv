@@ -1,6 +1,6 @@
 board,size_mm,layers,parts,pads_with_net,nets,unrouted_connections,kicad_rule_violations,violation_types
-uno_capture,40 x 34,8,277,1258,274,986,0,
-uno_adp_hdmi,40 x 24,4,69,394,90,319,0,
-uno_adp_gmsl,40 x 24,4,77,275,80,202,0,
-uno_compute,40 x 34,8,1,61,37,27,0,
-uno_adp_gmsl12,40 x 24,4,197,627,147,495,0,
+uno_capture,40 x 34,8,277,1298,275,1025,0,
+uno_adp_hdmi,40 x 24,4,76,432,94,353,0,
+uno_adp_gmsl,40 x 24,4,77,295,80,222,0,
+uno_compute,40 x 34,8,1,81,38,46,0,
+uno_adp_gmsl12,40 x 24,4,197,647,147,515,0,

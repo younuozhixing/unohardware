@@ -12,7 +12,7 @@ import json
 import os
 
 import cooling
-from model import BH, BW, GAP_ADAPTER, GAP_COMPUTE, PCB, ROOT, err, height
+from model import BH, BW, GAP_ADAPTER, GAP_COMPUTE, PCB, ROOT, err, height, part_class
 
 C = 0.25            # clearance between board edge and wall
 WALL_END, WALL_SIDE, FLOOR, LID = 3.4, 1.6, 1.6, 2.0      # end walls carry the lid screws
@@ -167,12 +167,6 @@ def wall_ports(adapter, compute, z):
             wall = "y0" if (y0 + y1) / 2 < BH / 2 else "y1"
             put(wall, (x0 + x1) / 2, z["adp"] - 1.25, 2 * PIGTAIL_R, 2.5, WALL_SIDE + 2.1, True,
                 f"coax pigtail of {p.ref}")
-        elif p.key == "PAD2" and "VCAM" in p.pins.values():
-            # camera power comes in over its own two-wire lead (J2's pins are 0.3 A each: too few),
-            # soldered to the card and led out through the nearest wall
-            wall = nearest(x0, x1, y0, y1)
-            put(wall, (y0 + y1) / 2 if wall in ("x0", "x1") else (x0 + x1) / 2, z["adp"] - 1.25, 2.4, 2.4,
-                WALL_END + 2.1 if wall in ("x0", "x1") else WALL_SIDE + 2.1, True, "camera supply (VCAM) lead")
     for x, y, w, h, text in getattr(compute, "drawings", ()) or ():
         if not text.startswith("bottom") or not any(k in text for k in ("USB-C", "u.FL", "24 V in")):
             continue
@@ -247,8 +241,9 @@ def _blocks(b, z, parts_height):
             continue
         sx0, sy0, sx1, sy1 = stack_box(b, p)
         below = (p.side == "top") == down
-        kind = "conn" if p.key in ("FFC60", "HDMI_D", "UFL", "DF40_J3", "DF40_J4") else \
-            "passive" if p.key in ("C", "R", "FB", "L470n", "L_POC", "L_POC1") else "ic"
+        cls = part_class(p.key, p.fp)
+        kind = {"connector": "conn", "capacitor": "passive", "resistor": "passive", "ferrite": "passive",
+                "copper": "passive"}.get(cls, "ic")
         out.append((sx0, BH - sy1, z - hgt if below else z + t, sx1 - sx0, sy1 - sy0, hgt, kind, b.slug, p.ref))
     return out
 

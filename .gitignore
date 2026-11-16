@@ -10,3 +10,6 @@ routed/*.ses
 routed/*.log
 viewer/3d/
 routed/*.pair-test.kicad_pcb
+daemon/target
+routed/*.lock
+cosim/build/

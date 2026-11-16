@@ -51,11 +51,20 @@ def length(tracks):
     return sum(t.GetLength() for t in tracks)        # nm
 
 
+def single_ended(board, base):
+    """True for a _P/_N name pair that is not a differential pair: the board has a termination
+    net <base>_T, which is how a GMSL2 coax input is wired (SIOn_P carries the signal to the coax,
+    SIOn_N goes through a capacitor to SIOn_T and 49.9 ohm to ground). Its two nets end at
+    different parts and one carries no signal, so matching their lengths means nothing, and a
+    serpentine would only lengthen the coax trace or the termination stub."""
+    return board.FindNet(base + "_T") is not None
+
+
 def skews(board):
-    """{base: |P - N|} in nm, for every pair with copper on both sides."""
+    """{base: |P - N|} in nm, for every differential pair with copper on both sides."""
     by = net_tracks(board)
     return {n[:-2]: abs(length(by[n]) - length(by[n[:-2] + "_N"]))
-            for n in by if n.endswith("_P") and n[:-2] + "_N" in by}
+            for n in by if n.endswith("_P") and n[:-2] + "_N" in by and not single_ended(board, n[:-2])}
 
 
 def seg_dist(p, a, b):

@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-12T23:43:22",
+    "date": "2026-11-16T17:20:09",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -35,112 +35,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 4 [GND] of J11 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 105.7
-                    },
-                    "uuid": "5fd44470-ce7f-4a20-ac0f-ba235ba01af0"
-                },
-                {
-                    "description": "Track [GND] on F.Cu, length 0.5734 mm",
-                    "pos": {
-                        "x": 107.1267,
-                        "y": 104.5
-                    },
-                    "uuid": "aa37baef-12c2-4e8f-8ea2-06bc91b1f38a"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 4 [GND] of J10 on F.Cu",
+                    "description": "Track [GND] on F.Cu, length 0.6367 mm",
                     "pos": {
                         "x": 106.49,
                         "y": 120.7
                     },
-                    "uuid": "89009952-c38e-43d4-bec1-8f7ca8e1bca8"
+                    "uuid": "aef63a3f-b93e-4d2f-8d1c-c569623c01d0"
                 },
                 {
-                    "description": "Track [GND] on F.Cu, length 0.5617 mm",
+                    "description": "Pad SH [GND] of J10 on F.Cu",
                     "pos": {
-                        "x": 107.715,
-                        "y": 120.1
+                        "x": 106.3,
+                        "y": 122.35
                     },
-                    "uuid": "08c521bf-44ad-4e15-b573-25eaf3b7b031"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Via [GND] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 128.2962,
-                        "y": 110.505
-                    },
-                    "uuid": "9b77d2ac-a077-4528-9a36-b73e80db2735"
-                },
-                {
-                    "description": "Pad 2 [GND] of R6 on B.Cu",
-                    "pos": {
-                        "x": 127.52,
-                        "y": 109.9
-                    },
-                    "uuid": "c649cda2-6251-499b-bdc1-072ae2fbb3cc"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [GND] on F.Cu, length 0.5719 mm",
-                    "pos": {
-                        "x": 132.8467,
-                        "y": 104.4719
-                    },
-                    "uuid": "46965dbe-6b08-4bac-9058-47c8cc2303c9"
-                },
-                {
-                    "description": "Pad 4 [GND] of J13 on F.Cu",
-                    "pos": {
-                        "x": 133.51,
-                        "y": 103.3
-                    },
-                    "uuid": "357a7888-e73d-4282-868f-9625d385ff7d"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [GND] on F.Cu, length 0.5617 mm",
-                    "pos": {
-                        "x": 132.285,
-                        "y": 118.9
-                    },
-                    "uuid": "3ae9df7c-dbc7-4392-9d7f-60417c885008"
-                },
-                {
-                    "description": "Pad 4 [GND] of J12 on F.Cu",
-                    "pos": {
-                        "x": 133.51,
-                        "y": 118.3
-                    },
-                    "uuid": "8b635e7e-90f7-4df8-987f-27877e091efa"
+                    "uuid": "33a85fe1-26eb-42f7-bd39-e5ff5e82f2d4"
                 }
             ],
             "severity": "error",
@@ -152,225 +60,18 @@
                 {
                     "description": "Track [GND] on F.Cu, length 0.6367 mm",
                     "pos": {
-                        "x": 133.51,
-                        "y": 105.7
-                    },
-                    "uuid": "d2881dfd-42ae-47c5-bd05-8f4f7959105a"
-                },
-                {
-                    "description": "Track [GND] on B.Cu, length 2.7100 mm",
-                    "pos": {
-                        "x": 137.655,
-                        "y": 105.725
-                    },
-                    "uuid": "de312860-c798-492d-acef-25cfd50667f3"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [CAM0_D1_N] on F.Cu, length 0.3005 mm",
-                    "pos": {
-                        "x": 111.7439,
-                        "y": 119.92
-                    },
-                    "uuid": "96c3647c-9985-4df5-8853-ecc1b86b48fe"
-                },
-                {
-                    "description": "Pad 8 [CAM0_D1_N] of J10 on F.Cu",
-                    "pos": {
                         "x": 106.49,
-                        "y": 119.9
+                        "y": 118.3
                     },
-                    "uuid": "f7ccd913-1e99-4908-924f-0a494b313e67"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 12 [CAM0_CLK_P] of J10 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 119.1
-                    },
-                    "uuid": "c72a210c-191f-414f-bda1-5ca65f7c9b09"
+                    "uuid": "c143b0b5-1a95-4a4f-a74b-2b7789bf809e"
                 },
                 {
-                    "description": "Track [CAM0_CLK_P] on In1.Cu, length 0.3797 mm",
+                    "description": "Track [GND] on F.Cu, length 0.8267 mm",
                     "pos": {
-                        "x": 109.2977,
-                        "y": 118.5813
+                        "x": 106.3,
+                        "y": 116.65
                     },
-                    "uuid": "4809330b-f410-4ccd-bb11-24cc5fca6aa3"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Via [CAM0_CLK_N] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 109.785,
-                        "y": 119.0541
-                    },
-                    "uuid": "d35b05ee-8ba1-4271-bd08-2ca7fa3d1261"
-                },
-                {
-                    "description": "Pad 14 [CAM0_CLK_N] of J10 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 118.7
-                    },
-                    "uuid": "526292df-370d-41a4-a105-36ef9b8bb8a5"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [CAM3_D1_N] on In2.Cu, length 8.3429 mm",
-                    "pos": {
-                        "x": 131.1765,
-                        "y": 105.8655
-                    },
-                    "uuid": "5ce08485-05de-402c-83de-435322d7a73e"
-                },
-                {
-                    "description": "Pad 8 [CAM3_D1_N] of J13 on F.Cu",
-                    "pos": {
-                        "x": 133.51,
-                        "y": 104.1
-                    },
-                    "uuid": "6322907b-5940-4a21-9992-2fba03a31bf7"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 12 [CAM3_CLK_P] of J13 on F.Cu",
-                    "pos": {
-                        "x": 133.51,
-                        "y": 104.9
-                    },
-                    "uuid": "372841e7-c261-4b4c-90c7-46d4eed6574f"
-                },
-                {
-                    "description": "Track [CAM3_CLK_P] on F.Cu, length 0.0148 mm",
-                    "pos": {
-                        "x": 128.7,
-                        "y": 104.4896
-                    },
-                    "uuid": "06e1ad1e-deec-4b85-9380-0bfbd641e4e6"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 14 [CAM3_CLK_N] of J13 on F.Cu",
-                    "pos": {
-                        "x": 133.51,
-                        "y": 105.3
-                    },
-                    "uuid": "a2ab7357-24ed-4cb2-9ecc-2e9825c5badb"
-                },
-                {
-                    "description": "Via [CAM3_CLK_N] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 129.34,
-                        "y": 104.4472
-                    },
-                    "uuid": "55c6de65-ce6e-496e-9ef5-f083c6f1c363"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 8 [CAM1_D1_N] of J11 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 104.9
-                    },
-                    "uuid": "cc1d44b3-7d57-4a23-9fdb-ad690494faef"
-                },
-                {
-                    "description": "Track [CAM1_D1_N] on F.Cu, length 0.7498 mm",
-                    "pos": {
-                        "x": 111.3,
-                        "y": 106.485
-                    },
-                    "uuid": "87bfb037-c9bd-47bc-a86e-70fe6b76e1d7"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 12 [CAM1_CLK_P] of J11 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 104.1
-                    },
-                    "uuid": "b053b736-432c-4e85-87eb-0129e06106f8"
-                },
-                {
-                    "description": "Track [CAM1_CLK_P] on F.Cu, length 0.4274 mm",
-                    "pos": {
-                        "x": 109.6636,
-                        "y": 104.4896
-                    },
-                    "uuid": "1d18d8f7-dc95-44bf-92dd-3671f88822c8"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 14 [CAM1_CLK_N] of J11 on F.Cu",
-                    "pos": {
-                        "x": 106.49,
-                        "y": 103.7
-                    },
-                    "uuid": "912ef516-daa1-476c-913f-e6fc8880e964"
-                },
-                {
-                    "description": "Track [CAM1_CLK_N] on F.Cu, length 0.0188 mm",
-                    "pos": {
-                        "x": 109.8,
-                        "y": 104.1146
-                    },
-                    "uuid": "574ca75b-df16-4054-87d8-751e4c17bcc0"
+                    "uuid": "535fd4dc-8dac-49ea-a76a-fd1d1f823add"
                 }
             ],
             "severity": "error",
@@ -385,15 +86,15 @@
                         "x": 133.51,
                         "y": 119.1
                     },
-                    "uuid": "f65edb6e-7b0f-404f-9744-918d719c3ab0"
+                    "uuid": "8a56747c-8440-45ce-bc0c-d00f6bc2cb1e"
                 },
                 {
-                    "description": "Track [CAM2_D1_N] on F.Cu, length 0.5404 mm",
+                    "description": "Track [CAM2_D1_N] on F.Cu, length 0.2470 mm",
                     "pos": {
                         "x": 130.7,
                         "y": 121.485
                     },
-                    "uuid": "2e1ccc94-bf37-4aff-a3f0-975b3f19b686"
+                    "uuid": "b9d71eeb-1525-4346-b8d9-c9dd1f610cc4"
                 }
             ],
             "severity": "error",
@@ -408,15 +109,15 @@
                         "x": 133.51,
                         "y": 119.9
                     },
-                    "uuid": "bcdefc25-6d7f-4543-b023-973dc9a8f636"
+                    "uuid": "5fd954b1-53b0-4da6-a9dd-fcc348189085"
                 },
                 {
-                    "description": "Track [CAM2_CLK_P] on F.Cu, length 0.1558 mm",
+                    "description": "Track [CAM2_CLK_P] on F.Cu, length 0.5267 mm",
                     "pos": {
                         "x": 128.7,
-                        "y": 119.0445
+                        "y": 118.923
                     },
-                    "uuid": "68017ba9-52c2-47fa-908a-3586eaf5fd29"
+                    "uuid": "0525b202-4683-4caa-9567-f6eb7f350384"
                 }
             ],
             "severity": "error",
@@ -426,20 +127,250 @@
             "description": "Missing connection between items",
             "items": [
                 {
+                    "description": "Track [CAM2_CLK_N] on In2.Cu, length 0.1438 mm",
+                    "pos": {
+                        "x": 129.2002,
+                        "y": 119.0354
+                    },
+                    "uuid": "5097f636-07a2-4dd8-91d6-11745e5b4ae9"
+                },
+                {
                     "description": "Pad 14 [CAM2_CLK_N] of J12 on F.Cu",
                     "pos": {
                         "x": 133.51,
                         "y": 120.3
                     },
-                    "uuid": "073615df-a1c9-4090-8ec3-fae5215d9ded"
+                    "uuid": "8a4d13ac-f3fe-495a-9269-d9fd30f465c2"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 12 [CAM1_CLK_P] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 104.1
+                    },
+                    "uuid": "1af97d59-f820-424b-9093-75ae1236fc48"
                 },
                 {
-                    "description": "Track [CAM2_CLK_N] on B.Cu, length 2.4472 mm",
+                    "description": "Track [CAM1_CLK_P] on F.Cu, length 0.1018 mm",
                     "pos": {
-                        "x": 127.4957,
-                        "y": 121.4393
+                        "x": 109.3,
+                        "y": 103.8659
                     },
-                    "uuid": "8efb30e6-64a2-41cc-a2a2-d36beaf7fb7c"
+                    "uuid": "065c014e-eb67-4329-99d8-f2eab1a57380"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAM1_CLK_N] on F.Cu, length 0.8636 mm",
+                    "pos": {
+                        "x": 109.8,
+                        "y": 104.1486
+                    },
+                    "uuid": "20fcaba4-b6d5-44db-8962-f7c94d0dcf78"
+                },
+                {
+                    "description": "Pad 14 [CAM1_CLK_N] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 103.7
+                    },
+                    "uuid": "2823b1a0-1f79-4046-8d5f-1e86339ea149"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 8 [CAM1_D1_N] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 104.9
+                    },
+                    "uuid": "42af31b1-24c2-4e3f-9f66-97f8f21bb1f2"
+                },
+                {
+                    "description": "Track [CAM1_D1_N] on F.Cu, length 0.5179 mm",
+                    "pos": {
+                        "x": 111.6662,
+                        "y": 106.1188
+                    },
+                    "uuid": "738885e2-a026-4895-bb7b-ef0fe45e35f7"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 8 [CAM0_D1_N] of J10 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 119.9
+                    },
+                    "uuid": "f77f4258-75aa-4343-9667-789b8ce529fd"
+                },
+                {
+                    "description": "Track [CAM0_D1_N] on F.Cu, length 0.4074 mm",
+                    "pos": {
+                        "x": 111.3,
+                        "y": 121.485
+                    },
+                    "uuid": "d696fe71-f8ae-4d81-a9ff-40d3e01ac8da"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 12 [CAM3_CLK_P] of J13 on F.Cu",
+                    "pos": {
+                        "x": 133.51,
+                        "y": 104.9
+                    },
+                    "uuid": "12c50f69-f5d4-4cfa-80ce-c8413437b014"
+                },
+                {
+                    "description": "Track [CAM3_CLK_P] on F.Cu, length 0.4873 mm",
+                    "pos": {
+                        "x": 128.7,
+                        "y": 103.6177
+                    },
+                    "uuid": "8546011a-5a87-49b8-9c0e-dd6888739f55"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 2 [CAM3_CLK_N] of D8 on F.Cu",
+                    "pos": {
+                        "x": 129.2,
+                        "y": 103.285
+                    },
+                    "uuid": "25d041f8-a132-4ba1-af16-5032810c3b75"
+                },
+                {
+                    "description": "Pad 6 [CAM3_CLK_N] of U4 on F.Cu",
+                    "pos": {
+                        "x": 123.8125,
+                        "y": 104.75
+                    },
+                    "uuid": "21e82402-3495-4273-a0ea-adbea67f7e82"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 14 [CAM3_CLK_N] of J13 on F.Cu",
+                    "pos": {
+                        "x": 133.51,
+                        "y": 105.3
+                    },
+                    "uuid": "a09a849c-598d-4204-a741-4de87b11de15"
+                },
+                {
+                    "description": "Pad 2 [CAM3_CLK_N] of D8 on F.Cu",
+                    "pos": {
+                        "x": 129.2,
+                        "y": 103.285
+                    },
+                    "uuid": "25d041f8-a132-4ba1-af16-5032810c3b75"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAM3_D1_N] on F.Cu, length 1.0328 mm",
+                    "pos": {
+                        "x": 130.7,
+                        "y": 107.5178
+                    },
+                    "uuid": "88c369ec-3953-422a-8926-c8091a0502d2"
+                },
+                {
+                    "description": "Pad 8 [CAM3_D1_N] of J13 on F.Cu",
+                    "pos": {
+                        "x": 133.51,
+                        "y": 104.1
+                    },
+                    "uuid": "28d32b0d-5edf-45ab-b95b-271de3894835"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 12 [CAM0_CLK_P] of J10 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 119.1
+                    },
+                    "uuid": "66adf196-e317-4378-b37a-9b9d5370e37f"
+                },
+                {
+                    "description": "Track [CAM0_CLK_P] on F.Cu, length 0.4555 mm",
+                    "pos": {
+                        "x": 109.3,
+                        "y": 118.4006
+                    },
+                    "uuid": "3c0b58fe-8732-41e6-9f2f-a6c5003481c1"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 14 [CAM0_CLK_N] of J10 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 118.7
+                    },
+                    "uuid": "93fba251-1deb-4656-9add-b4ffcc5e324c"
+                },
+                {
+                    "description": "Track [CAM0_CLK_N] on F.Cu, length 0.9908 mm",
+                    "pos": {
+                        "x": 109.8,
+                        "y": 118.3999
+                    },
+                    "uuid": "d347da64-fb6c-435d-bbf0-d393fc59a61f"
                 }
             ],
             "severity": "error",

@@ -55,7 +55,7 @@ uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T11,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T13,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T14,unused user I/O
-uno_capture,Y1,"25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm",1,enable / no-connect pad of the oscillator; confirm when the part is chosen
+uno_capture,Y1,ECS-TXO-2016-33-250-TR,1,enable / no-connect pad of the oscillator; confirm when the part is chosen
 uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
 uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)
 uno_capture,U20,TDK ICM-45686,2,reserved; may be left open (TDK signal table)

@@ -1,0 +1,587 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Run the Linux driver against the FPGA logic.
+ *
+ * src/kernel/uno_capture.c is compiled as it is, against cosim/shim (a user-space stand-in for the
+ * kernel interfaces it uses), and its SPI transfers go to the pins of rtl/uno_top.v in a simulator
+ * (cosim/uno_cosim_tb.v). This file is both halves of what surrounds a driver: the "kernel" below
+ * it (SPI, the interrupt, time, I2C bit-banging on the driver's own callbacks) and the "user"
+ * above it (probe, open, read, sysfs, GPIO, unbind).
+ *
+ * What a pass means: the driver and the logic agree on every register, the SPI framing, the
+ * interrupt, the record layout and each sensor path, with the driver's real code doing the talking.
+ * What it does not mean: nothing here runs on silicon, and with one thread there are no races.
+ */
+#include <fcntl.h>
+#include "kshim.h"
+#include "uno_capture.h"
+
+extern struct spi_driver *cosim_driver;
+unsigned long jiffies;
+
+static FILE *cmd, *rsp;
+static int checks, failures;
+static struct miscdevice *misc;
+static struct gpio_chip *gpio;
+static irqreturn_t (*irq_fn)(int, void *);
+static void *irq_data;
+static int irq_off, irq_runs;
+static struct work_struct *work;
+static struct i2c_adapter *adapters[4];
+static int n_adapters, n_clients;
+static char last_log[256];
+static unsigned long spi_transfers;
+
+#define CHECK(ok, ...) do { checks++; if (!(ok)) { failures++; printf("FAIL: "); \
+	printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+/* ---- the pipe to the simulator ---- */
+static void reply(char *line, size_t n)
+{
+	if (!fgets(line, n, rsp)) {
+		printf("FAILED: the simulator went away\n");
+		exit(2);
+	}
+}
+
+static void sim(const char *bytes, size_t n)
+{
+	char line[32];
+
+	fwrite(bytes, 1, n, cmd);
+	fflush(cmd);
+	reply(line, sizeof(line));
+}
+
+int cosim_spi(const u8 *tx, unsigned int ntx, u8 *rx, unsigned int nrx)
+{
+	static char line[2 * 80 * 64 + 8];
+	u8 head[5] = { 'X', ntx >> 8, ntx, nrx >> 8, nrx };
+	unsigned int i;
+
+	fwrite(head, 1, 5, cmd);
+	fwrite(tx, 1, ntx, cmd);
+	fflush(cmd);
+	reply(line, sizeof(line));
+	for (i = 0; i < nrx; i++) {
+		unsigned int v = 0;
+
+		sscanf(line + 2 * i, "%2x", &v);
+		rx[i] = v;
+	}
+	spi_transfers++;
+	return 0;
+}
+
+void cosim_sleep_us(unsigned long us)
+{
+	unsigned long units = us > 2000 ? 500 : us * 25 / 100;	/* 100 clocks of 40 ns; long sleeps capped */
+	char c[3] = { 'W', units >> 8, units };
+
+	if (!units)
+		c[2] = 1;
+	sim(c, 3);
+	jiffies += us >= 1000 ? us / 1000 : 1;
+}
+
+static int irq_line(void)
+{
+	char line[32];
+
+	fputc('Q', cmd);
+	fflush(cmd);
+	reply(line, sizeof(line));
+	return line[0] == '1';
+}
+
+int cosim_irq_pump(void)
+{
+	int ran = 0;
+
+	if (irq_fn && !irq_off && !irq_line()) {	/* level low: the threaded handler runs */
+		irq_fn(1, irq_data);
+		irq_runs++;
+		ran = 1;
+	}
+	if (work && work->pending) {
+		work->pending = 0;
+		work->fn(work);
+		ran = 1;
+	}
+	return ran;
+}
+
+static void settle(unsigned long us)	/* let time pass with interrupts serviced */
+{
+	unsigned long t;
+
+	for (t = 0; t < us; t += 100) {
+		cosim_sleep_us(100);
+		while (cosim_irq_pump())
+			;
+	}
+}
+
+/* ---- the kernel services the driver calls ---- */
+void cosim_log(const char *level, const char *fmt, ...)
+{
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(last_log, sizeof(last_log), fmt, ap);
+	va_end(ap);
+	printf("  [%s] %s", level, last_log);
+}
+
+char *devm_kasprintf(struct device *d, int f, const char *fmt, ...)
+{
+	char *out = malloc(64);
+	va_list ap;
+
+	va_start(ap, fmt);
+	vsnprintf(out, 64, fmt, ap);
+	va_end(ap);
+	return out;
+}
+
+int sysfs_emit(char *buf, const char *fmt, ...)
+{
+	va_list ap;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(buf, PAGE_SIZE, fmt, ap);
+	va_end(ap);
+	return n;
+}
+
+int scnprintf(char *buf, size_t size, const char *fmt, ...)
+{
+	va_list ap;
+	int n;
+
+	va_start(ap, fmt);
+	n = vsnprintf(buf, size, fmt, ap);
+	va_end(ap);
+	return n >= (int)size ? (int)size - 1 : n;
+}
+
+int kstrtou32(const char *s, unsigned int base, u32 *res)
+{
+	char *end;
+	unsigned long v = strtoul(s, &end, base);
+
+	if (end == s || (*end && *end != '\n'))
+		return -EINVAL;
+	*res = v;
+	return 0;
+}
+
+int kstrtobool(const char *s, bool *res)
+{
+	if (*s == '1' || *s == 'y' || *s == 'Y')
+		*res = true;
+	else if (*s == '0' || *s == 'n' || *s == 'N')
+		*res = false;
+	else
+		return -EINVAL;
+	return 0;
+}
+
+int misc_register(struct miscdevice *m) { misc = m; return 0; }
+void misc_deregister(struct miscdevice *m) { }
+int devm_gpiochip_add_data(struct device *d, struct gpio_chip *gc, void *data)
+{
+	gc->data = data;
+	gpio = gc;
+	return 0;
+}
+int devm_request_threaded_irq(struct device *d, int irq, void *hard, irqreturn_t (*thread)(int, void *),
+			      unsigned long flags, const char *name, void *data)
+{
+	irq_fn = thread;
+	irq_data = data;
+	return 0;
+}
+void disable_irq(int irq) { irq_off = 1; }
+void disable_irq_nosync(int irq) { irq_off = 1; }
+void schedule_work(struct work_struct *w) { work = w; w->pending = 1; }
+void cancel_work_sync(struct work_struct *w) { w->pending = 0; }
+
+int i2c_bit_add_bus(struct i2c_adapter *a) { adapters[n_adapters++] = a; return 0; }
+void i2c_del_adapter(struct i2c_adapter *a) { n_adapters--; }
+struct i2c_client *i2c_new_client_device(struct i2c_adapter *a, const struct i2c_board_info *info)
+{
+	struct i2c_client *c = calloc(1, sizeof(*c));
+
+	strcpy(c->type, info->type);
+	c->addr = info->addr;
+	c->adapter = a;
+	n_clients++;
+	printf("  [i2c] new device %s at 0x%02x on \"%s\"\n", c->type, c->addr, a->name);
+	return c;
+}
+void i2c_unregister_device(struct i2c_client *c)
+{
+	if (c) {
+		n_clients--;
+		free(c);
+	}
+}
+
+/* A read-byte transfer, bit-banged on the driver's four callbacks as i2c-algo-bit would. */
+int i2c_smbus_xfer(struct i2c_adapter *a, u16 addr, unsigned short flags, char rw, u8 command, int size,
+		   union i2c_smbus_data *data)
+{
+	struct i2c_algo_bit_data *b = a->algo_data;
+	u8 byte = addr << 1 | 1, v = 0;
+	int i, ack;
+
+	b->setsda(b->data, 1); b->setscl(b->data, 1);
+	b->setsda(b->data, 0); b->setscl(b->data, 0);			/* start */
+	for (i = 7; i >= 0; i--) {
+		b->setsda(b->data, byte >> i & 1);
+		b->setscl(b->data, 1); b->setscl(b->data, 0);
+	}
+	b->setsda(b->data, 1); b->setscl(b->data, 1);
+	ack = !b->getsda(b->data);
+	b->setscl(b->data, 0);
+	if (ack) {
+		for (i = 7; i >= 0; i--) {
+			b->setscl(b->data, 1);
+			v |= b->getsda(b->data) << i;
+			b->setscl(b->data, 0);
+		}
+		b->setsda(b->data, 1); b->setscl(b->data, 1); b->setscl(b->data, 0);	/* not acknowledged: last byte */
+	}
+	b->setsda(b->data, 0); b->setscl(b->data, 1); b->setsda(b->data, 1);		/* stop */
+	if (!ack)
+		return -ENXIO;
+	data->byte = v;
+	return 0;
+}
+
+/* ---- what user space does ---- */
+static struct spi_device spi = { .dev = { .name = "spi0.0" }, .irq = 1, .max_speed_hz = 20000000 };
+static struct file file;
+
+static struct device_attribute *attr(const char *name)
+{
+	struct attribute **a = cosim_driver->driver.dev_groups[0]->attrs;
+
+	for (; *a; a++)
+		if (!strcmp((*a)->name, name))
+			return container_of(*a, struct device_attribute, attr);
+	printf("FAILED: no sysfs attribute %s\n", name);
+	exit(2);
+}
+
+static const char *show(const char *name)
+{
+	static char buf[PAGE_SIZE];
+	struct device_attribute *a = attr(name);
+
+	buf[0] = 0;
+	a->show(&spi.dev, a, buf);
+	return buf;
+}
+
+static long store(const char *name, const char *value)
+{
+	struct device_attribute *a = attr(name);
+
+	return a->store(&spi.dev, a, value, strlen(value));
+}
+
+static struct uno_event rec[512];
+static int nrec;
+
+static int drain(void)		/* read() until it would block; returns how many records came */
+{
+	int first = nrec;
+	long got;
+
+	file.f_flags = O_NONBLOCK;
+	while (nrec < 448 && (got = misc->fops->read(&file, (char *)&rec[nrec], 64 * sizeof(rec[0]), NULL)) > 0)
+		nrec += got / sizeof(rec[0]);
+	return nrec - first;
+}
+
+static int count(int from, int source, int channel)
+{
+	int i, n = 0;
+
+	for (i = from; i < nrec; i++)
+		n += rec[i].source == source && (channel < 0 || rec[i].channel == channel);
+	return n;
+}
+
+static struct uno_event *find(int from, int source, int channel)
+{
+	int i;
+
+	for (i = from; i < nrec; i++)
+		if (rec[i].source == source && rec[i].channel == channel)
+			return &rec[i];
+	return NULL;
+}
+
+/* A classic CAN frame as the bits on the wire: stuffed from start of frame through the CRC. */
+static int can_bits(u8 *out, u32 id, int ext, const u8 *data, int dlc)
+{
+	u8 raw[160];
+	int n = 0, i, k, m = 0, run = 0, last = 1;
+	u32 crc = 0;
+
+	raw[n++] = 0;
+	if (ext) {
+		for (i = 28; i >= 18; i--) raw[n++] = id >> i & 1;
+		raw[n++] = 1; raw[n++] = 1;				/* SRR, IDE */
+		for (i = 17; i >= 0; i--) raw[n++] = id >> i & 1;
+		raw[n++] = 0; raw[n++] = 0; raw[n++] = 0;		/* RTR, r1, r0 */
+	} else {
+		for (i = 10; i >= 0; i--) raw[n++] = id >> i & 1;
+		raw[n++] = 0; raw[n++] = 0; raw[n++] = 0;		/* RTR, IDE, r0 */
+	}
+	for (i = 3; i >= 0; i--) raw[n++] = dlc >> i & 1;
+	for (k = 0; k < dlc; k++)
+		for (i = 7; i >= 0; i--) raw[n++] = data[k] >> i & 1;
+	for (i = 0; i < n; i++) {
+		int fb = (crc >> 14 & 1) ^ raw[i];
+
+		crc = crc << 1 & 0x7fff;
+		if (fb)
+			crc ^= 0x4599;
+	}
+	for (i = 14; i >= 0; i--) raw[n++] = crc >> i & 1;
+	for (i = 0; i < n; i++) {
+		run = raw[i] == last ? run + 1 : 1;
+		last = raw[i];
+		out[m++] = raw[i];
+		if (run == 5) {
+			out[m++] = !last;
+			last = !last;
+			run = 1;
+		}
+	}
+	for (i = 0; i < 1 + 1 + 1 + 7 + 3 + 12; i++) out[m++] = 1;	/* delimiters, ACK slot, EOF, idle */
+	return m;
+}
+
+static void can_send(int ch, u32 id, int ext, const u8 *data, int dlc)
+{
+	u8 bits[260], head[4];
+	char line[32];
+	int n = can_bits(bits, id, ext, data, dlc);
+
+	head[0] = 'C'; head[1] = ch; head[2] = n >> 8; head[3] = n;
+	fwrite(head, 1, 4, cmd);
+	fwrite(bits, 1, n, cmd);
+	fflush(cmd);
+	reply(line, sizeof(line));
+}
+
+int main(int argc, char **argv)
+{
+	static const u8 payload[8] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
+	struct uno_event *e, ev = { 0 };
+	char c[4], line[32];
+	u64 t0, t1;
+	int ret, n0, i, k;
+	long got;
+
+	cmd = fopen("/tmp/cosim.cmd", "wb");
+	rsp = fopen("/tmp/cosim.rsp", "r");
+	if (!cmd || !rsp) {
+		perror("pipes");
+		return 2;
+	}
+
+	printf("probe\n");
+	ret = cosim_driver->probe(&spi);
+	CHECK(ret == 0, "probe returned %d", ret);
+	if (ret)
+		goto out;
+	CHECK(spi.max_speed_hz == UNO_SPI_MAX_HZ, "SPI clock clamped to %u Hz, got %u", UNO_SPI_MAX_HZ, spi.max_speed_hz);
+	CHECK(misc && !strcmp(misc->name, "uno_capture0"), "character device registered as uno_capture0");
+	CHECK(gpio && gpio->ngpio == UNO_NUM_GPIO, "GPIO chip with %d lines", UNO_NUM_GPIO);
+	CHECK(n_adapters == UNO_NUM_I2C, "%d I2C adapters, got %d", UNO_NUM_I2C, n_adapters);
+	/* the EEPROM answers on camera bus 0 through the FPGA's bit-banged pins; nothing else does */
+	CHECK(n_clients == 1 + 2, "one adapter-card device found by probing, two sensors created: %d", n_clients);
+	CHECK(strstr(show("status"), "adapter_present 1"), "status reports the adapter card: %s", show("status"));
+
+	printf("open, sysfs\n");
+	file.private_data = misc;
+	CHECK(misc->fops->open(NULL, &file) == 0, "open");
+	{
+		struct file second = { .private_data = misc };
+
+		CHECK(misc->fops->open(NULL, &second) == -EBUSY, "a second open is refused: one reader");
+	}
+	CHECK(!strcmp(show("sensor_power"), "0\n"), "sensor power is off after probe");
+	store("sensor_power", "1\n");
+	CHECK(!strcmp(show("sensor_power"), "1\n"), "sensor power switches on");
+	t0 = strtoull(show("time_ns"), NULL, 10);
+	t1 = strtoull(show("time_ns"), NULL, 10);
+	CHECK(t1 > t0 && (t1 - t0) % 40 == 0, "time counter advances in 40 ns steps: %llu then %llu",
+	      (unsigned long long)t0, (unsigned long long)t1);
+	CHECK(store("fsync_period_ns", "500\n") == -EINVAL, "a frame-sync period shorter than a clock is refused");
+	CHECK(store("us_mask", "0x1000\n") == -EINVAL && store("can_mask", "0x400\n") == -EINVAL,
+	      "masks beyond the channels that exist are refused");
+	file.f_flags = O_NONBLOCK;
+	CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -EAGAIN, "empty queue: read would block");
+	CHECK(misc->fops->read(&file, (char *)rec, 10, NULL) == -EINVAL, "a read smaller than a record is refused");
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "write is refused: no transmit path");
+	CHECK(misc->fops->poll(&file, NULL) == 0, "poll: nothing to read, never writable");
+	settle(300);
+	drain();
+	nrec = 0;				/* GPIO edges from power-up are not part of any test */
+
+	printf("UART\n");
+	c[0] = 'U'; c[1] = 2; c[2] = 0x5a; sim(c, 3);
+	c[2] = 0xa5; sim(c, 3);
+	c[1] = 7; c[2] = 0x3c; sim(c, 3);
+	settle(200);
+	CHECK(misc->fops->poll(&file, NULL) == (EPOLLIN | EPOLLRDNORM), "poll reports records to read");
+	n0 = nrec; drain();
+	CHECK(count(n0, UNO_SRC_UART, 2) == 2 && count(n0, UNO_SRC_UART, 7) == 1, "three UART bytes on two channels: %d records",
+	      nrec - n0);
+	e = find(n0, UNO_SRC_UART, 2);
+	CHECK(e && e->len == 1 && e->data[0] == 0x5a && e[1].data[0] == 0xa5, "UART bytes arrive in order with their data");
+	e = find(n0, UNO_SRC_UART, 7);
+	CHECK(e && e->data[0] == 0x3c && e->timestamp_ns > rec[n0].timestamp_ns, "the later byte carries the later timestamp");
+
+	printf("blocking read\n");
+	c[0] = 'U'; c[1] = 0; c[2] = 0x42; sim(c, 3);
+	file.f_flags = 0;
+	got = misc->fops->read(&file, (char *)&rec[nrec], sizeof(rec[0]), NULL);
+	CHECK(got == sizeof(rec[0]) && rec[nrec].data[0] == 0x42, "a blocking read wakes on the interrupt and returns the record");
+	nrec += got > 0;
+
+	printf("GPIO\n");
+	gpio->direction_output(gpio, 3, 1);
+	CHECK(gpio->get_direction(gpio, 3) == GPIO_LINE_DIRECTION_OUT && gpio->get(gpio, 3) == 1,
+	      "GPIO3 is an output and reads back high from the pad");
+	gpio->set(gpio, 3, 0);
+	CHECK(gpio->get(gpio, 3) == 0, "GPIO3 driven low");
+	gpio->direction_input(gpio, 3);
+	c[0] = 'G'; c[1] = 0x88; sim(c, 2);
+	CHECK(gpio->get(gpio, 7) == 1 && gpio->get(gpio, 3) == 1 && gpio->get(gpio, 0) == 0, "inputs follow the pads");
+	settle(100);
+	n0 = nrec; drain();
+	CHECK(count(n0, UNO_SRC_GPIO, 0) >= 1 && rec[nrec - 1].id == 0x88, "the edge is recorded with the pin levels");
+
+	printf("ultrasonic\n");
+	store("us_mask", "0x7\n");
+	store("us_period_ns", "2000000\n");		/* 500 bursts a second, to keep the run short */
+	settle(5000);
+	store("us_period_ns", "0\n");
+	settle(500);
+	n0 = nrec; drain();
+	fputc('T', cmd); fflush(cmd); reply(line, sizeof(line));
+	CHECK(atoi(line) >= 2, "the FPGA triggered the sensors by itself: %d bursts", atoi(line));
+	for (k = 0; k < 3; k++) {
+		e = find(n0, UNO_SRC_ULTRASONIC, k);
+		CHECK(e && e->id >= 58000u * (k + 1) - 80 && e->id <= 58000u * (k + 1) + 80,
+		      "sensor %d: echo of %u ns for %d cm (58 us per cm)", k, e ? e->id : 0, k + 1);
+	}
+	CHECK(count(n0, UNO_SRC_ULTRASONIC, 3) == 0, "a masked sensor is not triggered and sends nothing");
+
+	printf("CAN\n");
+	store("can_bit_hz", "500000\n");
+	CHECK(!strcmp(show("can_bit_hz"), "500000\n"), "CAN bit rate reads back");
+	settle(300);					/* eleven recessive bits before the first frame */
+	can_send(4, 0x123, 0, payload, 2);
+	can_send(9, 0x1abcdef, 1, payload, 8);
+	can_send(0, 0x7ff, 0, payload, 0);
+	settle(200);
+	n0 = nrec; drain();
+	e = find(n0, UNO_SRC_CAN, 4);
+	CHECK(e && e->id == 0x123 && e->len == 2 && e->flags == 0 && e->data[0] == 0x11 && e->data[1] == 0x22,
+	      "standard frame: id %#x, %d bytes", e ? e->id : 0, e ? e->len : -1);
+	e = find(n0, UNO_SRC_CAN, 9);
+	CHECK(e && e->id == 0x1abcdef && e->len == 8 && e->flags == UNO_FLAG_CAN_EXT && !memcmp(e->data, payload, 8),
+	      "extended frame: id %#x, %d bytes, flags %#x", e ? e->id : 0, e ? e->len : -1, e ? e->flags : 0);
+	e = find(n0, UNO_SRC_CAN, 0);
+	CHECK(e && e->id == 0x7ff && e->len == 0, "frame with no data");
+	store("can_bit_hz", "0\n");
+	can_send(4, 0x123, 0, payload, 2);
+	settle(200);
+	n0 = nrec; drain();
+	CHECK(count(n0, UNO_SRC_CAN, -1) == 0, "no CAN records once reception is stopped");
+
+	printf("IMU\n");
+	CHECK(store("sensor_spi", "0 0 6 0x80\n") > 0, "a six-byte read from the IMU port");
+	CHECK(!strcmp(show("sensor_spi"), "c0c1c2c3c4c5\n"), "the bytes the sensor returned: %s", show("sensor_spi"));
+	settle(100);
+	n0 = nrec; drain();
+	e = find(n0, UNO_SRC_IMU, 0);
+	CHECK(e && e->len == 6 && e->data[0] == 0xc0 && e->data[5] == 0xc5, "and the same bytes as a record");
+	store("imu_poll_ns", "1000000\n");
+	settle(4000);
+	store("imu_poll_ns", "0\n");
+	settle(300);
+	n0 = nrec; drain();
+	CHECK(count(n0, UNO_SRC_IMU, 0) >= 3, "the FPGA repeats the read by itself: %d samples in 4 ms", count(n0, UNO_SRC_IMU, 0));
+	e = find(n0, UNO_SRC_IMU, 0);
+	CHECK(e && e[1].source == UNO_SRC_IMU && e[1].timestamp_ns - e->timestamp_ns >= 990000 &&
+	      e[1].timestamp_ns - e->timestamp_ns <= 1010000, "samples are one period apart");
+	CHECK(store("sensor_spi", "2 0 6 0x80\n") == -EINVAL && store("sensor_spi", "0 0 65 0x80\n") == -EINVAL,
+	      "a port or a length that does not exist is refused");
+
+	printf("frame sync and frame start\n");
+	store("fsync_period_ns", "500000\n");
+	settle(2200);
+	store("fsync_period_ns", "0\n");
+	c[0] = 'F'; c[1] = 11; sim(c, 2);
+	settle(200);
+	n0 = nrec; drain();
+	e = find(n0, UNO_SRC_FRAME, UNO_FRAME_SYNC);
+	CHECK(count(n0, UNO_SRC_FRAME, UNO_FRAME_SYNC) >= 4 && e && e[1].timestamp_ns - e->timestamp_ns == 500000 &&
+	      e[1].id == e->id + 1, "frame-sync records exactly one period apart, numbered");
+	CHECK(count(n0, UNO_SRC_FRAME, 11) == 1, "frame start of camera 11");
+
+	printf("hot-plug\n");
+	i = n_clients;
+	c[0] = 'A'; c[1] = 1; sim(c, 2);
+	settle(300);
+	CHECK(n_clients == i - 1 && strstr(show("status"), "adapter_present 0"),
+	      "pulling the card raises the fault interrupt and removes its device");
+	c[1] = 0; sim(c, 2);
+	settle(300);
+	CHECK(n_clients == i, "plugging it back in finds it again");
+
+	CHECK(strstr(show("status"), "dropped 0") && strstr(show("status"), "bad_records 0") &&
+	      strstr(show("status"), "queue_overflow 0"), "nothing dropped, damaged or overflowed: %s", show("status"));
+	CHECK(!irq_off, "the interrupt was never masked as spurious");
+
+	if (argc > 1) {			/* the records, as read() delivered them, for the daemon */
+		FILE *f = fopen(argv[1], "wb");
+
+		fwrite(rec, sizeof(rec[0]), nrec < 64 ? nrec : 64, f);
+		fclose(f);
+	}
+
+	printf("unbind\n");
+	cosim_driver->remove(&spi);
+	file.f_flags = 0;
+	CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -ENODEV, "read after unbind returns -ENODEV");
+	CHECK(misc->fops->poll(&file, NULL) & EPOLLHUP, "poll after unbind reports hang-up");
+	CHECK(n_adapters == 0 && n_clients == 0, "every I2C adapter and device is gone");
+	misc->fops->release(NULL, &file);
+	{
+		u8 rd[3] = { UNO_REG_CTRL >> 8, UNO_REG_CTRL & 0xff, 0 }, v[4];
+
+		cosim_spi(rd, 3, v, 4);
+		CHECK(v[3] == (UNO_CTRL_CAN_STB_A | UNO_CTRL_CAN_STB_B), "outputs left safe: sensors off, CAN in standby, cameras in reset");
+	}
+out:
+	fputc('Z', cmd);
+	fflush(cmd);
+	printf("%d records, %d interrupts, %lu SPI transfers\n", nrec, irq_runs, spi_transfers);
+	if (failures)
+		printf("FAILED: %d of %d checks\n", failures, checks);
+	else
+		printf("PASS: %d checks\n", checks);
+	return failures != 0;
+}

@@ -10,12 +10,12 @@ C31 C36,2,1u 0201,Capacitor,C_0201_0603Metric,,
 C3,1,2.2u 0603,Capacitor,C_0603_1608Metric,,
 D1 D2 D3 D4 D5 D6 D7 D8 D9 D10,10,TI ESD2CAN24DCKRQ1,"CAN bus ESD diode pair, 24 V, 3 pF",SOT-323_SC-70,,TI data sheet (ESD2CAN24-Q1)
 D11 D12 D13 D14 D15,5,TI TPD8E003DQDR,8-channel ESD array,Nexperia_HUSON-8_USON-8-1EP_1.35x1.7mm_P0.4mm_EP0.4x1.2mm,,"TI data sheet SLLSE38B; stock footprint of the same 1.35x1.7 mm, 0.4 mm outline"
-D20,1,green LED 0402,Status LED,LED_0402_1005Metric,,generic
+D20,1,ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18,"Status LED, green, 0402",LED_0402_1005Metric,,"ams OSRAM data sheet: 530 nm green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"
 FB1 FB2,2,120R 0402,Ferrite bead,L_0402_1005Metric,,
 J3 J4,2,Amphenol F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal,,KiCad library (Amphenol drawing)
-J2,1,Hirose DF40HC(3.0)-60DS-0.4V(51),"60-pin mezzanine receptacle, 3.0 mm stack",Hirose_DF40HC(3.0)-60DS-0.4V_2x30_P0.4mm,,KiCad library (Hirose drawing)
-J1,1,Hirose DF40HC(4.0)-60DS-0.4V(51),"60-pin mezzanine receptacle, 4.0 mm stack",Hirose_DF40HC(4.0)-60DS-0.4V_2x30_P0.4mm,,KiCad library (Hirose drawing)
-L30 L31 L32,3,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,value from TI data sheet; confirm saturation current
+J2,1,Hirose DF40HC(3.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 3.0 mm stack",Hirose_DF40HC(3.0)-80DS-0.4V_2x40_P0.4mm,,KiCad library (Hirose drawing)
+J1,1,Hirose DF40HC(4.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 4.0 mm stack",Hirose_DF40HC(4.0)-80DS-0.4V_2x40_P0.4mm,,KiCad library (Hirose drawing)
+L30 L31 L32,3,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,"Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it"
 R59 R61 R63 R66 R67 R69 R70 R71 R72 R73 R74 R75 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 R89 R90 R91 R92,29,100k 0201,Resistor,R_0201_0603Metric,,
 R22 R23 R24 R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41,20,60.4R 0201,Resistor,R_0201_0603Metric,not fitted by default,
 R1 R2 R9 R10 R11 R12 R46 R47 R48 R49 R50 R51 R52 R53 R54 R55 R56 R57,18,2.2k 0201,Resistor,R_0201_0603Metric,,
@@ -34,11 +34,11 @@ U14 U15 U16 U17,4,TI THVD1420DRLR,"RS-485 half duplex, 12 Mbps, 3.3 V",SOT-583-8
 U10 U11 U12 U13,4,TI SN74LV8T245RKSR,8-bit level-shifting buffer,DHVQFN-20-1EP_2.5x4.5mm_P0.5mm_EP1x3mm,,TI data sheet SCLS907A
 U30 U31 U32,3,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C
 U8 U9,2,TI TRSF3232EIRGTR,"RS-232 2T/2R, 1 Mbps",VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm,,TI data sheet SLLS825C
-U1,1,Lattice LFCPNX-100-9ASG256I,"FPGA, 256-ball 9x9 mm, 0.5 mm pitch",Lattice_ASG256_9x9mm_P0.5mm,,Lattice pinout FPGA-SC-02022; 0.25 mm pad to confirm in Lattice layout guide
+U1,1,Lattice LFCPNX-100-9ASG256I,"FPGA, 256-ball 9x9 mm, 0.5 mm pitch",Lattice_ASG256_9x9mm_P0.5mm,,"Lattice TN1074 (FPGA-TN-02024-5.3) Table 3.1: 0.300 mm NSMD land for the 256-ball FOWLP; pinout from FPGA-SC-02022, which is the ball map, not a land drawing"
 U2,1,Winbond W25Q128JVPIQ,"QSPI flash 128 Mbit, 3.3 V",WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm,,Winbond data sheet rev I
 U20,1,TDK ICM-45686,6-axis IMU,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,,"TDK data sheet DS-000577 (pins, package drawing)"
 U21,1,Bosch BMM350,3-axis magnetometer,WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm,,Bosch data sheet BST-BMM350-DS001
-U22,1,Bosch BMP581,Barometer,ST_HLGA-10_2x2mm_P0.5mm_LayoutBorder3x2y,,"Bosch data sheet BST-BMP581-DS004; same land pattern turned 90 degrees, confirm land sizes"
+U22,1,Bosch BMP581,Barometer,Bosch_BMP581_LGA-10,,"Bosch BST-BMP581-DS004 Figure 32: 0.325 x 0.30 lands on a 1.525 mm frame, 0.20 mm apart; no vias or tracks under the part (section 8.2)"
 U33,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P)
 U34,1,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553)
-Y1,1,"25 MHz TCXO, 3.3 V CMOS, 2.0x1.6 mm, +/-2.5 ppm",Timestamp clock,Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm,,"generic part; pad order 1 NC, 2 GND, 3 OUT, 4 VDD to confirm when chosen"
+Y1,1,ECS-TXO-2016-33-250-TR,"25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm,,"ECS ECS-TXO-2016 data sheet Rev.2019: pads 1 tri-state (high or open = active), 2 GND, 3 out, 4 Vdd; pin 1 is left open, which the sheet defines as active"

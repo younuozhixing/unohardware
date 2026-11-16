@@ -22,10 +22,11 @@ The AI accelerator is an **Axelera Metis M.2 card** (214 TOPS INT8, 3.5 to 9 W, 
 
 | Function | Requirement | Chosen |
 |---|---|---|
-| Capture-board link P1 | Hirose DF40C-60DP-0.4V(51) | Yes, placed |
+| Capture-board link P1 | Hirose DF40C-80DP-0.4V(51) | Yes, placed |
 | Input protection | TVS, ideal diode, eFuse for the 24 V battery | No; needs the battery transient specification |
 | Main buck | 18-36 V to 3.8 V at 6 A, under 2.5 mm tall; module and Wi-Fi only, about 14 W peak of 22.8 W | No |
-| 5 V rail | Buck from the battery, 18-36 V to 5 V at 3 A, under 2.5 mm tall: capture board 2.1 A plus USB-C 0.9 A | No |
+| 5 V rail | Buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.45 A, USB-C and the 12 V camera buck | No |
+| Camera supply | 18-36 V to 12 V at 4 A, protected and quiet enough for the images, on J1's 16 VCAM pins. It crosses the capture board and leaves on J2, so each card takes camera power from its own connector | No |
 | AI accelerator | Axelera Metis M.2 2280 on an M-key socket, the module's PCIe port (Gen3, 2 lanes), own 3.3 V 4 A buck from the battery | Card chosen; socket and buck not |
 | Wi-Fi / Bluetooth | Wi-Fi 6 module on USB | No |
 | USB-C x 4, 24 V input, 2 x u.FL, debug pads | Four USB-C ports, as on a laptop: three full function (USB 3.1 + DisplayPort + 5 V in or out) and one data-only. All are mid-mount, sunk 2.6 mm, because the capture board hangs 4.0 mm underneath | No |

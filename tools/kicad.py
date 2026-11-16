@@ -28,17 +28,24 @@ MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
 # minimum track / clearance / via / drill / hole-to-copper (mm): HDI for the 0.5 mm BGA, standard otherwise.
 # Hole-to-copper is the via's annular ring plus the clearance, rounded down: assumed fabricator capability.
-RULES = {8: (0.075, 0.075, 0.25, 0.1, 0.15), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+RULES = {8: (0.075, 0.075, 0.25, 0.1, 0.125), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+# The smallest via the rules allow, which is below the default netclass where a fine-pitch array
+# leaves no room for anything larger. Lattice's own breakout of the 256-ball 0.5 mm FOWLP this board
+# carries uses a 0.20 mm via on a 0.10 mm drill (FPGA-TN-02024-5.3, §4.6.1, the ASG256 example);
+# with 0.25 mm as the floor no via fits between two 0.30 mm lands and the interior balls are stranded.
+VIA_MIN = {8: 0.20, 4: 0.30}
 
 
-def _pad(fp, name, x, y, w, h, shape):
+def _pad(fp, name, x, y, w, h, shape, exposed=False):
+    """A footprint pad. `exposed` leaves the paste layer off: an exposed thermal pad gets a stencil
+    cut-out, not a full paste deposit, and KiCad's own QFN footprints do the same."""
     pad = pcbnew.PAD(fp)
     pad.SetNumber(name)
     pad.SetShape(shape)
     pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
     pad.SetSize(pcbnew.VECTOR2I(MM(w), MM(h)))
     layers = pcbnew.LSET()
-    for layer in (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.F_Paste):
+    for layer in ((pcbnew.F_Cu, pcbnew.F_Mask) if exposed else (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.F_Paste)):
         layers.AddLayer(layer)
     pad.SetLayerSet(layers)
     pad.SetFPRelativePosition(pcbnew.VECTOR2I(MM(x), MM(y)))
@@ -57,11 +64,14 @@ def _outline(fp, w, h):
 
 
 def lattice_asg256(board):
-    """16 x 16 balls at 0.5 mm pitch, 0.25 mm lands, 9 x 9 mm body."""
+    """16 x 16 balls at 0.5 mm pitch, 0.30 mm non-solder-mask-defined lands, 9 x 9 mm body.
+
+    Lattice TN1074 (FPGA-TN-02024-5.3), Tables 3.1 and 3.2, gives a 0.300 mm NSMD PCB land for the
+    256-ball FOWLP in this family; the package ball is 0.300 mm nominal (FPGA-DS-02053-8.1)."""
     fp = pcbnew.FOOTPRINT(board)
     for r, row in enumerate("ABCDEFGHJKLMNPRT"):
         for c in range(1, 17):
-            _pad(fp, f"{row}{c}", (c - 8.5) * 0.5, (r - 7.5) * 0.5, 0.25, 0.25, pcbnew.PAD_SHAPE_CIRCLE)
+            _pad(fp, f"{row}{c}", (c - 8.5) * 0.5, (r - 7.5) * 0.5, 0.30, 0.30, pcbnew.PAD_SHAPE_CIRCLE)
     _outline(fp, 9.5, 9.5)
     return fp
 
@@ -76,7 +86,99 @@ def texas_dyy0014a(board):
     return fp
 
 
-CUSTOM = {"Lattice_ASG256_9x9mm_P0.5mm": lattice_asg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a}
+def adi_max96724(board):
+    """ADI MAX96724 land pattern, drawing 90-100048 Rev C: 56 pads, 14 a side at 0.50 pitch,
+    pad centres 8.00 x 8.00 apart (the pads straddle the 8 x 8 mm body edge), 0.80 radial x 0.30
+    tangential, and a 4.80 mm exposed pad (package outline 21-100046: EP 4.70 nominal)."""
+    fp = pcbnew.FOOTPRINT(board)
+    half = 4.00                       # pad centres lie on the body edge
+    n = 0
+    for i in range(14):               # 1-14 down the left side
+        n += 1
+        _pad(fp, str(n), -half, -3.25 + i * 0.5, 0.80, 0.30, pcbnew.PAD_SHAPE_RECT)
+    for i in range(14):               # 15-28 across the bottom, left to right
+        n += 1
+        _pad(fp, str(n), -3.25 + i * 0.5, half, 0.30, 0.80, pcbnew.PAD_SHAPE_RECT)
+    for i in range(14):               # 29-42 up the right side
+        n += 1
+        _pad(fp, str(n), half, 3.25 - i * 0.5, 0.80, 0.30, pcbnew.PAD_SHAPE_RECT)
+    for i in range(14):               # 43-56 across the top, right to left
+        n += 1
+        _pad(fp, str(n), 3.25 - i * 0.5, -half, 0.30, 0.80, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "57", 0, 0, 4.80, 4.80, pcbnew.PAD_SHAPE_RECT, exposed=True)
+    _outline(fp, 8.4, 8.4)
+    return fp
+
+
+def adi_max20087(board):
+    """ADI MAX20087 land pattern, drawing 90-0409 Rev E: 20 pads, 5 a side at 0.50 pitch, rows
+    3.85 apart, 0.60 radial x 0.30 tangential, and a 2.85 mm exposed pad."""
+    fp = pcbnew.FOOTPRINT(board)
+    half = 1.925
+    n = 0
+    for i in range(5):                # 1-5 down the left side
+        n += 1
+        _pad(fp, str(n), -half, -1.0 + i * 0.5, 0.60, 0.30, pcbnew.PAD_SHAPE_RECT)
+    for i in range(5):                # 6-10 across the bottom
+        n += 1
+        _pad(fp, str(n), -1.0 + i * 0.5, half, 0.30, 0.60, pcbnew.PAD_SHAPE_RECT)
+    for i in range(5):                # 11-15 up the right side
+        n += 1
+        _pad(fp, str(n), half, 1.0 - i * 0.5, 0.60, 0.30, pcbnew.PAD_SHAPE_RECT)
+    for i in range(5):                # 16-20 across the top, right to left
+        n += 1
+        _pad(fp, str(n), 1.0 - i * 0.5, -half, 0.30, 0.60, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "21", 0, 0, 2.85, 2.85, pcbnew.PAD_SHAPE_RECT, exposed=True)
+    _outline(fp, 4.4, 4.4)
+    return fp
+
+
+def st_ufdfpn8(board):
+    """ST UFDFPN8 (2 x 3 mm) land pattern, data sheet DS9398 Rev 8 Figure 20: eight 0.30 x 0.60 pads
+    at 0.50 pitch, the two rows centred 1.40 mm either side of the centre line, and a 1.60 mm centre
+    pad. The figure is not drawn to scale; 1.40 is read as centre line to pad centre, which puts
+    the pad from 1.10 to 1.70 mm around a terminal that ends at 1.50 mm (Table 20: E 3.0, L 0.3-0.5).
+    The centre pad carries no paste: ST allows it tied to VSS or left unsoldered."""
+    fp = pcbnew.FOOTPRINT(board)
+    for i in range(4):
+        _pad(fp, str(i + 1), -1.40, -0.75 + i * 0.5, 0.60, 0.30, pcbnew.PAD_SHAPE_RECT)
+        _pad(fp, str(8 - i), 1.40, -0.75 + i * 0.5, 0.60, 0.30, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "9", 0, 0, 1.60, 1.60, pcbnew.PAD_SHAPE_RECT, exposed=True)
+    _outline(fp, 3.9, 2.5)
+    return fp
+
+
+def bosch_bmp581(board):
+    """Bosch BMP581 land pattern, data sheet BST-BMP581-DS004 Figure 32 and section 8.2: ten lands
+    on a 1.525 mm frame at 0.5 mm pitch (three, two, three, two), each the package pad plus 25 um
+    a side: 0.325 mm across the frame by 0.30 mm along it, which leaves the 0.20 mm between lands
+    that Bosch asks for. Pad numbers and positions are those of the frame the board already used."""
+    fp = pcbnew.FOOTPRINT(board)
+    f = 0.7625
+    for n, (x, y) in enumerate(((-f, -0.25), (-f, 0.25), (-0.5, f), (0, f), (0.5, f),
+                                (f, 0.25), (f, -0.25), (0.5, -f), (0, -f), (-0.5, -f)), 1):
+        side = abs(x) == f
+        _pad(fp, str(n), x, y, 0.325 if side else 0.30, 0.30 if side else 0.325, pcbnew.PAD_SHAPE_RECT)
+    _outline(fp, 2.5, 2.5)
+    return fp
+
+
+def bourns_srp3012ta(board):
+    """Bourns SRP3012TA land pattern, data sheet "Recommended Layout": two 1.10 x 1.45 mm pads whose
+    outer edges span 4.10 mm, so their centres are 3.00 mm apart and 1.90 mm of bare board is
+    between them. Body 3.5 x 3.2 x 1.2 mm."""
+    fp = pcbnew.FOOTPRINT(board)
+    _pad(fp, "1", -1.50, 0, 1.10, 1.45, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "2", 1.50, 0, 1.10, 1.45, pcbnew.PAD_SHAPE_RECT)
+    _outline(fp, 4.1, 3.6)
+    return fp
+
+
+CUSTOM = {"Bourns_SRP3012TA": bourns_srp3012ta,
+          "Bosch_BMP581_LGA-10": bosch_bmp581,
+          "Lattice_ASG256_9x9mm_P0.5mm": lattice_asg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
+          "ST_UFDFPN8_2x3mm": st_ufdfpn8,
+          "ADI_MAX96724_TQFN-56": adi_max96724, "ADI_MAX20087_TQFN-20": adi_max20087}
 
 
 def write_library():
@@ -193,13 +295,14 @@ def write(b, placed):
     board = pcbnew.NewBoard(path)
     board.SetCopperLayerCount(b.layers)
     track, clearance, via, drill, hole = RULES[b.layers]
+    smallest = VIA_MIN[b.layers]
     ds = board.GetDesignSettings()
     ds.SetBoardThickness(MM(b.thickness))
     ds.m_TrackMinWidth, ds.m_MinClearance = MM(track), MM(clearance)
-    ds.m_ViasMinSize, ds.m_MinThroughDrill = MM(via), MM(drill)
+    ds.m_ViasMinSize, ds.m_MinThroughDrill = MM(smallest), MM(drill)
     ds.m_CopperEdgeClearance = MM(0.25)
     ds.m_HoleClearance = MM(hole)
-    ds.m_ViasMinAnnularWidth = MM((via - drill) / 2)
+    ds.m_ViasMinAnnularWidth = MM((smallest - drill) / 2)
     ds.SetAuxOrigin(pcbnew.VECTOR2I(MM(OX), MM(OY + b.h)))      # placement files count from the lower-left corner
     nc = ds.m_NetSettings.GetDefaultNetclass()
     nc.SetClearance(MM(clearance))
@@ -363,11 +466,23 @@ def render(path):
 
 
 def fab(path, layers):
-    """Fabrication exports into fab/<board>/: gerbers, drill files, STEP, IPC-2581 and the full rule-check
-    report. The boards are not routed yet, so treat these as a rehearsal of the fabrication pipeline."""
+    """Fabrication exports into fab/<board>/: gerbers, drill files, STEP, IPC-2581 and the full
+    rule-check report.
+
+    These are exported from the *unrouted* board the generator places: they exercise the whole
+    fabrication pipeline, and they are not an order. A gerber set with 212 unconnected nets is a
+    set of files that looks orderable and builds scrap, so every file is stamped `NOT FOR
+    FABRICATION` and a FAB-NOTICE.txt says why and what to do instead; the routed, checked board
+    in routed/ is what a fabricator gets (tools/fab_release.py)."""
     folder = os.path.basename(path)[:-10]
     out = os.path.join(ROOT, "fab", folder)
     os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):                        # never mix a stale set with a new one
+        p = os.path.join(out, f)
+        if os.path.isfile(p):
+            os.remove(p)
+        elif os.path.isdir(p):
+            shutil.rmtree(p)
     cu = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
     mask = ["F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts"]
     subprocess.run([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
@@ -389,6 +504,71 @@ def fab(path, layers):
     if os.path.isdir(odb):
         shutil.rmtree(odb)
     subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + folder + ".tgz", path],
+                   check=False, capture_output=True)
+    _stamp_not_for_fabrication(out, folder)
+    return out
+
+
+STAMP = "NOT-FOR-FABRICATION"
+FAB_KEEP = ("drc.json", "FAB-NOTICE.txt")      # the report and the notice keep their names
+
+
+def _stamp_not_for_fabrication(out, folder):
+    """Put the stamp in the name of every file and directory, not just in a note beside them: a
+    name is the only thing a fabricator's upload form or a person unzipping an archive reads.
+    Everything is stamped except the two files named above, so a new export cannot be missed by
+    a list of extensions (the drill maps and the ODB++ directory once were)."""
+    for name in sorted(os.listdir(out)):
+        if name in FAB_KEEP or STAMP in name:
+            continue
+        new = f"{folder}-{STAMP}{name[len(folder):]}" if name.startswith(folder) else f"{STAMP}-{name}"
+        os.replace(os.path.join(out, name), os.path.join(out, new))
+    with open(os.path.join(out, "FAB-NOTICE.txt"), "w") as f:
+        f.write(f"""{folder}: NOT FOR FABRICATION
+
+This directory is generated from the placement-only board in {folder}/kicad/, which is
+not routed: most of its nets are unconnected. Nothing here is an order and no fabricator
+should build from it.
+
+What it is: a rehearsal of the fabrication pipeline, so the exports are known to work and
+their problems show up early.
+
+What to send a fabricator instead: the released set from the routed, rule-checked board,
+written to fab/release/{folder}/ by `make release`. That directory carries the routed
+gerbers, the drill files, the stack-up, the pick-and-place file, a README with the design
+rules the board was checked against, and its rule-check report.
+""")
+
+
+def fab_release(slug, routed_pcb, layers):
+    """Fabrication files from a routed, rule-checked board into fab/release/<slug>/.
+
+    This is the set a fabricator gets, and it is only written for a board that passes every gate
+    in tools/fab_release.py: fully routed, no rule violation, and every differential pair either
+    length-matched or explicitly waived."""
+    out = os.path.join(ROOT, "fab", "release", slug)
+    os.makedirs(out, exist_ok=True)
+    cu = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
+    mask = ["F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts"]
+    subprocess.run([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
+                    "-o", out, routed_pcb], check=True, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
+                    "--generate-map", "--map-format", "gerberx2", "-o", out, routed_pcb],
+                   check=True, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "step", "--subst-models", "--force",
+                    "-o", os.path.join(out, slug + ".step"), routed_pcb], check=False, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, slug + ".xml"), routed_pcb],
+                   check=False, capture_output=True)
+    subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
+                    "--use-drill-file-origin", "-o", os.path.join(out, slug + "_pos.csv"), routed_pcb],
+                   check=True, capture_output=True)
+    report = os.path.join(out, "drc.json")
+    subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", report, routed_pcb],
+                   check=True, capture_output=True)
+    odb = os.path.join(out, slug + ".odb")
+    if os.path.isdir(odb):
+        shutil.rmtree(odb)
+    subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + slug + ".tgz", routed_pcb],
                    check=False, capture_output=True)
     return out
 

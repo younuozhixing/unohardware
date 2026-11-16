@@ -1,10 +1,10 @@
 """BOM analysis (bom_analysis.md) and vendor list (vendors.csv) for the whole stack.
 
-No prices or stock figures are included: none were looked up."""
+Prices come from tools/prices.csv through tools/cost.py; stock and lead times are not tracked."""
 import csv
 import os
 
-from model import CATALOG, ROOT
+from model import CATALOG, ROOT, PASSIVE_CLASS, part_class
 import case
 import compute
 
@@ -21,48 +21,64 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
     "ADI": ("Analog Devices", "https://www.analog.com"),
     "ST": ("STMicroelectronics", "https://www.st.com"),
     "Thundercomm": ("Thundercomm", "https://www.thundercomm.com"),
+    "ECS": ("ECS Inc.", "https://ecsxtal.com"),
+    "ams": ("ams OSRAM", "https://ams-osram.com"),
+    "Abracon": ("Abracon", "https://abracon.com"),
+    "Bourns": ("Bourns", "https://www.bourns.com"),
 }
 NONE = "not selected"
 PASSIVE = {"C": "Capacitor", "R": "Resistor", "FB": "Ferrite bead"}
 NO_PART = ("TP", "PAD2", "FID")            # copper only, nothing to buy
-CONNECTOR = ("DF40_J4", "DF40_J3", "DF40_P", "FFC60", "HDMI_D", "UFL")
-MAGNETIC = ("L470n", "L_POC", "L_POC1")
-OTHER = ("TCXO", "XTAL25", "LED")
+# Part classes come from each part's footprint (model.part_class), so a new catalogue entry is
+# categorised right without a second list here to keep in step with it.
+CATEGORY = {"capacitor": "Capacitors", "resistor": "Resistors", "ferrite": "Ferrite beads",
+            "inductor": "Inductors", "led": "Clock and LED", "clock": "Clock and LED",
+            "connector": "Connectors", "ic": "ICs"}
+CATEGORIES = ["ICs", "Connectors", "Inductors", "Clock and LED", "Capacitors", "Resistors", "Ferrite beads"]
 
 
-def category(key):
-    if key in PASSIVE:
-        return PASSIVE[key] + "s"
-    if key in CONNECTOR:
-        return "Connectors"
-    if key in MAGNETIC:
-        return "Inductors"
-    if key in OTHER:
-        return "Clock and LED"
-    return "ICs"
+def category(cls):
+    return CATEGORY[cls]
+
+
+def vendor_key(part):
+    """The VENDORS key for a BOM line: the first word, or — for an order code with no space in it,
+    such as ECS-TXO-2016-33-250-TR — the prefix the code starts with."""
+    first = part.split()[0]
+    if first in VENDORS:
+        return first
+    for prefix in VENDORS:
+        if part.startswith(prefix + "-"):
+            return prefix
+    return None
 
 
 def vendor(part):
-    first = part.split()[0]
-    return VENDORS[first][0] if first in VENDORS else NONE
+    key = vendor_key(part)
+    return VENDORS[key][0] if key else NONE
 
 
-def risk(key, value, source):
+def risk(row):
     """Why a line is not ready to order ('' = part number and footprint both checked)."""
-    if key in PASSIVE:
+    key, value, source = row["key"], row["part"], row["source"]
+    if part_class(key, row["fp"]) in PASSIVE_CLASS:
         return "value is a placeholder" if value.split()[0] in ("strap", "per") else ""
     if vendor(value) == NONE:
         return "generic: manufacturer part not chosen"
     s = source.lower()
     if "placeholder" in s:
         return "placeholder"
+    if "not drawn" in s or "needs redrawing" in s:
+        # The part number and its electrical ratings are verified, but the footprint on the board is
+        # not the manufacturer's land pattern. That blocks placement just as surely as an open one.
+        return "land pattern not drawn: " + source.split(";")[-1].strip()
     if "confirm" in s:
         return "to confirm: " + source.split(";")[-1].strip()
     return ""
 
 
 def lines(boards):
-    """One row per distinct part per board: dict(board, key, part, function, qty, dnp, source)."""
+    """One row per distinct part per board: dict(board, key, part, function, qty, dnp, source, fp, cls)."""
     out = {}
     for b in boards:
         for p in b.parts:
@@ -71,7 +87,7 @@ def lines(boards):
             k = (b.slug, p.key, p.value, p.dnp)
             _, function, _, source = CATALOG.get(p.key, ("", PASSIVE.get(p.key), "", ""))
             row = out.setdefault(k, dict(board=b.slug, key=p.key, part=p.value, function=function,
-                                         qty=0, dnp=p.dnp, source=source))
+                                         qty=0, dnp=p.dnp, source=source, fp=p.fp, cls=part_class(p.key, p.fp)))
             row["qty"] += 1
     return list(out.values())
 
@@ -96,9 +112,11 @@ def write(boards):
     vrows = []
     for part, d in parts.items():
         v = vendor(part)
-        vrows.append([v, VENDORS[part.split()[0]][1] if v != NONE else "", part if v == NONE else part.split(" ", 1)[1],
+        key = vendor_key(part)
+        name = part if v == NONE else (part.split(" ", 1)[1] if " " in part else part)
+        vrows.append([v, VENDORS[key][1] if key else "", name,
                       d["function"]] + [d["per"].get(s, 0) for s in slugs]
-                     + ["chosen" if v != NONE else "specification only", risk(d["key"], part, d["source"]) or "checked"])
+                     + ["chosen" if v != NONE else "specification only", risk(d) or "checked"])
     for function, need, who in compute.PLANNED:
         full = VENDORS.get(who, (who, ""))
         vrows.append([full[0], full[1], need, function] + [1 if s == "uno_compute" else 0 for s in slugs]
@@ -119,23 +137,48 @@ def write(boards):
     # ---- bom_analysis.md --------------------------------------------------
     md = ["# BOM analysis", "",
           "Generated by `tools/gen.py` from the same data as the KiCad boards. Counts are placements on the "
-          "board files. **No prices, stock or lead times are included; none were looked up.** "
-          "The full vendor list is `vendors.csv`.", "", "## Size of each BOM", ""]
+          "board files. Prices, where they exist, are in `tools/prices.csv` and `cost.csv` (see below); "
+          "**stock and lead times are not tracked.** The full vendor list is `vendors.csv`.", "",
+          "## Cost", ""]
+    import cost                                     # cost.py reads NO_PART and PASSIVE from here
+    prices = cost.load()
+    total, unpriced = {}, set()
+    for s in slugs:
+        total[s] = cost.ZERO
+        for r in rows:
+            if r["board"] != s:
+                continue
+            p, _ = (None, None) if (r["dnp"] or r["cls"] == "copper") else cost.price(r["part"], r["cls"], prices)
+            if p:
+                total[s] += p["usd"] * r["qty"]
+            elif r["cls"] != "copper" and not r["dnp"]:
+                unpriced.add(r["part"])
+    md += [f"One unit, at distributor prices looked up on {', '.join(sorted({p['date'] for p in prices.values()})) or 'no recorded date'}, "
+           "at the quantity break nearest 100 (single-unit price where a distributor publishes no break). "
+           "**Not a quote**: volume, stock and the contract manufacturer all move it. Passives are priced by value "
+           "and size, not by maker. The module, bare boards, assembly, case and cables are not included.",
+           ""]
+    md += md_table(["Board"] + [names[s] for s in slugs], [["Cost of the parts on the BOM (USD)"] + [f"{total[s]:.2f}" for s in slugs]])
+    systems = [f"{label} ${total['uno_capture'] + total['uno_compute'] + total[card]:.2f}"
+               for label, card in cost.SYSTEMS]
+    md += ["", "One system is one capture board, one compute board and one adapter card: "
+           + ", ".join(systems) + ".",
+           "", f"Unpriced fitted lines: {len(unpriced)}" + (" (" + ", ".join(unpriced) + ")" if unpriced else "") + ". "
+           "`cost.csv` has every line.", "", "## Size of each BOM", ""]
     summary = []
     for s in slugs:
         mine = [r for r in rows if r["board"] == s]
         fitted = sum(r["qty"] for r in mine if not r["dnp"])
         summary.append([names[s], len(mine), fitted, sum(r["qty"] for r in mine if r["dnp"]),
-                        sum(r["qty"] for r in mine if r["key"] in PASSIVE and not r["dnp"]),
-                        sum(1 for r in mine if risk(r["key"], r["part"], r["source"]))])
+                        sum(r["qty"] for r in mine if r["cls"] in PASSIVE_CLASS and not r["dnp"]),
+                        sum(1 for r in mine if risk(r))])
     md += md_table(["Board", "Line items", "Placements fitted", "Not fitted", "of which passives", "Lines not ready to order"], summary)
     md += ["", "One system is one capture board, one compute board and one adapter card. "
            "The compute board has one placed part; its other parts are planned only (see below).", "",
            "## Placements by category", ""]
-    cats = ["ICs", "Connectors", "Inductors", "Clock and LED", "Capacitors", "Resistors", "Ferrite beads"]
     md += md_table(["Category"] + [names[s] for s in slugs],
-                   [[c] + [sum(r["qty"] for r in rows if r["board"] == s and category(r["key"]) == c) for s in slugs]
-                    for c in cats])
+                   [[c] + [sum(r["qty"] for r in rows if r["board"] == s and category(r["cls"]) == c) for s in slugs]
+                    for c in CATEGORIES])
     md += ["", "Smallest passive is 0201 on every board; the capture board also carries a 0.5 mm pitch BGA and a "
            "0.4 mm pitch chip-scale part, so assembly needs a fine-pitch line and X-ray inspection.", "",
            "## Placements by vendor (ICs, connectors, inductors)", ""]
@@ -155,8 +198,7 @@ def write(boards):
            "Every chosen part has one source; no second sources have been qualified.", "",
            "## Lines not ready to order", ""]
     md += md_table(["Board", "Part", "Qty", "Reason"],
-                   [[names[r["board"]], r["part"], r["qty"], risk(r["key"], r["part"], r["source"])]
-                    for r in rows if risk(r["key"], r["part"], r["source"])])
+                   [[names[r["board"]], r["part"], r["qty"], risk(r)] for r in rows if risk(r)])
     md += ["", "## Planned, not yet in any board file", ""]
     md += md_table(["Board", "Function", "Requirement", "Vendor"],
                    [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED])

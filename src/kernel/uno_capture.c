@@ -4,7 +4,8 @@
  *
  * Provides
  *   /dev/uno_captureN   timestamped event records (UART, CAN, ultrasonic, IMU,
- *                       GPIO edges, frame sync); read() receives, write() sends
+ *                       GPIO edges, frame sync); read() receives records. write()
+ *                       returns -EOPNOTSUPP: the FPGA has no transmit path yet.
  *   a GPIO chip         GPIO0-7 on connector J4
  *   two I2C adapters    camera I2C bus 0 and 1 on the adapter connector J2
  *   sysfs attributes    sensor power, fault and status
@@ -31,11 +32,13 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/wait.h>
+#include <linux/workqueue.h>
 
 #include "uno_capture.h"
 
 #define UNO_QUEUE_RECORDS	4096		/* 320 KiB waiting for user space */
 #define UNO_BURST_RECORDS	32		/* records fetched per SPI transfer */
+#define UNO_CAPTURE_CLK_HZ	25000000	/* the TCXO on CLK25_TCXO, the logic's only clock */
 #define UNO_ADDR_EEPROM		0x57		/* adapter identity, both cards */
 #define UNO_ADDR_DESER		0x27		/* MAX96724 on the GMSL2 cards */
 #define UNO_ADDR_DESER_B	0x2e		/* second and third MAX96724 on the 12-camera card */
@@ -55,7 +58,6 @@ struct uno_i2c {
 struct uno_capture {
 	struct spi_device *spi;
 	struct mutex lock;		/* register read-modify-write, and the two-word time read */
-	struct mutex tx_lock;
 	struct miscdevice misc;
 	unsigned long opened;
 	wait_queue_head_t wq;
@@ -67,22 +69,38 @@ struct uno_capture {
 	struct gpio_chip gpio;
 	struct uno_i2c i2c[UNO_NUM_I2C];
 	struct i2c_client *clients[5];		/* EEPROM plus up to three deserializers, or the mux */
+	struct i2c_client *sensors[2];		/* magnetometer and barometer on the sensor bus */
+	struct completion detached;	/* teardown is done with the device */
+	bool gone;			/* the device was unbound: readers must stop, not wait */
+	atomic_t readers;		/* open file descriptors, so teardown can wait for them */
+	u32 spurious;			/* interrupts in a row with no pending status */
+	struct work_struct fault_work;	/* re-scan the adapter card after a presence change */
 };
 
 static atomic_t uno_instances;
 
 /* ---- register access over SPI ------------------------------------------- */
 
-static u32 uno_rd(struct uno_capture *uno, u32 reg)
+static int uno_rd_chk(struct uno_capture *uno, u32 reg, u32 *val)
 {
 	u8 cmd[3] = { reg >> 8 & 0xf, reg & 0xff, 0 };
-	__be32 val = 0;
-	int ret = spi_write_then_read(uno->spi, cmd, sizeof(cmd), &val, sizeof(val));
+	__be32 raw = 0;
+	int ret = spi_write_then_read(uno->spi, cmd, sizeof(cmd), &raw, sizeof(raw));
 
-	if (ret)
+	if (ret) {
 		dev_err_ratelimited(&uno->spi->dev, "read of register %#x failed: %d\n",
 				    reg, ret);
-	return be32_to_cpu(val);
+		return ret;
+	}
+	*val = be32_to_cpu(raw);
+	return 0;
+}
+
+static u32 uno_rd(struct uno_capture *uno, u32 reg)
+{
+	u32 val;
+
+	return uno_rd_chk(uno, reg, &val) ? 0 : val;
 }
 
 static void uno_wr(struct uno_capture *uno, u32 reg, u32 val)
@@ -109,6 +127,29 @@ static u32 uno_rmw(struct uno_capture *uno, u32 reg, u32 mask, u32 val)
 
 /* ---- event stream ------------------------------------------------------ */
 
+/* The channel ranges of src/include/uno_capture.h. A consumer that indexes a per-channel
+ * array with ev->channel must never see a value outside its source's range, so a record
+ * that breaks the contract is dropped rather than handed on. */
+static bool uno_channel_ok(u8 source, u8 channel)
+{
+	switch (source) {
+	case UNO_SRC_UART:
+		return channel <= 7;
+	case UNO_SRC_CAN:
+		return channel <= 9;
+	case UNO_SRC_ULTRASONIC:
+		return channel < 12;
+	case UNO_SRC_FRAME:
+		return channel < UNO_NUM_CAMERAS || channel == UNO_FRAME_SYNC;
+	case UNO_SRC_IMU:
+		return channel < 2;
+	case UNO_SRC_GPIO:
+		return channel == 0;
+	default:
+		return false;
+	}
+}
+
 /* Move every record the FPGA holds into the queue for user space. */
 static void uno_fetch(struct uno_capture *uno)
 {
@@ -133,7 +174,8 @@ static void uno_fetch(struct uno_capture *uno)
 			struct uno_event *ev = &uno->burst[i];
 
 			/* an empty or damaged record: drop it, never hand it to user space */
-			if (!ev->source || ev->source > UNO_SRC_FRAME || ev->len > UNO_DATA_MAX) {
+			if (!ev->source || ev->source > UNO_SRC_FRAME || ev->len > UNO_DATA_MAX ||
+			    !uno_channel_ok(ev->source, ev->channel)) {
 				uno->bad++;
 				continue;
 			}
@@ -149,14 +191,27 @@ static void uno_fetch(struct uno_capture *uno)
 static irqreturn_t uno_irq(int irq, void *data)
 {
 	struct uno_capture *uno = data;
-	u32 status = uno_rd(uno, UNO_REG_IRQ_STATUS);
+	u32 status;
 
-	if (!status)
-		return IRQ_NONE;
+	/* HOST_IRQ_N is level-low and neither a failed SPI transfer nor a stuck line can be
+	 * cleared by this handler, so returning IRQ_NONE would re-enter at once and pin a
+	 * CPU. After a few empty entries in a row, mask the line instead. */
+	if (uno_rd_chk(uno, UNO_REG_IRQ_STATUS, &status) || !status) {
+		if (++uno->spurious >= 3) {
+			dev_warn(&uno->spi->dev, "interrupt with no pending status: masking it\n");
+			disable_irq_nosync(irq);
+			uno->spurious = 0;
+		}
+		return IRQ_HANDLED;
+	}
+	uno->spurious = 0;
 	uno_wr(uno, UNO_REG_IRQ_STATUS, status);
-	if (status & UNO_IRQ_FAULT)
+	if (status & UNO_IRQ_FAULT) {
 		dev_warn_ratelimited(&uno->spi->dev, "status changed: %#x\n",
 				     uno_rd(uno, UNO_REG_STATUS));
+		/* a card may have been plugged in or pulled out: rescan away from this context */
+		schedule_work(&uno->fault_work);
+	}
 	uno_fetch(uno);
 	wake_up_interruptible(&uno->wq);
 	return IRQ_HANDLED;
@@ -173,12 +228,17 @@ static int uno_open(struct inode *inode, struct file *file)
 
 	if (test_and_set_bit(0, &uno->opened))
 		return -EBUSY;		/* one reader: records are handed out once */
+	atomic_inc(&uno->readers);
 	return stream_open(inode, file);
 }
 
 static int uno_release(struct inode *inode, struct file *file)
 {
-	clear_bit(0, &to_uno(file)->opened);
+	struct uno_capture *uno = to_uno(file);
+
+	clear_bit(0, &uno->opened);
+	if (atomic_dec_and_test(&uno->readers))
+		complete(&uno->detached);	/* teardown, if any, may now free the queue */
 	return 0;
 }
 
@@ -191,15 +251,25 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 	count -= count % sizeof(struct uno_event);
 	if (!count)
 		return -EINVAL;
-	if (kfifo_is_empty(&uno->queue)) {
-		if (file->f_flags & O_NONBLOCK)
-			return -EAGAIN;
-		if (wait_event_interruptible(uno->wq, !kfifo_is_empty(&uno->queue)))
-			return -ERESTARTSYS;
+	for (;;) {
+		if (kfifo_is_empty(&uno->queue)) {
+			if (file->f_flags & O_NONBLOCK)
+				return -EAGAIN;
+			if (wait_event_interruptible(uno->wq,
+						     !kfifo_is_empty(&uno->queue) || READ_ONCE(uno->gone)))
+				return -ERESTARTSYS;
+		}
+		if (READ_ONCE(uno->gone))
+			return -ENODEV;
+		ret = mutex_lock_interruptible(&uno->queue_lock);
+		if (ret)
+			return ret;
+		/* a second reader on the same description can drain the queue between the
+		 * wait and this lock: go back and wait again rather than return 0 (EOF) */
+		if (!kfifo_is_empty(&uno->queue))
+			break;
+		mutex_unlock(&uno->queue_lock);
 	}
-	ret = mutex_lock_interruptible(&uno->queue_lock);
-	if (ret)
-		return ret;
 	ret = kfifo_to_user(&uno->queue, buf, count, &copied);
 	mutex_unlock(&uno->queue_lock);
 	return ret ? ret : copied;
@@ -207,36 +277,20 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 
 static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
 {
-	struct uno_capture *uno = to_uno(file);
 	struct uno_event ev;
-	u32 word;
-	int i, ret, tries = 2000;
 
 	if (count != sizeof(ev))
 		return -EINVAL;
 	if (copy_from_user(&ev, buf, sizeof(ev)))
 		return -EFAULT;
-	if (ev.len > UNO_DATA_MAX || (ev.source != UNO_SRC_UART && ev.source != UNO_SRC_CAN))
+	if (ev.len > UNO_DATA_MAX)
 		return -EINVAL;
 
-	ret = mutex_lock_interruptible(&uno->tx_lock);
-	if (ret)
-		return ret;
-	while (uno_rd(uno, UNO_REG_TX_GO) && --tries)
-		usleep_range(50, 100);
-	if (tries) {
-		for (i = 0; i < DIV_ROUND_UP(ev.len, 4); i++) {
-			memcpy(&word, &ev.data[4 * i], 4);
-			uno_wr(uno, UNO_REG_TX_DATA + 4 * i,
-			       le32_to_cpu((__force __le32)word));
-		}
-		uno_wr(uno, UNO_REG_TX_ID, ev.id);
-		uno_wr(uno, UNO_REG_TX_HDR,
-		       ev.source | ev.channel << 8 | ev.len << 16 | ev.flags << 24);
-		uno_wr(uno, UNO_REG_TX_GO, 1);
-	}
-	mutex_unlock(&uno->tx_lock);
-	return tries ? count : -ETIMEDOUT;
+	/* The FPGA has no transmit path: CAN-FD needs a Bosch licence and the UART
+	 * transmitters are not written yet (rtl/uno_core.v). The registers exist in the
+	 * map but read back zero and are ignored, so reporting success here would lose
+	 * the record without a trace. Refuse it until the logic is there. */
+	return -EOPNOTSUPP;
 }
 
 static __poll_t uno_poll(struct file *file, poll_table *wait)
@@ -244,7 +298,10 @@ static __poll_t uno_poll(struct file *file, poll_table *wait)
 	struct uno_capture *uno = to_uno(file);
 
 	poll_wait(file, &uno->wq, wait);
-	return (kfifo_is_empty(&uno->queue) ? 0 : EPOLLIN | EPOLLRDNORM) | EPOLLOUT | EPOLLWRNORM;
+	if (READ_ONCE(uno->gone))
+		return EPOLLHUP | EPOLLERR;	/* unbound: the reader must stop, not block */
+	/* no transmit path in the FPGA yet, so the device is never ready for writing */
+	return kfifo_is_empty(&uno->queue) ? 0 : EPOLLIN | EPOLLRDNORM;
 }
 
 static const struct file_operations uno_fops = {
@@ -336,12 +393,16 @@ static int uno_i2c_add(struct uno_capture *uno, int n)
 	bus->bit.setscl = uno_i2c_setscl;
 	bus->bit.getsda = uno_i2c_getsda;
 	bus->bit.getscl = uno_i2c_getscl;
-	bus->bit.udelay = 5;			/* about 100 kHz */
+	/* every edge is a full SPI round trip (11 bytes plus SPI core overhead, tens of us),
+	 * so the bus runs at a few kHz, not the 100 kHz a 5 us udelay alone would suggest */
+	bus->bit.udelay = 5;
 	bus->bit.timeout = msecs_to_jiffies(100);
 	bus->adap.owner = THIS_MODULE;
 	bus->adap.algo_data = &bus->bit;
 	bus->adap.dev.parent = &uno->spi->dev;
-	snprintf(bus->adap.name, sizeof(bus->adap.name), "uno-capture %s cam%d",
+	/* bus 2 is the on-board sensor bus, 0 and 1 go to the adapter card's cameras */
+	snprintf(bus->adap.name, sizeof(bus->adap.name),
+		 n == UNO_NUM_I2C - 1 ? "uno-capture %s sensors" : "uno-capture %s cam%d",
 		 dev_name(&uno->spi->dev), n);
 	return i2c_bit_add_bus(&bus->adap);
 }
@@ -353,7 +414,8 @@ static bool uno_i2c_present(struct i2c_adapter *adap, u16 addr)
 	return i2c_smbus_xfer(adap, addr, 0, I2C_SMBUS_READ, 0, I2C_SMBUS_BYTE, &data) >= 0;
 }
 
-/* Create the I2C devices of the adapter card that is plugged in. */
+/* Create the I2C devices of the adapter card that is plugged in. Runs at probe and again from
+ * the fault work item, so it removes whatever the previous card created first. */
 static void uno_adapter_card(struct uno_capture *uno)
 {
 	struct i2c_adapter *adap = &uno->i2c[0].adap;
@@ -365,21 +427,39 @@ static void uno_adapter_card(struct uno_capture *uno)
 		{ I2C_BOARD_INFO("pca9546", UNO_ADDR_MUX) },
 	};
 	int i, n = 0;
+	u32 s;
 
-	if (!(uno_rd(uno, UNO_REG_STATUS) & UNO_STATUS_ADAPTER)) {
+	for (i = 0; i < ARRAY_SIZE(uno->clients); i++) {	/* the card may have changed */
+		i2c_unregister_device(uno->clients[i]);
+		uno->clients[i] = NULL;
+	}
+	if (uno_rd(uno, UNO_REG_STATUS) & UNO_STATUS_ADAPTER) {
+		for (i = 0; i < ARRAY_SIZE(info); i++) {
+			struct i2c_client *client;
+
+			if (!uno_i2c_present(adap, info[i].addr))
+				continue;
+			client = i2c_new_client_device(adap, &info[i]);
+			if (!IS_ERR(client))
+				uno->clients[n++] = client;
+		}
+		dev_info(&uno->spi->dev, "camera adapter card: %d I2C devices\n", n);
+	} else {
 		dev_info(&uno->spi->dev, "no camera adapter card\n");
-		return;
 	}
-	for (i = 0; i < ARRAY_SIZE(info); i++) {
-		struct i2c_client *client;
+	/* the fault that brought us here is the change this scan just consumed */
+	s = uno_rd(uno, UNO_REG_IRQ_STATUS);
+	if (s & UNO_IRQ_FAULT)
+		uno_wr(uno, UNO_REG_IRQ_STATUS, UNO_IRQ_FAULT);
+}
 
-		if (!uno_i2c_present(adap, info[i].addr))
-			continue;
-		client = i2c_new_client_device(adap, &info[i]);
-		if (!IS_ERR(client))
-			uno->clients[n++] = client;
-	}
-	dev_info(&uno->spi->dev, "camera adapter card: %d I2C devices\n", n);
+static void uno_fault_work(struct work_struct *w)
+{
+	struct uno_capture *uno = container_of(w, struct uno_capture, fault_work);
+
+	mutex_lock(&uno->lock);
+	uno_adapter_card(uno);
+	mutex_unlock(&uno->lock);
 }
 
 /* ---- sysfs -------------------------------------------------------------- */
@@ -403,6 +483,28 @@ static ssize_t sensor_power_store(struct device *dev, struct device_attribute *a
 	return count;
 }
 static DEVICE_ATTR_RW(sensor_power);
+
+/* CAM_FSYNC period in ns; 0 stops the pulse. The FPGA generates the pulse and records its
+ * time, which is how a frame gets its timestamp, so this has to be reachable from user space. */
+static ssize_t fsync_period_ns_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", uno_rd(dev_get_drvdata(dev), UNO_REG_FSYNC_PERIOD));
+}
+
+static ssize_t fsync_period_ns_store(struct device *dev, struct device_attribute *attr,
+				     const char *buf, size_t count)
+{
+	u32 ns;
+	int ret = kstrtou32(buf, 0, &ns);
+
+	if (ret)
+		return ret;
+	if (ns && ns < 1000)		/* shorter than one 25 MHz clock: the pulse would not fit */
+		return -EINVAL;
+	uno_wr(dev_get_drvdata(dev), UNO_REG_FSYNC_PERIOD, ns);
+	return count;
+}
+static DEVICE_ATTR_RW(fsync_period_ns);
 
 static ssize_t status_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
@@ -430,10 +532,249 @@ static ssize_t time_ns_show(struct device *dev, struct device_attribute *attr, c
 }
 static DEVICE_ATTR_RO(time_ns);
 
+/* ---- ultrasonic trigger generator --------------------------------------- */
+
+static ssize_t us_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+
+	return sysfs_emit(buf, "period_ns %u\nwidth_ns %u\nmask 0x%03x\n",
+			  uno_rd(uno, UNO_REG_US_PERIOD), uno_rd(uno, UNO_REG_US_WIDTH),
+			  uno_rd(uno, UNO_REG_US_MASK) & 0xfff);
+}
+static DEVICE_ATTR_RO(us);
+
+/* `event` is the FPGA triggering by itself: `echo us_period_ns 25000`, `echo 0 > us_period_ns`.
+ * The echoes then arrive as UNO_SRC_ULTRASONIC records and need nothing from this side. */
+static ssize_t us_period_ns_store(struct device *dev, struct device_attribute *attr,
+				  const char *buf, size_t count)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	u32 ns;
+	int ret = kstrtou32(buf, 0, &ns);
+
+	if (ret)
+		return ret;
+	if (ns && ns < 1000)		/* shorter than one clock: the pulse could not be placed */
+		return -EINVAL;
+	uno_wr(uno, UNO_REG_US_PERIOD, ns);
+	return count;
+}
+static ssize_t us_period_ns_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", uno_rd(dev_get_drvdata(dev), UNO_REG_US_PERIOD));
+}
+static DEVICE_ATTR_RW(us_period_ns);
+
+static ssize_t us_width_ns_store(struct device *dev, struct device_attribute *attr,
+				 const char *buf, size_t count)
+{
+	u32 ns;
+	int ret = kstrtou32(buf, 0, &ns);
+
+	if (ret)
+		return ret;
+	if (ns && ns < 1000)
+		return -EINVAL;
+	uno_wr(dev_get_drvdata(dev), UNO_REG_US_WIDTH, ns);
+	return count;
+}
+static ssize_t us_width_ns_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", uno_rd(dev_get_drvdata(dev), UNO_REG_US_WIDTH));
+}
+static DEVICE_ATTR_RW(us_width_ns);
+
+static ssize_t us_mask_store(struct device *dev, struct device_attribute *attr,
+			     const char *buf, size_t count)
+{
+	u32 mask;
+	int ret = kstrtou32(buf, 0, &mask);
+
+	if (ret)
+		return ret;
+	if (mask & ~0xfffu)
+		return -EINVAL;		/* twelve sensors */
+	uno_wr(dev_get_drvdata(dev), UNO_REG_US_MASK, mask);
+	return count;
+}
+static ssize_t us_mask_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%03x\n", uno_rd(dev_get_drvdata(dev), UNO_REG_US_MASK) & 0xfff);
+}
+static DEVICE_ATTR_RW(us_mask);
+
+/* ---- CAN receive -------------------------------------------------------- */
+
+/* `echo 500 > can_bit_hz` sets the bit rate and starts reception on the enabled channels; the
+ * clocks-per-bit divisor is derived here from the board's 25 MHz, so user space never spells out
+ * a divider. `echo 0` stops reception. */
+static ssize_t can_bit_hz_store(struct device *dev, struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	u32 hz, div;
+	int ret = kstrtou32(buf, 0, &hz);
+
+	if (ret)
+		return ret;
+	if (!hz) {
+		uno_wr(uno, UNO_REG_CAN_TIMING, 0);
+		return count;
+	}
+	div = UNO_CAPTURE_CLK_HZ / hz;
+	if (div < 8 || div > 0xffff)	/* fewer than eight clocks cannot be sampled reliably */
+		return -EINVAL;
+	uno_wr(uno, UNO_REG_CAN_TIMING, BIT(31) | div);
+	return count;
+}
+static ssize_t can_bit_hz_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	u32 t = uno_rd(dev_get_drvdata(dev), UNO_REG_CAN_TIMING);
+
+	if (!(t & BIT(31)) || !(t & 0xffff))
+		return sysfs_emit(buf, "0\n");
+	return sysfs_emit(buf, "%u\n", UNO_CAPTURE_CLK_HZ / (t & 0xffff));
+}
+static DEVICE_ATTR_RW(can_bit_hz);
+
+static ssize_t can_mask_store(struct device *dev, struct device_attribute *attr,
+			      const char *buf, size_t count)
+{
+	u32 mask;
+	int ret = kstrtou32(buf, 0, &mask);
+
+	if (ret)
+		return ret;
+	if (mask & ~0x3ffu)		/* ten transceivers */
+		return -EINVAL;
+	uno_wr(dev_get_drvdata(dev), UNO_REG_CAN_MASK, mask);
+	return count;
+}
+static ssize_t can_mask_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%03x\n", uno_rd(dev_get_drvdata(dev), UNO_REG_CAN_MASK) & 0x3ff);
+}
+static DEVICE_ATTR_RW(can_mask);
+
+/* ---- sensor SPI --------------------------------------------------------- */
+
+/* One transfer, described in the FPGA's registers. `echo "0 0 6 0x2f" > sensor_spi` starts a read
+ * of six bytes from register 0x2f on port 0 (the on-board ICM-45686); reading the attribute
+ * returns the bytes that came back. `write` transfers carry their payload as hex after the
+ * header: "port write len reg hex...". The FPGA can also repeat the last read by itself; see
+ * `imu_poll_ns`, which is how a sensor stream is produced without one wakeup per sample. */
+static ssize_t sensor_spi_store(struct device *dev, struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	unsigned int port, write, len, reg, i;
+	u8 tx[64] = { 0 };
+	u32 ctrl;
+	unsigned long deadline;
+	int ret = 0, n;
+
+	n = sscanf(buf, "%u %u %u %x", &port, &write, &len, &reg);
+	if (n != 4)
+		return -EINVAL;
+	if (port >= UNO_IMU_PORTS || write > 1 || len < 1 || len > 64 || reg > 0xff)
+		return -EINVAL;
+	if (write) {
+		const char *p = buf;
+		int k;
+
+		for (k = 0; k < 4 && p; k++)		/* skip the four header fields */
+			p = strchr(p, ' ') ? strchr(p, ' ') + 1 : NULL;
+		for (i = 0; i < len; i++) {
+			if (!p || sscanf(p, "%2hhx", &tx[i]) != 1)
+				return -EINVAL;
+			while (*p && *p != ' ')
+				p++;
+			while (*p == ' ')
+				p++;
+		}
+	}
+
+	mutex_lock(&uno->lock);
+	for (i = 0; i < len; i += 4) {
+		u32 word = 0;
+		int b;
+
+		for (b = 0; b < 4; b++)
+			if (i + b < len)
+				word |= tx[i + b] << (8 * b);
+		uno_wr(uno, UNO_REG_IMU_TX + 4 * (i / 4), word);
+	}
+	uno_wr(uno, UNO_REG_IMU_ADDR, reg);
+	uno_wr(uno, UNO_REG_IMU_CTRL, (len << 16) | (port << 8) | (write << 1) | 1);
+	/* the transfer is 1 MHz at most: 64 bytes of 8 bits is about 520 us. Allow a second. */
+	deadline = jiffies + HZ;
+	/* -EBUSY only if the deadline passes with the FPGA still moving bytes. The result has to
+	 * be decided by the last look, not the first: the transfer is always busy on the first. */
+	for (;;) {
+		ctrl = uno_rd(uno, UNO_REG_IMU_CTRL);
+		ret = ctrl & 1 ? -EBUSY : 0;
+		if (!ret || !time_before(jiffies, deadline))
+			break;
+		usleep_range(1000, 2000);
+	}
+	mutex_unlock(&uno->lock);
+	if (ret)
+		return ret;
+	return count;
+}
+
+static ssize_t sensor_spi_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	u32 ctrl = uno_rd(uno, UNO_REG_IMU_CTRL);
+	u32 len = (ctrl >> 16) & 0x7f;
+	unsigned int i;
+	int n = 0;
+
+	for (i = 0; i < len && n < PAGE_SIZE - 3; i++) {
+		u32 word = uno_rd(uno, UNO_REG_IMU_RX + 4 * (i / 4));
+
+		n += scnprintf(buf + n, PAGE_SIZE - n, "%02x", (word >> (8 * (i % 4))) & 0xff);
+	}
+	n += scnprintf(buf + n, PAGE_SIZE - n, "\n");
+	return n;
+}
+static DEVICE_ATTR_RW(sensor_spi);
+
+static ssize_t imu_poll_ns_store(struct device *dev, struct device_attribute *attr,
+				 const char *buf, size_t count)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	u32 ns;
+	int ret = kstrtou32(buf, 0, &ns);
+
+	if (ret)
+		return ret;
+	if (ns && ns < 1000)
+		return -EINVAL;
+	uno_wr(uno, UNO_REG_IMU_POLL, ns);
+	return count;
+}
+static ssize_t imu_poll_ns_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", uno_rd(dev_get_drvdata(dev), UNO_REG_IMU_POLL));
+}
+static DEVICE_ATTR_RW(imu_poll_ns);
+
 static struct attribute *uno_attrs[] = {
 	&dev_attr_sensor_power.attr,
+	&dev_attr_fsync_period_ns.attr,
 	&dev_attr_status.attr,
 	&dev_attr_time_ns.attr,
+	&dev_attr_us.attr,
+	&dev_attr_us_period_ns.attr,
+	&dev_attr_us_width_ns.attr,
+	&dev_attr_us_mask.attr,
+	&dev_attr_can_bit_hz.attr,
+	&dev_attr_can_mask.attr,
+	&dev_attr_sensor_spi.attr,
+	&dev_attr_imu_poll_ns.attr,
 	NULL
 };
 ATTRIBUTE_GROUPS(uno);
@@ -448,6 +789,35 @@ static void uno_stop(struct uno_capture *uno)
 	uno_wr(uno, UNO_REG_CTRL, UNO_CTRL_CAN_STB_A | UNO_CTRL_CAN_STB_B);
 }
 
+/* The on-board sensor bus: the BMM350 magnetometer and the BMP581 barometer sit on it permanently.
+ * Their drivers bind if the kernel has them; the address is the board's, so the device is right
+ * whether or not a driver is loaded. */
+#define UNO_ADDR_MAG		0x14		/* BMM350 with ADSEL low, which is how it is wired */
+#define UNO_ADDR_BARO		0x47		/* BMP581 with SDO high, which is how it is wired */
+
+static void uno_sensor_bus(struct uno_capture *uno, bool add)
+{
+	static const struct i2c_board_info info[] = {
+		{ I2C_BOARD_INFO("bmm350", UNO_ADDR_MAG) },
+		{ I2C_BOARD_INFO("bmp581", UNO_ADDR_BARO) },
+	};
+	struct i2c_adapter *adap = &uno->i2c[UNO_NUM_I2C - 1].adap;
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(info); i++) {
+		if (!add) {
+			i2c_unregister_device(uno->sensors[i]);
+			uno->sensors[i] = NULL;
+			continue;
+		}
+		/* Created whether or not the chip answers: the bus is the board's, and whether the
+		 * sensor is there is its own driver's decision, not this one's. */
+		uno->sensors[i] = i2c_new_client_device(adap, &info[i]);
+		if (IS_ERR(uno->sensors[i]))
+			uno->sensors[i] = NULL;
+	}
+}
+
 static int uno_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -460,15 +830,22 @@ static int uno_probe(struct spi_device *spi)
 		return -ENOMEM;
 	uno->spi = spi;
 	mutex_init(&uno->lock);
-	mutex_init(&uno->tx_lock);
 	mutex_init(&uno->queue_lock);
 	init_waitqueue_head(&uno->wq);
+	init_completion(&uno->detached);
+	INIT_WORK(&uno->fault_work, uno_fault_work);
+	atomic_set(&uno->readers, 0);
 	spi_set_drvdata(spi, uno);
 
 	spi->mode = SPI_MODE_0;
 	spi->bits_per_word = 8;
-	if (!spi->max_speed_hz || spi->max_speed_hz > UNO_SPI_MAX_HZ)
+	/* the FPGA samples SCLK with its 25 MHz clock: a fifth of it is the ceiling */
+	if (!spi->max_speed_hz || spi->max_speed_hz > UNO_SPI_MAX_HZ) {
+		if (spi->max_speed_hz > UNO_SPI_MAX_HZ)
+			dev_warn(dev, "%u Hz is above the %u Hz the FPGA samples; using %u Hz\n",
+				 spi->max_speed_hz, UNO_SPI_MAX_HZ, UNO_SPI_MAX_HZ);
 		spi->max_speed_hz = UNO_SPI_MAX_HZ;
+	}
 	ret = spi_setup(spi);
 	if (ret)
 		return ret;
@@ -521,10 +898,15 @@ static int uno_probe(struct spi_device *spi)
 			goto err_i2c;
 	}
 	uno_adapter_card(uno);
+	uno_sensor_bus(uno, true);
 
 	uno->misc.minor = MISC_DYNAMIC_MINOR;
 	uno->misc.name = devm_kasprintf(dev, GFP_KERNEL, "uno_capture%d",
 					atomic_inc_return(&uno_instances) - 1);
+	if (!uno->misc.name) {
+		ret = -ENOMEM;
+		goto err_clients;
+	}
 	uno->misc.fops = &uno_fops;
 	uno->misc.parent = dev;
 	ret = misc_register(&uno->misc);
@@ -540,6 +922,7 @@ static int uno_probe(struct spi_device *spi)
 err_clients:
 	for (i = 0; i < ARRAY_SIZE(uno->clients); i++)
 		i2c_unregister_device(uno->clients[i]);
+	uno_sensor_bus(uno, false);
 	i = UNO_NUM_I2C;
 err_i2c:
 	while (i--)
@@ -555,14 +938,29 @@ static void uno_teardown(struct spi_device *spi)
 	struct uno_capture *uno = spi_get_drvdata(spi);
 	int i;
 
-	misc_deregister(&uno->misc);
+	misc_deregister(&uno->misc);	/* no new opens; open fds keep their file */
+	/* Wake a reader blocked in read() and tell it the device is gone. misc_deregister()
+	 * does not wait for open file descriptors, and disable_irq() stops the only other
+	 * caller of wake_up_interruptible(), so without this the reader would sleep for ever
+	 * and then run against the devm-managed struct once devres released it. */
+	WRITE_ONCE(uno->gone, true);
+	wake_up_interruptible_all(&uno->wq);
+	/* stop the interrupt thread before anything it touches is torn down: it issues SPI
+	 * transfers and calls kfifo_put() on the queue freed below */
+	disable_irq(spi->irq);
+	/* the fault work item scans the adapter card and registers I2C devices: it must not run
+	 * while those adapters are being deleted below */
+	cancel_work_sync(&uno->fault_work);
 	for (i = 0; i < ARRAY_SIZE(uno->clients); i++)
 		i2c_unregister_device(uno->clients[i]);
+	uno_sensor_bus(uno, false);
 	for (i = 0; i < UNO_NUM_I2C; i++)
 		i2c_del_adapter(&uno->i2c[i].adap);
 	uno_stop(uno);
-	disable_irq(spi->irq);
-	kfifo_free(&uno->queue);
+	/* free the queue only when the last reader has released the file, or immediately if
+	 * nobody has it open; a reader already past the gate cannot touch it after this */
+	if (!atomic_read(&uno->readers) || wait_for_completion_timeout(&uno->detached, 5 * HZ))
+		kfifo_free(&uno->queue);
 }
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0)

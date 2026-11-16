@@ -8,11 +8,11 @@ C17 C34 C51,3,1u 25V 0402,Capacitor,C_0402_1005Metric,,
 C52 C56,2,10u 0603,Capacitor,C_0603_1608Metric,,
 C55 C59,2,120p 0201,Capacitor,C_0201_0603Metric,,
 C60 C61,2,1u 0402,Capacitor,C_0402_1005Metric,,
-J20 J21 J22 J23 J24 J25 J26 J27 J28 J29 J30 J31,12,Hirose U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",U.FL_Hirose_U.FL-R-SMT-1_Vertical,,KiCad library (Hirose drawing); Hirose gives no contact current rating: confirm 0.3 A power over coax
-L30 L31 L32 L33 L34 L35 L36 L37 L38 L39 L40 L41,12,Murata LQW32FT470M0HL,"PoC filter L2, 47 uH, 300 mA (L change), 1210",L_1210_3225Metric,,"ADI guide Table 5 circuit M-2L-300-01; rated current differs by criterion (Murata 300 mA, distributors 100 mA): confirm"
+J20 J21 J22 J23 J24 J25 J26 J27 J28 J29 J30 J31,12,Hirose U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",U.FL_Hirose_U.FL-R-SMT-1_Vertical,,"Hirose spec sheet D31209: 60 V AC rated, 25 mOhm centre / 15 mOhm outer contact, 30 cycles, and no contact current rating is published: 0.3 A over the contact dissipates 2.3 mW, but that is a design decision to record, not a rating to check"
+L30 L31 L32 L33 L34 L35 L36 L37 L38 L39 L40 L41,12,Murata LQW32FT470M0HL,"PoC filter L2, 47 uH, 300 mA (L change), 1210",L_1210_3225Metric,,Murata JELF243A-9147G: 300 mA is the inductance-change limit (+/-30 %) and coincides with the 105 C temperature-rise rating; 100 mA is the 125 C rating distributors quote. The PoC line carries far less than either
 L50 L51 L52 L53 L54 L55 L56 L57 L58 L59 L60 L61,12,Murata LQW18CNR65J00D,"PoC filter L1, 650 nH, 430 mA, 0603",L_0603_1608Metric,,ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series
-L8 L9,2,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,value from TI data sheet; confirm saturation current
-P1,1,Hirose DF40C-60DP-0.4V(51),60-pin mezzanine plug,Hirose_DF40C-60DP-0.4V_2x30-1MP_P0.4mm,,KiCad library (Hirose drawing)
+L8 L9,2,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,"Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it"
+P1,1,Hirose DF40C-80DP-0.4V(51),80-pin mezzanine plug,Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm,,KiCad library (Hirose drawing)
 R22 R24 R26 R28 R30 R32 R34 R36 R38 R40 R42 R44,12,1.5k 0201,Resistor,R_0201_0603Metric,,
 R23 R25 R27 R29 R31 R33 R35 R37 R39 R41 R43 R45,12,49.9R 0201,Resistor,R_0201_0603Metric,,
 R4 R5 R11 R16,4,10k 1% 0201,Resistor,R_0201_0603Metric,,
@@ -27,12 +27,11 @@ R14,1,68.1k 1% 0201,Resistor,R_0201_0603Metric,,
 R15,1,32.4k 1% 0201,Resistor,R_0201_0603Metric,,
 R18,1,66.5k 0201,Resistor,R_0201_0603Metric,,
 R20,1,200k 0201,Resistor,R_0201_0603Metric,,
-TP2 TP3,2,solder pad 2.0 mm,Wire solder pad,TestPoint_Pad_D2.0mm,,no part
-TP9,1,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
-U1 U2 U3,3,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",QFN-56-1EP_8x8mm_P0.5mm_EP5.6x5.6mm,,ADI data sheet; VY order code (side-wettable T5688Y); exposed-pad size and lane order to confirm
-U4 U5,2,ADI MAX20087ATPA/VY+,Quad camera power protector,TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm,,ADI data sheet (pin numbers); exposed-pad size to confirm
+TP2 TP3 TP9,3,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
+U1 U2 U3,3,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",ADI_MAX96724_TQFN-56,,"ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; /V is automotive, Y is wettable flank"
+U4 U5,2,ADI MAX20087ATPA/VY+,Quad camera power protector,ADI_MAX20087_TQFN-20,,"ADI 90-0409 Rev E: 0.60 x 0.30 pads at 0.50 pitch, rows 3.85 apart, 2.85 mm exposed pad, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x28 with ADDR low (19-100154 Table 1)"
 U8 U9,2,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C
-U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",DFN-8-1EP_3x2mm_P0.5mm_EP1.36x1.46mm,,"standard 24C02 pinout; ST UFDFPN8 land assumed, confirm against the ST drawing"
-U6,1,ADI MAX20087ATPB/VY+,"Quad camera power protector, I2C address 0x2A",TQFN-20-1EP_4x4mm_P0.5mm_EP2.1x2.1mm,,"ADI data sheet (pin numbers, ordering table); exposed-pad size to confirm"
+U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)"
+U6,1,ADI MAX20087ATPB/VY+,"Quad camera power protector, I2C address 0x2A",ADI_MAX20087_TQFN-20,,"ADI 90-0409 Rev E land, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x2A with ADDR low, 0x2B with it high (data sheet 19-100154 Table 1)"
 U10,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P)
-Y1 Y2 Y3,3,25 MHz crystal 2.0x1.6 mm,Deserializer reference,Crystal_SMD_2016-4Pin_2.0x1.6mm,,generic; load capacitors per crystal
+Y1 Y2 Y3,3,Abracon ABM11-25.000MHZ-D2X-T3,"Deserializer reference, 25 MHz, CL 10 pF",Crystal_SMD_2016-4Pin_2.0x1.6mm,,"Abracon data sheet: CL 10 pF, +/-20 ppm, ESR 100 ohm; the board's 12 pF load caps give CL about 9 pF with 3 pF stray, 1 pF low: inside the deserializer's reference tolerance"
