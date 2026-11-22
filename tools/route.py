@@ -455,9 +455,10 @@ def _outer_ring(pad, xs, ys):
     return min(abs(cx - xs[0]), abs(cx - xs[-1]), abs(cy - ys[0]), abs(cy - ys[-1])) < 1e-6
 
 
-def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE):
+def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=()):
     """A filled and capped via in the centre of every netted interior ball of the arrays in
-    VIA_IN_PAD, with no stub: the land is inside the ball's own. Blind to VIA_IN_PAD_SPAN where the
+    VIA_IN_PAD that is not in `skip` (the balls a dogbone already serves), with no stub: the land is
+    inside the ball's own. Blind to VIA_IN_PAD_SPAN where the
     board has one, through otherwise. Locked, so the router routes from them. The outer ring escapes
     outward and is left to the router. Returns (pads given a via, pads where another net's copper is
     in the way), each as "ref.pad"."""
@@ -481,7 +482,7 @@ def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE):
             raise SystemExit(f"{slug}: {ref} is not a fine-pitch array; VIA_IN_PAD is out of date")
         pads, xs, ys = grid
         for pad in pads:
-            if not pad.GetNetname() or _outer_ring(pad, xs, ys):
+            if not pad.GetNetname() or _outer_ring(pad, xs, ys) or f"{ref}.{pad.GetNumber()}" in skip:
                 continue
             if min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < size[0]:
                 raise SystemExit(f"{slug}: {ref}.{pad.GetNumber()} is smaller than a {size[0]} mm via land")
@@ -513,8 +514,8 @@ def fanout(board, rules, skip=()):
     between two 0.30 mm lands at 0.5 mm pitch takes no track and no through via — so the autorouter
     leaves them open however long it runs. Lattice breaks out this board's 256-ball FOWLP the same
     way (FPGA-TN-02024-5.3 §4.6.1: 0.10 mm neck, 0.20 mm via land, 0.10 mm drill). Balls on the
-    outer ring escape outward and are left to the router. Returns the number of vias added."""
-    added, taken = 0, []
+    outer ring escape outward and are left to the router. Returns the pads served, as "ref.pad"."""
+    added, taken = [], []
     edges = board_edges(board)
     for fp in board.GetFootprints():
         grid = _array_grid(fp)
@@ -545,7 +546,7 @@ def fanout(board, rules, skip=()):
                     _add_via(board, info, *spot, rules, tented=True)
                     _add_track(board, info, layer, (cx, cy), spot, rules)
                     taken.append(spot)
-                    added += 1
+                    added.append(f"{fp.GetReference()}.{pad.GetNumber()}")
                     break
     return added
 
@@ -705,18 +706,21 @@ def _route(slug, minutes):
     dsn, ses = dst[:-10] + ".dsn", dst[:-10] + ".ses"
     board = pcbnew.LoadBoard(src)
     add_planes(board, planes)
-    in_pad, blocked = via_in_pad(board, slug)
-    if in_pad:
-        print(f"{slug}: {len(in_pad)} filled and capped vias in pads; {len(blocked)} balls blocked by "
-              f"copper on the other side, left to the dogbones")
-    pushed = fanout(board, rules_for(board, smallest=True), skip=set(in_pad))   # dogbones for the rest
+    # Dogbones first, and a via in the pad only for the balls no dogbone reaches: every in-pad via
+    # fills F.Cu to In3.Cu under the array, and with one in all 161 interior balls the router left
+    # 172 connections open elsewhere on the board (22 Nov), against 126 with dogbones alone.
+    pushed = fanout(board, rules_for(board, smallest=True))
+    in_pad, blocked = via_in_pad(board, slug, skip=set(pushed))
+    if in_pad or blocked:
+        print(f"{slug}: {len(in_pad)} filled and capped vias in the pads no dogbone reaches; "
+              f"{len(blocked)} balls blocked by other copper")
     escaped = escape(board, slug, rules_for(board))
     if escaped:
         print(f"{slug}: {escaped} escape vias placed before routing")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(dst, board)
     if pushed:
-        print(f"{slug}: fanned out {pushed} fine-pitch pads")
+        print(f"{slug}: fanned out {len(pushed)} fine-pitch pads")
     for ext in (".kicad_pro",):                      # design rules and net classes travel with the project
         with open(src[:-10] + ext) as f, open(dst[:-10] + ext, "w") as g:
             g.write(f.read())

@@ -248,7 +248,9 @@ static const struct v4l2_subdev_ops max96724_ops = {
 
 static ssize_t links_locked_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	struct max96724 *priv = i2c_get_clientdata(to_i2c_client(dev));
+	/* v4l2_i2c_subdev_init() makes the client data the subdevice, not this structure */
+	struct v4l2_subdev *sd = i2c_get_clientdata(to_i2c_client(dev));
+	struct max96724 *priv = container_of(sd, struct max96724, sd);
 
 	return sysfs_emit(buf, "%#x\n", max96724_locked(priv));
 }

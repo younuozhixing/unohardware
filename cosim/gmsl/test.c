@@ -98,6 +98,15 @@ static void merged(unsigned int links)
 	shim_chip.reg[0x001a] = LINK_LOCKED;
 	CHECK(shim_sd->ops->video->s_stream(shim_sd, 1) == 0 && (reg(REG_BACKTOP12) & CSI_OUT_EN), "stream on");
 	CHECK(shim_sd->ops->video->s_stream(shim_sd, 0) == 0 && !(reg(REG_BACKTOP12) & CSI_OUT_EN), "stream off");
+
+	/* the sysfs file finds the driver's state through the client data, which is the subdevice */
+	{
+		char buf[16] = "";
+
+		shim_chip.reg[0x000b] = LINK_LOCKED;		/* link 2 */
+		dev_attr_links_locked.show(&client.dev, NULL, buf);
+		CHECK(!strcmp(buf, "0x5\n"), "links_locked reads \"%s\", want links 0 and 2", buf);
+	}
 }
 
 static void four_ports(void)

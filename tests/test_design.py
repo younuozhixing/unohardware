@@ -91,13 +91,15 @@ def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate)
         assert d < 0.2 and net == want
 
 
-def test_every_interior_fpga_ball_takes_its_in_pad_via(design):
+def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
     """A part placed under U1 later must not quietly take a ball's via away and undo the escape."""
     board = route.pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     route.add_planes(board, route.BOARDS["uno_capture"][1])
-    done, blocked = route.via_in_pad(board, "uno_capture")
+    dogbones = route.fanout(board, route.rules_for(board, smallest=True))
+    done, blocked = route.via_in_pad(board, "uno_capture", skip=set(dogbones))
     assert blocked == []
-    assert len(done) == 161
+    assert len(dogbones) + len(done) == 161             # every netted interior ball, one way or the other
+    assert not set(dogbones) & set(done)
 
 
 def test_fpga_balls_are_used_once():
@@ -549,12 +551,21 @@ def test_driver_lifecycle_and_contracts():
     header = open(os.path.join(src, "include", "uno_capture.h")).read()
     core = open(os.path.join(model.ROOT, "rtl", "uno_core.v")).read()
 
-    # teardown: wake a blocked reader before the queue goes, and wait for it to let go
+    # teardown: wake a blocked reader, and let an open file keep the structure and queue alive
     assert "WRITE_ONCE(uno->gone, true)" in driver and "wake_up_interruptible_all(&uno->wq)" in driver
-    assert "wait_for_completion_timeout(&uno->detached" in driver and "atomic_inc(&uno->readers)" in driver
+    assert "kref_get(&uno->ref)" in driver and "kref_put(&uno->ref, uno_free)" in driver
+    release = driver[driver.index("static int uno_release"):]
+    assert "uno_put(uno)" in release[:release.index("\n}\n")]
+    free = driver[driver.index("static void uno_free"):driver.index("static void uno_put")]
+    assert "kfifo_free(&uno->queue)" in free and "kfree(uno)" in free
+    assert "devm_kzalloc(dev, sizeof(*uno)" not in driver      # devres must not free it under a reader
+    # devres runs last-in first-out: the device's reference must be added before the interrupt is
+    # requested, so the interrupt is freed before the structure can be
+    probe = driver[driver.index("static int uno_probe"):driver.index("static void uno_teardown")]
+    assert probe.index("devm_add_action_or_reset(dev, uno_put, uno)") < probe.index("devm_request_threaded_irq")
     teardown = driver[driver.index("static void uno_teardown"):driver.index("static int uno_remove")]
     assert teardown.index("cancel_work_sync(&uno->fault_work)") < teardown.index("i2c_del_adapter")
-    assert teardown.index("disable_irq(spi->irq)") < teardown.index("kfifo_free(&uno->queue)")
+    assert teardown.index("disable_irq(spi->irq)") < teardown.index("i2c_del_adapter")
     # a level-low IRQ with nothing to clear must not spin: bounded, then masked
     assert "disable_irq_nosync(irq)" in driver and "spurious" in driver
     # write() refuses rather than silently dropping what it was given
@@ -823,7 +834,7 @@ def test_fanout_puts_a_via_in_the_gap_beside_an_interior_ball():
     board.Add(fp)
     rules = route.Rules(0.075, 0.09, 0.20, 0.10, 0.40)
     added = route.fanout(board, rules)
-    assert added == 4                                   # the 2 x 2 interior balls; the ring escapes outward
+    assert len(added) == 4                                   # the 2 x 2 interior balls; the ring escapes outward
     vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
     assert len(vias) == 4 and all(v.GetDrillValue() == pcbnew.FromMM(0.10) for v in vias)
     # every via sits a quarter pitch from its own ball, in a diagonal gap

@@ -140,8 +140,17 @@ static void sim(const char *bytes, size_t n)
 	reply(line, sizeof(line));
 }
 
+/* the last register writes the driver made, oldest first, for checks on their order */
+static struct { u32 reg, val; } wlog[64];
+static int n_wlog;
+
 int cosim_spi(const u8 *tx, unsigned int ntx, u8 *rx, unsigned int nrx)
 {
+	if (ntx == 6 && !nrx && (tx[0] & UNO_SPI_WRITE) && n_wlog < (int)ARRAY_SIZE(wlog)) {
+		wlog[n_wlog].reg = (tx[0] & 0xf) << 8 | tx[1];
+		wlog[n_wlog++].val = (u32)tx[2] << 24 | tx[3] << 16 | tx[4] << 8 | tx[5];
+	}
+
 	static char line[2 * 80 * 64 + 8];
 	u8 head[5] = { 'X', ntx >> 8, ntx, nrx >> 8, nrx };
 	unsigned int i;
@@ -289,6 +298,27 @@ int devm_request_threaded_irq(struct device *d, int irq, void *hard, irqreturn_t
 	irq_fn = thread;
 	irq_data = data;
 	return 0;
+}
+void devm_free_irq(struct device *d, int irq, void *data) { irq_fn = NULL; irq_data = NULL; }
+int cosim_kfrees;
+static struct { void (*fn)(void *); void *data; } devres[16];
+static int n_devres;
+int devm_add_action_or_reset(struct device *d, void (*fn)(void *), void *data)
+{
+	if (n_devres == ARRAY_SIZE(devres)) {
+		fn(data);
+		return -ENOMEM;
+	}
+	devres[n_devres].fn = fn;
+	devres[n_devres++].data = data;
+	return 0;
+}
+void cosim_devres_release(void)
+{
+	while (n_devres--)
+		devres[n_devres].fn(devres[n_devres].data);
+	n_devres = 0;
+	irq_fn = NULL;		/* devm_request_threaded_irq() is released with them */
 }
 void disable_irq(int irq) { irq_off = 1; }
 void disable_irq_nosync(int irq) { irq_off = 1; }
@@ -669,6 +699,34 @@ int main(int argc, char **argv)
 	      e[1].timestamp_ns - e->timestamp_ns <= 1010000, "samples are one period apart");
 	CHECK(store("sensor_spi", "2 0 6 0x80\n") == -EINVAL && store("sensor_spi", "0 0 65 0x80\n") == -EINVAL,
 	      "a port or a length that does not exist is refused");
+	{
+		int i, port = -1, first_tx_port = -1, words = 0;
+		u32 w0 = 0, w1 = 0;
+
+		n_wlog = 0;
+		CHECK(store("sensor_spi", "1 1 5 0x10 a1 b2 c3 d4 e5\n") > 0, "a five-byte write on port 1");
+		for (i = 0; i < n_wlog; i++) {
+			if (wlog[i].reg == UNO_REG_IMU_CTRL)
+				port = wlog[i].val >> 8 & 3;
+			if (wlog[i].reg >= UNO_REG_IMU_TX && wlog[i].reg < UNO_REG_IMU_TX + 64) {
+				if (!words++)
+					first_tx_port = port;
+				if (wlog[i].reg == UNO_REG_IMU_TX)
+					w0 = wlog[i].val;
+				if (wlog[i].reg == UNO_REG_IMU_TX + 4)
+					w1 = wlog[i].val;
+			}
+		}
+		/* the FPGA files TX words under the port of the last CTRL write */
+		CHECK(first_tx_port == 1, "its payload goes to port 1's buffer, not port %d's", first_tx_port);
+		CHECK(words == 2 && w0 == 0xd4c3b2a1 && w1 == 0xe5, "packed little end first: %08x %08x", w0, w1);
+		CHECK(store("sensor_spi", "0 1 2 0x10 ab\n") == -EINVAL &&
+		      store("sensor_spi", "0 1 1 0x10 ab cd\n") == -EINVAL &&
+		      store("sensor_spi", "0 1 1 0x10 abc\n") == -EINVAL &&
+		      store("sensor_spi", "0 1 1 0x10 zz\n") == -EINVAL,
+		      "a payload with too few, too many or malformed bytes is refused");
+		CHECK(store("sensor_spi", "0 1 2 0x10 a 0B\n") > 0, "one or two hex digits per byte, either case");
+	}
 
 	printf("frame sync and frame start\n");
 	store("fsync_period_ns", "500000\n");
@@ -710,7 +768,16 @@ int main(int argc, char **argv)
 	CHECK(misc->fops->poll(&file, NULL) & EPOLLHUP, "poll after unbind reports hang-up");
 	CHECK(n_adapters == 0 && n_clients == 0, "every I2C adapter and device is gone");
 	CHECK(n_netdevs == 0 && !can_bound, "every CAN interface is gone: %d left", n_netdevs);
-	misc->fops->release(NULL, &file);
+	{
+		int frees = cosim_kfrees;
+
+		cosim_devres_release();
+		CHECK(cosim_kfrees == frees, "an open file keeps the driver's state after devres runs");
+		CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -ENODEV,
+		      "read on that file still answers -ENODEV");
+		misc->fops->release(NULL, &file);
+		CHECK(cosim_kfrees == frees + 1, "the last close frees it");
+	}
 	{
 		u8 rd[3] = { UNO_REG_CTRL >> 8, UNO_REG_CTRL & 0xff, 0 }, v[4];
 

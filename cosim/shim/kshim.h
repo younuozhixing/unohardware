@@ -10,6 +10,7 @@
 #ifndef KSHIM_H
 #define KSHIM_H
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -95,6 +96,19 @@ static inline const char *dev_name(struct device *d) { return d->name; }
 static inline void *devm_kzalloc(struct device *d, size_t n, int f) { return calloc(1, n); }
 static inline void *devm_kcalloc(struct device *d, size_t n, size_t s, int f) { return calloc(n, s); }
 char *devm_kasprintf(struct device *d, int f, const char *fmt, ...);
+/* kzalloc/kfree are counted so the harness can see when the driver's structure is freed */
+extern int cosim_kfrees;
+static inline void *kzalloc(size_t n, int f) { return calloc(1, n); }
+static inline void kfree(const void *p) { if (p) cosim_kfrees++; free((void *)p); }
+int devm_add_action_or_reset(struct device *d, void (*fn)(void *), void *data);
+void cosim_devres_release(void);	/* what the driver core does after remove() */
+static inline const char *skip_spaces(const char *s) { while (isspace((unsigned char)*s)) s++; return s; }
+static inline int hex_to_bin(unsigned char c)
+{
+	if (c >= '0' && c <= '9') return c - '0';
+	c = tolower(c);
+	return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+}
 int sysfs_emit(char *buf, const char *fmt, ...);
 int scnprintf(char *buf, size_t size, const char *fmt, ...);
 int kstrtou32(const char *s, unsigned int base, u32 *res);
@@ -111,6 +125,27 @@ static inline int atomic_read(atomic_t *a) { return a->counter; }
 static inline void atomic_inc(atomic_t *a) { a->counter++; }
 static inline int atomic_inc_return(atomic_t *a) { return ++a->counter; }
 static inline int atomic_dec_and_test(atomic_t *a) { return --a->counter == 0; }
+struct kref { atomic_t refcount; };
+static inline void kref_init(struct kref *k) { atomic_set(&k->refcount, 1); }
+static inline void kref_get(struct kref *k) { atomic_inc(&k->refcount); }
+static inline int kref_put(struct kref *k, void (*release)(struct kref *))
+{
+	if (!atomic_dec_and_test(&k->refcount)) return 0;
+	release(k);
+	return 1;
+}
+/* ida: the lowest free id, up to 64 of them */
+struct ida { unsigned long long used; };
+#define DEFINE_IDA(n) struct ida n = { 0 }
+static inline int ida_alloc(struct ida *ida, int f)
+{
+	int i;
+
+	for (i = 0; i < 64; i++)
+		if (!(ida->used & (1ULL << i))) { ida->used |= 1ULL << i; return i; }
+	return -ENOSPC;
+}
+static inline void ida_free(struct ida *ida, int id) { ida->used &= ~(1ULL << id); }
 static inline int test_and_set_bit(int n, unsigned long *w)
 {
 	int old = !!(*w & BIT(n));
@@ -202,6 +237,7 @@ void misc_deregister(struct miscdevice *m);
 #define IRQF_ONESHOT 0
 int devm_request_threaded_irq(struct device *d, int irq, void *hard, irqreturn_t (*thread)(int, void *),
 			      unsigned long flags, const char *name, void *data);
+void devm_free_irq(struct device *d, int irq, void *data);
 void disable_irq(int irq);
 void disable_irq_nosync(int irq);
 struct work_struct { void (*fn)(struct work_struct *); int pending; };

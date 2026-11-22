@@ -17,7 +17,7 @@ Every board has a KiCad 10 project with real footprints and nets. **The two GMSL
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 92, rule check clean |
+| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 118, rule check clean |
 | HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | 9, rule check clean |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
 | 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
@@ -25,7 +25,7 @@ Every board has a KiCad 10 project with real footprints and nets. **The two GMSL
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
 
-The path search that finished the 12-camera card (`tools/maze.py`, 22 Nov) took the capture board from 126 open to 92 and the HDMI card from 15 to 9, and no further. What is left is not a search problem. On the capture board 61 of the 92 end at a ball of the FPGA's 0.5 mm array (59 balls), which dogbone vias alone cannot escape: that needs via-in-pad or microvias, a decision about the board's build. The HDMI card's 9 are all at the four micro-HDMI connectors' 0.4 mm-pitch pins, which needs a layout engineer's pass rather than a router.
+The path search that finished the 12-camera card (`tools/maze.py`, 22 Nov) took the HDMI card from 15 open to 9. The capture board now escapes every interior ball of the FPGA's 0.5 mm array: 153 with a dogbone via and the 8 no dogbone reaches with a blind, filled via in the pad (`tools/route.py`). A full route with that escape leaves 118 open (22 Nov), down from 126 with dogbones alone. A first attempt with a via in all 161 pads left 172, because the vias filled the top four layers under the FPGA. Only 13 of the open pads are still FPGA balls; the rest are CAN, ultrasonic, IMU and power nets around the connectors. (A 92-open board from a longer search run was never committed.) The HDMI card's 9 are all at the four micro-HDMI connectors' 0.4 mm-pitch pins, which needs a layout engineer's pass rather than a router.
 
 The boards have no mounting holes. Removing the two screw strips shortened every board from 47.5 to 40 mm (16% less area); the case holds each board by its short edges instead.
 
