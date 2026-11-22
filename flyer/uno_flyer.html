@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>UNO box by UnoMove</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 210mm; height: 297mm; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #1b1e23; background: #fff;
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow: hidden; position: relative; }
+:root { --g: linear-gradient(90deg, #f8c470 0%, #e58fb0 50%, #a6b4e8 100%); --accent: #b4568a; }
+.hero { background: #0c0e14; color: #fff; height: 100mm; padding: 10mm 14mm 0 16mm; position: relative; overflow: hidden; }
+.glow { position: absolute; right: -6mm; top: 4mm; width: 112mm; height: 100mm; border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(229,143,176,.55), rgba(166,180,232,.22) 55%, rgba(12,14,20,0) 100%); }
+.glow2 { position: absolute; right: 48mm; top: -22mm; width: 60mm; height: 60mm; border-radius: 50%;
+         background: radial-gradient(closest-side, rgba(248,196,112,.30), rgba(12,14,20,0)); }
+.hero .text { width: 92mm; position: relative; z-index: 2; }
+.brand { display: flex; align-items: center; gap: 2.6mm; }
+.brand .mark { height: 10mm; }
+.brand .word { height: 4.6mm; }
+.rule { width: 26mm; height: 1.2mm; border-radius: 1mm; background: var(--g); margin: 7mm 0 4mm; }
+h1 { font-size: 50pt; font-weight: 200; letter-spacing: .02em; line-height: 1; }
+h1 b { font-weight: 700; }
+.tag { font-size: 15pt; line-height: 1.3; font-weight: 300; color: #e9ebf2; margin-top: 3.5mm; }
+.tag em { font-style: normal; font-weight: 600; color: #f2a9c3; }
+.lede { font-size: 9.3pt; line-height: 1.55; color: #aab0bf; margin-top: 4.5mm; }
+.hero .product { position: absolute; right: 8mm; top: 12mm; width: 92mm; z-index: 1;
+                 filter: drop-shadow(0 6mm 6mm rgba(0,0,0,.55)); }
+.stats { display: flex; background: var(--g); color: #15121c; }
+.stats div { flex: 1; padding: 4mm 0 3.4mm; text-align: center; border-right: 1px solid rgba(21,18,28,.16); }
+.stats div:last-child { border-right: 0; }
+.stats b { display: block; font-size: 17pt; font-weight: 700; }
+.stats span { font-size: 7.3pt; letter-spacing: .07em; text-transform: uppercase; opacity: .8; }
+.body { padding: 6.5mm 14mm 0 16mm; display: flex; gap: 9mm; }
+.col { flex: 1; }
+h2 { font-size: 9.5pt; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 3mm; }
+.feature { margin-bottom: 4mm; padding-left: 3.2mm; border-left: .9mm solid #f0c9d8; }
+.feature h3 { font-size: 11pt; margin-bottom: .8mm; }
+.feature p { font-size: 8.7pt; line-height: 1.45; color: #474d58; }
+code { font-family: Menlo, monospace; font-size: 8pt; background: #f6eef3; padding: 0 .8mm; border-radius: .6mm; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+td { padding: 1.5mm 0; border-bottom: 1px solid #ece8ee; vertical-align: top; line-height: 1.35; }
+td:first-child { color: var(--accent); font-weight: 600; width: 25mm; padding-right: 2mm; }
+.scale { margin-top: 3.5mm; display: flex; align-items: center; gap: 3mm; }
+.scale img { width: 40mm; border-radius: 2mm; }
+.scale p { font-size: 7.9pt; line-height: 1.4; color: #6b717d; }
+.steps { margin: 2mm 14mm 0 16mm; display: flex; gap: 3mm; }
+.step { flex: 1; background: #f7f4f8; border-radius: 2.5mm; padding: 3.2mm 3.5mm; position: relative; overflow: hidden; }
+.step::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: .9mm; background: var(--g); }
+.step i { font-style: normal; font-weight: 700; color: var(--accent); font-size: 13pt; }
+.step b { display: block; font-size: 9pt; margin: .5mm 0 .4mm; }
+.step span { font-size: 7.7pt; color: #5b616c; line-height: 1.35; display: block; }
+footer { position: absolute; bottom: 0; left: 0; right: 0; height: 15mm; background: #0c0e14; color: #8d93a1;
+         font-size: 6.9pt; line-height: 1.45; padding: 0 16mm; display: flex; align-items: center; gap: 8mm; }
+footer .logo { display: flex; align-items: center; gap: 2mm; flex: none; }
+footer .logo .mark { height: 7mm; }
+footer .logo .word { height: 3.4mm; }
+footer::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: .8mm; background: var(--g); }
+</style></head>
+<body>
+<section class="hero">
+  <div class="glow"></div><div class="glow2"></div>
+  <div class="text">
+    <div class="brand"><img class="mark" src="assets/logo_mark.png" alt=""><img class="word" src="assets/logo_word.png" alt="UnoMove"></div>
+    <div class="rule"></div>
+    <h1>UNO<b>box</b></h1>
+    <p class="tag">Pure-vision self-driving<br>for the factory floor.<br><em>Cameras in. Driving out.</em></p>
+    <p class="lede">Up to twelve cameras, an 8-core Qualcomm Oryon computer and a sensor FPGA, stacked
+      into a 57 cm³ box. Mount it on an AGV, forklift or tugger, plug in the cameras and the
+      24 V battery, and drive on vision alone, with no LiDAR.</p>
+  </div>
+  <img class="product" src="assets/hero.png" alt="UNO box">
+</section>
+<div class="stats">
+  <div><b>57 cm³</b><span>47 × 38 × 32 mm</span></div>
+  <div><b>12</b><span>GMSL2 cameras</span></div>
+  <div><b>8 cores</b><span>Oryon, 4.32 GHz</span></div>
+  <div><b>214 TOPS</b><span>with AI module</span></div>
+  <div><b>13 W</b><span>typical</span></div>
+</div>
+<section class="body">
+  <div class="col">
+    <h2>Why UNO box</h2>
+    <div class="feature"><h3>Vision only, no LiDAR</h3>
+      <p>Surround view from cameras alone keeps the sensor bill low and leaves nothing spinning on the
+      vehicle. Camera frame starts, CAN, IMU and ultrasonic events are all stamped by one FPGA clock,
+      so perception fuses them on a single timeline.</p></div>
+    <div class="feature"><h3>Tiny and elegant</h3>
+      <p>Three 40 × 34 mm boards stack in a two-tone case with a skived aluminium heat-sink lid and a
+      flush 30 mm fan at 23.6 dB(A). No screw strips, no big modules: about the size of an AA cell
+      lying on a bank card.</p></div>
+    <div class="feature"><h3>Plug and play</h3>
+      <p>One coax per camera carries video and 12 V power. Every port comes out of the case. Linux
+      drivers and <code>uno-daemon</code> publish each sensor on its own topic, so your stack
+      subscribes to <i>camera 3</i> or <i>CAN 7</i> instead of parsing a wire format.</p></div>
+    <div class="scale"><img src="assets/size.png" alt="Size next to an AA cell">
+      <p>Shown on a bank card (85.6 × 54 mm) beside an AA cell. The AI version adds a 214 TOPS
+      accelerator bay underneath: 90.5 × 37.7 × 65.2 mm.</p></div>
+  </div>
+  <div class="col">
+    <h2>Specifications</h2>
+    <table>
+      <tr><td>Compute</td><td>Qualcomm Dragonwing Q-8750 (3 nm), 8 Oryon cores up to 4.32 GHz, Adreno 830 GPU, 16 GB RAM, 128 GB storage</td></tr>
+      <tr><td>AI option</td><td>Axelera Metis, 214 TOPS INT8, fitted through a door underneath</td></tr>
+      <tr><td>Cameras</td><td>Swap-in card: 4 × GMSL2, 12 × GMSL2 (over 1 m coax, power over coax) or 4 × HDMI</td></tr>
+      <tr><td>Vehicle I/O</td><td>10 × CAN-FD, 8 × UART, 12 × ultrasonic, 2 × IMU, GPIO; hardware time-stamped</td></tr>
+      <tr><td>Host ports</td><td>4 × USB-C, Wi-Fi</td></tr>
+      <tr><td>Power</td><td>24 V battery (18–36 V); 13 W typical, 21 W peak</td></tr>
+      <tr><td>Size</td><td>47.3 × 37.7 × 31.9 mm, 57 cm³</td></tr>
+      <tr><td>Cooling</td><td>Aluminium fin lid, 30 mm fan, slanted side vents</td></tr>
+      <tr><td>Software</td><td>Linux, SocketCAN for every CAN channel, per-sensor topics; GPU and NPU run networks side by side</td></tr>
+    </table>
+  </div>
+</section>
+<section class="steps">
+  <div class="step"><i>1</i><b>Mount</b><span>Stick-on feet or a bracket; the box fits in a palm.</span></div>
+  <div class="step"><i>2</i><b>Plug in</b><span>Cameras on coax, the 24 V battery, CAN to the vehicle.</span></div>
+  <div class="step"><i>3</i><b>Subscribe</b><span>Each camera and sensor is its own topic, time-aligned.</span></div>
+  <div class="step"><i>4</i><b>Drive</b><span>Run your perception and planning networks on the GPU and NPU.</span></div>
+</section>
+<footer>
+  <div class="logo"><img class="mark" src="assets/logo_mark.png" alt=""><img class="word" src="assets/logo_word.png" alt="UnoMove"></div>
+  <span>Engineering design: figures come from the design files and data sheets. Power and thermal
+  figures are estimates. Specifications may change before production.</span>
+</footer>
+</body></html>

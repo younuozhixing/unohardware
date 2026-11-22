@@ -120,7 +120,7 @@ CATALOG = {
                "rows 1.40 from centre, 1.60 centre pad on VSS)"),
     "ESD4": ("TI TPD4E05U06DQAR", "4-channel ESD array, 0.5 pF, for high-speed pairs",
              "Package_SON:USON-10_2.5x1.0mm_P0.5mm", "KiCad symbol and footprint; TI data sheet not read"),
-    "DESER": ("ADI MAX96724GTN/VY+", "Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",
+    "DESER": ("ADI MAX96724GTN/VY+", "Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",
               "uno:ADI_MAX96724_TQFN-56",
               "ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with "
               "pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; "

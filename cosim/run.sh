@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-}
 mkdir -p "$root/cosim/build"
 docker run --rm -v "$root":/w -w /w uno-kbuild22 gcc -static -O1 -Wall -Wno-unused-function \
-    -Icosim/shim -Isrc/include -o cosim/build/harness cosim/harness.c src/kernel/uno_capture.c
+    -Icosim/shim -Isrc/include -o cosim/build/harness cosim/harness.c src/kernel/uno_capture.c src/kernel/uno_can.c
 docker run --rm -v "$root":/w -w /w uno-rtl sh -c '
     iverilog -g2012 -o /tmp/cosim.vvp cosim/uno_cosim_tb.v rtl/uno_top.v rtl/uno_spi.v rtl/uno_core.v \
         rtl/uno_uart_rx.v rtl/uno_can_rx.v rtl/uno_sensor_spi.v -I rtl &&

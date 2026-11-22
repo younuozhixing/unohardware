@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route tune release cosim rtl-units models case drivers rtl example lint test check site serve clean
+.PHONY: all boards route tune release cosim gmsl-test rtl-units models case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -37,6 +37,9 @@ rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver
 cosim:         ## run the unmodified Linux driver against the FPGA logic in the simulator (uno-kbuild22 + uno-rtl images)
 	cosim/run.sh records.bin | tee /dev/stderr | grep -q '^PASS'
 
+gmsl-test:     ## run the unmodified camera-card drivers (deserializer, power protector) against models of their chips
+	cosim/gmsl/run.sh
+
 lint:          ## Python style and unused code
 	flake8 tools/ tests/ examples/
 
@@ -47,7 +50,7 @@ example:       ## run a GPU network (tinygrad) and an NPU network together; need
 test:          ## unit tests of the generator and its checks (pytest, with KiCad's Python)
 	$(KIPY) -B -m pytest -c pytest.ini --rootdir=$(CURDIR) --confcutdir=$(CURDIR)
 
-check: lint boards test rtl rtl-units cosim case   ## everything: style, design checks, tests, case clash checks
+check: lint boards test rtl rtl-units cosim gmsl-test case   ## everything: style, design checks, tests, case clash checks
 
 site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site

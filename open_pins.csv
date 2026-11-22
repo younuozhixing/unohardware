@@ -183,6 +183,8 @@ uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
 uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
 uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
 uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
 uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
@@ -206,6 +208,8 @@ uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port 
 uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
 uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
 uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
 uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,2,unused multifunction pin
 uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,3,unused multifunction pin
 uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
@@ -229,6 +233,8 @@ uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port 
 uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
 uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
 uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
 uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,2,unused multifunction pin
 uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,3,unused multifunction pin
 uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip

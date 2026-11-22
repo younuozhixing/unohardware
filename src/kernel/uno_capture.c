@@ -9,6 +9,8 @@
  *   a GPIO chip         GPIO0-7 on connector J4
  *   two I2C adapters    camera I2C bus 0 and 1 on the adapter connector J2
  *   sysfs attributes    sensor power, fault and status
+ *   a tap               for another kernel driver that wants one source's records
+ *                       (uno_capture_tap.h); uno_can turns CAN frames into SocketCAN
  *
  * It also creates the I2C devices of whichever camera adapter card is fitted.
  * Video does not pass through the FPGA: the cameras feed the processor's own
@@ -26,6 +28,7 @@
 #include <linux/mod_devicetable.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
+#include <linux/platform_device.h>
 #include <linux/poll.h>
 #include <linux/slab.h>
 #include <linux/spi/spi.h>
@@ -35,6 +38,7 @@
 #include <linux/workqueue.h>
 
 #include "uno_capture.h"
+#include "uno_capture_tap.h"
 
 #define UNO_QUEUE_RECORDS	4096		/* 320 KiB waiting for user space */
 #define UNO_BURST_RECORDS	32		/* records fetched per SPI transfer */
@@ -43,6 +47,9 @@
 #define UNO_ADDR_DESER		0x27		/* MAX96724 on the GMSL2 cards */
 #define UNO_ADDR_DESER_B	0x2e		/* second and third MAX96724 on the 12-camera card */
 #define UNO_ADDR_DESER_C	0x4e
+#define UNO_ADDR_POC		0x28		/* MAX20087 camera power, both GMSL2 cards */
+#define UNO_ADDR_POC_B		0x29		/* second and third on the 12-camera card */
+#define UNO_ADDR_POC_C		0x2a
 #define UNO_ADDR_MUX		0x70		/* TCA9546A on the HDMI card */
 
 struct uno_capture;
@@ -68,13 +75,17 @@ struct uno_capture {
 	u32 bad;			/* records or queue levels that made no sense */
 	struct gpio_chip gpio;
 	struct uno_i2c i2c[UNO_NUM_I2C];
-	struct i2c_client *clients[5];		/* EEPROM plus up to three deserializers, or the mux */
+	/* EEPROM, up to three deserializers and three power protectors, or the mux */
+	struct i2c_client *clients[8];
 	struct i2c_client *sensors[2];		/* magnetometer and barometer on the sensor bus */
 	struct completion detached;	/* teardown is done with the device */
 	bool gone;			/* the device was unbound: readers must stop, not wait */
 	atomic_t readers;		/* open file descriptors, so teardown can wait for them */
 	u32 spurious;			/* interrupts in a row with no pending status */
 	struct work_struct fault_work;	/* re-scan the adapter card after a presence change */
+	struct uno_tap tap[UNO_SRC_FRAME + 1];	/* another driver's share of one source */
+	struct mutex tap_lock;		/* a tap is not removed while it is being called */
+	struct platform_device *can;	/* child device that uno_can binds to */
 };
 
 static atomic_t uno_instances;
@@ -182,6 +193,10 @@ static void uno_fetch(struct uno_capture *uno)
 			/* the wire is little endian, like the structure */
 			ev->timestamp_ns = le64_to_cpu((__force __le64)ev->timestamp_ns);
 			ev->id = le32_to_cpu((__force __le32)ev->id);
+			mutex_lock(&uno->tap_lock);
+			if (uno->tap[ev->source].event)
+				uno->tap[ev->source].event(uno->tap[ev->source].ctx, ev);
+			mutex_unlock(&uno->tap_lock);
 			if (!kfifo_put(&uno->queue, *ev))
 				uno->overflow++;
 		}
@@ -424,6 +439,9 @@ static void uno_adapter_card(struct uno_capture *uno)
 		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER) },
 		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER_B) },
 		{ I2C_BOARD_INFO("uno_max96724", UNO_ADDR_DESER_C) },
+		{ I2C_BOARD_INFO("uno_max20087", UNO_ADDR_POC) },
+		{ I2C_BOARD_INFO("uno_max20087", UNO_ADDR_POC_B) },
+		{ I2C_BOARD_INFO("uno_max20087", UNO_ADDR_POC_C) },
 		{ I2C_BOARD_INFO("pca9546", UNO_ADDR_MUX) },
 	};
 	int i, n = 0;
@@ -606,27 +624,67 @@ static DEVICE_ATTR_RW(us_mask);
 
 /* ---- CAN receive -------------------------------------------------------- */
 
+/* The clocks-per-bit divisor for a bit rate, from the board's 25 MHz; 0 stops reception. */
+static int uno_can_timing(struct uno_capture *uno, u32 hz)
+{
+	u32 div;
+
+	if (!hz) {
+		uno_wr(uno, UNO_REG_CAN_TIMING, 0);
+		return 0;
+	}
+	div = UNO_CAPTURE_CLK_HZ / hz;
+	if (div < 8 || div > 0xffff)	/* fewer than eight clocks cannot be sampled reliably */
+		return -EINVAL;
+	uno_wr(uno, UNO_REG_CAN_TIMING, BIT(31) | div);
+	return 0;
+}
+
+int uno_capture_tap(struct device *dev, u8 source, const struct uno_tap *tap)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	int ret = 0;
+
+	if (!uno || !source || source > UNO_SRC_FRAME)
+		return -EINVAL;
+	mutex_lock(&uno->tap_lock);
+	if (tap && uno->tap[source].event)
+		ret = -EBUSY;
+	else if (tap)
+		uno->tap[source] = *tap;
+	else
+		memset(&uno->tap[source], 0, sizeof(uno->tap[source]));
+	mutex_unlock(&uno->tap_lock);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(uno_capture_tap);
+
+int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	int ret;
+
+	if (!uno || (mask & ~0x3ffu))		/* ten transceivers */
+		return -EINVAL;
+	ret = uno_can_timing(uno, bit_hz);
+	if (!ret)
+		uno_wr(uno, UNO_REG_CAN_MASK, mask);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(uno_capture_can);
+
 /* `echo 500 > can_bit_hz` sets the bit rate and starts reception on the enabled channels; the
  * clocks-per-bit divisor is derived here from the board's 25 MHz, so user space never spells out
  * a divider. `echo 0` stops reception. */
 static ssize_t can_bit_hz_store(struct device *dev, struct device_attribute *attr,
 				const char *buf, size_t count)
 {
-	struct uno_capture *uno = dev_get_drvdata(dev);
-	u32 hz, div;
+	u32 hz;
 	int ret = kstrtou32(buf, 0, &hz);
 
-	if (ret)
-		return ret;
-	if (!hz) {
-		uno_wr(uno, UNO_REG_CAN_TIMING, 0);
-		return count;
-	}
-	div = UNO_CAPTURE_CLK_HZ / hz;
-	if (div < 8 || div > 0xffff)	/* fewer than eight clocks cannot be sampled reliably */
-		return -EINVAL;
-	uno_wr(uno, UNO_REG_CAN_TIMING, BIT(31) | div);
-	return count;
+	if (!ret)
+		ret = uno_can_timing(dev_get_drvdata(dev), hz);
+	return ret ? ret : count;
 }
 static ssize_t can_bit_hz_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
@@ -831,6 +889,7 @@ static int uno_probe(struct spi_device *spi)
 	uno->spi = spi;
 	mutex_init(&uno->lock);
 	mutex_init(&uno->queue_lock);
+	mutex_init(&uno->tap_lock);
 	init_waitqueue_head(&uno->wq);
 	init_completion(&uno->detached);
 	INIT_WORK(&uno->fault_work, uno_fault_work);
@@ -917,6 +976,10 @@ static int uno_probe(struct spi_device *spi)
 	uno_wr(uno, UNO_REG_IRQ_ENABLE, UNO_IRQ_EVENT | UNO_IRQ_FAULT);
 	dev_info(dev, "UNO capture FPGA %u.%u, /dev/%s\n", version >> 16, version & 0xffff,
 		 uno->misc.name);
+	/* something for uno_can to bind to; the board works without it */
+	uno->can = platform_device_register_data(dev, "uno-can", PLATFORM_DEVID_AUTO, NULL, 0);
+	if (IS_ERR(uno->can))
+		uno->can = NULL;
 	return 0;
 
 err_clients:
@@ -938,6 +1001,8 @@ static void uno_teardown(struct spi_device *spi)
 	struct uno_capture *uno = spi_get_drvdata(spi);
 	int i;
 
+	/* first, while all it uses is still there: its driver removes its tap and interfaces */
+	platform_device_unregister(uno->can);
 	misc_deregister(&uno->misc);	/* no new opens; open fds keep their file */
 	/* Wake a reader blocked in read() and tell it the device is gone. misc_deregister()
 	 * does not wait for open file descriptors, and disable_irq() stops the only other

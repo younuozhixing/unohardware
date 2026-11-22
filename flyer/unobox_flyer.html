@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UNO Box · 优诺智行</title>
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --bg: #0b0915; --ink: #ffffff; --soft: #cfcbe0; --mute: #8d88a6;
+    --gold: #fac670; --coral: #f2a892; --pink: #e88fb0; --peri: #a4b4e8;
+    --edge: rgba(255,255,255,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; }
+  body {
+    font-family: "Inter", "Hiragino Sans GB", "Heiti SC", "Helvetica Neue", sans-serif;
+    color: var(--ink); font-size: 9pt; line-height: 1.5;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    width: 210mm; height: 297mm; padding: 12mm 15mm 9mm; overflow: hidden;
+    display: flex; flex-direction: column;
+    background:
+      radial-gradient(70mm 58mm at 50% 37%, rgba(232,143,176,.34), transparent 72%),
+      radial-gradient(95mm 70mm at 22% 30%, rgba(250,198,112,.16), transparent 72%),
+      radial-gradient(95mm 70mm at 80% 44%, rgba(124,140,232,.24), transparent 72%),
+      radial-gradient(130mm 60mm at 50% 104%, rgba(124,140,232,.20), transparent 72%),
+      var(--bg);
+  }
+  .en { font-family: "Inter", "Helvetica Neue", sans-serif; }
+
+  header { display: flex; justify-content: space-between; align-items: center; }
+  .logo { display: flex; align-items: center; gap: 3mm; }
+  .logo .mark { height: 11mm; }
+  .logo .cn { font-size: 15pt; font-weight: 600; letter-spacing: .24em; }
+  .pill { font-size: 8pt; font-weight: 600; letter-spacing: .14em; padding: 1.5mm 4.2mm; border-radius: 10mm; border: .3mm solid var(--edge); background: rgba(255,255,255,.05); color: var(--soft); }
+
+  .hero { text-align: center; margin-top: 8mm; }
+  .eyebrow { font-size: 8.6pt; font-weight: 700; letter-spacing: .42em; color: var(--gold); padding-left: .42em; }
+  .hero img.h-cn { display: block; width: 138mm; margin: 4mm auto 0; filter: none; }
+  .h-en { margin-top: 3.5mm; font-size: 15pt; font-weight: 300; letter-spacing: .34em; padding-left: .34em; color: var(--soft); }
+  .hero img { display: block; width: 72mm; margin: 1mm auto -1mm; filter: drop-shadow(0 5mm 9mm rgba(0,0,0,.6)); }
+  .lede-cn { font-size: 13.5pt; font-weight: 600; letter-spacing: .06em; }
+  .lede-en { margin-top: 1.2mm; font-size: 9.8pt; color: var(--soft); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 7mm; padding: 6mm 0; border-top: .3mm solid var(--edge); border-bottom: .3mm solid var(--edge); }
+  .stat { text-align: center; border-left: .3mm solid var(--edge); }
+  .stat:first-child { border-left: 0; }
+  .stat .n { font-size: 31pt; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  .stat .n small { font-size: 10.5pt; font-weight: 700; letter-spacing: 0; margin-left: 1mm; }
+  .stat .c { margin-top: 2mm; font-size: 9.6pt; font-weight: 600; letter-spacing: .08em; }
+  .stat .e { font-size: 7.6pt; color: var(--mute); }
+  .c1 { color: var(--gold); } .c2 { color: var(--coral); } .c3 { color: var(--pink); } .c4 { color: var(--peri); }
+
+  .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-top: 7mm; }
+  .feat { position: relative; background: rgba(255,255,255,.05); border: .3mm solid var(--edge); border-radius: 4.5mm; padding: 5.4mm 5.4mm 5mm; overflow: hidden; }
+  .feat::before { content: ""; position: absolute; left: 0; top: 0; right: 0; height: 1mm; background: currentColor; }
+  .feat h3 { font-size: 19pt; line-height: 1.1; font-weight: 600; letter-spacing: .06em; }
+  .feat h4 { margin-top: .8mm; font-size: 7.6pt; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; color: var(--mute); }
+  .feat p { color: var(--ink); margin-top: 3.4mm; font-size: 9.8pt; line-height: 1.55; }
+  .feat p.e { margin-top: 1.6mm; color: var(--mute); font-size: 8pt; line-height: 1.45; }
+
+  .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4.6mm 6mm; margin-top: 7.5mm; padding: 0 1mm; }
+  .spec i { display: block; font-style: normal; font-size: 7.2pt; font-weight: 600; letter-spacing: .14em; color: var(--pink); }
+  .spec b { display: block; margin-top: .5mm; font-size: 9.6pt; font-weight: 600; }
+
+  .where { display: flex; align-items: center; justify-content: center; gap: 2.2mm; margin-top: auto; padding: 5mm 0 3mm; }
+  .chip { font-size: 8.6pt; font-weight: 600; padding: 1.3mm 3.8mm; border-radius: 10mm; color: #1a1426; }
+  .chip span { font-weight: 500; opacity: .72; margin-left: 1.2mm; font-size: 7.8pt; }
+  .chip:nth-of-type(1) { background: #fac670; } .chip:nth-of-type(2) { background: #f2a892; }
+  .chip:nth-of-type(3) { background: #e88fb0; } .chip:nth-of-type(4) { background: #c3a3d2; }
+  .chip:nth-of-type(5) { background: #a4b4e8; }
+
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="logo">
+      <img class="mark" src="assets/logo_mark.png" alt="">
+      <span class="cn">优诺智行</span>
+    </div>
+    <div class="pill">纯视觉 FSD · Pure-Vision FSD</div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow en">UNO BOX</div>
+    <img class="h-cn" src="assets/headline.png" alt="看见 · 思考 · 驾驶">
+    <div class="h-en en">SEE. THINK. DRIVE.</div>
+    <img src="assets/hero.png" alt="UNO Box">
+    <div class="lede-cn">工业园区的纯视觉自动驾驶计算盒，只用摄像头，一掌可握。</div>
+    <div class="lede-en en">The pure-vision self-driving computer for industrial sites. Cameras only. Palm-sized.</div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="n c1 en">57<small>cm³</small></div><div class="c">整机体积</div><div class="e en">The whole computer</div></div>
+    <div class="stat"><div class="n c2 en">12<small>× GMSL2</small></div><div class="c">最多 12 路相机</div><div class="e en">Up to 12 cameras on coax</div></div>
+    <div class="stat"><div class="n c3 en">214<small>TOPS</small></div><div class="c">选配 AI 加速</div><div class="e en">Optional AI accelerator</div></div>
+    <div class="stat"><div class="n c4 en">1<small>clock</small></div><div class="c">全帧同步</div><div class="e en">Every frame in sync</div></div>
+  </section>
+
+  <section class="feats">
+    <div class="feat c1">
+      <h3>小巧</h3><h4 class="en">Tiny</h4>
+      <p>47 × 38 × 32 mm，占地不到半张银行卡。</p>
+      <p class="e en">Under half the footprint of a bank card.</p>
+    </div>
+    <div class="feat c3">
+      <h3>优雅</h3><h4 class="en">Elegant</h4>
+      <p>铝合金顶盖即散热器，风扇嵌入鳍片，四颗螺丝合盖。</p>
+      <p class="e en">The aluminium lid is the heat sink, the fan sits flush in its fins, four screws close it.</p>
+    </div>
+    <div class="feat c4">
+      <h3>即插即用</h3><h4 class="en">Plug &amp; Play</h4>
+      <p>接相机，接电源，开机。一根同轴线，图像与供电同传。</p>
+      <p class="e en">Cameras. Power. Boot. One coax carries video and power.</p>
+    </div>
+  </section>
+
+  <section class="specs">
+    <div class="spec"><i>算力 · BRAIN</i><b class="en">Dragonwing Q-8750</b></div>
+    <div class="spec"><i>存储 · MEMORY</i><b class="en">16 GB + 128 GB</b></div>
+    <div class="spec"><i>视觉 · VISION</i><b class="en">4–12 × GMSL2 · PoC</b></div>
+    <div class="spec"><i>同步 · SYNC</i><b class="en">FPGA · ns timestamps</b></div>
+    <div class="spec"><i>车辆 · VEHICLE</i><b class="en">10 × CAN · IMU</b></div>
+    <div class="spec"><i>接口 · PORTS</i><b class="en">4 × USB-C</b></div>
+    <div class="spec"><i>供电 · POWER</i><b class="en">18–36 V · ≈ 14 W</b></div>
+    <div class="spec"><i>系统 · SYSTEM</i><b class="en">Linux + drivers</b></div>
+  </section>
+
+  <div class="where">
+    <span class="chip">工厂<span class="en">Factories</span></span>
+    <span class="chip">仓储<span class="en">Warehouses</span></span>
+    <span class="chip">物流园区<span class="en">Logistics yards</span></span>
+    <span class="chip">港口<span class="en">Ports</span></span>
+    <span class="chip">AGV 与接驳车<span class="en">AGVs &amp; shuttles</span></span>
+  </div>
+
+</div>
+</body>
+</html>

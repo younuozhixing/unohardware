@@ -275,4 +275,99 @@ void i2c_unregister_device(struct i2c_client *c);
 int i2c_smbus_xfer(struct i2c_adapter *a, u16 addr, unsigned short flags, char rw, u8 cmd, int size,
 		   union i2c_smbus_data *data);
 
+/* ---- a second driver in the build (uno_can.c): exports, and the platform device it binds to ---- */
+#define EXPORT_SYMBOL_GPL(s)
+#define MODULE_ALIAS(s)
+#define PLATFORM_DEVID_AUTO (-2)
+struct platform_device { struct device dev; const char *name; };
+struct platform_driver {
+	struct device_driver driver;
+	int (*probe)(struct platform_device *);
+	int (*remove)(struct platform_device *);
+};
+struct platform_device *platform_device_register_data(struct device *parent, const char *name, int id,
+						       const void *data, size_t size);
+void platform_device_unregister(struct platform_device *pdev);	/* runs the driver's remove */
+static inline void platform_set_drvdata(struct platform_device *p, void *d) { p->dev.drvdata = d; }
+static inline void *platform_get_drvdata(struct platform_device *p) { return p->dev.drvdata; }
+#define module_platform_driver(d) struct platform_driver *cosim_can_driver = &d
+
+/* ---- SocketCAN: an interface is a structure the harness looks into; a received frame goes to
+ * the harness instead of the network stack ---- */
+struct can_frame { u32 can_id; u8 len; u8 pad[3]; u8 data[8]; };
+#define CAN_EFF_FLAG 0x80000000U
+#define CAN_EFF_MASK 0x1fffffffU
+#define CAN_SFF_MASK 0x7ffU
+#define CAN_MAX_DLEN 8
+#define CAN_CTRLMODE_LISTENONLY 0x02
+enum can_state { CAN_STATE_ERROR_ACTIVE, CAN_STATE_STOPPED = 4 };
+struct can_priv {
+	struct { u32 freq; } clock;
+	struct { u32 bitrate; } bittiming;
+	const u32 *bitrate_const;
+	unsigned int bitrate_const_cnt;
+	enum can_state state;
+	u32 ctrlmode;
+};
+struct net_device;
+struct sk_buff { struct net_device *dev; struct can_frame cf; struct { u64 hwtstamp; } hwts; };
+typedef int netdev_tx_t;
+#define NETDEV_TX_OK 0
+struct net_device_ops {
+	int (*ndo_open)(struct net_device *);
+	int (*ndo_stop)(struct net_device *);
+	netdev_tx_t (*ndo_start_xmit)(struct sk_buff *, struct net_device *);
+	int (*ndo_change_mtu)(struct net_device *, int);
+};
+struct net_device {
+	char name[16];
+	struct { unsigned long rx_packets, rx_bytes, rx_errors, rx_dropped, tx_dropped; } stats;
+	const struct net_device_ops *netdev_ops;
+	int dev_port, running;		/* running: what netif_running() reports; the harness sets it */
+	void *priv;
+	struct device *parent;
+};
+static inline void *netdev_priv(struct net_device *n) { return n->priv; }
+static inline struct net_device *alloc_candev(size_t priv, unsigned int echo)
+{
+	struct net_device *n = calloc(1, sizeof(*n));
+
+	n->priv = calloc(1, priv);
+	return n;
+}
+static inline void free_candev(struct net_device *n) { free(n->priv); free(n); }
+int register_candev(struct net_device *n);
+void unregister_candev(struct net_device *n);	/* brings the interface down first, as the kernel does */
+/* the kernel refuses to open a CAN interface that has no bit rate */
+static inline int open_candev(struct net_device *n)
+{
+	return ((struct can_priv *)n->priv)->bittiming.bitrate ? 0 : -EINVAL;
+}
+static inline void close_candev(struct net_device *n) { }
+static inline int can_set_static_ctrlmode(struct net_device *n, u32 mode)
+{
+	((struct can_priv *)n->priv)->ctrlmode = mode;
+	return 0;
+}
+int can_change_mtu(struct net_device *n, int mtu);
+static inline void netif_start_queue(struct net_device *n) { }
+static inline void netif_stop_queue(struct net_device *n) { }
+static inline int netif_running(struct net_device *n) { return n->running; }
+#define netdev_err(n, ...) cosim_log("err", __VA_ARGS__)
+#define SET_NETDEV_DEV(n, d) ((n)->parent = (d))
+#define strscpy(d, s, n) snprintf(d, n, "%s", s)
+static inline struct sk_buff *alloc_can_skb(struct net_device *n, struct can_frame **cf)
+{
+	struct sk_buff *skb = calloc(1, sizeof(*skb));
+
+	skb->dev = n;
+	*cf = &skb->cf;
+	return skb;
+}
+static inline void kfree_skb(struct sk_buff *skb) { free(skb); }
+#define skb_hwtstamps(skb) (&(skb)->hwts)
+#define ns_to_ktime(ns) (ns)
+int netif_rx(struct sk_buff *skb);
+#define netif_rx_ni netif_rx
+
 #endif

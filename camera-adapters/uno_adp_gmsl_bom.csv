@@ -24,7 +24,7 @@ R7,1,100k 0201,Resistor,R_0201_0603Metric,,
 R8,1,45.3k 1% 0201,Resistor,R_0201_0603Metric,,
 TP1 TP2 TP3 TP4 TP9,5,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
 U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)"
-U1,1,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",ADI_MAX96724_TQFN-56,,"ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; /V is automotive, Y is wettable flank"
+U1,1,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",ADI_MAX96724_TQFN-56,,"ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; /V is automotive, Y is wettable flank"
 U3,1,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C
 U4,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P)
 U2,1,ADI MAX20087ATPA/VY+,Quad camera power protector,ADI_MAX20087_TQFN-20,,"ADI 90-0409 Rev E: 0.60 x 0.30 pads at 0.50 pitch, rows 3.85 apart, 2.85 mm exposed pad, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x28 with ADDR low (19-100154 Table 1)"

@@ -8,9 +8,9 @@ import capture
 POC_ISET_K, POC_FILTER_MA = 45.3, 300
 
 
-def _card(slug, name, height, eeprom, write_pad, vcam, side="top", passives=None):
+def _card(slug, name, height, eeprom, write_pad, vcam, side="top", passives=None, layers=4):
     y0 = (BH - height) / 2                          # strip centred on the capture board
-    b = Board(slug, "camera-adapters", name, BW, height, layers=4, thickness=1.0, y0=y0)
+    b = Board(slug, "camera-adapters", name, BW, height, layers=layers, thickness=1.0, y0=y0)
     b.vcam = vcam
     p1 = b.add("P1", "DF40_P", capture.J2_XY[0], capture.J2_XY[1] - y0, {"MP": "GND"}, rot=90, side="bottom")
     p1.mate = ("uno_capture", "J2")
@@ -171,7 +171,7 @@ def gmsl():
     # through the buck is 0.17 A at 5 V. Four cameras at the 45.3k current limit pull 1.18 A from VCAM.
     b.j2_load = {"+1V8": 0.40, "+5V": 0.17, "+3V3": 0.05, "VCAM": 1.18}
     # deserializer: CFG0 = 10 k to ground (ADI Table 7); power protector: ADDR low, /VY+ "A" option (ADI Table 1)
-    b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x28, None)}
+    b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x28, "UNO_ADDR_POC")}
     b.notes = ["Placement and nets only. Not routed. J20 to J23 take coax pigtails to panel connectors.",
                "VCAM is 12 V from the compute board, on J2's own pins; no supply lead."]
     return b
@@ -181,10 +181,16 @@ def gmsl12():
     """ADP-G12: twelve GMSL2 cameras. Three MAX96724 each aggregate their four cameras onto one 2-lane
     CSI-2 port (virtual channels 0 to 3), so three of the capture board's four ports carry twelve cameras.
     Coax side on top (faces the case floor): twelve receptacles with their PoC filters. Chip side on the
-    bottom (faces the capture board): deserializers, power protectors and the card's own regulators."""
+    bottom (faces the capture board): deserializers, power protectors and the card's own regulators.
+
+    Eight layers on the capture board's build (0.25 mm vias on 0.10 mm drills), not the other cards'
+    four: 495 connections on two fully populated sides do not route on the 4-layer rules. Routed on
+    them it stays about 100 connections short however long the router runs, because a 0.45 mm via
+    with its 0.2 mm hole clearance finds no room between the parts; two more layers alone change
+    nothing, and a smaller via on the standard build breaks the hole-clearance rule."""
     h = 24.0
     b = _card("uno_adp_gmsl12", "12-camera GMSL2 adapter (ADP-G12)", h, (36.3, 22.65), (33.02, 8.0), vcam=12.0,
-              side="bottom", passives=(33.3, 20.7, 1))
+              side="bottom", passives=(33.3, 20.7, 1), layers=8)
     b.keep = [(None, 9.2, 14.8)]         # same tab of each short edge as the other cards
     b.cameras = 12
     if POC_ISET_K * 6 * 1.08 > POC_FILTER_MA:
@@ -197,7 +203,7 @@ def gmsl12():
         d, rail18 = f"DES{k}", "+1V8" if k == 0 else "+1V8_L"       # the first chip uses J2's 1.8 V, the others the buck
         des = {7: rail18, 21: rail18, 24: "+3V3", 30: "+1V2", 55: "+1V0", 56: "+1V0", 57: "GND",
                8: d + "_CAP_A", 20: d + "_CAP_B", 15: d + "_X1", 16: d + "_X2", 17: d + "_XRES",
-               4: d + "_CFG0", 25: d + "_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT", 13: "DES_LOCK", 14: "DES_ERRB",
+               4: d + "_CFG0", 25: d + "_CFG1", 11: "CAM_RST_N", 1: "CAM_FSYNC_INT",
                28: "CAM_I2C0_SDA", 29: "CAM_I2C0_SCL", 26: "CAM_I2C1_SDA", 27: "CAM_I2C1_SCL"}
         # port A with two lanes: DA0, DA1 and clock CKA carry all four cameras of this chip
         for lane, pin in (("D0", 31), ("D1", 35), ("CLK", 39)):
@@ -206,6 +212,9 @@ def gmsl12():
             des[p], des[m] = f"SIO{4 * k + n}_P", f"SIO{4 * k + n}_N"
         b.add(f"U{1 + k}", "DESER", cx, 6.45, des, side="bottom",
               nc={"2 3 12": "unused multifunction pin",
+                  # They used to join the three chips' pins and end nowhere: no pull-up, no test pad, no
+                  # connector pin. The driver reads lock from the registers (links_locked).
+                  "13 14": "LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C",
                   "33 34 37 38 41 42 43 44 45 46 47 48 49 50 51 52 53 54": "CSI-2 output not used: one 2-lane port per chip"})
         # each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI external component table)
         b.caps(cx + 1.3, 11.6, [rail18, rail18, "+3V3", "+1V2", "+1V0", "+1V0", d + "_CAP_A", d + "_CAP_B",
@@ -257,7 +266,8 @@ def gmsl12():
     # bucks from 5 V (0.52 A + 0.34 A); the first chip's 1.8 V comes from J2 as on the 4-camera card
     b.j2_load = {"+1V8": 0.40, "+5V": 0.86, "+3V3": 0.08, "VCAM": 3.53}
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x2E, "UNO_ADDR_DESER_B"),
-             "U3": (0x4E, "UNO_ADDR_DESER_C"), "U4": (0x28, None), "U5": (0x29, None), "U6": (0x2A, None)}
+             "U3": (0x4E, "UNO_ADDR_DESER_C"), "U4": (0x28, "UNO_ADDR_POC"), "U5": (0x29, "UNO_ADDR_POC_B"),
+             "U6": (0x2A, "UNO_ADDR_POC_C")}
     b.notes = ["Placement and nets only. Not routed. Twelve coax pigtails on J20 to J31.",
                "Each deserializer sends four cameras down one 2-lane CSI-2 port; needs 1.5 Gbps per lane."]
     return b

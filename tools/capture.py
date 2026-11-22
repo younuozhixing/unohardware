@@ -279,6 +279,60 @@ if sens_pins * 0.3 < SENS_RAIL_A * 1.25:
 # flat-cable connectors, so neither enters a strip the case grips.
 J1_XY = (11.1, 14.0)                     # bottom side
 J2_XY = (36.3, BH / 2)                   # top side, rotated 90 degrees
+J1_BOX = (J1_XY[0] - 9.9, J1_XY[1] - 2.4, J1_XY[0] + 9.9, J1_XY[1] + 2.4)   # its courtyard (x0, y0, x1, y1)
+
+# ---- FPGA decoupling under the array ----------------------------------------
+# The FPGA's interior balls each take a via in the ball's own land (tools/route.py, VIA_IN_PAD), so
+# nothing of another net may sit under the array on the bottom side: a 0201 pad does not fit between
+# two of those vias at 0.5 mm. The one place a capacitor fits is straight across a diagonal pair of
+# a supply ball and a ground ball, 0.71 mm apart: a 0201 turned 45 degrees lands a pad on each via,
+# the shortest loop the board can give. The rest of the decoupling sits round the array.
+U1_XY = (21.0, 17.0)                     # top side, rotated 90 degrees: ball rows along x, columns along y
+BALL_ROWS = "ABCDEFGHJKLMNPRT"
+DIAGONAL_RAILS = ["+1V0", "+1V8", "+3V3", "+1V2", "+1V0_SD", "+1V8_SD"]   # in order of priority
+CAP_0201_HALF = 0.765                    # half the courtyard box of a 0201 turned 45 degrees
+
+
+def ball_xy(ball):
+    """Centre of an FPGA ball on the board."""
+    r, c = BALL_ROWS.index(ball[0]), int(ball[1:])
+    return U1_XY[0] + (r - 7.5) * 0.5, U1_XY[1] + (c - 8.5) * 0.5
+
+
+def diagonal_caps():
+    """[(supply ball, ground ball)] one diagonal step apart, both off the outer ring, each ball used
+    once, clear of J1 and of each other."""
+    net = {ball: ball_net(fn) for fn, ball in BALLS}
+    at = {(BALL_ROWS.index(b[0]), int(b[1:])): b for b in net}
+    inner = lambda r, c: 0 < r < 15 and 1 < c < 16
+    used, out, centres = set(), [], []
+    for rail in DIAGONAL_RAILS:
+        for (r, c), ball in sorted(at.items()):
+            if net[ball] != rail or ball in used or not inner(r, c):
+                continue
+            for dr, dc in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                gnd = at.get((r + dr, c + dc))
+                if not gnd or net[gnd] != "GND" or gnd in used or not inner(r + dr, c + dc):
+                    continue
+                (x0, y0), (x1, y1) = ball_xy(ball), ball_xy(gnd)
+                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+                h = CAP_0201_HALF
+                if mx - h < J1_BOX[2] and mx + h > J1_BOX[0] and my - h < J1_BOX[3] and my + h > J1_BOX[1]:
+                    continue
+                if any(abs(mx - x) < 2 * h and abs(my - y) < 2 * h for x, y in centres):
+                    continue
+                out.append((ball, gnd))
+                used |= {ball, gnd}
+                centres.append((mx, my))
+                break
+    return out
+
+
+def diagonal_rot(supply, gnd):
+    """Rotation of a bottom-side 0201 that puts pad 1 on the supply ball and pad 2 on the ground ball.
+    The bottom side is mirrored, so these differ from the top side's (checked in tools/kicad.py)."""
+    (x0, y0), (x1, y1) = ball_xy(supply), ball_xy(gnd)
+    return {(-1, -1): 45, (-1, 1): -45, (1, -1): 135, (1, 1): -135}[(1 if x0 > x1 else -1, 1 if y0 > y1 else -1)]
 
 
 # ---- The board ------------------------------------------------------------
@@ -287,7 +341,7 @@ def build():
     b.keep = [(None, 7.5, 26.5)]         # between the two flat-cable connectors, both sides
 
     # ---- top side: connectors, FPGA, flash, clock, sensors ----
-    b.add("U1", "FPGA", 21.0, 17.0, {ball: ball_net(fn) for fn, ball in BALLS}, rot=90,
+    b.add("U1", "FPGA", *U1_XY, {ball: ball_net(fn) for fn, ball in BALLS}, rot=90,
           nc={ball: ball_open(fn) for fn, ball in BALLS if not ball_net(fn) and ball_open(fn)})
     b.add("J2", "DF40_J3", *J2_XY, pinmap(j2_pins()), rot=90)
     b.add("J3", "FFC60", BW / 2, 2.79, pinmap(j3_pins(), MP="GND"))
@@ -363,14 +417,21 @@ def build():
     # SerDes reference: 976 ohm sets 85 ohm termination; the return pin is AC coupled to the PLL supply
     b.row(2.0, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
                                                       ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])
-    # The 80-pin J1 occupies the middle of the bottom side, so the FPGA decoupling has moved to the
-    # three areas still free: two columns beside the connector, two rows below it (both directly under
-    # the FPGA), and a strip on the top side beside the FPGA's edge.
-    b.caps(22.5, 11.97, ["+1V0"] * 6 + ["+1V8"] * 4, per_row=2)
-    b.caps(14.4, 16.9, ["+1V0"] * 6 + ["+1V8"] * 4 + ["+3V3"] * 2, per_row=6)
+    # The 80-pin J1 occupies the middle of the bottom side, and the FPGA's balls carry vias in their
+    # pads (see diagonal_caps), so the FPGA decoupling sits round the array: below and left of it
+    # beside J1, a row above it, a column on its right, a strip on the top side beside its edge, and a
+    # 0201 straight across each diagonal supply-ground pair of balls that has room.
+    b.caps(22.5, 11.92, ["+1V0"] * 4, per_row=2)
+    b.caps(14.4, 16.9, ["+1V0", "+1V0", "+1V8", "+1V8"], per_row=2)
+    b.caps(14.6, 21.8, ["+1V0"] * 4 + ["+1V8"] * 3)
+    b.caps(26.0, 13.6, ["+1V0"] * 2 + ["+1V8"] * 3 + ["+3V3"] * 2, per_row=1)
     b.caps(4.6, 24.85, ["+3V3"] * 6 + ["+1V2"] * 4 + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4,
            per_row=9, side="top")
-    b.caps(17.7, 19.75, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
+    b.caps(11.5, 23.0, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
+    for supply, gnd in diagonal_caps():
+        (x0, y0), (x1, y1) = ball_xy(supply), ball_xy(gnd)
+        b.two("C", "100n", ball_net(dict((v, k) for k, v in BALLS)[supply]), "GND",
+              (x0 + x1) / 2, (y0 + y1) / 2, rot=diagonal_rot(supply, gnd))
     # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
     can_tx = [f"CAN{i}_TXD" for i in range(10)]
     b.row(2.0, 20.4, [("R", "2.2k", n, "+1V8") for n in can_tx[:8]], per_row=8)

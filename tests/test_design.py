@@ -35,14 +35,14 @@ import tune_pairs  # noqa: E402
 def design(tmp_path_factory):
     """All four boards, built into a temporary folder."""
     root = kicad.ROOT
-    kicad.ROOT = str(tmp_path_factory.mktemp("boards"))
+    kicad.ROOT = out = str(tmp_path_factory.mktemp("boards"))
     placed = {}
     boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12()]
     start = len(model.errors)
     for b in boards:
         kicad.write(b, placed)
     kicad.ROOT = root
-    return dict(boards=boards, placed=placed, build_errors=model.errors[start:])
+    return dict(boards=boards, placed=placed, build_errors=model.errors[start:], root=out)
 
 
 def new_errors(fn):
@@ -89,6 +89,15 @@ def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate)
     for x, y, net in plug:
         d, want = min((abs(x - sx) + abs(y - sy), snet) for sx, sy, snet in socket)
         assert d < 0.2 and net == want
+
+
+def test_every_interior_fpga_ball_takes_its_in_pad_via(design):
+    """A part placed under U1 later must not quietly take a ball's via away and undo the escape."""
+    board = route.pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    done, blocked = route.via_in_pad(board, "uno_capture")
+    assert blocked == []
+    assert len(done) == 161
 
 
 def test_fpga_balls_are_used_once():
@@ -183,6 +192,7 @@ def test_uncompressed_thermal_pad_is_rejected(design, monkeypatch):
 @pytest.mark.parametrize("change,expect", [
     (lambda b: b.i2c.update({"U2": (0x27, None)}), "share I2C address"),
     (lambda b: b.i2c.update({"U1": (0x26, "UNO_ADDR_DESER")}), "driver's UNO_ADDR_DESER"),
+    (lambda b: b.i2c.update({"U2": (0x2b, "UNO_ADDR_POC")}), "driver's UNO_ADDR_POC"),
     (lambda b: b.i2c.pop("U2"), "but not both"),
     (lambda b: b.j2_load.update({"+1V8": 0.6}), "too much for 2 pins"),
     (lambda b: b.j2_load.update({"VCAM": 4.1}), "too much for 16 pins"),
@@ -294,6 +304,29 @@ def test_touchstone_files_are_well_formed(tmp_path):
     assert lines[1].startswith("# Hz S RI R")
     rows = [line.split() for line in lines[2:]]
     assert len(rows) == len(sim.FREQS) and all(len(r) == 9 for r in rows)
+
+
+def test_touchstone_files_on_disk_are_passive_and_reciprocal():
+    """Read back every generated channel file the way a channel simulator would. With the PoC filter
+    on one side the channel is asymmetric; writing S11 for S22 made all 16 files non-passive."""
+    files = sorted(os.listdir(os.path.join(model.ROOT, "sim")))
+    files = [f for f in files if f.endswith("_pcb.s2p")]
+    assert len(files) == 16
+    for name in files:
+        rows = [line.split() for line in open(os.path.join(model.ROOT, "sim", name)) if line[0] not in "!#"]
+        d = np.array(rows, dtype=float)
+        assert np.all(np.diff(d[:, 0]) > 0), name
+        s11, s21, s12, s22 = (d[:, 1 + 2 * k] + 1j * d[:, 2 + 2 * k] for k in range(4))
+        assert np.abs(s21 - s12).max() < 1e-9, name
+        assert sim.passivity(s11, s21, s12, s22) <= 1 + 1e-9, name
+
+
+def test_asymmetric_channel_is_written_with_its_own_s22():
+    w = kicad.trace(50, 4)
+    s11, s21, s12, s22 = sim.channel_s4(4, model.IMPEDANCE[4][1], 0.02, w, 50.0, sim.POC)
+    assert np.abs(s11 - s22).max() > 1e-3                       # the filter is on port 1 only
+    assert sim.passivity(s11, s21, s12, s22) <= 1 + 1e-9
+    assert sim.passivity(s11, s21, s21, s11) > 1 + 1e-4          # the old symmetric file was not passive
 
 
 # ---- cooling and case ----
@@ -532,7 +565,7 @@ def test_driver_lifecycle_and_contracts():
     assert "fsync_period_ns" in driver and "UNO_REG_FSYNC_PERIOD" in driver
     # regmap results in the deserializer setup are not discarded
     gmsl = open(os.path.join(src, "gmsl", "uno_max96724.c")).read()
-    setup = gmsl[gmsl.index("static int max96724_setup"):gmsl.index("static int max96724_s_stream")]
+    setup = gmsl[gmsl.index("static int max96724_map"):gmsl.index("static int max96724_s_stream")]
     writes = re.findall(r"^\t+regmap_(?:write|update_bits)\(", setup, re.M)
     unguarded = [w for w in writes if "REG_PWR1" not in w]
     assert len(re.findall(r"if \(ret\)\n\t+return ret;", setup)) >= 10, unguarded
@@ -725,6 +758,37 @@ def test_via_search_keeps_the_drill_from_other_copper():
     assert not route.via_fits((10, 10.30), (track, [], []), edges, via)     # copper clears, the drill does not
     assert route.via_fits((10, 10.30), (track, [], []), edges, via._replace(hole_clear=0.0))
     assert route.via_fits((10, 10.36), (track, [], []), edges, via)
+
+
+@pytest.mark.parametrize("outcome", ["no session written", "session import failed", "raise"])
+def test_failed_router_run_keeps_the_previous_board(tmp_path, monkeypatch, outcome):
+    """Freerouting saves only at the end, so a run that times out leaves nothing. On 22 Nov such a
+    run overwrote the capture board's 92-open copy with an unrouted one; the previous files must
+    come back, and so must their row in routed/status.csv."""
+    monkeypatch.setattr(route, "ROOT", str(tmp_path))
+    routed = tmp_path / "routed"
+    routed.mkdir()
+    for ext in route.KEPT:
+        (routed / ("uno_capture" + ext)).write_text("good" + ext)
+    old = "uno_capture,partly,92,5152,863,none"
+    (routed / "status.csv").write_text("board,routed,unrouted,tracks,vias,violations\n" + old + "\n")
+
+    def fake(slug, minutes):
+        (routed / (slug + ".kicad_pcb")).write_text("unrouted")    # what the failed run left
+        (routed / (slug + "_top.png")).write_text("unrouted")
+        if outcome == "raise":
+            raise RuntimeError("router crashed")
+        return dict(board=slug, routed=outcome, unrouted="", tracks=0, vias=0, violations="")
+
+    monkeypatch.setattr(route, "_route", fake)
+    monkeypatch.setattr(route, "JAR", __file__)
+    monkeypatch.setattr(route.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
+    monkeypatch.setattr(sys, "argv", ["route.py", "uno_capture"])
+    with pytest.raises((SystemExit, RuntimeError)):
+        route.main()
+    for ext in route.KEPT:
+        assert (routed / ("uno_capture" + ext)).read_text() == "good" + ext, ext
+    assert old in (routed / "status.csv").read_text()
 
 
 def test_fanout_puts_a_via_in_the_gap_beside_an_interior_ball():
@@ -1052,3 +1116,115 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     assert not ok and any("pair X" in r for r in reasons)
     monkeypatch.setattr(fab_release, "PAIR_WAIVERS", {"X": "test"})
     assert fab_release.board_gates(str(copy))[0]
+
+
+def _maze_board(wall_layers):
+    """Two pads of net SIG, 4 mm apart on F.Cu, with another net's track across the way between them
+    on each layer in wall_layers, from edge to edge of a 20 x 20 mm two-layer board."""
+    import pcbnew
+    board = pcbnew.BOARD()
+    for a, b in (((0, 0), (20, 0)), ((20, 0), (20, 20)), ((20, 20), (0, 20)), ((0, 20), (0, 0))):
+        edge = pcbnew.PCB_SHAPE(board)
+        edge.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        edge.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        edge.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        edge.SetLayer(pcbnew.Edge_Cuts)
+        board.Add(edge)
+    sig, other = pcbnew.NETINFO_ITEM(board, "SIG"), pcbnew.NETINFO_ITEM(board, "OTHER")
+    board.Add(sig)
+    board.Add(other)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("R1")
+    for n, x in (("1", 8.0), ("2", 12.0)):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(n)
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(10.0)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(layers)
+        pad.SetNet(sig)
+        fp.Add(pad)
+    board.Add(fp)
+    rules = route.Rules(0.075, 0.09, 0.25, 0.10, 0.40, 0.125)
+    for layer in wall_layers:
+        route._add_track(board, other, layer, (10.0, 0.0), (10.0, 20.0), rules)
+    return board, rules
+
+
+def test_maze_search_goes_under_a_track_and_never_through_it():
+    """The search that closes what the autorouter leaves open (tools/maze.py): with another net's
+    track between two pads on their own layer it must change layer, cross under it and come back,
+    and every piece of the path must pass the same exact test a hand-placed track would. With the
+    track on both layers there is no path, and it must say so rather than cut through."""
+    import math
+    import pcbnew
+    import maze
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    board, rules = _maze_board([pcbnew.F_Cu])
+    path = maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route)
+    assert path and path[0][:2] == (8.0, 10.0) and path[-1][:2] == (12.0, 10.0)
+    assert {p[2] for p in path} == {pcbnew.F_Cu, pcbnew.B_Cu}              # it had to go under
+    copper = route._copper(board, "SIG", (0, 0, 20, 20), rules)
+    changes = 0
+    for a, b in zip(path, path[1:]):
+        if a[2] != b[2]:
+            changes += 1
+            assert a[:2] == b[:2]                                           # a via is one point
+            # no via in a pad, and its drill a rule's width from the track
+            assert all(route._dist(s, a[:2]) >= rules.via_d / 2 for s in copper[1])
+            assert all(route._dist(s, a[:2]) >= rules.via_drill / 2 + rules.hole_clear
+                       for shapes in copper[0].values() for s in shapes)
+        else:
+            assert route.track_fits(a[:2], b[:2], a[2], copper, rules)
+    assert changes == 2
+    maze.draw(board, "SIG", path, 0.09, rules, route)
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == 2 and all(v.GetNetname() == "SIG" for v in vias)
+    drawn = sum(t.GetLength() for t in board.GetTracks()
+                if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == "SIG") / 1e6
+    assert math.isclose(drawn, sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(path, path[1:])), abs_tol=1e-3)
+
+    walled, rules = _maze_board([pcbnew.F_Cu, pcbnew.B_Cu])
+    stats = {}
+    assert maze.find(walled, "SIG", ends[0], ends[1], 0.09, rules, set(), route, stats=stats) is None
+    assert stats["goals"] and stats["expanded"]                              # it searched, and found the wall
+
+
+def test_escape_vias_are_listed_for_pins_that_exist():
+    """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
+    Every listed pin is a CSI-2 output of a deserializer on the card."""
+    for slug, parts in route.ESCAPES.items():
+        card = {"uno_adp_gmsl12": adapters.gmsl12}[slug]()
+        by_ref = {p.ref: p for p in card.parts}
+        for ref, pins in parts.items():
+            assert ref in by_ref, ref
+            nets = {str(k): v for k, v in by_ref[ref].pins.items()}
+            for pin in pins.split():
+                assert nets.get(pin, "").startswith("CSI"), (ref, pin, nets.get(pin))
+
+
+def test_every_driver_the_capture_driver_names_is_built():
+    """uno_capture creates I2C and platform devices by name. A name with no module behind it, or a
+    module left out of the build, is a device that never binds, and nothing else would notice."""
+    src = os.path.join(model.ROOT, "src")
+    capture_c = open(os.path.join(src, "kernel", "uno_capture.c")).read()
+    built = re.findall(r"(\w+/\w+)\.o", open(os.path.join(src, "Kbuild")).read())
+    ours = set(re.findall(r'I2C_BOARD_INFO\("(uno_\w+)"', capture_c))
+    assert ours == {"uno_max96724", "uno_max20087"}
+    for name in ours:
+        path = next((p for p in built if p.endswith("/" + name)), None)
+        assert path, f"{name} is not in src/Kbuild"
+        assert '{ "%s" }' % name in open(os.path.join(src, path + ".c")).read()
+    assert 'platform_device_register_data(dev, "uno-can"' in capture_c and "kernel/uno_can" in built
+    can = open(os.path.join(src, "kernel", "uno_can.c")).read()
+    assert '.name = "uno-can"' in can and 'MODULE_ALIAS("platform:uno-can")' in can
+    # the tap comes off before the interfaces go, and the child before anything it uses
+    unbind = can[can.index("static void uno_can_unbind"):can.index("/* A platform driver's remove")]
+    assert unbind.index("uno_capture_tap(bus->fpga, UNO_SRC_CAN, NULL)") < unbind.index("uno_can_free(bus)")
+    teardown = capture_c[capture_c.index("static void uno_teardown"):]
+    assert teardown.index("platform_device_unregister(uno->can)") < teardown.index("disable_irq(spi->irq)")
+    # every rate the CAN driver offers is a whole number of the FPGA's clocks, eight or more
+    rates = [int(r) for r in re.search(r"uno_can_rates\[\] = \{([^}]*)\}", can).group(1).replace("\n", " ").split(",") if r.strip()]
+    assert rates and all(25_000_000 % r == 0 and 25_000_000 // r >= 8 for r in rates)

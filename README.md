@@ -13,19 +13,19 @@ camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **Only the GMSL2 adapter is ready to fabricate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes, three of which still leave connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
+Every board has a KiCad 10 project with real footprints and nets. **The two GMSL2 adapters (4 and 12 cameras) pass the release gate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes, two of which still leave connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 126, rule check clean |
-| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | 15, rule check clean |
+| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 92, rule check clean |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | 9, rule check clean |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
-| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 147 | 515 | 98, rule check clean |
+| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
 | Compute | `compute-board/kicad/uno_compute` | 1 | 38 | 46 | 0, but blocked on the module pad map (NDA) |
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
 
-The capture board's 126 are concentrated in two places, both written up in `audit.md`: 41 balls of the FPGA's 0.5 mm array that no dogbone via reaches, and plane or signal pads the router boxed in. The HDMI card's 15 are all in the four micro-HDMI connectors' 0.4 mm-pitch fanout, which needs a layout engineer's pass rather than a router.
+The path search that finished the 12-camera card (`tools/maze.py`, 22 Nov) took the capture board from 126 open to 92 and the HDMI card from 15 to 9, and no further. What is left is not a search problem. On the capture board 61 of the 92 end at a ball of the FPGA's 0.5 mm array (59 balls), which dogbone vias alone cannot escape: that needs via-in-pad or microvias, a decision about the board's build. The HDMI card's 9 are all at the four micro-HDMI connectors' 0.4 mm-pitch pins, which needs a layout engineer's pass rather than a router.
 
 The boards have no mounting holes. Removing the two screw strips shortened every board from 47.5 to 40 mm (16% less area); the case holds each board by its short edges instead.
 
@@ -42,7 +42,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `bom_analysis.md`, `vendors.csv` | Generated BOM analysis and vendor list for the whole stack |
 | `tools/prices.csv`, `cost.csv` | Hand-kept distributor prices, with the date and source of each, and the costed BOM generated from them. A quote was never asked for. The Viewer's **BOM and vendors** and **Cost** tabs are the readable versions: every line of every board with its member part, vendor, ordering status and price, searchable, plus the vendor roll-up |
 | `capture-board/fpga_pins.csv`, `connectors.csv`, `uno_capture.pdc` | Generated FPGA ball plan, J1-J4 pinouts and Lattice Radiant pin constraints |
-| `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses) and the GMSL2 deserializer. Compile-tested only; see `src/README.md` |
+| `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses), the ten CAN channels as SocketCAN interfaces, the GMSL2 deserializer and the camera power protector. Compiled and run against models and the FPGA logic, never on hardware; see `src/README.md` |
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
 | `fab/<board>/` | Exports from the **placement-only** boards: a rehearsal of the fabrication pipeline, with every file named `NOT-FOR-FABRICATION` and a `FAB-NOTICE.txt`, because most of their nets are unconnected |
 | `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here. **`uno_adp_gmsl` is the one board released so far**; the other four do not yet pass |
@@ -71,6 +71,7 @@ make lint      # Python style check
 make rtl       # simulate the FPGA logic against its testbench (needs the uno-rtl container image)
 make rtl-units # simulate the CAN receiver and the sensor SPI master on their own testbenches
 make cosim     # run the unmodified Linux driver against the FPGA logic (uno-kbuild22 and uno-rtl images)
+make gmsl-test # run the unmodified camera-card drivers (deserializer, power protector) against models of their chips
 make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)
 make test      # unit tests of the generator and its checks (pytest)
 make check     # lint, boards, tests and the case clash checks in one go

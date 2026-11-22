@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * GMSL2 adapter card (ADP-G): Analog Devices MAX96724 quad deserializer.
+ * GMSL2 adapter cards (ADP-G, ADP-G12): Analog Devices MAX96724 quad deserializer.
  *
- * Sets the chip up the way the card is wired: four GMSL2 coax inputs, each
- * forwarded to its own 2-lane CSI-2 D-PHY port towards the capture FPGA.
- * Link n -> video pipe n -> CSI-2 controller n -> PHY n.
+ * Sets the chip up the way the cards are wired: four GMSL2 coax inputs merged
+ * onto the two lanes DA0 and DA1 of CSI-2 port A, one virtual channel per
+ * camera. Link n -> video pipe n -> CSI-2 controller 1 (port A), VC n.
+ * The 12-camera card carries three of these chips, one per camera port, so
+ * camera 4p + v arrives on port p as virtual channel v.
+ *
+ * "uno,merged = <0>" selects the other wiring instead: four separate 2-lane
+ * ports, link n -> pipe n -> controller n -> PHY n. No UNO card is built so.
  *
  * Register addresses and bit fields are from the ADI MAX96724/F/R data sheet
- * register map. This driver has not run on hardware.
+ * register map; the merged set-up follows the sequence ADI's tools and Linux's
+ * max96712 driver use for port A in 2 x 4 mode. This driver has not run on
+ * hardware.
  *
  * The camera serializers and image sensors are not handled here; they sit
  * behind the GMSL control channel and need their own drivers.
@@ -40,6 +47,8 @@
 #define PHY_4X2			BIT(0)
 #define PHY_2X4			BIT(2)
 #define REG_PHY2		0x08a2	/* [7:4] PHY enable */
+#define PHY_PORT_A		0x3	/* 2 x 4 mode: PHY0 and PHY1 make port A */
+#define CTRL_PORT_A		1	/* 2 x 4 mode: controller 1 drives port A */
 #define REG_TX10(n)		(0x090a + 0x40 * (n))	/* [7:6] data lanes - 1, [5] C-PHY */
 #define REG_MAP_EN_L(n)		(0x090b + 0x40 * (n))
 #define REG_MAP_SRC(n, k)	(0x090d + 0x40 * (n) + 2 * (k))	/* VC << 6 | data type */
@@ -62,6 +71,7 @@ struct max96724 {
 	u32 links;		/* bit n: camera n fitted */
 	u32 mbps;		/* CSI-2 rate per lane */
 	u32 data_type;
+	u32 merged;		/* all cameras on port A, camera n on virtual channel n */
 };
 
 static const struct regmap_config max96724_regmap = {
@@ -80,10 +90,35 @@ static unsigned int max96724_locked(struct max96724 *priv)
 	return mask;
 }
 
+/* Route one video pipe's pixel data and its frame start / end to a CSI-2 controller. The camera
+ * sends on virtual channel 0; it leaves on virtual channel vc.
+ */
+static int max96724_map(struct max96724 *priv, unsigned int pipe, unsigned int ctrl,
+			unsigned int vc)
+{
+	const u8 types[] = { priv->data_type, DT_FRAME_START, DT_FRAME_END };
+	struct regmap *map = priv->regmap;
+	unsigned int k;
+	int ret;
+
+	for (k = 0; k < ARRAY_SIZE(types); k++) {
+		ret = regmap_write(map, REG_MAP_SRC(pipe, k), types[k]);
+		if (ret)
+			return ret;
+		ret = regmap_write(map, REG_MAP_DST(pipe, k), vc << 6 | types[k]);
+		if (ret)
+			return ret;
+	}
+	ret = regmap_write(map, REG_MAP_DEST(pipe), ctrl | ctrl << 2 | ctrl << 4);
+	if (ret)
+		return ret;
+	return regmap_write(map, REG_MAP_EN_L(pipe), 0x07);
+}
+
 static int max96724_setup(struct max96724 *priv)
 {
 	struct regmap *map = priv->regmap;
-	unsigned int n;
+	unsigned int n, phys;
 	int ret;
 
 	/* The chip drops off the bus while it resets, so the write may not be acknowledged. */
@@ -99,54 +134,53 @@ static int max96724_setup(struct max96724 *priv)
 	ret = regmap_write(map, REG_LINK, 0xf0 | priv->links);
 	if (ret)
 		return ret;
-	/* four independent 2-lane D-PHY ports */
-	ret = regmap_update_bits(map, REG_PHY0, PHY_4X2 | PHY_2X4, PHY_4X2);
+	/* merged: two 4-lane ports, of which port A is used with two lanes;
+	 * otherwise four independent 2-lane D-PHY ports
+	 */
+	ret = regmap_update_bits(map, REG_PHY0, PHY_4X2 | PHY_2X4,
+				 priv->merged ? PHY_2X4 : PHY_4X2);
 	if (ret)
 		return ret;
 
+	if (priv->merged) {
+		ret = regmap_update_bits(map, REG_TX10(CTRL_PORT_A), 0xe0, 1 << 6);
+		if (ret)
+			return ret;
+		for (n = 0; n < 2; n++) {	/* port A is clocked by PHY0 and PHY1 */
+			ret = regmap_update_bits(map, REG_DPLL(n), 0x3f,
+						 BIT(5) | priv->mbps / 100);
+			if (ret)
+				return ret;
+		}
+	}
 	for (n = 0; n < MAX96724_LINKS; n++) {
-		unsigned int shift = 4 * (n & 1), dest = n | n << 2 | n << 4;
+		unsigned int shift = 4 * (n & 1);
 
 		ret = regmap_update_bits(map, REG_PIPE_SEL(n), 0xf << shift,
 					 (n << 2 | SER_PIPE_Z) << shift);
 		if (ret)
 			return ret;
+		if (priv->merged) {
+			ret = max96724_map(priv, n, CTRL_PORT_A, n);
+			if (ret)
+				return ret;
+			continue;
+		}
 		ret = regmap_update_bits(map, REG_TX10(n), 0xe0, 1 << 6);
 		if (ret)
 			return ret;
 		ret = regmap_update_bits(map, REG_DPLL(n), 0x3f, BIT(5) | priv->mbps / 100);
 		if (ret)
 			return ret;
-		/* route the video data type and its frame start / end to controller n */
-		ret = regmap_write(map, REG_MAP_SRC(n, 0), priv->data_type);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_DST(n, 0), priv->data_type);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_SRC(n, 1), DT_FRAME_START);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_DST(n, 1), DT_FRAME_START);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_SRC(n, 2), DT_FRAME_END);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_DST(n, 2), DT_FRAME_END);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_DEST(n), dest);
-		if (ret)
-			return ret;
-		ret = regmap_write(map, REG_MAP_EN_L(n), 0x07);
+		ret = max96724_map(priv, n, n, 0);
 		if (ret)
 			return ret;
 	}
 	ret = regmap_update_bits(map, REG_PIPE_EN, 0x0f, priv->links);
 	if (ret)
 		return ret;
-	ret = regmap_update_bits(map, REG_PHY2, 0xf0, priv->links << 4);
+	phys = priv->merged ? PHY_PORT_A : priv->links;
+	ret = regmap_update_bits(map, REG_PHY2, 0xf0, phys << 4);
 	if (ret)
 		return ret;
 	/* restart link training with the new settings */
@@ -173,8 +207,43 @@ static const struct v4l2_subdev_video_ops max96724_video_ops = {
 	.s_stream = max96724_s_stream,
 };
 
+/* Which camera is on which virtual channel of the merged output, for the receiver. The 5.15
+ * kernel's frame descriptor has no CSI-2 fields, so there the mapping is the fixed one in the
+ * header of this file.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+static int max96724_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
+				   struct v4l2_mbus_frame_desc *fd)
+{
+	struct max96724 *priv = container_of(sd, struct max96724, sd);
+	unsigned int n;
+
+	if (!priv->merged || pad != MAX96724_LINKS)
+		return -EINVAL;
+	memset(fd, 0, sizeof(*fd));
+	fd->type = V4L2_MBUS_FRAME_DESC_TYPE_CSI2;
+	for (n = 0; n < MAX96724_LINKS; n++) {
+		struct v4l2_mbus_frame_desc_entry *entry = &fd->entry[fd->num_entries];
+
+		if (!(priv->links & BIT(n)))
+			continue;
+		entry->bus.csi2.vc = n;
+		entry->bus.csi2.dt = priv->data_type;
+		fd->num_entries++;
+	}
+	return 0;
+}
+
+static const struct v4l2_subdev_pad_ops max96724_pad_ops = {
+	.get_frame_desc = max96724_get_frame_desc,
+};
+#endif
+
 static const struct v4l2_subdev_ops max96724_ops = {
 	.video = &max96724_video_ops,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
+	.pad = &max96724_pad_ops,
+#endif
 };
 
 static ssize_t links_locked_show(struct device *dev, struct device_attribute *attr, char *buf)
@@ -213,17 +282,24 @@ static int max96724_probe(struct i2c_client *client)
 		return dev_err_probe(dev, -ENODEV, "device id %#x, expected %#x\n", id,
 				     DEV_ID_MAX96724);
 
-	/* Optional firmware properties; the defaults suit four 1080p30 RAW10 cameras. */
+	/* Optional firmware properties; the defaults suit four 1080p30 RAW10 cameras on the cards
+	 * as they are wired. Four such cameras on two lanes need about 1.35 Gbps per lane; one
+	 * camera on its own two lanes needs 400 Mbps.
+	 */
 	priv->links = 0xf;
-	priv->mbps = 400;
+	priv->merged = 1;
 	priv->data_type = DT_RAW10;
+	device_property_read_u32(dev, "uno,merged", &priv->merged);
+	priv->mbps = priv->merged ? 1500 : 400;
 	device_property_read_u32(dev, "uno,links", &priv->links);
 	device_property_read_u32(dev, "uno,csi-mbps-per-lane", &priv->mbps);
 	device_property_read_u32(dev, "uno,csi-data-type", &priv->data_type);
-	/* the capture FPGA receives at most 1.5 Gbps per lane; the DPLL register takes the rate in
-	 * units of 100 Mbps, so a rate that is not a multiple of 100 cannot be programmed as asked */
-	if (!priv->links || priv->links > 0xf || priv->mbps < 100 || priv->mbps > 1500 ||
-	    priv->mbps % 100 || priv->data_type > 0x3f)
+	/* above 1.5 Gbps per lane D-PHY needs skew calibration, which is not set up here; the DPLL
+	 * register takes the rate in units of 100 Mbps, so a rate that is not a multiple of 100
+	 * cannot be programmed as asked
+	 */
+	if (!priv->links || priv->links > 0xf || priv->merged > 1 || priv->mbps < 100 ||
+	    priv->mbps > 1500 || priv->mbps % 100 || priv->data_type > 0x3f)
 		return dev_err_probe(dev, -EINVAL,
 				     "invalid link, rate or data type property (rate must be a multiple of 100 Mbps)\n");
 
@@ -244,8 +320,9 @@ static int max96724_probe(struct i2c_client *client)
 		media_entity_cleanup(&priv->sd.entity);
 		return ret;
 	}
-	dev_info(dev, "MAX96724: links %#x, %u Mbps per lane, data type %#x\n",
-		 priv->links, priv->mbps, priv->data_type);
+	dev_info(dev, "MAX96724: links %#x, %s, %u Mbps per lane, data type %#x\n",
+		 priv->links, priv->merged ? "merged on port A" : "four ports", priv->mbps,
+		 priv->data_type);
 	return 0;
 }
 

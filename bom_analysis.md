@@ -8,9 +8,9 @@ One unit, at distributor prices looked up on 2026-11-15, 2026-11-16, at the quan
 
 | Board | Capture board | HDMI-cable adapter (ADP-H) | GMSL2 adapter (ADP-G) | Compute board | 12-camera GMSL2 adapter (ADP-G12) |
 |---|---|---|---|---|---|
-| Cost of the parts on the BOM (USD) | 224.59 | 33.13 | 47.44 | 1.40 | 137.66 |
+| Cost of the parts on the BOM (USD) | 224.64 | 33.13 | 47.44 | 1.40 | 137.66 |
 
-One system is one capture board, one compute board and one adapter card: Camera on HDMI cable $259.12, Four GMSL2 cameras $273.43, Twelve GMSL2 cameras $363.65.
+One system is one capture board, one compute board and one adapter card: Camera on HDMI cable $259.16, Four GMSL2 cameras $273.47, Twelve GMSL2 cameras $363.69.
 
 Unpriced fitted lines: 0. `cost.csv` has every line.
 
@@ -18,7 +18,7 @@ Unpriced fitted lines: 0. `cost.csv` has every line.
 
 | Board | Line items | Placements fitted | Not fitted | of which passives | Lines not ready to order |
 |---|---|---|---|---|---|
-| Capture board | 42 | 240 | 30 | 191 | 0 |
+| Capture board | 42 | 243 | 30 | 194 | 0 |
 | HDMI-cable adapter (ADP-H) | 22 | 72 | 0 | 47 | 0 |
 | GMSL2 adapter (ADP-G) | 29 | 72 | 0 | 52 | 0 |
 | Compute board | 1 | 1 | 0 | 0 | 0 |
@@ -34,7 +34,7 @@ One system is one capture board, one compute board and one adapter card. The com
 | Connectors | 4 | 5 | 5 | 1 | 13 |
 | Inductors | 3 | 1 | 9 | 0 | 26 |
 | Clock and LED | 2 | 0 | 1 | 0 | 3 |
-| Capacitors | 113 | 30 | 35 | 0 | 97 |
+| Capacitors | 116 | 30 | 35 | 0 | 97 |
 | Resistors | 106 | 17 | 17 | 0 | 45 |
 | Ferrite beads | 2 | 0 | 0 | 0 | 0 |
 
@@ -106,6 +106,6 @@ Texas Instruments supplies 13 of the 35 chosen part numbers. Every chosen part h
 
 ## Not on any BOM
 
-- Bare boards: capture and compute are 8-layer HDI; the adapters are 4-layer. No fabricator is chosen.
+- Bare boards: capture, compute and the 12-camera adapter are 8-layer HDI; the other adapters are 4-layer. No fabricator is chosen.
 - Breakout board for the two flat cables, camera-end boards, camera cables.
 - FPGA IP licences (CAN-FD needs a Bosch licence for a product).

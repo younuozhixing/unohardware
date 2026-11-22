@@ -116,6 +116,14 @@ POC = (650e-9, 47e-6, 1500.0)    # the filter on the board: L1 on the line, then
 def channel_s(layers, er, length, w, z_ref, poc=None):
     """S-parameters of one PCB channel: pin, pad, the PoC filter hanging on the line, trace, pad, pin.
     `poc` is (L1, L2, R); the filter's far end is the camera supply, an AC ground."""
+    s11, s21, _, _ = channel_s4(layers, er, length, w, z_ref, poc)
+    return s11, s21
+
+
+def channel_s4(layers, er, length, w, z_ref, poc=None):
+    """All four S-parameters of channel_s. With the PoC filter on port 1's side the channel is not
+    symmetric, so S22 is not S11: a file that wrote S11 in its place was not passive (largest
+    eigenvalue of S^H S 1.006), which a field solver or channel simulator rejects."""
     h = IMPEDANCE[layers][0]
     ls = DISCONTINUITY["series_nH"] * 1e-9
     cp = DISCONTINUITY["shunt_pF"] * 1e-12
@@ -124,8 +132,13 @@ def channel_s(layers, er, length, w, z_ref, poc=None):
     pad = abcd_shunt(1j * w_ * cp)
     trace = abcd_line(FREQS, w, h, er, length)
     blocks = [pin, pad] + ([abcd_shunt(1 / poc_impedance(*poc))] if poc else []) + [trace, pad, pin]
-    s11, s21, _, _ = to_s(*chain(*blocks), z_ref)
-    return s11, s21
+    return to_s(*chain(*blocks), z_ref)
+
+
+def passivity(s11, s21, s12, s22):
+    """Largest eigenvalue of S^H S over frequency: at most 1 for a passive network."""
+    m = np.stack([np.stack([s11, s12], -1), np.stack([s21, s22], -1)], -2)
+    return float(np.linalg.eigvalsh(np.conj(np.swapaxes(m, -1, -2)) @ m).max())
 
 
 def db(x):
@@ -193,7 +206,7 @@ def run(placed):
     os.makedirs(out, exist_ok=True)
     rows, findings = [], []
     slug = "uno_adp_gmsl"
-    layers = 4
+    layers = 4                                # the 4-camera card; each card's own build is used below
     h, er, _ = IMPEDANCE[layers]
     w = trace_width(layers, 50.0)             # the net class width the generator writes for GMSL
     budget_il = mask_pcb_il(FREQS)
@@ -222,19 +235,24 @@ def run(placed):
 
     worst = {}
     for slug, chips in cards:
+        layers = card_parts[slug].layers         # the 12-camera card is built on eight layers, not four
+        er, w = IMPEDANCE[layers][1], trace_width(layers, 50.0)
         for k, (chip, first) in enumerate(chips):
             for lane in range(4):
                 n = first + lane                         # camera and therefore receptacle
                 (x1, y1) = pad_xy(placed, slug, coax_ref(slug, n), 1)
                 (x2, y2) = pad_xy(placed, slug, chip, SIO[lane])
                 length = math.hypot(x2 - x1, y2 - y1) * 1e-3 * ROUTE_FACTOR
-                s11, s21 = channel_s(layers, er, length, w, 50.0, POC)   # as built: with the PoC filter on the line
+                s11, s21, s12, s22 = channel_s4(layers, er, length, w, 50.0, POC)   # as built: with the PoC filter on the line
+                p = passivity(s11, s21, s12, s22)
+                if p > 1 + 1e-9:
+                    err(f"sim: {slug} channel {n} violates passivity: max eigenvalue of S^H S is {p:.4f}")
                 il, rl = db(s21), db(s11)
                 margin_il = float(np.min(il - budget_il))
                 margin_rl = float(np.min(budget_rl - rl))
                 ok = margin_il >= 0 and margin_rl >= 0
                 name = f"{slug[4:]}_ch{n}_pcb.s2p"
-                write_s2p(os.path.join(out, name), s11, s21, s21, s11, 50.0)
+                write_s2p(os.path.join(out, name), s11, s21, s12, s22, 50.0)
                 rows.append([f"{'ADP-G12' if slug.endswith('12') else 'ADP-G'} ch {n} ({chip})",
                              f"{length * 1e3:.0f} mm, {w:.3f} mm wide",
                              f"IL {il[at3g]:.2f} dB at 3 GHz, {il[at35g]:.2f} dB at 3.5 GHz",
@@ -245,6 +263,10 @@ def run(placed):
                     err(f"sim: {slug} channel {n} exceeds the ADI PCB insertion-loss mask by {-margin_il:.2f} dB")
                 if margin_rl < 0:
                     err(f"sim: {slug} channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
+
+    slug, layers = "uno_adp_gmsl", 4
+    h, er, _ = IMPEDANCE[layers]
+    w = trace_width(layers, 50.0)
 
     # ---- power over coax ----
     # ADI requires the channel with its PoC filter to pass the loss and return-loss masks; an impedance of

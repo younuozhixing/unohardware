@@ -2,26 +2,33 @@ board,pair,before_mm,after_mm,state
 uno_adp_gmsl,CSI0_CLK,5.398,0.000,tuned
 uno_adp_gmsl,CSI0_D0,0.501,0.000,tuned
 uno_adp_gmsl,CSI0_D1,1.334,0.000,tuned
-uno_adp_gmsl12,CSI0_D0,2.191,0.000,tuned
-uno_adp_gmsl12,CSI0_D1,1.773,0.000,tuned
-uno_adp_gmsl12,CSI2_CLK,2.833,2.833,tuning broke a design rule; left as routed
-uno_adp_hdmi,CAM0_CLK,3.571,3.571,not fully routed
+uno_adp_gmsl12,CSI0_CLK,0.753,0.000,tuned
+uno_adp_gmsl12,CSI0_D0,0.655,0.000,tuned
+uno_adp_gmsl12,CSI0_D1,0.416,0.000,tuned
+uno_adp_gmsl12,CSI1_CLK,2.622,0.000,tuned
+uno_adp_gmsl12,CSI1_D0,0.820,0.000,tuned
+uno_adp_gmsl12,CSI1_D1,0.004,0.004,matched as routed
+uno_adp_gmsl12,CSI2_CLK,0.162,0.000,tuned
+uno_adp_gmsl12,CSI2_D0,1.022,0.000,tuned
+uno_adp_gmsl12,CSI2_D1,0.714,0.000,tuned
+uno_adp_hdmi,CAM0_CLK,2.059,2.059,not fully routed
 uno_adp_hdmi,CAM0_D0,3.224,0.000,tuned
-uno_adp_hdmi,CAM0_D1,9.360,9.360,not fully routed
-uno_adp_hdmi,CAM1_CLK,0.389,0.389,not fully routed
+uno_adp_hdmi,CAM0_D1,8.952,8.952,not fully routed
+uno_adp_hdmi,CAM1_CLK,8.376,8.376,not fully routed
 uno_adp_hdmi,CAM1_D0,3.729,0.000,tuned
 uno_adp_hdmi,CAM1_D1,9.266,9.266,not fully routed
-uno_adp_hdmi,CAM2_CLK,1.789,1.789,not fully routed
+uno_adp_hdmi,CAM2_CLK,5.015,5.015,not fully routed
 uno_adp_hdmi,CAM2_D0,3.838,0.000,tuned
-uno_adp_hdmi,CAM2_D1,2.792,2.792,not fully routed
+uno_adp_hdmi,CAM2_D1,2.545,2.545,not fully routed
+uno_adp_hdmi,CAM3_CLK,1.456,1.456,not fully routed
 uno_adp_hdmi,CAM3_D0,9.384,0.000,tuned
-uno_adp_hdmi,CAM3_D1,10.089,10.089,not fully routed
+uno_adp_hdmi,CAM3_D1,9.056,9.056,not fully routed
 uno_adp_hdmi,CSI0_CLK,0.392,0.000,tuned
 uno_adp_hdmi,CSI0_D0,1.698,0.000,tuned
 uno_adp_hdmi,CSI0_D1,1.122,1.122,tuning broke a design rule; left as routed
 uno_adp_hdmi,CSI1_CLK,0.733,0.000,tuned
 uno_adp_hdmi,CSI1_D0,2.293,0.000,tuned
-uno_adp_hdmi,CSI1_D1,2.316,0.100,tuned
+uno_adp_hdmi,CSI1_D1,0.602,0.000,tuned
 uno_adp_hdmi,CSI2_CLK,0.272,0.062,tuned
 uno_adp_hdmi,CSI2_D0,0.456,0.000,tuned
 uno_adp_hdmi,CSI2_D1,1.182,0.000,tuned
@@ -34,4 +41,5 @@ uno_capture,CSI0_D1,0.959,0.000,tuned
 uno_capture,CSI1_D0,1.052,0.000,tuned
 uno_capture,CSI2_CLK,0.288,0.000,tuned
 uno_capture,CSI2_D0,1.157,0.000,tuned
+uno_capture,CSI2_D1,5.912,0.000,tuned
 uno_capture,CSI3_D0,0.335,0.000,tuned

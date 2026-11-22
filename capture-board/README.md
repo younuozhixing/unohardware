@@ -86,7 +86,9 @@ Camera power (VCAM) passes through this board without being used: it arrives on 
 
 ## PCB
 
-- 8 layers, HDI with stacked microvias, about 1.0 mm. The 0.5 mm BGA cannot be escaped with through vias.
+- 8 layers, about 1.0 mm, built 4 + 4 by sequential lamination. The 0.5 mm BGA cannot be escaped with through vias or dogbones alone, so each of its 161 netted interior balls has a via in its own land (`tools/route.py`, `VIA_IN_PAD`). The via has a 0.25 mm land and a 0.15 mm mechanical drill. It is blind from F.Cu to In3.Cu, except for +3V3 balls, which need a through via to reach their plane on In6. Each via is filled and capped (IPC-4761 type VII) so the ball solders onto flat copper.
+- **Fabrication requirements:** via-in-pad with filling and capping; a 0.15 mm drill (about 7:1 aspect ratio through the board, about 3.5:1 for the blind span); and one sequential-lamination cycle for the blind vias. Each of these adds to the price of a standard 8-layer board. `cost.csv` does not include that premium yet, so get a fabricator's quote. No laser microvias are needed.
+- The FPGA decoupling under the array sits as 0201 capacitors turned 45°, each straddling a diagonal supply/ground ball pair, so it lands on those balls' own vias (`tools/capture.py`, `diagonal_caps()`). A test fails if any interior ball loses its via (`test_every_interior_fpga_ball_takes_its_in_pad_via`).
 - 85 ohm differential for PCIe, 100 ohm for MIPI. The net classes carry starting widths (0.14 mm and 0.111 mm pairs at a 0.1 mm gap) computed from the board's stack-up: 8 layers, 0.07 mm outer prepreg at Er 4.2, 0.116 mm FR-4 cores, 0.5 oz copper, 1.0 mm overall. That stack is written into the board file (`setup` block); a fabricator's own stack-up replaces it and the widths are recomputed by `tools/gen.py`. PCIe transmit coupling capacitors sit next to J1.
 - Bottom-side parts must stay under 1.2 mm to clear the compute board.
 - Rounded corners (0.8 mm), three fiducials on each side, and the board name and revision on the silkscreen. `uno_capture_pos.csv` is the pick-and-place file, measured from the lower-left corner.

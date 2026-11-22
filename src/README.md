@@ -1,15 +1,18 @@
 # Linux drivers
 
-Two out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
+Four out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
 
-**Nothing here has run on hardware.** Both modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
+**Nothing here has run on hardware.** All four modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
 
 | Path | What it is |
 |---|---|
 | `include/uno_capture.h` | FPGA register map, SPI protocol and the 80-byte event record. The contract between driver and FPGA |
 | `kernel/uno_capture.c` | SPI driver for the capture-board FPGA |
 | `kernel/uno_dump.c` | User-space example: prints event records |
-| `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter card |
+| `include/uno_capture_tap.h` | What `uno_capture` offers other kernel drivers: a share of one source's records, and CAN control |
+| `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, receive only |
+| `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter cards (4 and 12 cameras) |
+| `gmsl/uno_max20087.c` | MAX20087 camera power protector on the same cards: per-camera switch, current, voltage, faults |
 
 ## Build
 
@@ -22,7 +25,7 @@ gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c
 
 - **`/dev/uno_captureN`**: `read()` returns whole `struct uno_event` records (UART bytes, CAN frames, ultrasonic echoes, IMU samples, GPIO edges, camera frame starts), each stamped by the FPGA's nanosecond counter. `write()` returns `-EOPNOTSUPP`: the FPGA has no transmit path yet. `poll()` works. One reader at a time.
 - **GPIO chip**: GPIO0-7 on J4.
-- **Three I2C adapters**: camera I2C bus 0 and 1 on J2, and bus 2 for the on-board sensors. At load the driver probes an adapter card's five possible addresses on bus 0 and creates the ones that answer: identity EEPROM (0x57), up to three deserializers (0x27, 0x2e, 0x4e on the 12-camera card), I2C multiplexer (0x70 on the HDMI card). On bus 2 it always creates the magnetometer (BMM350, 0x14) and the barometer (BMP581, 0x47).
+- **Three I2C adapters**: camera I2C bus 0 and 1 on J2, and bus 2 for the on-board sensors. At load the driver probes an adapter card's five possible addresses on bus 0 and creates the ones that answer: identity EEPROM (0x57), up to three deserializers (0x27, 0x2e, 0x4e on the 12-camera card), up to three camera power protectors (0x28, 0x29, 0x2a), I2C multiplexer (0x70 on the HDMI card). On bus 2 it always creates the magnetometer (BMM350, 0x14) and the barometer (BMP581, 0x47).
 - **sysfs** on the SPI device: `sensor_power` (the +5V_SENS switch), `fsync_period_ns` (camera frame-sync period, 0 = off), `status` (sensor fault, adapter present, PPS present, dropped records), `time_ns`; and for the sources the FPGA runs by itself:
   - `us_period_ns`, `us_width_ns`, `us_mask` — the ultrasonic trigger generator. One burst every period, that wide, on the masked channels; the echoes then arrive as `UNO_SRC_ULTRASONIC` records with the round trip in the record's id. `us` prints all three.
   - `can_bit_hz` — sets the CAN bit rate and starts reception on the enabled channels (the divider is derived from the board's 25 MHz); `can_mask` chooses channels 0-9.
@@ -32,16 +35,59 @@ gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c
 
 ## `uno_max96724` (GMSL2 adapter)
 
-Configures the deserializer as the card is wired: four GMSL2 coax links, each forwarded to its own 2-lane CSI-2 port (link n to pipe n to controller n to PHY n). Registers as a V4L2 sub-device; `links_locked` in sysfs shows which cameras have locked. Defaults are four cameras, RAW10, 400 Mbps per lane; the properties `uno,links`, `uno,csi-mbps-per-lane` and `uno,csi-data-type` override them.
+Configures the deserializer as both GMSL2 cards are wired: four GMSL2 coax links merged onto the two lanes of CSI-2 port A (DA0, DA1, CKA), camera n on virtual channel n. Link n goes to video pipe n, and every pipe to CSI-2 controller 1, which drives port A in the chip's 2 x 4 mode. The 12-camera card has three of these chips, one per camera port, so camera 4p + v is virtual channel v on port p, which is what `UNO_NUM_CAMERAS` in the header already says.
+
+- Registers as a V4L2 sub-device; `links_locked` in sysfs shows which cameras have locked. On Linux 6.1 and later `get_frame_desc` tells the receiver which virtual channels carry a camera.
+- Defaults are four cameras, RAW10, 1500 Mbps per lane (four 1080p30 RAW10 cameras need about 1.35 Gbps per lane). The properties `uno,links`, `uno,csi-mbps-per-lane` and `uno,csi-data-type` override them. The rate is capped at 1500 Mbps because above that D-PHY needs skew calibration, which the driver does not set up.
+- `uno,merged = <0>` selects four separate 2-lane ports instead (link n to controller n to PHY n, 400 Mbps). No UNO card is wired that way.
+- `make gmsl-test` builds this file for user space, unmodified, runs its probe against a chip made of memory and checks the registers it leaves: PHY mode, lane count, rates, each pipe's destination and virtual channel, that nothing outside port A is written, and that bad properties are refused. It proves the driver does what this section says. It cannot prove the register map, which is ADI's.
+
+## `uno_max20087` (camera power)
+
+One MAX20087 feeds four cameras over their coax; the 12-camera card has three. The chip powers every output by itself after reset, so cameras come up without this driver. What it adds is what a camera that does not answer needs. It is a hwmon device (`sensors` shows it):
+
+| Attribute | Meaning |
+|---|---|
+| `curr1_input` … `curr4_input` | current of each output, 3 mA per count |
+| `in2_input` … `in5_input` | voltage of each output, 70 mV per count |
+| `in2_enable` … `in5_enable` | write 0 then 1 to power-cycle one camera |
+| `in0_input`, `in1_input` | VIN (the 12 V camera rail) and VDD (3.3 V) |
+| `*_min_alarm`, `*_max_alarm`, `currN_crit_alarm` | undervoltage, overvoltage, overcurrent; read 1 once per event |
+| `faults` | every fault since the last read, by name: `cam5:overcurrent cam5:undervoltage`, or `none` |
+
+- Labels say which camera an output feeds: the chip at 0x28 is `cam0`–`cam3`, 0x29 `cam4`–`cam7`, 0x2a `cam8`–`cam11`. `uno,first-camera` overrides that; `uno,outputs` is the mask powered at load (all four by default).
+- The chip clears a latched fault when its register is read, and one register holds two cameras' faults. The driver keeps what it has read, so reading one camera's alarm never loses another's.
+- Registers, bit fields and scale factors are from ADI's MAX20086–MAX20089 data sheet (Tables 2 to 9). Mainline's `max20086-regulator` covers the family as regulators but reads neither the ADC nor the fault registers.
+- `make gmsl-test` runs it against a model of the chip written from the same data sheet (56 checks; it fails on each of six seeded faults). That shows the driver does what the data sheet describes. It says nothing about a real chip. The data sheet gives no ADC conversion time; the driver polls for up to about 50 ms and returns `-ETIMEDOUT` after that.
+
+## `uno_can` (SocketCAN)
+
+```
+ip link set unocan0 up type can bitrate 500000
+candump -H unocan0
+```
+
+`uno_capture` creates a platform device `uno-can`; this driver binds to it, takes a copy of every CAN record through `uno_capture_tap()` and delivers each frame on the interface of its channel, `unocan0` to `unocan9`. `candump`, `cantools` and python-can then work without knowing the board. The records still reach `/dev/uno_captureN`.
+
+What the hardware sets, and the driver says plainly:
+
+- **Receive only.** The FPGA has no transmitter and does not acknowledge. Every interface is permanently listen-only, and a frame sent to one is counted in `tx_dropped`.
+- **One bit rate for all ten channels:** the FPGA has one divider. The first interface brought up sets it; a different rate on another is refused with `-EBUSY` until all are down. The rates offered are the ones 25 MHz divides into exactly: 10, 20, 50, 100, 125, 250, 500 and 1000 kbit/s.
+- **Classic CAN.** A CAN FD frame on the bus arrives as an error record and is counted in `rx_errors`.
+- **Remote frames** arrive as data frames of length 0: the record has no flag for them.
+- **Timestamps:** each frame's hardware timestamp (`candump -H`) is the FPGA's nanosecond counter when the frame ended, the same clock as the camera frame-sync records. It is not system time.
+- `can_bit_hz` and `can_mask` in sysfs, and `uno-daemon --can-bit-hz`, write the same two registers. Use the interfaces or those, not both.
+
+`make cosim` now builds `uno_can.c` with `uno_capture.c` and checks the whole path: frames sent into the FPGA logic's CAN pins come out as network frames on the right interface with the right identifier, length, data and timestamp; a second bit rate is refused; an interface that is down gets nothing; unbinding removes every interface.
 
 ## What is missing
 
 1. **Synthesis and hardware.** `rtl/` implements the register map this driver speaks and is simulated against it, but it has not been synthesised for the device or run on a board. Nothing in these drivers has run on hardware.
 2. **Video capture.** There is no V4L2 capture driver for the four CSI-2 streams, which in any case bypass the FPGA and go to the processor's own camera inputs.
-3. **Camera side.** GMSL serializers and image sensors need their own drivers. The MAX96724 driver assumes each serializer sends on its default pipe Z.
+3. **Camera side.** GMSL serializers and image sensors need their own drivers. The MAX96724 driver assumes each serializer sends on its default pipe Z, on virtual channel 0.
 4. **HDMI card.** It needs no driver of its own (retimers are strap-configured; Linux's `pca954x` handles the multiplexer), but camera sensor drivers are still needed.
-5. **MAX20087 power protector.** It powers all four cameras by default. Linux's `max20086-regulator` driver can add current readback; it is not instantiated here.
-6. **CAN as network devices.** CAN frames arrive as records on the character device, not as SocketCAN interfaces.
+5. **CAN transmit and CAN FD.** `uno_can` is receive-only because the FPGA is: no transmitter, no acknowledge, classic frames only.
+6. **Interrupt from the power protectors.** `POC_INT_N` ends at a pull-up on the cards, so camera power faults are polled through `faults` and the alarms, not signalled.
 7. **Deserializer addresses.** 0x27 on the 4-camera card, 0x27 / 0x2e / 0x4e on the 12-camera card, which the boards set with 10 k from CFG0 to ground (ADI data sheet, Table 7). The driver probes all three on every card.
 
 ## Hardware this code matches (12 Nov)
@@ -52,17 +98,18 @@ Configures the deserializer as the card is wired: four GMSL2 coax links, each fo
 |---|---|---|
 | `UNO_ADDR_EEPROM` 0x57, `UNO_ADDR_DESER` 0x27, `UNO_ADDR_MUX` 0x70 | adapter cards' I2C devices on camera bus 0 | yes, per card |
 | `UNO_NUM_GPIO` 8, `UNO_NUM_I2C` 2 | capture board nets | yes |
-| MAX96724 link n to CSI port n, 4 x 2-lane | GMSL2 card pin map | by review against the ADI data sheet |
+| `UNO_ADDR_POC` 0x28, `_B` 0x29, `_C` 0x2a | camera power protectors on the GMSL2 cards | yes, per card |
+| MAX96724 merged output: port A, two lanes, camera n on virtual channel n | both GMSL2 cards bring out DA0, DA1 and CKA only | register values by `make gmsl-test`; which pins port A's two lanes use is still to be confirmed with ADI |
 
 Hardware changes since these drivers were written, and what they mean for software:
 
-- **GMSL2 card:** coax now arrives on four U.FL receptacles; nothing changes for the driver. The MAX20087 power protector sits at 0x28 on camera bus 0 with a 272 mA limit per camera. It powers all outputs by default, so no driver is needed; `max20086-regulator` would add current readback but needs device-tree data this driver does not create.
+- **GMSL2 card:** coax now arrives on four U.FL receptacles; nothing changes for the driver. The MAX20087 power protector sits at 0x28 on camera bus 0 with a 272 mA limit per camera. It powers all outputs by default; `uno_max20087` adds switching, readback and faults (22 Nov).
 - **AI accelerator:** the Axelera Metis card on the module's second PCIe port uses Axelera's own driver and Voyager SDK. Nothing here drives it.
 - **Wi-Fi** moves from PCIe to USB; it uses the stock driver of whichever module is chosen.
 - **Fan:** 5 V, switched by a module GPIO (PWM). No driver here; use `pwm-fan` in the device tree.
-- **12-camera card:** the driver now creates `uno_max96724` devices at 0x27, 0x2e and 0x4e, and `UNO_NUM_CAMERAS` is 12 (camera = 4 x CSI-2 port + virtual channel). `uno_max96724.c` still sets up four separate 2-lane outputs; the merged, virtual-channel mode this card needs is not written.
+- **12-camera card:** the driver now creates `uno_max96724` devices at 0x27, 0x2e and 0x4e, and `UNO_NUM_CAMERAS` is 12 (camera = 4 x CSI-2 port + virtual channel). `uno_max96724.c` sets each chip up in the merged, virtual-channel mode this card needs (21 Nov).
 - **FPGA logic:** `rtl/uno_core.v` implements this register map and is simulated against it (`make rtl`). `rtl/uno_regs.vh` is generated from `uno_capture.h`, so the two cannot drift apart.
-- **Cameras bypass the FPGA (13 Nov):** video arrives on the processor's own camera inputs, so it comes through Qualcomm's camera stack as DMA buffers, not through `uno_capture`. This driver still carries the sensors and the frame-sync records (`UNO_SRC_FRAME`, channel `UNO_FRAME_SYNC`) that give each frame its time. The 4-camera GMSL2 card now also needs the deserializer's merged-output mode, which is not written.
+- **Cameras bypass the FPGA (13 Nov):** video arrives on the processor's own camera inputs, so it comes through Qualcomm's camera stack as DMA buffers, not through `uno_capture`. This driver still carries the sensors and the frame-sync records (`UNO_SRC_FRAME`, channel `UNO_FRAME_SYNC`) that give each frame its time. The 4-camera GMSL2 card is wired for the deserializer's merged-output mode too, which is now the driver's default (21 Nov).
 - **SPI in place of PCIe (13 Nov):** `uno_capture` is now an SPI driver. It reads the FPGA's record queue in bursts from a threaded interrupt and keeps up to 4096 records for user space; the GPIO chip and the two bit-banged I2C buses work through SPI register accesses, so camera I2C is slow (a few kHz). It binds to a device-tree node like this:
 
 ```

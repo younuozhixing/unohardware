@@ -3,7 +3,7 @@ Abracon,https://abracon.com,ABM11-25.000MHZ-D2X-T3,"Deserializer reference, 25 M
 Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,2,0,0,0,0,chosen,checked
 Analog Devices,https://www.analog.com,MAX20087ATPA/VY+,Quad camera power protector,0,0,1,0,2,chosen,checked
 Analog Devices,https://www.analog.com,MAX20087ATPB/VY+,"Quad camera power protector, I2C address 0x2A",0,0,0,0,1,chosen,checked
-Analog Devices,https://www.analog.com,MAX96724GTN/VY+,"Quad GMSL2 deserializer, 4 x 2-lane CSI-2 out",0,0,1,0,3,chosen,checked
+Analog Devices,https://www.analog.com,MAX96724GTN/VY+,"Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",0,0,1,0,3,chosen,checked
 Axelera,,"Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case",AI accelerator,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
 Bosch Sensortec,https://www.bosch-sensortec.com,BMM350,3-axis magnetometer,1,0,0,0,0,chosen,checked
 Bosch Sensortec,https://www.bosch-sensortec.com,BMP581,Barometer,1,0,0,0,0,chosen,checked
@@ -49,7 +49,7 @@ not selected,,TVS + ideal-diode controller + eFuse for the 24 V battery,Input pr
 not selected,,Wi-Fi 6 module on USB: the accelerator has the only PCIe port,Wi-Fi / Bluetooth,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card",3.3 V rail,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
 not selected,,"buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.45 A, the USB-C ports and the 12 V camera buck",5 V rail,0,0,0,1,0,"planned, not in the board file",blocked on the module pad map (NDA)
-not selected,,"capacitors, 0201",Passives (any qualified maker),90,27,23,0,68,specification only,values in each board's BOM
+not selected,,"capacitors, 0201",Passives (any qualified maker),93,27,23,0,68,specification only,values in each board's BOM
 not selected,,"capacitors, 0402",Passives (any qualified maker),19,1,10,0,27,specification only,values in each board's BOM
 not selected,,"capacitors, 0603",Passives (any qualified maker),4,2,2,0,2,specification only,values in each board's BOM
 not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,0,specification only,values in each board's BOM

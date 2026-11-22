@@ -101,7 +101,7 @@ uno_capture,Hirose DF40HC(4.0)-80DS-0.4V(51),1,2.3748,2.3748,DigiKey,2026-11-15,
 uno_capture,Hirose DF40HC(3.0)-80DS-0.4V(51),1,2.2628,2.2628,DigiKey,2026-11-15,cut tape; reel 3000 $1.78
 uno_capture,Bosch BMM350,1,2.2600,2.2600,DigiKey,2026-11-15,only the single-unit price is published
 uno_capture,ECS-TXO-2016-33-250-TR,1,1.5686,1.5686,DigiKey,2026-11-16,pads 1 tri-state 2 GND 3 out 4 Vdd per ECS data sheet Rev.2019; 14588 in stock
-uno_capture,100n 0201,75,0.0139,1.0425,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_capture,100n 0201,78,0.0139,1.0842,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_capture,TI TPS2553DRVR,1,0.6521,0.6521,DigiKey,2026-11-15,cut tape; reel 3000 $0.54
 uno_capture,100k 0201,29,0.0188,0.5452,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,10u 0402,9,0.0580,0.5220,DigiKey,2026-11-15,typical price for a 0402 capacitor

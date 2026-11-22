@@ -32,6 +32,93 @@ static int n_adapters, n_clients;
 static char last_log[256];
 static unsigned long spi_transfers;
 
+/* ---- the CAN driver's side: its platform device, its interfaces and the frames it delivers ---- */
+extern struct platform_driver *cosim_can_driver;
+static struct platform_device *can_pdev;
+static int can_bound;
+static struct net_device *netdevs[16];
+static int n_netdevs, n_names;
+static struct sk_buff *rxq[32];
+static int n_rx;
+
+struct platform_device *platform_device_register_data(struct device *parent, const char *name, int id,
+						       const void *data, size_t size)
+{
+	can_pdev = calloc(1, sizeof(*can_pdev));
+	can_pdev->dev.parent = parent;
+	can_pdev->name = name;
+	if (!strcmp(name, cosim_can_driver->driver.name))	/* the kernel matches by name */
+		can_bound = cosim_can_driver->probe(can_pdev) == 0;
+	return can_pdev;
+}
+
+void platform_device_unregister(struct platform_device *pdev)
+{
+	if (pdev && can_bound)
+		cosim_can_driver->remove(pdev);
+	can_bound = 0;
+}
+
+int register_candev(struct net_device *n)
+{
+	char name[sizeof(n->name)];
+
+	snprintf(name, sizeof(name), n->name, n_names++);	/* "unocan%d": the next free number */
+	strcpy(n->name, name);
+	netdevs[n_netdevs++] = n;
+	return 0;
+}
+
+static int can_up(struct net_device *n)
+{
+	int ret;
+
+	n->running = 1;
+	ret = n->netdev_ops->ndo_open(n);
+	if (ret)
+		n->running = 0;
+	return ret;
+}
+
+static void can_down(struct net_device *n)
+{
+	n->running = 0;
+	n->netdev_ops->ndo_stop(n);
+}
+
+void unregister_candev(struct net_device *n)
+{
+	int i;
+
+	if (n->running)
+		can_down(n);
+	for (i = 0; i < n_netdevs; i++)
+		if (netdevs[i] == n)
+			netdevs[i] = netdevs[--n_netdevs];
+}
+
+int can_change_mtu(struct net_device *n, int mtu)
+{
+	return -EINVAL;
+}
+
+int netif_rx(struct sk_buff *skb)
+{
+	if (n_rx < (int)ARRAY_SIZE(rxq))
+		rxq[n_rx++] = skb;
+	return 0;
+}
+
+static struct sk_buff *rx_on(struct net_device *n, int nth)
+{
+	int i;
+
+	for (i = 0; i < n_rx; i++)
+		if (rxq[i]->dev == n && !nth--)
+			return rxq[i];
+	return NULL;
+}
+
 #define CHECK(ok, ...) do { checks++; if (!(ok)) { failures++; printf("FAIL: "); \
 	printf(__VA_ARGS__); printf("\n"); } } while (0)
 
@@ -510,6 +597,60 @@ int main(int argc, char **argv)
 	n0 = nrec; drain();
 	CHECK(count(n0, UNO_SRC_CAN, -1) == 0, "no CAN records once reception is stopped");
 
+	printf("SocketCAN\n");
+	{
+		struct net_device *n4 = netdevs[4], *n9 = netdevs[9], *n0dev = netdevs[0];
+		struct can_priv *p4 = netdev_priv(n4), *p9 = netdev_priv(n9), *p0 = netdev_priv(n0dev);
+		struct sk_buff *skb, *tx = calloc(1, sizeof(*tx));
+
+		CHECK(can_bound && n_netdevs == 10, "uno_can bound to the child device: %d interfaces", n_netdevs);
+		CHECK(!strcmp(n4->name, "unocan4") && n4->dev_port == 4 && !strcmp(n9->name, "unocan9"),
+		      "interfaces named by channel: %s, %s", n4->name, n9->name);
+		CHECK(p4->ctrlmode == CAN_CTRLMODE_LISTENONLY && p4->clock.freq == 25000000,
+		      "listen-only, on the FPGA's 25 MHz");
+		for (i = 0; i < (int)p4->bitrate_const_cnt; i++)
+			CHECK(25000000 % p4->bitrate_const[i] == 0 && 25000000 / p4->bitrate_const[i] >= 8,
+			      "%u bit/s is not a whole number of clocks", p4->bitrate_const[i]);
+		CHECK(can_up(n4) == -EINVAL, "an interface with no bit rate came up");
+		p4->bittiming.bitrate = p9->bittiming.bitrate = 500000;
+		p0->bittiming.bitrate = 250000;
+		CHECK(can_up(n4) == 0 && can_up(n9) == 0, "two interfaces up at 500 kbit/s");
+		CHECK(!strcmp(show("can_bit_hz"), "500000\n") && !strcmp(show("can_mask"), "210\n"),
+		      "the FPGA receives channels 4 and 9 at that rate: %s", show("can_mask"));
+		CHECK(can_up(n0dev) == -EBUSY && !strcmp(show("can_mask"), "210\n") && !n0dev->running,
+		      "a second bit rate must be refused: the channels share one divider");
+		settle(300);
+		n_rx = 0;
+		can_send(4, 0x123, 0, payload, 2);
+		can_send(9, 0x1abcdef, 1, payload, 8);
+		can_send(0, 0x7ff, 0, payload, 0);		/* its interface is down */
+		settle(200);
+		n0 = nrec; drain();
+		skb = rx_on(n4, 0);
+		e = find(n0, UNO_SRC_CAN, 4);
+		CHECK(skb && skb->cf.can_id == 0x123 && skb->cf.len == 2 && skb->cf.data[0] == 0x11 &&
+		      skb->cf.data[1] == 0x22, "standard frame on unocan4: id %#x", skb ? skb->cf.can_id : 0);
+		CHECK(skb && e && skb->hwts.hwtstamp == e->timestamp_ns && e->timestamp_ns,
+		      "its hardware timestamp is the FPGA's time of the frame");
+		CHECK(e, "the same frame still reaches the character device");
+		skb = rx_on(n9, 0);
+		CHECK(skb && skb->cf.can_id == (0x1abcdef | CAN_EFF_FLAG) && skb->cf.len == 8 &&
+		      !memcmp(skb->cf.data, payload, 8), "extended frame on unocan9: id %#x", skb ? skb->cf.can_id : 0);
+		CHECK(n_rx == 2 && !rx_on(n0dev, 0), "%d frames delivered; none for an interface that is down", n_rx);
+		CHECK(n4->stats.rx_packets == 1 && n4->stats.rx_bytes == 2 && n9->stats.rx_bytes == 8 &&
+		      !n4->stats.rx_errors, "receive statistics");
+		CHECK(n4->netdev_ops->ndo_start_xmit(tx, n4) == NETDEV_TX_OK && n4->stats.tx_dropped == 1,
+		      "a frame to send is dropped and counted: there is no transmitter");
+		can_down(n4);
+		CHECK(!strcmp(show("can_mask"), "200\n") && !strcmp(show("can_bit_hz"), "500000\n"),
+		      "one interface down: the other keeps receiving");
+		can_down(n9);
+		CHECK(!strcmp(show("can_bit_hz"), "0\n"), "all down: reception off");
+		CHECK(can_up(n0dev) == 0 && !strcmp(show("can_bit_hz"), "250000\n") && !strcmp(show("can_mask"), "001\n"),
+		      "with all down, another rate is accepted");
+		/* left up on purpose: unbinding must bring it down */
+	}
+
 	printf("IMU\n");
 	CHECK(store("sensor_spi", "0 0 6 0x80\n") > 0, "a six-byte read from the IMU port");
 	CHECK(!strcmp(show("sensor_spi"), "c0c1c2c3c4c5\n"), "the bytes the sensor returned: %s", show("sensor_spi"));
@@ -568,6 +709,7 @@ int main(int argc, char **argv)
 	CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -ENODEV, "read after unbind returns -ENODEV");
 	CHECK(misc->fops->poll(&file, NULL) & EPOLLHUP, "poll after unbind reports hang-up");
 	CHECK(n_adapters == 0 && n_clients == 0, "every I2C adapter and device is gone");
+	CHECK(n_netdevs == 0 && !can_bound, "every CAN interface is gone: %d left", n_netdevs);
 	misc->fops->release(NULL, &file);
 	{
 		u8 rd[3] = { UNO_REG_CTRL >> 8, UNO_REG_CTRL & 0xff, 0 }, v[4];
