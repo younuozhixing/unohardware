@@ -471,8 +471,12 @@ def build():
 
     left, right = list(range(6, 12)), list(range(6))
     x, esd_ref = 0.4, iter(range(11, 16))
-    for kind, arg in (("echo", left), ("esd", ESD((10, 11), range(4, 8))), ("esd", ESD(range(6, 10), ())),
-                      ("trig", left), ("echo", right), ("esd", ESD((4, 5), range(4))), ("trig", right),
+    # Both echo buffers sit next to each other in the middle, nearest the FPGA's echo balls (bank 3/4,
+    # columns K-T, right of centre); the left trigger buffer goes outboard of them, on the side of the
+    # trigger balls (bank 1, columns E-G). With the left echo buffer at the far end of the strip its six
+    # 1.8 V nets crossed the whole board and three of them found no path (24 Nov).
+    for kind, arg in (("esd", ESD((10, 11), range(4, 8))), ("esd", ESD(range(6, 10), ())), ("trig", left),
+                      ("echo", left), ("echo", right), ("esd", ESD((4, 5), range(4))), ("trig", right),
                       ("esd", ESD(range(4), ())), ("esd", [n + "_F" for n in IMU1])):
         w = 2.7 if kind == "esd" else 5.8
         c = x + w / 2

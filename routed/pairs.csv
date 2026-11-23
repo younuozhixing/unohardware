@@ -36,7 +36,7 @@ uno_adp_hdmi,CSI3_CLK,3.975,0.000,tuned
 uno_adp_hdmi,CSI3_D0,0.000,0.000,matched as routed
 uno_adp_hdmi,CSI3_D1,2.672,0.000,tuned
 uno_capture,ADP_SPARE0,0.216,0.020,tuned
-uno_capture,ADP_SPARE1,0.306,0.306,tuning broke a design rule; left as routed
+uno_capture,ADP_SPARE1,0.306,0.000,tuned
 uno_capture,CSI0_CLK,5.397,0.000,tuned
 uno_capture,CSI0_D0,6.779,0.000,tuned
 uno_capture,CSI0_D1,0.158,0.000,tuned

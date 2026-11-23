@@ -577,7 +577,11 @@ def fanout(board, rules, skip=()):
 # The HDMI card's micro-HDMI sockets have their even pins in a second row behind the first: the pads
 # are 0.17 mm apart, so no track passes between them, and the only way out is a via in the strip
 # between the pad and the socket body. Placed first, all five signal pins of each socket get one.
-ESCAPES = {"uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
+# The capture board's RS-232 chips have their +3V3 pin in the pad row 0.78 mm from the board edge,
+# between two charge-pump pins whose tracks the router lays along that strip; on 24 Nov they took the
+# only room for U9's plane via, and U9.14 was left open. Its via placed first keeps the spot.
+ESCAPES = {"uno_capture": {"U8": "14", "U9": "14"},
+           "uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
            "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")}}
 
 
