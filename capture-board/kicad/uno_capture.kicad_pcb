@@ -16495,7 +16495,7 @@
 	(footprint "Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm"
 		(layer "B.Cu")
 		(uuid "147cf26d-a9c1-480e-bd74-e98688f9a9a3")
-		(at 132.199999 131.4)
+		(at 132.199999 131.25)
 		(descr "VQFN, 16 Pin (http://www.ti.com/lit/ds/symlink/tlv62095.pdf)")
 		(tags "VQFN NoLead")
 		(property "Reference" "U9"
@@ -20590,7 +20590,7 @@
 	(footprint "Package_TO_SOT_SMD:SOT-583-8"
 		(layer "B.Cu")
 		(uuid "3593e54c-2f41-44c7-8f82-797d42ad3d79")
-		(at 127 127.7)
+		(at 127 127.55)
 		(descr "https://www.ti.com/lit/ds/symlink/tps62933.pdf")
 		(tags "SOT-583-8")
 		(property "Reference" "U14"
@@ -21211,7 +21211,7 @@
 	(footprint "Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm"
 		(layer "B.Cu")
 		(uuid "38e3c276-4425-4d60-a1e4-e2a9aedebca6")
-		(at 127.6 131.4)
+		(at 127.6 131.25)
 		(descr "VQFN, 16 Pin (http://www.ti.com/lit/ds/symlink/tlv62095.pdf)")
 		(tags "VQFN NoLead")
 		(property "Reference" "U8"
@@ -22380,7 +22380,7 @@
 	(footprint "Package_TO_SOT_SMD:SOT-583-8"
 		(layer "B.Cu")
 		(uuid "3f74b7cc-eb00-4c2f-84e7-2aa2c9b77bb2")
-		(at 135.1 127.7)
+		(at 135.1 127.55)
 		(descr "https://www.ti.com/lit/ds/symlink/tps62933.pdf")
 		(tags "SOT-583-8")
 		(property "Reference" "U17"
@@ -27885,7 +27885,7 @@
 	(footprint "Package_TO_SOT_SMD:SOT-583-8"
 		(layer "B.Cu")
 		(uuid "5bfe7721-ea78-4f1c-abe3-c86cf8190525")
-		(at 129.699999 127.7)
+		(at 129.699999 127.55)
 		(descr "https://www.ti.com/lit/ds/symlink/tps62933.pdf")
 		(tags "SOT-583-8")
 		(property "Reference" "U15"
@@ -32238,7 +32238,7 @@
 	(footprint "Package_TO_SOT_SMD:SOT-583-8"
 		(layer "B.Cu")
 		(uuid "69e19936-dc4e-45d5-9b8e-1f6aaaba96fe")
-		(at 132.4 127.7)
+		(at 132.4 127.55)
 		(descr "https://www.ti.com/lit/ds/symlink/tps62933.pdf")
 		(tags "SOT-583-8")
 		(property "Reference" "U16"
