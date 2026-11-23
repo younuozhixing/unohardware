@@ -1274,6 +1274,37 @@ def test_maze_search_joins_the_nearest_copper_of_the_net_not_the_point_it_was_gi
     assert maze._pieces(board, "SIG", ends[0])[1] == []            # the net is in one piece
 
 
+def test_maze_search_ends_on_the_plane_of_a_plane_net(tmp_path):
+    """A supply pad with no room for a via beside it (a QFN pin 0.8 mm from the board edge, its
+    neighbours' tracks on both sides) is not joined by a track to some far pad of the supply: the
+    path runs to the nearest spot where a via fits and ends on the plane there."""
+    import pcbnew
+    import maze
+    board, rules = _maze_board([])
+    board.SetCopperLayerCount(4)
+    sig = board.FindNet("SIG")
+    route.add_planes(board, {"In2.Cu": "SIG"})
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    # pad 2 is on the plane through a via; pad 1 is not, and no via fits beside it
+    route._add_via(board, sig, 12.0, 10.5, rules)
+    route._add_track(board, sig, pcbnew.F_Cu, (12.0, 10.0), (12.0, 10.5), rules)
+    other = board.FindNet("OTHER")
+    for a, b in (((7.4, 9.4), (9.2, 9.4)), ((7.4, 10.6), (9.2, 10.6)), ((7.4, 9.4), (7.4, 10.6))):
+        route._add_track(board, other, pcbnew.F_Cu, a, b, rules)
+    for y in (9.7, 10.0, 10.3):                                  # and another net's tracks run beneath it
+        route._add_track(board, other, pcbnew.B_Cu, (7.0, y), (9.3, y), rules)
+    route._add_track(board, other, pcbnew.F_Cu, (10.5, 5.0), (10.5, 15.0), rules)   # the long way to pad 2
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    path = maze.find(board, "SIG", (8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]), 0.09, rules,
+                     {pcbnew.In2_Cu}, route)
+    assert path and path[-1][2] == pcbnew.In2_Cu and path[-2][2] == pcbnew.F_Cu
+    assert path[-1][:2] == path[-2][:2] and 9.3 < path[-1][0] < 10.5      # a via just past the fence
+    assert all(p[2] == pcbnew.F_Cu for p in path[:-1])
+    maze.draw(board, "SIG", path, 0.09, rules, route)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    assert maze._pieces(board, "SIG", (8.0, 10.0, [pcbnew.F_Cu]))[1] == []
+
+
 def test_maze_search_uses_a_blind_via_only_on_the_span_the_board_is_built_with():
     """Under a part on the bottom side no through via fits. Where the board's top layers are already
     drilled as a sub-laminate (the capture board's in-pad vias), a blind via on that span does: it

@@ -150,8 +150,8 @@ def _points(item):
 def _pieces(board, net, end):
     """The net's pads, vias and tracks in two lists: those joined by copper to `end`, and those of
     its other pieces that hold a pad or a filled plane. A piece that holds neither is a stub the
-    router left behind: reaching it joins nothing, and the connection would still be open.
-    (None, []) if nothing of the net is at `end`."""
+    router left behind: reaching it joins nothing, and the connection would still be open. Third,
+    the filled planes the end is joined to already. (None, [], []) if nothing of the net is at `end`."""
     items = {}
     for f in board.GetFootprints():
         for p in f.Pads():
@@ -171,10 +171,11 @@ def _pieces(board, net, end):
             seed = item
             break
     if seed is None:
-        return None, []
+        return None, [], []
     board.BuildConnectivity()
     conn = board.GetConnectivity()
-    mine = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(seed)} | {seed.m_Uuid.AsString()}
+    joined = list(conn.GetConnectedItems(seed))
+    mine = {c.m_Uuid.AsString() for c in joined} | {seed.m_Uuid.AsString()}
     worth = {}
     for uuid, item in items.items():
         if uuid not in mine and uuid not in worth:
@@ -182,7 +183,8 @@ def _pieces(board, net, end):
             held = any(isinstance(c, (pcbnew.PAD, pcbnew.ZONE)) for c in cluster)
             worth.update({c.m_Uuid.AsString(): held for c in cluster})
     return ([item for uuid, item in items.items() if uuid in mine],
-            [item for uuid, item in items.items() if uuid not in mine and worth[uuid]])
+            [item for uuid, item in items.items() if uuid not in mine and worth[uuid]],
+            [c.m_Uuid.AsString() for c in joined if isinstance(c, pcbnew.ZONE)])
 
 
 def _soft(board, net, box, rip):
@@ -334,7 +336,14 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     for layer in a[2]:                                    # end a itself, whatever stands around it
         if layer in index and 0 <= si < nx and 0 <= sj < ny:
             starts[(index[layer], si, sj)] = ((a[0], a[1]), 0.0)
-    mine, others = _pieces(board, net, a)
+    mine, others, on_plane = _pieces(board, net, a)
+    # A plane of the net is the rest of the net wherever its copper is: a path may end on any cell of
+    # the plane's layer that the fill covers, which is what a stitching via does, at the end of a
+    # track where no via fits beside the pad itself.
+    fills = {}
+    for zone in board.Zones():
+        if not zone.GetIsRuleArea() and zone.GetNetname() == net and zone.m_Uuid.AsString() not in on_plane:
+            fills.update({index[layer]: zone for layer in zone.GetLayerSet().CuStack() if layer in index})
     for group, into in ((mine or [], starts), (others, goals)):
         for item in group:
             pts, on = _points(item)
@@ -365,12 +374,15 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
                     if d:
                         goals[key] = (p, d, (b[0], b[1]))
                 d += GRID
-    if not goals:
+    if not goals and not fills:
         if stats is not None:
             stats.update(goals=0)
         return None
-    gi0, gi1 = min(k[1] for k in goals), max(k[1] for k in goals)
-    gj0, gj1 = min(k[2] for k in goals), max(k[2] for k in goals)
+    if fills:                                             # a plane can be met anywhere
+        gi0, gi1, gj0, gj1 = 0, nx, 0, ny
+    else:
+        gi0, gi1 = min(k[1] for k in goals), max(k[1] for k in goals)
+        gj0, gj1 = min(k[2] for k in goals), max(k[2] for k in goals)
 
     def ahead(i, j):                                      # never more than the way to the nearest goal
         di, dj = max(gi0 - i, i - gi1, 0), max(gj0 - j, j - gj1, 0)
@@ -404,6 +416,10 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
             break
         li, k = divmod(node, size)
         i, j = divmod(k, ny)
+        if li in fills and node not in first and fills[li].HitTestFilledArea(
+                layers[li], pcbnew.VECTOR2I(pcbnew.FromMM(x0 + i * GRID), pcbnew.FromMM(y0 + j * GRID))):
+            end = node
+            break
         wall, toll, unit, base = hard[li], dear[li], price[li], li * size
         for di, dj, c, dk in steps:
             p, q = i + di, j + dj
@@ -440,8 +456,10 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
         return at(node % size // ny, node % ny) + (layers[node // size],)
 
     layer = layers[end // size]
-    path = [last[end][2] + (layer,)] if len(last[end]) > 2 else []
-    path.append(last[end][0] + (layer,))
+    path = []
+    if end in last:
+        path = [last[end][2] + (layer,)] if len(last[end]) > 2 else []
+        path.append(last[end][0] + (layer,))
     node = end
     while node is not None:
         path.append(point(node))
