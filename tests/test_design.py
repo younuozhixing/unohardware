@@ -867,6 +867,27 @@ def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):
     assert gap - 100_000 >= 90_000                               # edge to edge, both tracks 0.1 mm wide
 
 
+def test_pair_tuner_can_keep_its_teeth_off_a_plane_layer(tmp_path):
+    """Teeth on a layer that carries another net's plane cut that plane: the capture board's
+    ADP_SPARE1 teeth on In6 split the +3V3 plane and the tuning was undone. Asked to, the tuner
+    only puts teeth on segments of layers without a plane, and tries the other side first if told."""
+    import pcbnew
+    board = _pair_board(tmp_path)
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(pcbnew.F_Cu)
+    zone.SetNet(board.FindNet("OTHER"))
+    outline = zone.Outline()
+    outline.NewOutline()
+    for x, y in ((0, 0), (30, 0), (30, 30), (0, 30)):
+        outline.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    board.Add(zone)
+    assert tune_pairs.plane_layers(board, "D_P") == {pcbnew.F_Cu}
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000, off_planes=True) == 0
+    assert tune_pairs.add_detour(board, "D_P", 300_000, 90_000, first=-1) > 0
+    ys = [p.y for t in tune_pairs.net_tracks(board)["D_P"] for p in (t.GetStart(), t.GetEnd())]
+    assert min(ys) < pcbnew.FromMM(10) and max(ys) == pcbnew.FromMM(10)      # the tooth went to -y
+
+
 def test_pair_tuner_tooth_geometry():
     for gain in (1000, 50_000, tune_pairs.tooth_gain(tune_pairs.AMP_MAX)):
         assert abs(tune_pairs.tooth_gain(tune_pairs.tooth_amp(gain)) - gain) < 1
