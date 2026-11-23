@@ -809,6 +809,7 @@ def refresh_minimums(board):
 
 
 RIP_DEPTH = 3               # a net moved out of the way may move one more, and that one a third
+RETRIES = 6                 # attempts to free one connection, each leaving one more net where it is
 ROUNDS = 3                  # passes over what is left: one link closed can open the way for another
 
 
@@ -1041,18 +1042,19 @@ def _push(board, net, pair, depth, done, taken, plane_layers, keep):
     """Join `net` across `pair` (without one: until all its pads are joined) by the path that runs
     through the least of other nets' copper, take exactly the pieces it runs through away, and join
     the nets that lost a piece again the same way, `depth` levels deep. A net joined here is added
-    to `done` and is not moved again; the copper taken away is appended to `taken`. False as soon
-    as one net has no path: the caller puts everything back."""
+    to `done` and is not moved again; the copper taken away is appended to `taken`. Returns None
+    when everything is joined, or the name of the net that was left with no path: the caller puts
+    everything back."""
     done.add(net)
     for _ in range(8):
         ends = pair or _gap(board, net)
         if ends is None:
-            return True
+            return None
         hit = []
         rip = _rippable(board, keep | done) if depth > 0 else (lambda t: False)
         path, width, _, used = _maze_link(board, net, ends, rules_for(board), plane_layers, rip=rip, ripped=hit)
         if not path:
-            return False
+            return net
         moved = sorted({t.GetNetname() for t in hit})
         for t in hit:
             board.Remove(t)
@@ -1062,37 +1064,48 @@ def _push(board, net, pair, depth, done, taken, plane_layers, keep):
             taken.append(t)
         maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
         for other in moved:
-            if not _push(board, other, None, depth - 1, done, taken, plane_layers, keep):
-                return False
+            lost = _push(board, other, None, depth - 1, done, taken, plane_layers, keep)
+            if lost:
+                return lost
         if pair:
-            return True
-    return _gap(board, net) is None
+            return None
+    return None if _gap(board, net) is None else net
 
 
 def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()):
     """Close a connection that has no path by moving other nets out of its way (_push). Kept only if
     KiCad's rule check finds nothing new and fewer connections are open than before; the copper
-    taken away is appended to `taken`. Otherwise the board is put back as it was. Returns the open
-    connections, or None."""
+    taken away is appended to `taken`. Otherwise the board is put back as it was, and the attempt is
+    made again with the net that found no way back left where it is, RETRIES times: the cheapest
+    path pushes the fewest nets, not the ones that have somewhere else to go, and on the capture
+    board every first choice pushed one that had not (24 Nov). Returns the open connections, or None."""
     net, ids, _ = link
     plane_layers = {board.GetLayerID(name) for name in planes}
     _, before = _save_checked(board, dst)
     pair = maze.ends(board, ids)
     if not pair:
         return None
-    had, mine, done = _tracks(board), [], set()
     keep = set(planes.values()) | _pair_nets(board) | set(fixed)
-    if _push(board, net, pair, depth, done, mine, plane_layers, keep):
-        # a new via can cut the neck an island of a plane hung by: those pads get a path too
-        known = {_open_link(u)[1] for u in before}
-        errors, now, _ = _close_all(slug, board, dst, plane_layers, only=set(planes.values()), quiet=True, skip=known)
-        if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
-            moved = sorted(done - {net})
-            print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
-                  f"{len(now)} connections left", flush=True)
-            taken += mine
-            return now
-    _undo(board, dst, had, mine)
+    for _ in range(RETRIES):
+        had, mine, done = _tracks(board), [], set()
+        lost = _push(board, net, pair, depth, done, mine, plane_layers, keep)
+        if lost is None:
+            # a new via can cut the neck an island of a plane hung by: those pads get a path too
+            known = {_open_link(u)[1] for u in before}
+            errors, now, _ = _close_all(slug, board, dst, plane_layers, only=set(planes.values()), quiet=True, skip=known)
+            if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
+                moved = sorted(done - {net})
+                print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
+                      f"{len(now)} connections left", flush=True)
+                taken += mine
+                return now
+        _undo(board, dst, had, mine)
+        if lost in (None, net) or lost in keep:
+            return None                               # nothing to learn from: the same attempt again
+        keep.add(lost)
+        pair = maze.ends(board, ids)                  # the items are the same; their wrappers are new
+        if not pair:
+            return None
     return None
 
 

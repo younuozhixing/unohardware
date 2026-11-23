@@ -1431,6 +1431,38 @@ def test_join_does_not_lay_a_second_track_on_copper_a_pad_already_has(tmp_path):
     assert len([t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]) == 2
 
 
+def test_freeing_a_connection_tries_again_without_the_net_that_found_no_way_back(monkeypatch):
+    """The cheapest path through other nets' copper pushes the fewest nets, and one of them may have
+    nowhere else to go. The attempt is then undone and made again with that net held where it is,
+    until a path is found whose pushed nets all re-route."""
+    held, undone = [], []
+
+    def push(board, net, pair, depth, done, taken, plane_layers, keep):
+        held.append(set(keep))
+        return None if {"A", "B"} <= keep else ("A" if "A" not in keep else "B")
+
+    class Board:
+        GetLayerID = staticmethod(lambda name: 0)
+
+    link = {"items": [{"uuid": "a", "description": "Pad [N]"}, {"uuid": "b", "description": ""}]}
+    monkeypatch.setattr(route, "_push", push)
+    monkeypatch.setattr(route, "_save_checked", lambda board, dst: ({}, [link]))
+    monkeypatch.setattr(route, "_close_all", lambda *a, **k: ({}, [], []))
+    monkeypatch.setattr(route, "_undo", lambda board, dst, had, removed: undone.append(1))
+    monkeypatch.setattr(route, "_tracks", lambda board: set())
+    monkeypatch.setattr(route, "_pair_nets", lambda board: set())
+    monkeypatch.setattr(route.maze, "ends", lambda board, ids: ((0, 0, [0]), (1, 1, [0])))
+    assert route._free("x", Board(), "x.kicad_pcb", {}, {}, ("N", ("a", "b"), None), 2, []) == []
+    assert held == [set(), {"A"}, {"A", "B"}] and len(undone) == 2
+    # a net that cannot be freed whatever is held: it gives up after RETRIES, the board put back each time
+    held.clear()
+    undone.clear()
+    monkeypatch.setattr(route, "_push", lambda board, net, pair, depth, done, taken, pl, keep:
+                        held.append(1) or "Z%d" % len(held))
+    assert route._free("x", Board(), "x.kicad_pcb", {}, {}, ("N", ("a", "b"), None), 2, []) is None
+    assert len(held) == route.RETRIES == len(undone)
+
+
 def test_only_signal_copper_outside_the_fanout_may_be_moved():
     """What a stuck connection may push aside (route._rippable): not a plane net, not a differential
     pair, nothing locked, and not the dogbones inside a fine-pitch array."""

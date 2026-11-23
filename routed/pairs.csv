@@ -35,16 +35,17 @@ uno_adp_hdmi,CSI2_D1,1.182,0.000,tuned
 uno_adp_hdmi,CSI3_CLK,3.975,0.000,tuned
 uno_adp_hdmi,CSI3_D0,0.000,0.000,matched as routed
 uno_adp_hdmi,CSI3_D1,2.672,0.000,tuned
-uno_capture,ADP_SPARE0,0.216,0.000,tuned
-uno_capture,ADP_SPARE1,0.294,0.000,tuned
-uno_capture,CSI0_CLK,2.627,2.627,tuning broke a design rule; left as routed
-uno_capture,CSI0_D0,7.217,0.000,tuned
-uno_capture,CSI0_D1,1.108,0.000,tuned
-uno_capture,CSI1_CLK,2.527,0.000,tuned
-uno_capture,CSI1_D0,1.787,0.000,tuned
-uno_capture,CSI1_D1,3.356,0.000,tuned
-uno_capture,CSI2_CLK,1.085,0.000,tuned
-uno_capture,CSI2_D0,0.744,0.000,tuned
-uno_capture,CSI2_D1,0.403,0.000,tuned
-uno_capture,CSI3_CLK,0.417,0.000,tuned
-uno_capture,CSI3_D1,1.493,0.000,tuned
+uno_capture,ADP_SPARE0,0.216,0.020,tuned
+uno_capture,ADP_SPARE1,0.306,0.306,tuning broke a design rule; left as routed
+uno_capture,CSI0_CLK,5.397,0.000,tuned
+uno_capture,CSI0_D0,6.779,0.000,tuned
+uno_capture,CSI0_D1,0.158,0.000,tuned
+uno_capture,CSI1_CLK,8.195,0.000,tuned
+uno_capture,CSI1_D0,8.748,0.000,tuned
+uno_capture,CSI1_D1,9.002,0.000,tuned
+uno_capture,CSI2_CLK,1.735,0.000,tuned
+uno_capture,CSI2_D0,0.424,0.000,tuned
+uno_capture,CSI2_D1,1.513,0.000,tuned
+uno_capture,CSI3_CLK,1.838,0.000,tuned
+uno_capture,CSI3_D0,0.079,0.079,matched as routed
+uno_capture,CSI3_D1,8.253,0.000,tuned

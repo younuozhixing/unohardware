@@ -455,31 +455,45 @@ def build():
     b.row(27.8, 22.6, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
 
     # ---- bottom side, upper strip (next to J4): ultrasonic buffers and field ESD ----
-    trig = [f"US{i}_TRIG" for i in range(12)] + ["GND"] * 4
-    echo = [f"US{i}_ECHO" for i in range(12)]
-    for k, (ref, vcc, a_side, b_side) in enumerate((
-            ("U10", "+5V", trig[:8], [n + "_5V" for n in trig[:8]]),
-            ("U11", "+5V", trig[8:], [n + "_5V" for n in trig[8:12]] + [""] * 4),
-            ("U12", "+1V8", [n + "_5V" for n in echo[:8]], echo[:8]),
-            ("U13", "+1V8", [n + "_5V" for n in echo[8:]] + ["GND"] * 4, echo[8:] + [""] * 4))):
+    # J4 carries US6-11 and GPIO4-7 on its left half and US0-5 and GPIO0-3 on its right half, so each
+    # half has its own trigger buffer, echo buffer and two ESD arrays right under its pins. Ordering the
+    # strip by channel number instead sends every field net across the whole board width.
+    def ESD(chans, gpios):
+        return [f"US{i}_{t}_5V" for i in chans for t in ("TRIG", "ECHO")] + [f"GPIO{g}_F" for g in gpios]
+
+    def buffer(ref, x, a_side, b_side, vcc, rot, pulls):
         pins = {1: vcc, 10: "GND", 19: "GND", 20: vcc, 21: "GND"}
-        pins.update({2 + i: n for i, n in enumerate(a_side)})
+        pins.update({2 + i: n for i, n in enumerate(a_side + ["GND"] * (8 - len(a_side)))})
         pins.update({18 - i: n for i, n in enumerate(b_side)})
-        b.add(ref, "BUF", 3.2 + 5.8 * k, 31.6, pins, rot=90, side="bottom",
-              nc={18 - i: "output of an unused channel" for i, n in enumerate(b_side) if not n})
-    b.caps(4.0, 28.9, ["+5V", "+5V", "+1V8", "+1V8"], per_row=4)
-    # triggers stay low while the FPGA is unconfigured and its pins float
-    b.row(4.0, 27.95, [("R", "100k", f"US{i}_TRIG", "GND") for i in range(12)])
-    # a disconnected sensor leaves the echo inputs open: unused inputs must not float
-    b.row(4.0, 27.05, [("R", "100k", f"US{i}_ECHO_5V", "GND") for i in range(12)])
-    direct = [f"GPIO{i}" for i in range(8)] + IMU1
-    b.row(28.0, 28.0, [("R", "33R", n, n + "_F") for n in direct], per_row=7)
-    field = ([f"US{i}_TRIG_5V" for i in range(12)] + [f"US{i}_ECHO_5V" for i in range(12)]
-             + [n + "_F" for n in direct])
-    for k in range(5):
-        lines = field[8 * k:8 * k + 8]
-        b.add(f"D{11 + k}", "ESD8", 25.4 + 2.7 * k, 31.8, dict(pinmap(lines), **{"9": "GND"}), side="bottom",
-              nc={i: "spare protection channel" for i in range(len(lines) + 1, 9)})
+        b.add(ref, "BUF", x, 31.6, pins, rot=rot, side="bottom",
+              nc={18 - i: "output of an unused channel" for i in range(len(b_side), 8)})
+        b.row(x - 1.55, 28.9, [("C", "100n", vcc, "GND")] + pulls, per_row=3, dy=-0.9)
+
+    left, right = list(range(6, 12)), list(range(6))
+    x, esd_ref = 0.4, iter(range(11, 16))
+    for kind, arg in (("echo", left), ("esd", ESD((10, 11), range(4, 8))), ("esd", ESD(range(6, 10), ())),
+                      ("trig", left), ("echo", right), ("esd", ESD((4, 5), range(4))), ("trig", right),
+                      ("esd", ESD(range(4), ())), ("esd", [n + "_F" for n in IMU1])):
+        w = 2.7 if kind == "esd" else 5.8
+        c = x + w / 2
+        x += w
+        if kind == "trig":          # FPGA side (pins 2-9) faces the FPGA; channel order falls with x, as on J4
+            ch = [f"US{i}_TRIG" for i in arg]
+            # triggers stay low while the FPGA is unconfigured and its pins float
+            buffer(f"U{10 + (arg is right)}", c, ch, [n + "_5V" for n in ch], "+5V", 90,
+                   [("R", "100k", n, "GND") for n in ch])
+        elif kind == "echo":        # turned round so its 5 V side faces the board edge and the ESD arrays, as
+            # the trigger buffer's does; reversed so the channel order falls with x, as on J4
+            ch = [f"US{i}_ECHO" for i in arg][::-1]
+            # a disconnected sensor leaves the echo inputs open: unused inputs must not float
+            buffer(f"U{12 + (arg is right)}", c, [n + "_5V" for n in ch], ch, "+1V8", 270,
+                   [("R", "100k", n + "_5V", "GND") for n in ch])
+        else:
+            b.add(f"D{next(esd_ref)}", "ESD8", c, 31.8, dict(pinmap(arg), **{"9": "GND"}), side="bottom",
+                  nc={i: "spare protection channel" for i in range(len(arg) + 1, 9)})
+            series = [f"GPIO{g}" for g in range(8) if f"GPIO{g}_F" in arg] + [n for n in IMU1 if n + "_F" in arg]
+            if series:              # 33 ohm series resistors of the direct lines, under their ESD array
+                b.row(c - 0.775, 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (32.0, 16.5), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
