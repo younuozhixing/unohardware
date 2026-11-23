@@ -17,6 +17,10 @@
 		(0 "F.Cu" signal)
 		(4 "In1.Cu" signal)
 		(6 "In2.Cu" signal)
+		(8 "In3.Cu" signal)
+		(10 "In4.Cu" signal)
+		(12 "In5.Cu" signal)
+		(14 "In6.Cu" signal)
 		(2 "B.Cu" signal)
 		(9 "F.Adhes" user "F.Adhesive")
 		(11 "B.Adhes" user "B.Adhesive")
@@ -59,7 +63,7 @@
 			)
 			(layer "dielectric 1"
 				(type "prepreg")
-				(thickness 0.1)
+				(thickness 0.07)
 				(material "FR4")
 				(epsilon_r 4.2)
 				(loss_tangent 0.02)
@@ -70,7 +74,7 @@
 			)
 			(layer "dielectric 2"
 				(type "core")
-				(thickness 0.66)
+				(thickness 0.116)
 				(material "FR4")
 			)
 			(layer "In2.Cu"
@@ -78,8 +82,44 @@
 				(thickness 0.035)
 			)
 			(layer "dielectric 3"
+				(type "core")
+				(thickness 0.116)
+				(material "FR4")
+			)
+			(layer "In3.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 4"
+				(type "core")
+				(thickness 0.116)
+				(material "FR4")
+			)
+			(layer "In4.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 5"
+				(type "core")
+				(thickness 0.116)
+				(material "FR4")
+			)
+			(layer "In5.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 6"
+				(type "core")
+				(thickness 0.116)
+				(material "FR4")
+			)
+			(layer "In6.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 7"
 				(type "prepreg")
-				(thickness 0.1)
+				(thickness 0.07)
 				(material "FR4")
 				(epsilon_r 4.2)
 				(loss_tangent 0.02)
@@ -14724,7 +14764,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "677830fe-d644-4180-af11-4f09aa16a3a8")
-		(at 105 120)
+		(at 103 120)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID4"
@@ -15438,7 +15478,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "9c69a256-f9d9-45a9-9252-503d79a08597")
-		(at 105 104)
+		(at 103 104)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID5"
@@ -18165,7 +18205,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "HDMI-cable adapter (ADP-H)  40 x 24 mm  4 layers"
+	(gr_text "HDMI-cable adapter (ADP-H)  40 x 24 mm  8 layers"
 		(at 100 126 0)
 		(layer "Cmts.User")
 		(uuid "9d043c45-7a01-4c94-b818-eef69bdafb4a")

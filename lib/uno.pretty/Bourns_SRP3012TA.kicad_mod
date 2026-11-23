@@ -6,7 +6,7 @@
 	(property "Reference" "REF**"
 		(at 0 0 0)
 		(layer "F.SilkS")
-		(uuid "dbeffc9a-cc0b-4b5b-b8c0-eaf99a1420db")
+		(uuid "9a2db2ab-1ab7-4b10-989e-da2dbf0e01e8")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -16,7 +16,7 @@
 	(property "Value" "Bourns_SRP3012TA"
 		(at 0 0 0)
 		(layer "F.Fab")
-		(uuid "e8a31f0b-be49-4335-b5aa-d5f2dcb968d0")
+		(uuid "20636a94-f4a3-471e-aad6-9e001ee6abd9")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -27,7 +27,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "9619b14f-f060-4dec-b37b-89cca650f65d")
+		(uuid "02adf76c-4f28-405d-9906-0b848ace48a1")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -38,7 +38,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "946385cf-ba04-4c83-abde-28dc69948c0b")
+		(uuid "9cd679d6-0ebe-4127-a08a-f4c106832fe1")
 		(effects
 			(font
 				(size 1.27 1.27)

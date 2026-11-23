@@ -15,8 +15,8 @@ Ref,Val,Package,PosX,PosY,Rot,Side
 "C28","22u 0603","C_0603_1608Metric",22.600000,6.600000,0.000000,bottom
 "C29","100n 0402","C_0402_1005Metric",20.000000,6.200000,0.000000,bottom
 "C30","100p 0201","C_0201_0603Metric",20.100000,8.000000,0.000000,bottom
-"FID4","fiducial","Fiducial_0.5mm_Mask1mm",5.000000,4.000000,0.000000,bottom
-"FID5","fiducial","Fiducial_0.5mm_Mask1mm",5.000000,20.000000,0.000000,bottom
+"FID4","fiducial","Fiducial_0.5mm_Mask1mm",3.000000,4.000000,0.000000,bottom
+"FID5","fiducial","Fiducial_0.5mm_Mask1mm",3.000000,20.000000,0.000000,bottom
 "FID6","fiducial","Fiducial_0.5mm_Mask1mm",31.000000,21.000000,0.000000,bottom
 "L20","Bourns SRP3012TA-3R3M","Bourns_SRP3012TA",22.600000,3.800000,0.000000,bottom
 "P1","Hirose DF40C-80DP-0.4V(51)","Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm",36.300000,12.000000,90.000000,bottom

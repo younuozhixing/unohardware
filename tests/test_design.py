@@ -1203,17 +1203,43 @@ def test_maze_search_goes_under_a_track_and_never_through_it():
     assert stats["goals"] and stats["expanded"]                              # it searched, and found the wall
 
 
+def test_maze_search_changes_layer_through_a_via_the_net_already_has():
+    """A ball of a fine-pitch array leaves the top layer only through its fanout via, and no second
+    via fits within a drill's spacing of that one. The search used to treat the net's own via as an
+    obstacle, so every such ball was a dead end: 30 of the capture board's 68 open connections."""
+    import pcbnew
+    import maze
+    board, rules = _maze_board([pcbnew.F_Cu])
+    sig = board.FindNet("SIG")
+    other = board.FindNet("OTHER")
+    route._add_via(board, sig, 8.25, 10.25, rules)                # pad 1's dogbone
+    route._add_track(board, sig, pcbnew.F_Cu, (8.0, 10.0), (8.25, 10.25), rules)
+    for a, b in (((7.0, 9.0), (9.5, 9.0)), ((9.5, 9.0), (9.5, 11.0)), ((9.5, 11.0), (7.0, 11.0)),
+                 ((7.0, 11.0), (7.0, 9.0))):                      # and a closed ring round both on F.Cu
+        route._add_track(board, other, pcbnew.F_Cu, a, b, rules)
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    for a, b in (ends, ends[::-1]):
+        path = maze.find(board, "SIG", a, b, 0.09, rules, set(), route)
+        assert path, "the ball's own via is the way out"
+        down = [p[:2] for p, q in zip(path, path[1:]) if p[2] != q[2] and p[:2] == (8.25, 10.25)]
+        assert down == [(8.25, 10.25)]                            # through the existing via, on its centre
+    maze.draw(board, "SIG", path, 0.09, rules, route)
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == 2                                         # the dogbone, and one beyond the wall
+
+
 def test_escape_vias_are_listed_for_pins_that_exist():
     """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
-    Every listed pin is a CSI-2 output of a deserializer on the card."""
+    Every listed pin is a CSI-2 output of a deserializer, or a signal pin of a micro-HDMI socket's
+    second row."""
     for slug, parts in route.ESCAPES.items():
-        card = {"uno_adp_gmsl12": adapters.gmsl12}[slug]()
+        card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi}[slug]()
         by_ref = {p.ref: p for p in card.parts}
         for ref, pins in parts.items():
             assert ref in by_ref, ref
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
-                assert nets.get(pin, "").startswith("CSI"), (ref, pin, nets.get(pin))
+                assert nets.get(pin, "").startswith("CSI" if slug == "uno_adp_gmsl12" else "CAM"), (ref, pin)
 
 
 def test_every_driver_the_capture_driver_names_is_built():
@@ -1239,3 +1265,33 @@ def test_every_driver_the_capture_driver_names_is_built():
     # every rate the CAN driver offers is a whole number of the FPGA's clocks, eight or more
     rates = [int(r) for r in re.search(r"uno_can_rates\[\] = \{([^}]*)\}", can).group(1).replace("\n", " ").split(",") if r.strip()]
     assert rates and all(25_000_000 % r == 0 and 25_000_000 // r >= 8 for r in rates)
+
+
+def test_a_searched_path_that_breaks_a_rule_is_removed_alone(monkeypatch):
+    """The paths the search adds used to be judged as one batch, so two that shorted cost the capture
+    board the forty that did not. Each is now checked by itself."""
+    links = [{"items": [{"uuid": n + "a", "description": f"Pad [{n}]"}, {"uuid": n + "b", "description": ""}]}
+             for n in ("N1", "N2", "N3")]
+    drawn = []
+
+    def checked(board, dst):
+        errors = {"shorting_items": 1} if "N2" in drawn else {}
+        return errors, [u for u in links if route._open_link(u)[0] not in drawn]
+
+    def undo(board, dst, had, removed):
+        drawn.pop()
+        return checked(board, dst)[1]
+
+    class Board:
+        FindNet = staticmethod(lambda net: object())
+
+    monkeypatch.setattr(route, "_save_checked", checked)
+    monkeypatch.setattr(route, "_undo", undo)
+    monkeypatch.setattr(route, "_tracks", lambda board: set())
+    monkeypatch.setattr(route, "rules_for", lambda board: None)
+    monkeypatch.setattr(route, "_maze_link", lambda board, net, pair, rules, planes: ([net], 0.1, None, rules))
+    monkeypatch.setattr(route.maze, "ends", lambda board, ids: ((0, 0, [0]), (1, 1, [0])))
+    monkeypatch.setattr(route.maze, "draw", lambda board, net, *rest: drawn.append(net))
+    errors, left, boxed = route._close_all("x", Board(), "x.kicad_pcb", set(), quiet=True)
+    assert drawn == ["N1", "N3"] and errors == {}
+    assert [route._open_link(u)[0] for u in left] == ["N2"] and boxed == []

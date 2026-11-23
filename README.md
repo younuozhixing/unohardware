@@ -13,19 +13,21 @@ camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **The two GMSL2 adapters (4 and 12 cameras) pass the release gate:** the generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes, two of which still leave connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
+Every board has a KiCad 10 project with real footprints and nets. **All three camera adapters (GMSL2 for 4 and 12 cameras, HDMI) pass the release gate.** The generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes; the capture board's still leaves connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 118, rule check clean |
-| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | 9, rule check clean |
+| Capture | `capture-board/kicad/uno_capture` | 277 | 275 | 1025 | 20, rule check clean (23 Nov) |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **0 — released** (8 layers; 23 Nov) |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
 | 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
 | Compute | `compute-board/kicad/uno_compute` | 1 | 38 | 46 | 0, but blocked on the module pad map (NDA) |
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
 
-The path search that finished the 12-camera card (`tools/maze.py`, 22 Nov) took the HDMI card from 15 open to 9. The capture board now escapes every interior ball of the FPGA's 0.5 mm array: 153 with a dogbone via and the 8 no dogbone reaches with a blind, filled via in the pad (`tools/route.py`). A full route with that escape leaves 118 open (22 Nov), down from 126 with dogbones alone. A first attempt with a via in all 161 pads left 172, because the vias filled the top four layers under the FPGA. Only 13 of the open pads are still FPGA balls; the rest are CAN, ultrasonic, IMU and power nets around the connectors. (A 92-open board from a longer search run was never committed.) The HDMI card's 9 are all at the four micro-HDMI connectors' 0.4 mm-pitch pins, which needs a layout engineer's pass rather than a router.
+The capture board is the one camera-path board still short: 20 connections open of 1031, rule check clean, 12 of 13 pairs matched. Every interior ball of the FPGA's 0.5 mm array has an escape: 153 a dogbone via, and the 8 no dogbone reaches a blind, filled via in the pad (`tools/route.py`). The steps from 118 open on 22 Nov: an 8-pass autoroute (36), then the path search of `tools/maze.py` with two faults fixed. It judged all its paths as one batch, so two bad ones cost forty good ones; and it treated a net's own fanout via as an obstacle, so every FPGA ball was a dead end. Five of the 24 open pads are FPGA balls; the rest are boxed in around the connectors and need a layout engineer's pass or a placement change. The HDMI card went to eight layers and is routed and released (see `camera-adapters/README.md`).
+
+The compute board is being moved from the Thundercomm C8750, whose pad map is under NDA, to the IMDT IM-SOM-8553 (Qualcomm QCS8550, 37 x 30 mm), whose pad map and carrier footprint are public. The pad table (`tools/imdt_som504.csv`) and the land pattern (`lib/uno.pretty/IMDT_SOM_BGA504`) are in; the board itself is not redrawn yet, so everything else in this repository still describes the C8750.
 
 The boards have no mounting holes. Removing the two screw strips shortened every board from 47.5 to 40 mm (16% less area); the case holds each board by its short edges instead.
 

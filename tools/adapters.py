@@ -28,9 +28,15 @@ def _card(slug, name, height, eeprom, write_pad, vcam, side="top", passives=None
 
 def hdmi():
     """ADP-H: four Micro-HDMI sockets carrying CSI-2 over HDMI cables, one retimer per port.
-    Every cable line has ESD protection and every camera its own current-limited 5 V switch."""
+    Every cable line has ESD protection and every camera its own current-limited 5 V switch.
+
+    Eight layers on the capture board's build, like the 12-camera card. A micro-HDMI socket's even
+    pins sit in a second row behind the first, with 0.17 mm between pads, so each leaves through a
+    via in the 0.59 mm strip between its pad and the socket body. Two of the 4-layer build's 0.45 mm
+    vias do not fit side by side there at 0.4 mm pitch; the 0.25 mm via does (tools/route.py,
+    ESCAPES), and the card then routes completely."""
     h = 24.0        # four sockets do not fit in 18 mm
-    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=12.0)
+    b = _card("uno_adp_hdmi", "HDMI-cable adapter (ADP-H)", h, (20.0, 19.0), (4.0, h / 2), vcam=12.0, layers=8)
     b.keep = [(None, 9.2, 14.8)]         # the tab between the two sockets at each end
     places = [(2.94, h / 2 - 7.5, 270, 14.5, 10.3), (2.94, h / 2 + 7.5, 270, 14.5, 10.3),
               (BW - 2.94, h / 2 - 7.5, 90, BW - 14.5, BW - 10.3), (BW - 2.94, h / 2 + 7.5, 90, BW - 14.5, BW - 10.3)]
@@ -83,7 +89,9 @@ def hdmi():
     b.add("TP1", "TP", 18.0, 1.35, {1: "VCAM"}, side="top")
     b.add("TP2", "TP", 20.1, 1.35, {1: "GND"}, side="top")
     b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (21.7, 22.9)])
-    b.fiducials("bottom", [(5.0, 4.0), (5.0, 20.0), (31.0, 21.0)])
+    # the two at x 3.0 lie under the sockets: at x 5.0 their clear area covered the strip behind the
+    # sockets' even pins, the only place those pins' escape vias fit
+    b.fiducials("bottom", [(3.0, 4.0), (3.0, 20.0), (31.0, 21.0)])
     b.label = ("UNO-ADP-H", 5.6, 10.7, "top")
     # four retimers at 150 mW each (TI maximum-configuration figure); the 3.3 V parts are pull-ups and logic;
     # VCAM (12 V) feeds the local 5 V buck: four ports at their 0.52 A limit is 2.1 A at 5 V, 0.95 A at 12 V

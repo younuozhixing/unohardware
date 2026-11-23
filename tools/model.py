@@ -23,8 +23,10 @@ EDGE_KEEP = 1.2
 CORNER = 0.8                      # board corner radius
 REVISION = "A"
 ADP_Y0, ADP_H = 5.0, 24.0         # widest adapter card (HDMI), centred on the capture board
-PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_adp_gmsl12": 1.0, "uno_compute": 1.2}
+PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_adp_gmsl12": 1.0, "uno_compute": 1.2,
+       "uno_som": 1.2}
 GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two mezzanine connectors
+GAP_FRAME = 1.5                         # compute board to the module frame: DF40C plug in a DF40C receptacle
 
 # Nominal body heights in mm, used for the clearance check and the 3D model. Sensor heights are
 # from their data sheets; the rest are typical values for the package and must be confirmed.
@@ -33,7 +35,7 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
-          "BUCK12": 1.2, "L3u3": 1.2}
+          "BUCK12": 1.2, "L3u3": 1.2, "SOM": 4.0}
 
 
 def height(part):
@@ -89,6 +91,12 @@ CATALOG = {
                 "Connector_Hirose_DF40:Hirose_DF40HC(4.0)-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
     "DF40_J3": ("Hirose DF40HC(3.0)-80DS-0.4V(51)", "80-pin mezzanine receptacle, 3.0 mm stack",
                 "Connector_Hirose_DF40:Hirose_DF40HC(3.0)-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
+    "DF40_S15": ("Hirose DF40C-80DS-0.4V(51)", "80-pin mezzanine receptacle, 1.5 mm stack",
+                 "Connector_Hirose_DF40:Hirose_DF40C-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
+    "SOM": ("IMDT IM-SOM-8553", "Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; "
+            "37 x 30 mm, 504-pad BGA at 0.6 mm pitch", "uno:IMDT_SOM_BGA504",
+            "IMDT carrier footprint imdt_cb_504bga-V3 (pad positions, cut-out), layout guide IM-DOC-0281-01 "
+            "(16 mil land, 20 mil mask, 16 mil square paste) and pin map IM-DOC-0242-08, from wiki.imd-tec.com"),
     "DF40_P": ("Hirose DF40C-80DP-0.4V(51)", "80-pin mezzanine plug",
                "Connector_Hirose_DF40:Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm", "KiCad library (Hirose drawing)"),
     "BUCK12": ("TI TPS563200DDCR", "Buck converter, 17 V in, 3 A, fixed 650 kHz",
@@ -236,6 +244,18 @@ def rail_volts(net, vcam):
     return None
 
 
+SOM_CUTOUT = (31.7, 24.5)       # the opening IMDT's footprint draws inside the pad ring, for the module's underside parts
+
+
+def som_pads():
+    """The IMDT 504-pad module's pads from tools/imdt_som504.csv: [(pad, x, y, signal, volts, note)].
+    Positions are IMDT's carrier footprint (imdt_cb_504bga-V3), y down as KiCad draws it; signals are
+    their pin map IM-DOC-0242-08, the IM-SOM-8550 columns."""
+    import csv
+    with open(os.path.join(ROOT, "tools", "imdt_som504.csv"), newline="") as f:
+        return [(r["pad"], float(r["x"]), float(r["y"]), r["signal"], r["volts"], r["note"]) for r in csv.DictReader(f)]
+
+
 class Part:
     def __init__(self, ref, key, value, fp, x, y, rot, side, pins, dnp=False, nc=None):
         self.ref, self.key, self.value, self.fp = ref, key, value, fp
@@ -258,6 +278,7 @@ class Board:
         self.label = None         # (text, x, y, side): board name on the silkscreen
         self.keep = []            # (side or None, y0, y1): short-edge strips gripped by the case
         self.drawings = []        # (x, y, w, h, text) on the User.Drawings layer
+        self.cutouts = []         # (x, y, w, h): openings through the board
         self.j2_load = {}         # adapter cards: worst-case amps drawn from each supply rail of J2
         self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
         self.cameras = 4          # adapter cards: cameras the card connects

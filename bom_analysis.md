@@ -106,6 +106,6 @@ Texas Instruments supplies 13 of the 35 chosen part numbers. Every chosen part h
 
 ## Not on any BOM
 
-- Bare boards: capture, compute and the 12-camera adapter are 8-layer HDI; the other adapters are 4-layer. No fabricator is chosen.
+- Bare boards: capture, compute, the HDMI adapter and the 12-camera adapter are 8-layer HDI; the 4-camera GMSL2 adapter is 4-layer. No fabricator is chosen.
 - Breakout board for the two flat cables, camera-end boards, camera cables.
 - FPGA IP licences (CAN-FD needs a Bosch licence for a product).

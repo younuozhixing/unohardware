@@ -11,7 +11,15 @@ Common to both:
 
 ## ADP-H: HDMI cable, up to 1 m (40 x 24 mm)
 
-`kicad/uno_adp_hdmi.kicad_pcb`, 76 parts.
+`kicad/uno_adp_hdmi.kicad_pcb`, 76 parts, **eight layers** on the capture board's build since 23 Nov.
+
+**Routed and released (23 Nov).** `routed/uno_adp_hdmi.kicad_pcb` has no open connection and no rule-check error, all 24 pairs are matched to 0.15 mm, and it passes `make release` (`fab/release/uno_adp_hdmi/`). On four layers it stayed 9 or 10 connections short, every one at an even pin of a micro-HDMI socket. Those pins are a second row behind the first, with 0.17 mm between pads, so each can leave only through a via in the 0.59 mm strip between its pad and the socket body. What it took:
+
+- **Eight layers.** Two of the 4-layer build's vias do not fit on neighbouring pins 0.4 mm apart in that strip, at 0.45 mm or at the 0.30 mm minimum (the drills come 0.243 mm apart, under the 0.25 mm rule). The 8-layer build's 0.25 mm via on a 0.10 mm drill fits on every pin.
+- **Escape vias before the router** for the five signal pins of each socket's second row (`ESCAPES` in `tools/route.py`), as on the 12-camera card.
+- **Two bottom fiducials moved** from x 5.0 to x 3.0, under the sockets. Their 1 mm clear areas covered that strip behind J10 and J11, and six pins had nowhere to put a via.
+
+Not shown by this: pair impedance and coupling, the socket's position against Molex's drawing (item 4 below), or a built board.
 
 - Four Micro-HDMI sockets (Molex 46765), two at each short end.
 - One TI SN65DPHY440SS retimer per port. The camera-end board carries the same chip.

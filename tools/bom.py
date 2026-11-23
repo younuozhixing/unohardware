@@ -217,7 +217,8 @@ def write(boards):
         [1, f"Thermal pad 39 x 33 x {case.PAD_FREE:g} mm, soft", f"pressed to about {case.PAD:g} mm between module and lid"],
         [2, "Flat cable, 60-way, 0.5 mm pitch", "to the breakout board; length and contact side not fixed"]])
     md += ["", "## Not on any BOM", "",
-           "- Bare boards: capture, compute and the 12-camera adapter are 8-layer HDI; the other adapters are 4-layer. "
+           "- Bare boards: capture, compute, the HDMI adapter and the 12-camera adapter are 8-layer HDI; the "
+           "4-camera GMSL2 adapter is 4-layer. "
            "No fabricator is chosen.",
            "- Breakout board for the two flat cables, camera-end boards, camera cables.",
            "- FPGA IP licences (CAN-FD needs a Bosch licence for a product).", ""]

@@ -50,10 +50,10 @@ BOARD_MARGIN = {"uno_adp_gmsl": 0.005}
 
 # board -> (folder, planes as {inner layer: net}, autorouter passes)
 BOARDS = {
-    # two ground planes on the 4-layer cards: where a track cuts one, the other still joins the islands
+    # two ground planes on the 4-layer card: where a track cuts one, the other still joins the islands
     "uno_adp_gmsl": ("camera-adapters", {"In1.Cu": "GND", "In2.Cu": "GND"}, 40),
-    "uno_adp_hdmi": ("camera-adapters", {"In1.Cu": "GND", "In2.Cu": "GND"}, 30),
-    # the 12-camera card is an 8-layer board like the capture board: a ground plane under each outer layer
+    # the HDMI and 12-camera cards are 8-layer boards like the capture board: a ground plane under each outer layer
+    "uno_adp_hdmi": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 30),
     # 20 passes: with 8, 10 or 14 one connection stays boxed in, a different one each time
     "uno_adp_gmsl12": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 20),
     "uno_compute": ("compute-board", {"In1.Cu": "GND", "In6.Cu": "GND"}, 10),
@@ -556,7 +556,11 @@ def fanout(board, rules, skip=()):
 # channel and the next chip to reach P1. Left to the router, one CSI pin is boxed in by its
 # neighbours' tracks on every run, whatever the number of passes, and nothing can free it afterwards:
 # no via fits beside it any more. With its via placed first, the pin keeps a way to every layer.
-ESCAPES = {"uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")}}
+# The HDMI card's micro-HDMI sockets have their even pins in a second row behind the first: the pads
+# are 0.17 mm apart, so no track passes between them, and the only way out is a via in the strip
+# between the pad and the socket body. Placed first, all five signal pins of each socket get one.
+ESCAPES = {"uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
+           "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")}}
 
 
 def escape(board, slug, rules):
@@ -791,21 +795,25 @@ BOXED = 20000               # grid cells: a search that reaches fewer from an en
 
 
 def _maze_link(board, net, pair, rules, plane_layers):
-    """Search a path for one open connection, from either end. Returns (path, width, boxed) where
-    boxed is the end the search could not get away from, if there is one."""
+    """Search a path for one open connection, from either end. Returns (path, width, boxed, rules)
+    where boxed is the end the search could not get away from, if there is one, and rules carries
+    the via the path was found with: the class default first, then the board's minimum, as the
+    stitch search does. Behind the inner pin row of a micro-HDMI socket only the small one fits."""
     # the width the router gave this net elsewhere, so a 50 ohm or a supply track stays what it was
     widths = [t.GetWidth() / 1e6 for t in board.GetTracks()
               if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == net]
     width = min(widths) if widths else rules.track_w
     boxed = None
-    for a, b in (pair, pair[::-1]):                   # the far end is left by a straight exit; try both
-        stats = {}
-        path = maze.find(board, net, a, b, width, rules, plane_layers, sys.modules[__name__], stats=stats)
-        if path:
-            return path, width, None
-        if stats.get("reached", BOXED) < BOXED:
-            boxed = a
-    return None, width, boxed
+    small = rules_for(board, smallest=True)
+    for trial in [rules] + ([small] if small.via_d < rules.via_d else []):
+        for a, b in (pair, pair[::-1]):               # the far end is left by a straight exit; try both
+            stats = {}
+            path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__], stats=stats)
+            if path:
+                return path, width, None, trial
+            if stats.get("reached", BOXED) < BOXED:
+                boxed = a
+    return None, width, boxed, rules
 
 
 def _save_checked(board, dst):
@@ -822,11 +830,13 @@ def _open_link(item):
 
 
 def _close_all(slug, board, dst, plane_layers, only=None, quiet=False):
-    """Search a path for every open connection (of the nets in `only`, if given), without judging the
-    result: the caller compares the rule check before and after."""
+    """Search a path for every open connection (of the nets in `only`, if given). Each path is checked
+    on its own and taken out again if KiCad's rule check finds anything new: judged as one batch, two
+    bad paths out of forty cost the capture board all forty (22 Nov). Whether the connection count
+    fell is still the caller's to judge."""
     rules, tried, boxed = rules_for(board), set(), []
+    errors, open_now = _save_checked(board, dst)
     while True:
-        errors, open_now = _save_checked(board, dst)
         todo = [u for u in open_now if _open_link(u)[1] not in tried
                 and (only is None or _open_link(u)[0] in only)]
         if not todo:
@@ -836,11 +846,19 @@ def _close_all(slug, board, dst, plane_layers, only=None, quiet=False):
         pair = maze.ends(board, ids)
         if net is None or pair is None or board.FindNet(net) is None:
             continue
-        path, width, stuck = _maze_link(board, net, pair, rules, plane_layers)
+        path, width, stuck, used = _maze_link(board, net, pair, rules, plane_layers)
         if path:
-            maze.draw(board, net, path, width, rules, sys.modules[__name__])
+            had = _tracks(board)
+            maze.draw(board, net, path, width, used, sys.modules[__name__])
+            after, now = _save_checked(board, dst)
+            if sum(after.values()) > sum(errors.values()):
+                open_now = _undo(board, dst, had, [])
+                if not quiet:
+                    print(f"{slug}: the path searched for {net} broke a rule ({after}); removed")
+                continue
+            errors, open_now = after, now
             if not quiet:
-                print(f"{slug}: searched a path for {net}")
+                print(f"{slug}: searched a path for {net}; {len(open_now)} connections left")
         elif stuck:
             boxed.append((net, ids, stuck))
 
@@ -890,9 +908,10 @@ def _free(slug, board, dst, planes, kinds, link, depth, taken):
         for t in items:
             board.Remove(t)
         pair = maze.ends(board, ids)
-        path, width, _ = _maze_link(board, net, pair, rules_for(board), plane_layers) if pair else (None, 0, None)
+        path, width, _, used = _maze_link(board, net, pair, rules_for(board), plane_layers) if pair \
+            else (None, 0, None, None)
         if path:
-            maze.draw(board, net, path, width, rules_for(board), sys.modules[__name__])
+            maze.draw(board, net, path, width, used, sys.modules[__name__])
             errors, now, boxed = _close_all(slug, board, dst, plane_layers, only={other, net}, quiet=True)
             for inner in boxed if depth > 1 else []:
                 if inner[1] in {_open_link(u)[1] for u in now}:

@@ -4,7 +4,8 @@ Freerouting leaves a dense board a handful of connections short, a different han
 and more passes do not close them. Each is a pad or a track end with a legal path to the rest of its
 net that the router's rip-up order never found. This module finds that path on the finished board:
 an A* search over a 0.05 mm grid on every signal layer, with through vias, against the copper that
-is really there.
+is really there. A via the net already has is a way between its layers too: a fine-pitch ball's only
+way off the top layer is its fanout via, and no second via fits beside that one.
 
 Nothing found here is trusted. route.finish() adds one link, runs KiCad's rule check on the file and
 keeps the link only if no rule is broken and the connection count went down; otherwise the board is
@@ -135,6 +136,17 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     def at(i, j):
         return round(x0 + i * GRID, 4), round(y0 + j * GRID, 4)
 
+    # The net's own vias, by cell: the search changes layer through one for the price of a step. Until
+    # it could, a ball of the FPGA's array was a dead end: its dogbone via forbids a new via within a
+    # drill's spacing, and nothing leaves the ball on the top layer.
+    own = {}
+    for t in board.GetTracks():
+        if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net:
+            vx, vy = t.GetPosition().x / 1e6, t.GetPosition().y / 1e6
+            i, j = cell(vx, vy)
+            if 0 <= i < nx and 0 <= j < ny:
+                own[(i, j)] = (round(vx, 4), round(vy, 4), set(t.GetLayerSet().CuStack()))
+
     # End b is not on the grid, and between two pins of a 0.5 mm package a track 0.02 mm off the
     # centre line is already too close. So b is left by an exact straight exit, tested as a real
     # track, and the search may end on any cell such an exit reaches.
@@ -191,7 +203,12 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
             p, q = i + di, j + dj
             if 0 <= p < nx and 0 <= q < ny and not grid[p, q]:
                 moves.append(((layer, p, q), c * price))
-        if not no_via[i, j]:
+        mine = own.get((i, j))
+        if mine and layer in mine[2]:
+            for other in layers:
+                if other != layer and other in mine[2] and not block[other][i, j]:
+                    moves.append(((other, i, j), 1.0))
+        elif not no_via[i, j]:
             for other in layers:
                 if other != layer and not block[other][i, j]:
                     moves.append(((other, i, j), VIA_COST))
@@ -209,7 +226,8 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     path = [(b[0], b[1], end[0]), goals[end] + (end[0],)]
     node = end
     while node is not None:
-        path.append(at(node[1], node[2]) + (node[0],))
+        # on one of the net's own vias the path stands on the via's centre, not the cell's
+        path.append((own[node[1:]][:2] if node[1:] in own else at(node[1], node[2])) + (node[0],))
         node = came.get(node)
     path.reverse()
     path[0] = (a[0], a[1], path[0][2])
@@ -220,10 +238,13 @@ def draw(board, net, path, width, rules, helpers):
     """Add the path's tracks and vias to the board, merging straight runs into one segment."""
     info = board.FindNet(net)
     wide = rules._replace(track_w=width)
+    have = [(t.GetPosition().x / 1e6, t.GetPosition().y / 1e6) for t in board.GetTracks()
+            if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net]
     run = path[0]
     for prev, here, nxt in zip(path, path[1:], path[2:] + [None]):
         if here[2] != prev[2]:                       # a layer change at one point: a via, no copper to draw
-            helpers._add_via(board, info, here[0], here[1], rules)
+            if not any(math.hypot(here[0] - x, here[1] - y) < 1e-3 for x, y in have):   # not on one it has
+                helpers._add_via(board, info, here[0], here[1], rules)
             run = here
             continue
         straight = nxt is not None and nxt[2] == here[2] and abs(
