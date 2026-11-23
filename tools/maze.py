@@ -283,7 +283,10 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
         grid = new()
         for shape in foreign.get(layer, []):
             _mark(grid, x0, y0, shape, near_track)
-        _keepouts(grid, x0, y0, _on(areas, layer), "track", width / 2)
+        # A diagonal step between two cells that both clear a keep-out's corner sags towards it by
+        # up to half the step; against copper MARGIN covers that, here the track's own half-width
+        # is all there is, and KiCad forbids a track that so much as touches the area.
+        _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(width / 2, GRID * 0.7072) + margin)
         block[layer] = grid
         hard.append(grid.tobytes())
         grid = new()

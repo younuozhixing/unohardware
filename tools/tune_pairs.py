@@ -89,6 +89,7 @@ def seg_seg(p, q, a, b):
 class Obstacles:
     """Everything on the run's layer that a meander must not touch, plus an index by 2 mm cell."""
     CELL = pcbnew.FromMM(2.0)
+    NEAR = pcbnew.FromMM(0.5)           # more than any clearance plus half a track width asked of clear()
 
     def __init__(self, board, layer, skip):
         self.layer, self.grid = layer, {}
@@ -115,9 +116,12 @@ class Obstacles:
                 self._add((c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), short / 2 * 1.2)
 
     def _add(self, a, b, grow):
-        item = (a, b, grow)
-        for cx in range(int(min(a[0], b[0]) // self.CELL), int(max(a[0], b[0]) // self.CELL) + 1):
-            for cy in range(int(min(a[1], b[1]) // self.CELL), int(max(a[1], b[1]) // self.CELL) + 1):
+        # Filed under every cell its copper comes within NEAR of, not only the cells its centre line
+        # crosses: a via 0.16 mm beyond a cell's edge was invisible to a tooth just inside the next
+        # cell, and the capture board's CSI0_CLK was tuned into it (23 Nov).
+        item, r = (a, b, grow), grow + self.NEAR
+        for cx in range(int((min(a[0], b[0]) - r) // self.CELL), int((max(a[0], b[0]) + r) // self.CELL) + 1):
+            for cy in range(int((min(a[1], b[1]) - r) // self.CELL), int((max(a[1], b[1]) + r) // self.CELL) + 1):
                 self.grid.setdefault((cx, cy), []).append(item)
 
     def clear(self, p, q, need):

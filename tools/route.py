@@ -378,8 +378,11 @@ def join_pads(board, path, rules):
     track clears the way to. That is what the HDMI card's connector needs: the router runs a track
     from the pad outward and stops short, so the pad is left on its own island with clear room all
     around it. Every join is a straight run tested against the copper around it, never a stored
-    coordinate, and the rule check runs again after."""
+    coordinate, and the rule check runs again after. Copper the pad is already joined to is no
+    target: a second track on top of the first closes nothing."""
     done = []
+    board.BuildConnectivity()
+    conn = board.GetConnectivity()
     for ref, pin, net in open_pads(path):
         fp = board.FindFootprintByReference(ref)
         pad = next((p for p in fp.Pads() if p.GetNumber() == pin and p.GetNetname() == net), None) if fp else None
@@ -389,8 +392,9 @@ def join_pads(board, path, rules):
         mine = set(pad.GetLayerSet().CuStack())      # a track only touches the pad on one of its layers
         copper = _copper(board, net, (px - 3, py - 3, px + 3, py + 3), rules)
         others = []
+        joined = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(pad)}
         for t in board.GetTracks():
-            if t.GetNetname() != net:
+            if t.GetNetname() != net or t.m_Uuid.AsString() in joined:
                 continue
             layers = (t.GetLayerSet().CuStack() if t.Type() == pcbnew.PCB_VIA_T else [t.GetLayer()])
             for layer in layers:
@@ -398,7 +402,7 @@ def join_pads(board, path, rules):
                            (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6, layer)]
         for f in board.GetFootprints():
             for q in f.Pads():
-                if q is not pad and q.GetNetname() == net and q.GetNumber():
+                if q is not pad and q.GetNetname() == net and q.GetNumber() and q.m_Uuid.AsString() not in joined:
                     for layer in q.GetLayerSet().CuStack():
                         others.append((q.GetPosition().x / 1e6, q.GetPosition().y / 1e6, layer))
         near = sorted((math.hypot(x - px, y - py), (x, y), layer) for x, y, layer in others
@@ -895,12 +899,13 @@ def _open_link(item):
     return (net.group(1) if net else None), tuple(i["uuid"] for i in item["items"])
 
 
-def _close_all(slug, board, dst, plane_layers, only=None, quiet=False):
+def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
     """Search a path for every open connection (of the nets in `only`, if given). Each path is checked
     on its own and taken out again if KiCad's rule check finds anything new or no connection closed:
     judged as one batch, two bad paths out of forty cost the capture board all forty (22 Nov).
+    The connections in `skip` are left alone.
     Returns the rule errors, what is open, and the connections no path was found for."""
-    rules, tried, stuck = rules_for(board), set(), []
+    rules, tried, stuck = rules_for(board), set(skip), []
     errors, open_now = _save_checked(board, dst)
     while True:
         todo = [u for u in open_now if _open_link(u)[1] not in tried
@@ -917,6 +922,18 @@ def _close_all(slug, board, dst, plane_layers, only=None, quiet=False):
         if path:
             maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
             after, now = _save_checked(board, dst)
+            # A via through a plane can cut the neck an island of that plane hung by: the link is
+            # closed and a pad of the plane's net is open instead. That pad gets a path of its own
+            # before the two are judged together.
+            known = {_open_link(u)[1] for u in open_now}
+            fresh = [_open_link(u) for u in now if _open_link(u)[1] not in known]
+            if ids not in {_open_link(u)[1] for u in now} and len(now) >= len(open_now) and len(fresh) <= 2:
+                for other, its in fresh:
+                    ends = maze.ends(board, its)
+                    mend = _maze_link(board, other, ends, rules, plane_layers) if other and ends else [None]
+                    if mend[0]:
+                        maze.draw(board, other, mend[0], mend[1], mend[3], sys.modules[__name__], _blind_span(board))
+                after, now = _save_checked(board, dst)
             if sum(after.values()) > sum(errors.values()) or len(now) >= len(open_now):
                 open_now = _undo(board, dst, had, [])
                 if not quiet:
@@ -997,45 +1014,84 @@ def _undo(board, dst, had, removed):
     return _save_checked(board, dst)[1]
 
 
-def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset(), inner=False):
-    """Close a connection that has no path by moving other nets: search the path that runs through
-    the least of their copper (maze.find, rip), take exactly the pieces it runs through away, draw
-    the path, then route the nets that lost a piece again around it. A net that is then stuck itself
-    is freed the same way, `depth` levels deep, and may not move the nets routed before it. Kept only
-    if no rule is broken and fewer connections are open than before; the copper taken away is
-    appended to `taken` so that a caller which rejects the whole attempt can put it back. Returns
-    the open connections, or None."""
+def _gap(board, net):
+    """One missing connection of `net`, as maze.ends() gives the two ends: a pad of the piece with
+    the fewest pads and the nearest pad of another piece. None when every pad is joined."""
+    board.BuildConnectivity()
+    conn = board.GetConnectivity()
+    pads = [p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == net and p.GetNumber()]
+    group = {}
+    for pad in pads:
+        if pad.m_Uuid.AsString() not in group:
+            ids = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(pad)} | {pad.m_Uuid.AsString()}
+            group.update({i: len(group) for i in ids if i not in group})
+    sets = {}
+    for pad in pads:
+        sets.setdefault(group[pad.m_Uuid.AsString()], []).append(pad)
+    if len(sets) < 2:
+        return None
+    first = min(sets.values(), key=len)
+    a = first[0]
+    b = min((p for p in pads if group[p.m_Uuid.AsString()] != group[a.m_Uuid.AsString()]),
+            key=lambda p: (p.GetPosition() - a.GetPosition()).EuclideanNorm())
+    return [(p.GetPosition().x / 1e6, p.GetPosition().y / 1e6, list(p.GetLayerSet().CuStack())) for p in (a, b)]
+
+
+def _push(board, net, pair, depth, done, taken, plane_layers, keep):
+    """Join `net` across `pair` (without one: until all its pads are joined) by the path that runs
+    through the least of other nets' copper, take exactly the pieces it runs through away, and join
+    the nets that lost a piece again the same way, `depth` levels deep. A net joined here is added
+    to `done` and is not moved again; the copper taken away is appended to `taken`. False as soon
+    as one net has no path: the caller puts everything back."""
+    done.add(net)
+    for _ in range(8):
+        ends = pair or _gap(board, net)
+        if ends is None:
+            return True
+        hit = []
+        rip = _rippable(board, keep | done) if depth > 0 else (lambda t: False)
+        path, width, _, used = _maze_link(board, net, ends, rules_for(board), plane_layers, rip=rip, ripped=hit)
+        if not path:
+            return False
+        moved = sorted({t.GetNetname() for t in hit})
+        for t in hit:
+            board.Remove(t)
+        taken += hit
+        for t in _stranded(board, set(moved)):        # what led to the pieces taken away, and now leads nowhere
+            board.Remove(t)
+            taken.append(t)
+        maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
+        for other in moved:
+            if not _push(board, other, None, depth - 1, done, taken, plane_layers, keep):
+                return False
+        if pair:
+            return True
+    return _gap(board, net) is None
+
+
+def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()):
+    """Close a connection that has no path by moving other nets out of its way (_push). Kept only if
+    KiCad's rule check finds nothing new and fewer connections are open than before; the copper
+    taken away is appended to `taken`. Otherwise the board is put back as it was. Returns the open
+    connections, or None."""
     net, ids, _ = link
     plane_layers = {board.GetLayerID(name) for name in planes}
     _, before = _save_checked(board, dst)
     pair = maze.ends(board, ids)
     if not pair:
         return None
-    had, mine = _tracks(board), []
+    had, mine, done = _tracks(board), [], set()
     keep = set(planes.values()) | _pair_nets(board) | set(fixed)
-    path, width, _, used = _maze_link(board, net, pair, rules_for(board), plane_layers,
-                                      rip=_rippable(board, keep), ripped=mine)
-    if not path:
-        return None
-    moved = sorted({t.GetNetname() for t in mine})
-    for t in mine:
-        board.Remove(t)
-    for t in _stranded(board, set(moved)):            # what led to the pieces taken away, and now leads nowhere
-        board.Remove(t)
-        mine.append(t)
-    maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
-    errors, now, stuck = _close_all(slug, board, dst, plane_layers, only=set(moved) | {net}, quiet=True)
-    for deeper in stuck if depth > 1 else []:
-        if deeper[0] != net and deeper[1] in {_open_link(u)[1] for u in now}:
-            now = _free(slug, board, dst, planes, kinds, deeper, depth - 1, mine, set(fixed) | {net}, True) or now
-    errors, now = _save_checked(board, dst)
-    if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
-        if not inner:
-            moved = sorted({t.GetNetname() for t in mine})
+    if _push(board, net, pair, depth, done, mine, plane_layers, keep):
+        # a new via can cut the neck an island of a plane hung by: those pads get a path too
+        known = {_open_link(u)[1] for u in before}
+        errors, now, _ = _close_all(slug, board, dst, plane_layers, only=set(planes.values()), quiet=True, skip=known)
+        if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
+            moved = sorted(done - {net})
             print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
                   f"{len(now)} connections left", flush=True)
-        taken += mine
-        return now
+            taken += mine
+            return now
     _undo(board, dst, had, mine)
     return None
 

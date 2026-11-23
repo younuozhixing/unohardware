@@ -854,6 +854,19 @@ def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
     assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
 
 
+def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):
+    """The tuner looks obstacles up by 2 mm cell. A short track ending 0.05 mm before x = 12 mm was
+    filed under the cell on its side only, so the tooth that starts at x = 12.0 did not see it and was
+    drawn 0.03 mm from it: the capture board's CSI0_CLK failed its rule check that way."""
+    blocker = ((11.95, 9.80), (11.95, 9.50))
+    board = _pair_board(tmp_path, blocker=blocker)
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) > 0
+    a, b = [(int(x * 1e6), int(y * 1e6)) for x, y in blocker]
+    gap = min(tune_pairs.seg_seg(tune_pairs.xy(t.GetStart()), tune_pairs.xy(t.GetEnd()), a, b)
+              for t in tune_pairs.net_tracks(board)["D_P"])
+    assert gap - 100_000 >= 90_000                               # edge to edge, both tracks 0.1 mm wide
+
+
 def test_pair_tuner_tooth_geometry():
     for gain in (1000, 50_000, tune_pairs.tooth_gain(tune_pairs.AMP_MAX)):
         assert abs(tune_pairs.tooth_gain(tune_pairs.tooth_amp(gain)) - gain) < 1
@@ -1369,6 +1382,22 @@ def test_a_walled_in_pad_is_freed_by_moving_the_net_in_its_way(tmp_path):
     assert open_now == [] and errors == {}
     nets = {t.GetNetname() for t in board.GetTracks() if t.m_Uuid.AsString() not in before}
     assert nets == {"SIG", "OTHER"}                              # the new link, and the neighbour's new way
+
+
+def test_join_does_not_lay_a_second_track_on_copper_a_pad_already_has(tmp_path):
+    """route.join_pads gives an isolated pad a short track to its net. A pad that already had a stub
+    was "joined" to the end of that stub again on every clean-up run, one more identical track each
+    time, while the open connection was somewhere else."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for pad in board.FindFootprintByReference("R1").Pads():
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 10.0), (9.5, 10.0), rules)   # pad 1's stub
+    dst = str(tmp_path / "join.kicad_pcb")
+    pcbnew.SaveBoard(dst, board)
+    done = route.join_pads(board, dst, rules)
+    assert done == [("R1.2", (9.5, 10.0))]                       # pad 2 to the stub; nothing from pad 1
+    assert len([t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]) == 2
 
 
 def test_only_signal_copper_outside_the_fanout_may_be_moved():

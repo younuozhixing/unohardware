@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-23T22:26:30",
+    "date": "2026-11-23T23:10:22",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -43,12 +43,12 @@
                     "uuid": "d682093e-afca-4b63-a231-058c99a56d8d"
                 },
                 {
-                    "description": "Track [+3V3] on B.Cu, length 0.1000 mm",
+                    "description": "Via [+3V3] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 129.25,
+                        "x": 129.35,
                         "y": 132.7125
                     },
-                    "uuid": "eeca114e-8e7b-4288-ac08-f3641eb1018d"
+                    "uuid": "5a8e4a96-9bfc-4b2e-b862-76db948eece8"
                 }
             ],
             "severity": "error",
@@ -81,29 +81,6 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 4 [IMU0_INT1] of U20 on F.Cu",
-                    "pos": {
-                        "x": 104.0375,
-                        "y": 119.15
-                    },
-                    "uuid": "822240a7-dc3d-4d0f-8e28-4c8d2897f33b"
-                },
-                {
-                    "description": "Pad T9 [IMU0_INT1] of U1 on F.Cu",
-                    "pos": {
-                        "x": 124.75,
-                        "y": 116.75
-                    },
-                    "uuid": "c1bd2e9f-5b79-42f6-ac9e-d83c0511a5a6"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
                     "description": "Pad F1 [US8_TRIG] of U1 on F.Cu",
                     "pos": {
                         "x": 119.75,
@@ -112,12 +89,12 @@
                     "uuid": "ffaae6b8-aae0-4b8c-a2b1-fd07eb882593"
                 },
                 {
-                    "description": "Pad 1 [US8_TRIG] of R77 on B.Cu",
+                    "description": "Track [US8_TRIG] on B.Cu, length 1.7736 mm",
                     "pos": {
                         "x": 116.08,
                         "y": 106.05
                     },
-                    "uuid": "93f79ac4-8642-4eed-a2f4-605bd0530215"
+                    "uuid": "5e6a2658-0608-49f9-9f06-58a95f412cde"
                 }
             ],
             "severity": "error",
@@ -127,12 +104,12 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad G3 [US11_TRIG] of U1 on F.Cu",
+                    "description": "Track [US11_TRIG] on F.Cu, length 0.3536 mm",
                     "pos": {
                         "x": 120.25,
                         "y": 119.75
                     },
-                    "uuid": "82775470-720a-4094-83e2-52380a17f9a1"
+                    "uuid": "65eb8fd9-4c36-435b-a01b-8926ccd990f3"
                 },
                 {
                     "description": "Pad 1 [US11_TRIG] of R80 on B.Cu",
@@ -181,12 +158,12 @@
                     "uuid": "9734d4c2-ea3f-46e7-a585-fd9749807d73"
                 },
                 {
-                    "description": "Track [RS485_DE5] on F.Cu, length 0.3536 mm",
+                    "description": "Via [RS485_DE5] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 120.25,
-                        "y": 113.75
+                        "x": 120.5,
+                        "y": 114.0
                     },
-                    "uuid": "45d3414b-4617-4ce5-ad10-85d750b8175e"
+                    "uuid": "9f67c04f-ca9c-46a3-81c4-22e46403c556"
                 }
             ],
             "severity": "error",
@@ -196,12 +173,12 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [GPIO6] on F.Cu, length 0.3536 mm",
+                    "description": "Via [GPIO6] on F.Cu - B.Cu",
                     "pos": {
-                        "x": 120.75,
-                        "y": 120.25
+                        "x": 121.0,
+                        "y": 120.5
                     },
-                    "uuid": "ba697caf-5fa5-470f-8479-4260e15d6dde"
+                    "uuid": "358ca600-5546-42d1-9185-669ce6e22306"
                 },
                 {
                     "description": "Pad 1 [GPIO6] of R99 on B.Cu",
@@ -233,29 +210,6 @@
                         "y": 120.75
                     },
                     "uuid": "b13d369d-9dbb-45e9-a7b1-82c38643ea25"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 27 [CSI3_D0_P] of J1 on B.Cu",
-                    "pos": {
-                        "x": 108.5,
-                        "y": 118.46
-                    },
-                    "uuid": "50dbca1d-cbc9-4f07-a715-bd07eed53d91"
-                },
-                {
-                    "description": "Pad 28 [CSI3_D0_P] of J2 on F.Cu",
-                    "pos": {
-                        "x": 134.76,
-                        "y": 119.6
-                    },
-                    "uuid": "35762280-6c2e-423a-93b9-73519680a1d8"
                 }
             ],
             "severity": "error",
