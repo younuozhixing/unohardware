@@ -28,7 +28,8 @@ import pcbnew
 
 GRID = 0.05                 # mm
 MARGIN = 0.01               # mm kept beyond the rule's clearance: a diagonal step can clip a corner
-REACH = 3.0                 # mm searched around the two ends
+REACH = 3.0                 # mm searched around the two ends at first
+WIDE = 60.0                 # mm: and then, which is the whole of any of these boards
 VIA_COST = 30               # a via costs as much as this many grid steps of track
 OWN_PAD_KEEP = 0.1          # mm between a via and a pad of its own net (other nets' pads: route.PAD_KEEP)
 PLANE_COST = 4              # a step on a plane layer costs this many: it cuts the plane, so only where it must
@@ -147,7 +148,9 @@ def _points(item):
 
 
 def _pieces(board, net, end):
-    """The net's pads, vias and tracks in two lists: those joined by copper to `end`, and the rest.
+    """The net's pads, vias and tracks in two lists: those joined by copper to `end`, and those of
+    its other pieces that hold a pad or a filled plane. A piece that holds neither is a stub the
+    router left behind: reaching it joins nothing, and the connection would still be open.
     (None, []) if nothing of the net is at `end`."""
     items = {}
     for f in board.GetFootprints():
@@ -172,8 +175,14 @@ def _pieces(board, net, end):
     board.BuildConnectivity()
     conn = board.GetConnectivity()
     mine = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(seed)} | {seed.m_Uuid.AsString()}
+    worth = {}
+    for uuid, item in items.items():
+        if uuid not in mine and uuid not in worth:
+            cluster = list(conn.GetConnectedItems(item)) + [item]
+            held = any(isinstance(c, (pcbnew.PAD, pcbnew.ZONE)) for c in cluster)
+            worth.update({c.m_Uuid.AsString(): held for c in cluster})
     return ([item for uuid, item in items.items() if uuid in mine],
-            [item for uuid, item in items.items() if uuid not in mine])
+            [item for uuid, item in items.items() if uuid not in mine and worth[uuid]])
 
 
 def _soft(board, net, box, rip):
@@ -204,7 +213,7 @@ def _soft(board, net, box, rip):
 
 
 def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, stats=None,
-         blind=(), rip=None, ripped=None):
+         blind=(), rip=None, ripped=None, reach=REACH, nodes=NODES):
     """A path for `net` that joins the copper at end a to the rest of the net, each end (x, y,
     [layer ids]) in mm, as a list of (x, y, layer) points with a via wherever the layer changes; None
     if the search finds none. The path starts on the piece of the net that a belongs to and ends on
@@ -213,12 +222,13 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
 
     `blind` is the span of the board's blind vias, as layer ids: a layer change inside the span is
     made with one, which needs room on those layers only. `rip(item)` says which tracks and vias of
-    other nets may be moved; the ones the path runs through are appended to `ripped`."""
+    other nets may be moved; the ones the path runs through are appended to `ripped`. `reach` is
+    how far around the two ends the search looks, in mm, and `nodes` how many cells it may expand."""
     edges = helpers.board_edges(board)
-    x0 = max(edges[0] + helpers.EDGE_TRACK + width / 2, min(a[0], b[0]) - REACH)
-    y0 = max(edges[1] + helpers.EDGE_TRACK + width / 2, min(a[1], b[1]) - REACH)
-    x1 = min(edges[2] - helpers.EDGE_TRACK - width / 2, max(a[0], b[0]) + REACH)
-    y1 = min(edges[3] - helpers.EDGE_TRACK - width / 2, max(a[1], b[1]) + REACH)
+    x0 = max(edges[0] + helpers.EDGE_TRACK + width / 2, min(a[0], b[0]) - reach)
+    y0 = max(edges[1] + helpers.EDGE_TRACK + width / 2, min(a[1], b[1]) - reach)
+    x1 = min(edges[2] - helpers.EDGE_TRACK - width / 2, max(a[0], b[0]) + reach)
+    y1 = min(edges[3] - helpers.EDGE_TRACK - width / 2, max(a[1], b[1]) + reach)
     # the grid passes exactly through end a, so a track leaves a fine-pitch pad on its centre line
     x0 = a[0] - GRID * math.floor((a[0] - x0) / GRID)
     y0 = a[1] - GRID * math.floor((a[1] - y0) / GRID)
@@ -242,7 +252,7 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
             if p.GetNumber() and box[0] - size <= c.x / 1e6 <= box[2] + size and box[1] - size <= c.y / 1e6 <= box[3] + size:
                 pads.append((helpers._pad_shape(p), set(p.GetLayerSet().CuStack()), p.GetNetname() == net))
 
-    reach = width / 2 + rules.clear + margin
+    near_track = width / 2 + rules.clear + margin
     keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
     xs, ys = x0 + GRID * np.arange(nx), y0 + GRID * np.arange(ny)
 
@@ -272,13 +282,13 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     for layer in layers:
         grid = new()
         for shape in foreign.get(layer, []):
-            _mark(grid, x0, y0, shape, reach)
+            _mark(grid, x0, y0, shape, near_track)
         _keepouts(grid, x0, y0, _on(areas, layer), "track", width / 2)
         block[layer] = grid
         hard.append(grid.tobytes())
         grid = new()
         for shape in soft.get(layer, []):
-            _mark(grid, x0, y0, shape, reach)
+            _mark(grid, x0, y0, shape, near_track)
         dear.append(grid.tobytes() if rip else None)
     no_blind, no_via = via_grids(foreign, vias, True)
     dear_blind, dear_via = via_grids(soft, [v[:2] for v in soft_vias], False) if rip else (None, None)
@@ -363,62 +373,77 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
         di, dj = max(gi0 - i, i - gi1, 0), max(gj0 - j, j - gj1, 0)
         return max(di, dj) + 0.4142 * min(di, dj)
 
-    best, came, heap, seen = {}, {}, [], 0
-    for node in starts:
+    # A node is one integer, (layer * nx + i) * ny + j, and the best cost so far a flat list: the
+    # search looks at every cell of the board before it says there is no path.
+    size, count = nx * ny, len(layers)
+    first = {(li * nx + i) * ny + j: v for (li, i, j), v in starts.items()}
+    last = {(li * nx + i) * ny + j: v for (li, i, j), v in goals.items()}
+    best, came, heap, seen = [1e18] * (count * size), {}, [], 0
+    for node in first:
         best[node] = 0.0
-        heapq.heappush(heap, (ahead(node[1], node[2]), 0.0) + node)
-    steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
-             (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
+        heapq.heappush(heap, (ahead(node % size // ny, node % ny), 0.0, node))
+    steps = [(di, dj, c, di * ny + dj) for di, dj, c in
+             ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
+              (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142))]
     price = [PLANE_COST if layer in plane_layers else 1 for layer in layers]
     in_span = [layer in span for layer in layers]
-    count = len(layers)
+    push, pop = heapq.heappush, heapq.heappop
     end = None
     while heap:
-        _, cost, li, i, j = heapq.heappop(heap)
-        node = (li, i, j)
-        if cost > best.get(node, 1e18):
+        _, cost, node = pop(heap)
+        if cost > best[node]:
             continue
-        if node in goals:
+        if node in last:
             end = node
             break
         seen += 1
-        if seen > NODES:
+        if seen > nodes:
             break
-        moves = []
-        wall, toll = hard[li], dear[li]
-        for di, dj, c in steps:
+        li, k = divmod(node, size)
+        i, j = divmod(k, ny)
+        wall, toll, unit, base = hard[li], dear[li], price[li], li * size
+        for di, dj, c, dk in steps:
             p, q = i + di, j + dj
-            if 0 <= p < nx and 0 <= q < ny and not wall[p * ny + q]:
-                moves.append(((li, p, q), c * price[li] + (RIP_COST if toll and toll[p * ny + q] else 0)))
-        k = i * ny + j
-        if not no_blind[k]:                               # where no blind via fits, no through via does
-            for lo in range(count):
-                if lo == li or hard[lo][k]:
-                    continue
-                short = in_span[li] and in_span[lo]
-                if not short and no_via[k]:
-                    continue
-                extra = RIP_COST if rip and dear[lo][k] else 0
-                if rip and (dear_blind if short else dear_via)[k]:
-                    extra += RIP_VIA
-                moves.append(((lo, i, j), VIA_COST + extra))
-        for nxt, c in moves:
-            total = cost + c
-            if total < best.get(nxt, 1e18):
+            if 0 <= p < nx and 0 <= q < ny and not wall[k + dk]:
+                total = cost + c * unit + (RIP_COST if toll and toll[k + dk] else 0)
+                nxt = base + k + dk
+                if total < best[nxt]:
+                    best[nxt] = total
+                    came[nxt] = node
+                    push(heap, (total + ahead(p, q), total, nxt))
+        if no_blind[k]:                                   # where no blind via fits, no through via does
+            continue
+        here = ahead(i, j)
+        for lo in range(count):
+            if lo == li or hard[lo][k]:
+                continue
+            short = in_span[li] and in_span[lo]
+            if not short and no_via[k]:
+                continue
+            total = cost + VIA_COST
+            if rip:
+                total += (RIP_COST if dear[lo][k] else 0) + (RIP_VIA if (dear_blind if short else dear_via)[k] else 0)
+            nxt = lo * size + k
+            if total < best[nxt]:
                 best[nxt] = total
                 came[nxt] = node
-                heapq.heappush(heap, (total + ahead(nxt[1], nxt[2]), total) + nxt)
+                push(heap, (total + here, total, nxt))
     if stats is not None:
-        stats.update(expanded=seen, goals=len(goals), reached=len(best))
+        stats.update(expanded=seen, goals=len(goals), reached=len(came) + len(first))
     if end is None:
         return None
-    path = [goals[end][2] + (layers[end[0]],)] if len(goals[end]) > 2 else []
-    path.append(goals[end][0] + (layers[end[0]],))
+
+    def point(node):
+        return at(node % size // ny, node % ny) + (layers[node // size],)
+
+    layer = layers[end // size]
+    path = [last[end][2] + (layer,)] if len(last[end]) > 2 else []
+    path.append(last[end][0] + (layer,))
     node = end
     while node is not None:
-        path.append(at(node[1], node[2]) + (layers[node[0]],))
-        last, node = node, came.get(node)
-    path.append(starts[last][0] + (layers[last[0]],))
+        path.append(point(node))
+        origin, node = node, came.get(node)
+    path.append(first[origin][0] + (layers[origin // size],))
     path.reverse()
     path = [p for n, p in enumerate(path) if n == 0 or p != path[n - 1]]
     if rip and ripped is not None:

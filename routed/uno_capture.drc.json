@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-23T21:56:12",
+    "date": "2026-11-23T22:26:30",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -43,12 +43,12 @@
                     "uuid": "d682093e-afca-4b63-a231-058c99a56d8d"
                 },
                 {
-                    "description": "Via [+3V3] on F.Cu - B.Cu",
+                    "description": "Track [+3V3] on B.Cu, length 0.1000 mm",
                     "pos": {
-                        "x": 129.35,
+                        "x": 129.25,
                         "y": 132.7125
                     },
-                    "uuid": "5a8e4a96-9bfc-4b2e-b862-76db948eece8"
+                    "uuid": "eeca114e-8e7b-4288-ac08-f3641eb1018d"
                 }
             ],
             "severity": "error",
@@ -164,52 +164,6 @@
                         "y": 103.5875
                     },
                     "uuid": "23aec569-9449-4a45-90fc-d005728cc4c4"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [UART6_TXD] on F.Cu, length 0.3536 mm",
-                    "pos": {
-                        "x": 120.25,
-                        "y": 116.75
-                    },
-                    "uuid": "850a0f67-26d4-4ad6-98f4-85eb229d0107"
-                },
-                {
-                    "description": "Pad 4 [UART6_TXD] of U16 on B.Cu",
-                    "pos": {
-                        "x": 131.66,
-                        "y": 126.95
-                    },
-                    "uuid": "9a124ad0-97d9-4160-8f7e-8f71be33dc97"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [UART7_TXD] on F.Cu, length 0.3536 mm",
-                    "pos": {
-                        "x": 120.25,
-                        "y": 115.75
-                    },
-                    "uuid": "4ee7e6b9-b642-409e-9bca-69d7e8871f99"
-                },
-                {
-                    "description": "Pad 4 [UART7_TXD] of U17 on B.Cu",
-                    "pos": {
-                        "x": 134.36,
-                        "y": 126.95
-                    },
-                    "uuid": "05445166-b05c-4bb0-9488-feff429b6168"
                 }
             ],
             "severity": "error",

@@ -857,19 +857,26 @@ def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
     width = min(widths) if widths else rules.track_w
     small = rules_for(board, smallest=True)
     blind = _blind_span(board)
+    # Near the two ends first, then the whole board: four of the capture board's last thirteen had a
+    # clear path that left the 3 mm corridor between their ends. A path that moves other nets is
+    # searched on the whole board at once, because the cheapest one moves the fewest.
     for in_pad in (False, True):
         added = [v for v in (_ball_via(board, net, end) for end in pair) if v] if in_pad else []
         if in_pad and not added:
             break
-        for trial in [rules] + ([small] if small.via_d < rules.via_d else []):
-            for a, b in (pair, pair[::-1]):           # the far end is left by a straight exit; try both
-                hit = []
-                path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
-                                 blind=blind, rip=rip, ripped=hit)
-                if path:
-                    if ripped is not None:
-                        ripped += hit
-                    return path, width, None, trial
+        sizes = [rules] + ([small] if small.via_d < rules.via_d else [])
+        for reach in ([maze.REACH] if rip is None else []) + [maze.WIDE]:
+            # on the whole board only the smaller via: it fits wherever the other does, and a search
+            # that finds nothing there has looked at every cell of the board to say so
+            for trial in sizes if reach == maze.REACH else sizes[-1:]:
+                for a, b in (pair, pair[::-1]):       # the far end is left by a straight exit; try both
+                    hit = []
+                    path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
+                                     blind=blind, rip=rip, ripped=hit, reach=reach)
+                    if path:
+                        if ripped is not None:
+                            ripped += hit
+                        return path, width, None, trial
         for via in added:
             board.Remove(via)
     return None, width, pair[0], rules
@@ -932,8 +939,12 @@ def _rippable(board, fixed):
     """Which copper a boxed-in connection may push out of its way: a track or via of another signal
     net. Not the nets in `fixed` (the planes, whose pads reconnect through a via and not a track;
     the differential pairs, whose two sides were matched as they lie; the nets this attempt has
-    already routed), nothing locked, and not the fanout inside a fine-pitch array, which has one
-    place it can be."""
+    already routed), not a net with a track wider than the default (a supply or a 50 ohm line: its
+    width is its job, and a wide track is the hardest to find a second way for), nothing locked,
+    and not the fanout inside a fine-pitch array, which has one place it can be."""
+    default = rules_for(board).track_w * 1e6 + 1000
+    fixed = set(fixed) | {t.GetNetname() for t in board.GetTracks()
+                          if t.Type() == pcbnew.PCB_TRACE_T and t.GetWidth() > default}
     arrays = []
     for fp in board.GetFootprints():
         grid = _array_grid(fp)
@@ -986,7 +997,7 @@ def _undo(board, dst, had, removed):
     return _save_checked(board, dst)[1]
 
 
-def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()):
+def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset(), inner=False):
     """Close a connection that has no path by moving other nets: search the path that runs through
     the least of their copper (maze.find, rip), take exactly the pieces it runs through away, draw
     the path, then route the nets that lost a piece again around it. A net that is then stuck itself
@@ -1014,13 +1025,15 @@ def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()
         mine.append(t)
     maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
     errors, now, stuck = _close_all(slug, board, dst, plane_layers, only=set(moved) | {net}, quiet=True)
-    for inner in stuck if depth > 1 else []:
-        if inner[0] != net and inner[1] in {_open_link(u)[1] for u in now}:
-            now = _free(slug, board, dst, planes, kinds, inner, depth - 1, mine, set(fixed) | {net}) or now
+    for deeper in stuck if depth > 1 else []:
+        if deeper[0] != net and deeper[1] in {_open_link(u)[1] for u in now}:
+            now = _free(slug, board, dst, planes, kinds, deeper, depth - 1, mine, set(fixed) | {net}, True) or now
     errors, now = _save_checked(board, dst)
     if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
-        print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
-              f"{len(now)} connections left", flush=True)
+        if not inner:
+            moved = sorted({t.GetNetname() for t in mine})
+            print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
+                  f"{len(now)} connections left", flush=True)
         taken += mine
         return now
     _undo(board, dst, had, mine)
@@ -1036,10 +1049,10 @@ def maze_close(slug, board, dst, planes, kinds):
     plane_layers = {board.GetLayerID(name) for name in planes}
     _, before = _save_checked(board, dst)
     had = _tracks(board)
-    errors, after, stuck = _close_all(slug, board, dst, plane_layers)
+    errors, after, _ = _close_all(slug, board, dst, plane_layers)
     if sum(errors.values()) > sum(kinds.values()) or len(after) > len(before):
         print(f"{slug}: searched paths broke a rule ({errors}); removed")
-        after, stuck = _undo(board, dst, had, []), []
+        after = _undo(board, dst, had, [])
     else:
         kinds = errors
     for turn in range(ROUNDS):
