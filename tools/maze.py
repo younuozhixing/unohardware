@@ -32,7 +32,7 @@ REACH = 3.0                 # mm searched around the two ends at first
 WIDE = 60.0                 # mm: and then, which is the whole of any of these boards
 VIA_COST = 30               # a via costs as much as this many grid steps of track
 OWN_PAD_KEEP = 0.1          # mm between a via and a pad of its own net (other nets' pads: route.PAD_KEEP)
-PLANE_COST = 4              # a step on a plane layer costs this many: it cuts the plane, so only where it must
+PLANE_COST = 4              # a step on a plane layer costs this many, where a caller allows tracks there at all
 ESCAPE = 2.0                # mm: how far a straight exit from the far pad may run before it joins the grid
 NODES = 1_500_000           # give up on a search that has expanded this many cells
 SAMPLE = 0.1                # mm between the points of the net's own copper a path may start or end on
@@ -214,8 +214,17 @@ def _soft(board, net, box, rip):
     return shapes, items, centres
 
 
+def _width(width, layer=None):
+    """A path's width on a layer. `width` is one number, or {layer id: mm} for a net whose impedance
+    needs another width on each layer; a layer it does not name (a plane) takes the narrowest, and
+    with no layer asked for the answer is the widest."""
+    if not isinstance(width, dict):
+        return width
+    return max(width.values()) if layer is None else width.get(layer, min(width.values()))
+
+
 def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, stats=None,
-         blind=(), rip=None, ripped=None, reach=REACH, nodes=NODES):
+         blind=(), rip=None, ripped=None, reach=REACH, nodes=NODES, plane_stub=0.0):
     """A path for `net` that joins the copper at end a to the rest of the net, each end (x, y,
     [layer ids]) in mm, as a list of (x, y, layer) points with a via wherever the layer changes; None
     if the search finds none. The path starts on the piece of the net that a belongs to and ends on
@@ -225,20 +234,23 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     `blind` is the span of the board's blind vias, as layer ids: a layer change inside the span is
     made with one, which needs room on those layers only. `rip(item)` says which tracks and vias of
     other nets may be moved; the ones the path runs through are appended to `ripped`. `reach` is
-    how far around the two ends the search looks, in mm, and `nodes` how many cells it may expand."""
+    how far around the two ends the search looks, in mm, and `nodes` how many cells it may expand.
+
+    A plane layer carries no track: a path may pass through it in a via, or end in it on the plane of
+    its own net, and nothing else. `plane_stub` (mm) lifts that within that distance of the two ends
+    only, for the stub that gets a boxed-in pad to where a via fits; a step there costs PLANE_COST."""
     edges = helpers.board_edges(board)
-    x0 = max(edges[0] + helpers.EDGE_TRACK + width / 2, min(a[0], b[0]) - reach)
-    y0 = max(edges[1] + helpers.EDGE_TRACK + width / 2, min(a[1], b[1]) - reach)
-    x1 = min(edges[2] - helpers.EDGE_TRACK - width / 2, max(a[0], b[0]) + reach)
-    y1 = min(edges[3] - helpers.EDGE_TRACK - width / 2, max(a[1], b[1]) + reach)
+    widest = _width(width)
+    x0 = max(edges[0] + helpers.EDGE_TRACK + widest / 2, min(a[0], b[0]) - reach)
+    y0 = max(edges[1] + helpers.EDGE_TRACK + widest / 2, min(a[1], b[1]) - reach)
+    x1 = min(edges[2] - helpers.EDGE_TRACK - widest / 2, max(a[0], b[0]) + reach)
+    y1 = min(edges[3] - helpers.EDGE_TRACK - widest / 2, max(a[1], b[1]) + reach)
     # the grid passes exactly through end a, so a track leaves a fine-pitch pad on its centre line
     x0 = a[0] - GRID * math.floor((a[0] - x0) / GRID)
     y0 = a[1] - GRID * math.floor((a[1] - y0) / GRID)
     nx, ny = int((x1 - x0) / GRID) + 1, int((y1 - y0) / GRID) + 1
     if nx < 2 or ny < 2:
         return None
-    # Plane layers are searched too, at a price: the autorouter already runs short tracks on them,
-    # and a connection it left open can end on one.
     layers = list(board.GetEnabledLayers().CuStack())
     box = (x0 - 1, y0 - 1, x1 + 1, y1 + 1)
     movable = (lambda t: t.GetNetname() != net and rip(t)) if rip else None
@@ -254,7 +266,7 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
             if p.GetNumber() and box[0] - size <= c.x / 1e6 <= box[2] + size and box[1] - size <= c.y / 1e6 <= box[3] + size:
                 pads.append((helpers._pad_shape(p), set(p.GetLayerSet().CuStack()), p.GetNetname() == net))
 
-    near_track = width / 2 + rules.clear + margin
+    near_track = {layer: _width(width, layer) / 2 + rules.clear + margin for layer in layers}
     keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
     xs, ys = x0 + GRID * np.arange(nx), y0 + GRID * np.arange(ny)
 
@@ -284,16 +296,16 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     for layer in layers:
         grid = new()
         for shape in foreign.get(layer, []):
-            _mark(grid, x0, y0, shape, near_track)
+            _mark(grid, x0, y0, shape, near_track[layer])
         # A diagonal step between two cells that both clear a keep-out's corner sags towards it by
         # up to half the step; against copper MARGIN covers that, here the track's own half-width
         # is all there is, and KiCad forbids a track that so much as touches the area.
-        _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(width / 2, GRID * 0.7072) + margin)
+        _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(_width(width, layer) / 2, GRID * 0.7072) + margin)
         block[layer] = grid
         hard.append(grid.tobytes())
         grid = new()
         for shape in soft.get(layer, []):
-            _mark(grid, x0, y0, shape, near_track)
+            _mark(grid, x0, y0, shape, near_track[layer])
         dear.append(grid.tobytes() if rip else None)
     no_blind, no_via = via_grids(foreign, vias, True)
     dear_blind, dear_via = via_grids(soft, [v[:2] for v in soft_vias], False) if rip else (None, None)
@@ -306,11 +318,11 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
 
     index = {layer: n for n, layer in enumerate(layers)}
     near = _Near(foreign)
-    exact = rules._replace(track_w=width, clear=rules.clear + margin / 2)
+    exact = {layer: rules._replace(track_w=_width(width, layer), clear=rules.clear + margin / 2) for layer in layers}
     on_layer = {layer: _on(areas, layer) for layer in layers}
 
     def fits(p, q, layer):
-        return helpers.track_fits(p, q, layer, ({layer: near.around(layer, p, q)},), exact, on_layer[layer])
+        return helpers.track_fits(p, q, layer, ({layer: near.around(layer, p, q)},), exact[layer], on_layer[layer])
 
     def attach(p, layer, into):
         """The free cells within JOIN of point p of the net's copper, each with p as its exact end:
@@ -401,6 +413,13 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
              ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
               (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142))]
     price = [PLANE_COST if layer in plane_layers else 1 for layer in layers]
+    no_track = [layer in plane_layers for layer in layers]
+    stub = None
+    if plane_stub > 0:
+        grid = new()
+        for end in (a, b):
+            _mark(grid, x0, y0, ("c", end[0], end[1], 0.0), plane_stub)
+        stub = grid.tobytes()
     in_span = [layer in span for layer in layers]
     push, pop = heapq.heappush, heapq.heappop
     end = None
@@ -421,9 +440,10 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
             end = node
             break
         wall, toll, unit, base = hard[li], dear[li], price[li], li * size
-        for di, dj, c, dk in steps:
+        near_end = stub if no_track[li] else None
+        for di, dj, c, dk in (() if no_track[li] and stub is None else steps):
             p, q = i + di, j + dj
-            if 0 <= p < nx and 0 <= q < ny and not wall[k + dk]:
+            if 0 <= p < nx and 0 <= q < ny and not wall[k + dk] and (near_end is None or near_end[k + dk]):
                 total = cost + c * unit + (RIP_COST if toll and toll[k + dk] else 0)
                 nxt = base + k + dk
                 if total < best[nxt]:
@@ -478,7 +498,7 @@ def _through(path, soft, soft_item, soft_vias, span, layers, exact, keep, rules,
     for p, q in zip(path, path[1:]):
         if p[2] == q[2]:
             for shape in near.around(p[2], p, q):
-                if id(shape) not in hit and not helpers.track_fits(p[:2], q[:2], p[2], ({p[2]: [shape]},), exact):
+                if id(shape) not in hit and not helpers.track_fits(p[:2], q[:2], p[2], ({p[2]: [shape]},), exact[p[2]]):
                     hit[id(shape)] = soft_item[id(shape)]
             continue
         for layer in (span if p[2] in span and q[2] in span else layers):
@@ -493,9 +513,9 @@ def _through(path, soft, soft_item, soft_vias, span, layers, exact, keep, rules,
 
 def draw(board, net, path, width, rules, helpers, blind=()):
     """Add the path's tracks and vias to the board, merging straight runs into one segment. A layer
-    change inside the span `blind` becomes a blind via over that whole span, as find() assumed."""
+    change inside the span `blind` becomes a blind via over that whole span, as find() assumed.
+    `width` is find()'s: one number, or a width per layer."""
     info = board.FindNet(net)
-    wide = rules._replace(track_w=width)
     span = [layer for layer in board.GetEnabledLayers().CuStack() if layer in blind]
     have = [(t.GetPosition().x / 1e6, t.GetPosition().y / 1e6) for t in board.GetTracks()
             if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net]
@@ -513,8 +533,187 @@ def draw(board, net, path, width, rules, helpers, blind=()):
             (here[0] - run[0]) * (nxt[1] - run[1]) - (here[1] - run[1]) * (nxt[0] - run[0])) < 1e-7
         if not straight:
             if math.hypot(here[0] - run[0], here[1] - run[1]) > 1e-6:
-                helpers._add_track(board, info, here[2], run[:2], here[:2], wide)
+                helpers._add_track(board, info, here[2], run[:2], here[:2], rules._replace(track_w=_width(width, here[2])))
             run = here
+
+
+PAIR_OUT = (0.5, 1.6)       # mm from the middle of a pair's two pads to where its coupled run may begin: the breakout
+PAIR_VIA = 60               # a pair's layer change costs this many grid steps: two vias, and a break in the coupling
+
+
+def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach=4.0, margin=MARGIN, nodes=NODES, stats=None):
+    """The centre line of a differential pair routed as one: a path for a single track as wide as the
+    two sides and the gap between them, from the breakout of one end to the breakout of the other.
+    `nets` are the two sides, a and b the middle of their two pads at each end as (x, y, layer id),
+    `width` a side's width (one number or {layer: mm}) and `gap` the copper between the sides. The
+    path starts and ends PAIR_OUT from a and b on their layers, runs on signal layers only, and
+    changes layer only where two vias fit side by side. [(x, y, layer)] or None. split_pair() makes
+    the two tracks of it; the pads are joined to their ends by the ordinary search."""
+    edges = helpers.board_edges(board)
+    every = list(board.GetEnabledLayers().CuStack())
+    layers = [layer for layer in every if layer not in plane_layers]
+    if a[2] not in layers or b[2] not in layers:
+        return None
+    wide = {layer: 2 * _width(width, layer) + gap for layer in layers}
+    rim = helpers.EDGE_TRACK + max(wide.values()) / 2
+    x0, y0 = max(edges[0] + rim, min(a[0], b[0]) - reach), max(edges[1] + rim, min(a[1], b[1]) - reach)
+    x1, y1 = min(edges[2] - rim, max(a[0], b[0]) + reach), min(edges[3] - rim, max(a[1], b[1]) + reach)
+    nx, ny = int((x1 - x0) / GRID) + 1, int((y1 - y0) / GRID) + 1
+    if nx < 2 or ny < 2:
+        return None
+    box = (x0 - 1, y0 - 1, x1 + 1, y1 + 1)
+    one, two = helpers._copper(board, nets[0], box, rules), helpers._copper(board, nets[1], box, rules)
+    foreign = {layer: list(set(one[0].get(layer, [])) & set(two[0].get(layer, []))) for layer in every}   # neither side's
+    areas = _rule_areas(board)
+    pitch = pair_pitch(rules)
+    hard = []
+    for layer in layers:
+        grid = np.zeros((nx, ny), dtype=bool)
+        for shape in foreign[layer]:
+            _mark(grid, x0, y0, shape, wide[layer] / 2 + rules.clear + margin)
+        _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(wide[layer] / 2, GRID * 0.7072) + margin)
+        hard.append(grid)
+    no_via = np.zeros((nx, ny), dtype=bool)                # for the pair of vias, either way round its middle
+    keep = pitch / 2 + max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
+    for layer in every:
+        for shape in foreign[layer]:
+            _mark(no_via, x0, y0, shape, keep)
+    for vx, vy in one[2]:
+        _mark(no_via, x0, y0, ("c", vx, vy, 0.0), pitch / 2 + rules.hole_to_hole + margin)
+    for shape in one[1]:
+        _mark(no_via, x0, y0, shape, pitch / 2 + rules.via_d / 2 + helpers.PAD_KEEP)
+    _keepouts(no_via, x0, y0, [ar[:3] for ar in areas], "via", pitch / 2 + rules.via_d / 2)
+    xs, ys = x0 + GRID * np.arange(nx), y0 + GRID * np.arange(ny)
+    away = helpers.EDGE_KEEP + pitch / 2
+    no_via[(xs < edges[0] + away) | (xs > edges[2] - away), :] = True
+    no_via[:, (ys < edges[1] + away) | (ys > edges[3] - away)] = True
+
+    def ring(end):
+        d = np.hypot(xs[:, None] - end[0], ys[None, :] - end[1])
+        li = layers.index(end[2])
+        return li, np.argwhere((d >= PAIR_OUT[0]) & (d <= PAIR_OUT[1]) & ~hard[li])
+
+    size = nx * ny
+    la, cells = ring(a)
+    lb, goal = ring(b)
+    last = {(lb * nx + int(i)) * ny + int(j) for i, j in goal}
+    if stats is not None:
+        stats.update(starts=len(cells), goals=len(last), vias=int((~no_via).sum()))
+    if not len(cells) or not last:
+        return None
+    bi, bj, slack = (b[0] - x0) / GRID, (b[1] - y0) / GRID, PAIR_OUT[1] / GRID
+
+    def ahead(i, j):
+        di, dj = abs(i - bi), abs(j - bj)
+        return max(0.0, max(di, dj) + 0.4142 * min(di, dj) - slack)
+
+    walls, vias = [g.tobytes() for g in hard], no_via.tobytes()
+    best, came, heap, seen, end = {}, {}, [], 0, None
+    for i, j in cells:
+        node = (la * nx + int(i)) * ny + int(j)
+        best[node] = 0.0
+        heapq.heappush(heap, (ahead(i, j), 0.0, node))
+    steps = [(di, dj, c, di * ny + dj) for di, dj, c in
+             ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
+              (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142))]
+    while heap:
+        _, cost, node = heapq.heappop(heap)
+        if cost > best.get(node, 1e18):
+            continue
+        if node in last:
+            end = node
+            break
+        seen += 1
+        if seen > nodes:
+            break
+        li, k = divmod(node, size)
+        i, j = divmod(k, ny)
+        wall = walls[li]
+        hops = [(i + di, j + dj, cost + c, li * size + k + dk) for di, dj, c, dk in steps
+                if 0 <= i + di < nx and 0 <= j + dj < ny and not wall[k + dk]]
+        if not vias[k]:
+            hops += [(i, j, cost + PAIR_VIA, lo * size + k) for lo in range(len(layers)) if lo != li and not walls[lo][k]]
+        for p, q, total, nxt in hops:
+            if total < best.get(nxt, 1e18):
+                best[nxt] = total
+                came[nxt] = node
+                heapq.heappush(heap, (total + ahead(p, q), total, nxt))
+    if stats is not None:
+        stats.update(expanded=seen)
+    if end is None:
+        return None
+    path, node = [], end
+    while node is not None:
+        li, k = divmod(node, size)
+        path.append((round(x0 + (k // ny) * GRID, 4), round(y0 + (k % ny) * GRID, 4), layers[li]))
+        node = came.get(node)
+    return path[::-1]
+
+
+def pair_pitch(rules):
+    """Centre to centre of the two vias of a pair's layer change: their lands a clearance apart."""
+    return rules.via_d + rules.clear + 2 * MARGIN
+
+
+def _offset(pts, d):
+    """The polyline pts moved d to the left of its direction of travel, its corners mitred."""
+    dirs = []
+    for p, q in zip(pts, pts[1:]):
+        n = math.hypot(q[0] - p[0], q[1] - p[1])
+        dirs.append(((q[0] - p[0]) / n, (q[1] - p[1]) / n))
+    out = []
+    for i, p in enumerate(pts):
+        before, after = dirs[max(i - 1, 0)], dirs[min(i, len(dirs) - 1)]
+        mx, my = -(before[1] + after[1]), before[0] + after[0]
+        n = math.hypot(mx, my)
+        mx, my = (mx / n, my / n) if n > 1e-9 else (-before[1], before[0])
+        k = 1 / max(mx * -before[1] + my * before[0], 0.5)
+        out.append((p[0] + mx * d * k, p[1] + my * d * k))
+    return out, dirs
+
+
+def split_pair(path, width, gap, pitch):
+    """The two sides of a pair from its centre line (find_pair): for the side to the left of the
+    direction of travel and then the one to the right, the tracks as (layer, p, q, width), the vias
+    as (x, y) and the two ends as (x, y, layer). Where the centre line changes layer each side gets
+    its own via, `pitch` apart across the line, and a short piece out to it on both layers. None for a
+    centre line with no run in it."""
+    runs = []
+    for x, y, layer in path:
+        if runs and runs[-1][0] == layer:
+            if (x, y) != runs[-1][1][-1]:
+                runs[-1][1].append((x, y))
+        else:
+            runs.append((layer, [(x, y)]))
+    lines = []
+    for layer, pts in runs:                              # straight runs become one segment each
+        keep = [pts[0]]
+        for p, q in zip(pts[1:], pts[2:] + [None]):
+            o = keep[-1]
+            if q is None or abs((p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])) > 1e-7:
+                keep.append(p)
+        lines.append((layer, keep))
+    lines = [(layer, pts) for layer, pts in lines if len(pts) > 1]
+    if not lines:
+        return None                                      # the two breakouts meet: nothing to run side by side
+    sides = []
+    for sign in (1, -1):
+        tracks, vias, at = [], [], None
+        for n, (layer, pts) in enumerate(lines):
+            w = _width(width, layer)
+            off, dirs = _offset(pts, sign * (w + gap) / 2)
+            if at is not None:                           # from this side's via onto the new layer
+                tracks.append((layer, at, off[0], w))
+            tracks += [(layer, p, q, w) for p, q in zip(off, off[1:])]
+            if n < len(lines) - 1:
+                d, c = dirs[-1], pts[-1]
+                at = (c[0] - d[1] * sign * pitch / 2, c[1] + d[0] * sign * pitch / 2)
+                tracks.append((layer, off[-1], at, w))
+                vias.append(at)
+            if n == 0:
+                first = off[0] + (layer,)
+        sides.append((tracks, vias, (first, off[-1] + (layer,))))
+    return sides
 
 
 def ends(board, item_uuids):

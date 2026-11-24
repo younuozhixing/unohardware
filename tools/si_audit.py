@@ -7,7 +7,7 @@ copper of the supply rails.
                              but routed/si.csv, and si_report.md at the top of the repository)
 
 The tool is read-only: it loads each routed board, measures the copper that is there and reports.
-It moves nothing and it is not a release gate. Every number is an estimate from geometry with
+It moves nothing. tools/fab_release.py refuses to release a board with a FAIL here. Every number is an estimate from geometry with
 closed-form formulas, not a field solve:
 
 - impedance: the IPC-2141 forms in tools/model.py (surface microstrip, embedded microstrip, symmetric
@@ -35,7 +35,7 @@ import pcbnew
 import kicad
 import sim
 import tune_pairs
-from model import (CU_MM, IMPEDANCE, ROOT, Stack, coupling_microstrip, coupling_stripline, stackup, z_embedded,  # noqa: F401
+from model import (CU_MM, IMPEDANCE, PLANES, ROOT, Stack, coupling_microstrip, coupling_stripline, stackup, z_embedded,  # noqa: F401
                    z_microstrip, z_stripline)
 
 # ---- limits, each with the reason for its value ---------------------------------------------------
@@ -275,7 +275,20 @@ class View:
         self.stack = Stack(self.layers, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()))
         self.index = {board.GetLayerID(n): i for i, n in enumerate(self.stack.names)}
         self.planes = Planes(board, self.stack)
-        self.segs, self.vias, self.pads = {}, {}, {}
+        self.pads, self._class_w = {}, {}
+        self.read_tracks()
+        for fp in board.GetFootprints():
+            for pad in fp.Pads():
+                p = pad.GetPosition()
+                on = {i for lid, i in self.index.items() if pad.IsOnLayer(lid)}
+                if on and pad.GetNetname():
+                    self.pads.setdefault(pad.GetNetname(), []).append(
+                        (fp.GetReference(), pad.GetNumber(), p.x / 1e6, p.y / 1e6, on, pad))
+
+    def read_tracks(self):
+        """The board's tracks and vias as they are now (again, after a caller has changed some)."""
+        board = self.board
+        self.segs, self.vias = {}, {}
         for t in board.GetTracks():
             net = t.GetNetname()
             if t.Type() == pcbnew.PCB_VIA_T:
@@ -288,13 +301,6 @@ class View:
                 s = Seg(self.index[t.GetLayer()], (a.x / 1e6, a.y / 1e6), (b.x / 1e6, b.y / 1e6), pcbnew.ToMM(t.GetWidth()))
                 if s.len > 0:
                     self.segs.setdefault(net, []).append(s)
-        for fp in board.GetFootprints():
-            for pad in fp.Pads():
-                p = pad.GetPosition()
-                on = {i for lid, i in self.index.items() if pad.IsOnLayer(lid)}
-                if on and pad.GetNetname():
-                    self.pads.setdefault(pad.GetNetname(), []).append(
-                        (fp.GetReference(), pad.GetNumber(), p.x / 1e6, p.y / 1e6, on, pad))
         self.returns = [(v, v.net) for vs in self.vias.values() for v in vs]
 
     def name(self, li):
@@ -331,6 +337,17 @@ class View:
                     break
                 l += step
         return out
+
+    def class_width(self, target, pair, li=0):
+        """The width the generator gives a class on copper layer li of this board (kicad.trace, with the
+        board's planes from model.PLANES); the outer layers' where the layer has none of its own."""
+        key = (target, pair, li)
+        if key not in self._class_w:
+            thickness = pcbnew.ToMM(self.board.GetDesignSettings().GetBoardThickness())
+            planes = PLANES.get(self.slug)
+            w = kicad.trace(target, self.layers, pair, self.stack.names[li], planes, thickness)
+            self._class_w[key] = w or kicad.trace(target, self.layers, pair, planes=planes, thickness=thickness)
+        return self._class_w[key]
 
     def line(self, li, w, up, down):
         """Single-ended impedance and effective Er of a track from the copper it runs against (model.Stack.line).
@@ -572,18 +589,21 @@ def _impedance(legs, target, find, what, fix):
     return total, dev, share
 
 
-def _widths(view, legs, class_w, find):
-    """Widths found on the net against the class width (which the tools compute for an outer layer only)."""
-    by = {}
+def _widths(view, legs, target, pair, find):
+    """Widths found on the net against the class width of the layer each piece is on."""
+    by, off = {}, {}
     for _, samples in legs:
         for s in samples:
             by[round(s["w"], 4)] = by.get(round(s["w"], 4), 0.0) + s["ds"]
-    off = {w: n for w, n in by.items() if abs(w / class_w - 1) > WIDTH_TOL}
+            want = view.class_width(target, pair, s["li"])
+            if abs(s["w"] / want - 1) > WIDTH_TOL:
+                key = (s["li"], round(s["w"], 4), want)
+                off[key] = off.get(key, 0.0) + s["ds"]
     if off:
         total = sum(by.values())
-        find("WARN", "WIDTH", "track width " + ", ".join(f"{w:g} mm on {n / total:.0%}" for w, n in sorted(off.items()))
-             + f" of the length; the class width is {class_w:g} mm ({(max(off, key=off.get) / class_w - 1):+.0%})",
-             f"route at the class width, or set the class to the width the stack-up needs on each layer (now {class_w:g} mm for all)")
+        find("WARN", "WIDTH", "track width " + ", ".join(
+            f"{w:g} mm on {n / total:.0%} of the length where {view.name(li)} needs {want:g} mm ({w / want - 1:+.0%})"
+            for (li, w, want), n in sorted(off.items())), "route each layer at its class width")
     return "/".join(f"{w:g}" for w in sorted(by))
 
 
@@ -643,11 +663,11 @@ def audit_pair(view, base, cls, target, pairs_row=None):
         findings.append(dict(board=view.slug, name=base, sev=sev, code=code, text=text, fix=fix))
 
     pn = (base + "_P", base + "_N")
-    class_w, class_gap = kicad.trace(target, view.layers, True), IMPEDANCE[view.layers][2]
+    class_w, class_gap = view.class_width(target, True), IMPEDANCE[view.layers][2]
     legs = [(pn[0], sample_net(view, pn[0], pn[1], class_gap)[0]), (pn[1], sample_net(view, pn[1], pn[0], class_gap)[0])]
     lengths = [sum(s["ds"] for s in samples) for _, samples in legs]
     row.update(length_mm=f"{sum(lengths) / 2:.2f}", layers=_layers(view, legs), class_width_mm=class_w,
-               width_mm=_widths(view, legs, class_w, find))
+               width_mm=_widths(view, legs, target, True, find))
 
     # impedance, as routed and if the two sides were apart
     z, dev, share = _impedance(legs, target, find, f"{base}: differential impedance",
@@ -726,10 +746,10 @@ def audit_single(view, net, cls, target):
             sev, text = "INFO", text + " (termination stub: no signal travels along it)"
         findings.append(dict(board=view.slug, name=net, sev=sev, code=code, text=text, fix=fix))
 
-    class_w = kicad.trace(target, view.layers)
+    class_w = view.class_width(target, False)
     legs = [(net, sample_net(view, net)[0])]
     row.update(length_mm=f"{sum(s['ds'] for s in legs[0][1]):.2f}", layers=_layers(view, legs), class_width_mm=class_w,
-               width_mm=_widths(view, legs, class_w, find))
+               width_mm=_widths(view, legs, target, False, find))
     z, dev, share = _impedance(legs, target, find, f"{net}: impedance",
                                lambda d: "widen the track" if d > 0 else "narrow the track or move it further from its plane")
     if z is None:
@@ -875,18 +895,14 @@ def _split(segs):
     return out
 
 
-def audit_rail(view, net, amps, sources, loads, cite):
+def rail_flow(view, net, sources, loads):
     """The copper of one supply net between its source pads and its load pads, as a network whose
     edges carry what IPC-2221 allows them at POWER_DT_WARN: tracks by width and layer, vias by their
     barrel. A zone's fill is taken as able to carry anything (its necks are not measured). The
     maximum flow is the current the copper carries at that rise; the minimum cut is where it is
-    narrowest. Returns (csv row, findings)."""
-    row, _, _, _ = _row(view, "power", net, (net_class(net) or ("not in a class",))[0], None)
-    findings = []
-
-    def find(sev, code, text, fix):
-        findings.append(dict(board=view.slug, name=net, sev=sev, code=code, text=text, fix=fix))
-
+    narrowest. Returns dict(capacity in amps or None when the net has no source or no load pad here,
+    cut as [("track", width, layer, x, y) or ("via", drill, layer, x, y)], narrow, vias, length).
+    tools/route.py sizes the supply copper with this same function."""
     g = Flow()
     big = 1e9
     pads = view.pads.get(net, [])
@@ -939,13 +955,33 @@ def audit_rail(view, net, amps, sources, loads, cite):
             for i, (ref, num, x, y, on, pad) in enumerate(pads):
                 if li in on and pad.HitTest(pcbnew.VECTOR2I(int(v.x * 1e6), int(v.y * 1e6))):
                     g.edge(("via", k, li), ("pad", i), big)
-    row.update(amps=f"{amps:g}", vias_p=len(vias), neck_mm=f"{narrow:g}" if narrow else "",
-               length_mm=f"{sum(s.len for s in segs):.1f}")
-    if not n_src or not n_load:
+    out = dict(capacity=None, cut=[], narrow=narrow, vias=len(vias), length=sum(s.len for s in segs))
+    if n_src and n_load:
+        out["capacity"], out["cut"] = g.run("S", "T")
+    return out
+
+
+def rail_need(amps, rise):
+    """The current the copper must carry at POWER_DT_WARN for `amps` to heat it by no more than `rise`."""
+    return amps / (rise / POWER_DT_WARN) ** 0.44
+
+
+def audit_rail(view, net, amps, sources, loads, cite):
+    """One supply net against its budgeted current (rail_flow). Returns (csv row, findings)."""
+    row, _, _, _ = _row(view, "power", net, (net_class(net) or ("not in a class",))[0], None)
+    findings = []
+
+    def find(sev, code, text, fix):
+        findings.append(dict(board=view.slug, name=net, sev=sev, code=code, text=text, fix=fix))
+
+    flow = rail_flow(view, net, sources, loads)
+    capacity, cut, narrow = flow["capacity"], flow["cut"], flow["narrow"]
+    row.update(amps=f"{amps:g}", vias_p=flow["vias"], neck_mm=f"{narrow:g}" if narrow else "",
+               length_mm=f"{flow['length']:.1f}")
+    if capacity is None:
         find("INFO", "RAIL_ENDS", f"{net}: {amps:g} A ({cite}), but the board has no pad of {'/'.join(sources)} or of its loads on it; "
              "not checked", "")
         return row, findings
-    capacity, cut = g.run("S", "T")
     if capacity == math.inf or capacity > 1e6:
         row.update(capacity_a="plane", rise_k="0")
         find("INFO", "RAIL", f"{net}: {amps:g} A ({cite}) from {'/'.join(sources)} to its loads through zone copper and pads alone; "
@@ -1027,23 +1063,27 @@ def audit_board(board, slug="", pairs_rows=(), rail_table=None):
     return rows, findings
 
 
-def model_table(layers, thickness):
-    """How far the formulas disagree on the class widths of one build: the width tools/kicad.py writes
-    (computed for an outer layer with copper of no thickness), and what it gives with the copper's
-    thickness on an outer layer and between two planes one core away on each side."""
+def width_table(slug, layers, thickness):
+    """The class widths tools/kicad.py gives one board, layer by layer: (class, target, layer, kind of
+    line, width, the impedance it gives by the IPC-2141 forms, by Hammerstad-Jensen on an outer layer
+    or None, and whether the width is the fabricator's minimum because the target wants less)."""
     st = Stack(layers, thickness)
+    planes = PLANES.get(slug) or {st.names[1]: "", st.names[-2]: ""}
+    idx = {st.names.index(n) for n in planes}
     h, er, gap = IMPEDANCE[layers]
-    core = st.gap(1, 2)
     out = []
     for name, _, width in kicad.CLASSES:
         if not isinstance(width, tuple):
             continue
         pair = width[0] == "pair"
-        w = kicad.trace(width[1], layers, pair)
-        k = coupling_microstrip(gap, h) * 2 if pair else 1.0
-        ks = coupling_stripline(gap, 2 * core + st.cu[0]) * 2 if pair else 1.0
-        out.append((name, width[1], w, gap if pair else None, k * z_microstrip(w, h, er, 0.0), k * z_microstrip(w, h, er),
-                    k * z_hammerstad(w, h, er), ks * z_stripline(w, core, core, er)))
+        for li, layer in enumerate(st.names):
+            w = None if layer in planes else kicad.trace(width[1], layers, pair, layer, planes, thickness)
+            if not w:
+                continue
+            z = kicad.layer_impedance(w, pair, st, li, idx)
+            kind = st.line(li, w, *st.planes_beside(li, idx))[2]
+            hj = z_hammerstad(w, h, er) * (2 * coupling_microstrip(gap, h) if pair else 1) if kind == "microstrip" else None
+            out.append((name, width[1], layer[:-3], kind, w, z, hj, abs(w - kicad.RULES[layers][0]) < 1e-9 and z < width[1] * 0.995))
     return out
 
 
@@ -1054,61 +1094,57 @@ def counts(findings, board=None):
     return tuple(sum(f["sev"] == s and (board is None or f["board"] == board) for f in findings) for s in SEVERITIES)
 
 
-# Hand-written reading of the 24 Nov run (base commit 3488cdd). The numbers above it are regenerated on
-# every run; this text is not, so it says which run it read.
-READING = """## Reading the results (24 Nov run, routing of commit 3488cdd)
+# Hand-written reading of the 25 Nov run. The numbers above it are regenerated on every run; this text
+# is not, so it says which run it read.
+READING = """## Reading the results (25 Nov run)
 
-This section was written by reading the run, not generated; re-read it if the routing changes.
+This section was written by reading the run, not generated; re-read it if the routing changes. The run
+before it (24 Nov, all six boards as the autorouter left them) had 186 FAIL and 1218 WARN.
 
-**Real, and the cause of most FAILs.**
+**What was changed in the generator and the router, and what it did.**
 
-1. **No pair is routed as a pair.** Every pair on every board is drawn at 0.09 mm, the rules' minimum, not
-   its class width (0.111 mm on the 8-layer boards, 0.161 mm on the 4-layer card), and P and N were routed
-   as two separate nets: the median pair is 0 % coupled on all five 8-layer boards and on most of them the
-   *closest* the two sides ever come is above 1.5 x the class gap. That is a measured distance between
-   copper, so sampling cannot explain it. Two uncoupled 0.09 mm lines are 110 to 200 ohm differential;
-   that is the 76 impedance FAILs.
-2. **Plane layers carry signal tracks.** The capture board's In4 "GND plane" has 143 tracks in the FPGA
-   area (x 104-130, y 120-125), including CSI pairs, and is 44 % filled there; CSI pairs on In3 run up to
-   32 mm over it with no ground below. The compute board's In3-referenced runs, the HDMI card's In5 and
-   the 12-camera card's In5 runs are the same thing. That is most of the 60 void FAILs and 37 split FAILs.
-3. **Supply copper: 13 rails FAIL.** Necks: compute VPH_PWR (3.7 A) is 0.09 mm on F at (130.29, 104.95) and
-   on In2 at (128.95, 111.49); capture +5V (1.45 A) 0.25 mm on B at (114.08, 122.44); HDMI +5V_CAM (2.08 A)
-   0.25 mm on B at (123.72, 120.20); 4-layer GMSL VCAM (1.18 A) 0.25 mm on In1 at (134.29, 107.37).
-   Single vias carrying amps: capture VCAM (3.53 A, 1 via at 115.10, 119.20), 12-camera VCAM (3.53 A, 1 via
-   at 134.42, 105.60), compute VCAM (4.46 A, 2 vias), compute VBUS (1.5 A, 1 via at 100.95, 120.16),
-   compute VBAT_P (5.35 A, 4 vias), SoM VPH_PWR (3.7 A, 3 vias), capture +5V_SENS, 12-camera +5V and
-   HDMI VCAM (about 1 A on 1 via each). By IPC-2221 these run 30 K to well past 200 K above ambient.
+1. **Plane layers carry no signal track** on the five boards routed again (`tools/route.py` declares them
+   power layers to the autorouter, `tools/maze.py` runs no track on them): every void FAIL (36 on those
+   five) and every split FAIL (23) is gone, and the tracks-in-a-plane findings with them. The price is
+   routing room: each of the five is left with open connections (1 to 6), so none is released.
+2. **Class widths are per layer, with the copper's thickness**, by the formulas of this audit (table
+   below); the autorouter and the search route each class at its layer's width. Width findings fell from
+   79 to 18 on the five boards.
+3. **Pairs on the 4-layer GMSL2 card are routed as pairs** before the autorouter and locked: its three
+   pairs read 100 to 102 ohm (118 to 134 before) and run side by side over 73 to 91 % of their length
+   (8 to 60 % before). Two of the three are still under the 80 % this audit asks for: what is left
+   is the breakout at the two ends. The 8-layer boards' pairs are still two separate nets.
+4. **Supply copper** is sized after routing from each rail's current: a track widened, a via doubled, or the
+   rail poured with a minimum width the current needs. One rail FAIL of the ten on these boards went (the
+   HDMI card's +5V_CAM, poured); the other nine still fail. Four of them run cooler than before (the
+   frame's VPH_PWR 32 K where it was 182 K), none below 30 K.
+
+**What still fails, and why.**
+
+- **The capture board is as it was on 24 Nov** (49 FAIL): routed again with its three plane layers closed
+  to tracks, the autorouter left 433 connections open and the search had 126 still open when it was
+  stopped after 80 minutes. Five signal layers do not carry this board; its routed copy was put back.
+- **Impedance of uncoupled pairs** (23 FAIL on the HDMI, 12-camera and compute boards): the class width
+  assumes the two sides run together. Apart, an inner-layer pair reads 20 to 30 % high. The pair search was
+  tried on the HDMI, compute and frame boards and routed 8, 11 and 2 pairs coupled, but those runs left
+  14, 23 and 7 connections open against 6, 5 and 1 without it, so they were not kept.
+- **Supply copper** (9 FAIL on the five boards): where a rail leaves a fine-pitch pin, or changes layer
+  in a crowded place, there is no room beside it for a wider track or a second via, and no room for a pour
+  as wide as the current needs. These rails need an area drawn for them in the board's description, as
+  the compute board's input stage has; its four failing rails need more vias in those lists.
+- **Open connections**: ground pads boxed in by other nets' tracks with no room for a via beside them,
+  and a few signals. A last-resort stub on a plane layer within 1.5 mm of a pad is allowed and closed none.
 
 **Partly artefacts of the method.**
 
 - Voids inside 1.5 mm of a pad are the anti-pads and fanout of a fine-pitch part; they are capped at WARN.
-- A 4-layer single-ended line at its 0.192 mm class width reads 42 ohm by IPC-2141 with 35 um copper and
-  47 ohm by Hammerstad-Jensen; the Z_PARTS WARNs on GMSL coax lines sit inside that disagreement.
-- VIA_ALONE (262) and STITCH (103) follow from item 1: once P and N are routed together they change layer
-  together and one GND via serves both. The 1 mm stitching radius is a rule of thumb.
-- The per-via rating (a 0.2 mm barrel at 20 um plating, IPC-2221 internal) is conservative, and a supply
-  zone's own necks are not measured, so a RAIL finding through zone copper can be optimistic.
-
-**Fixes, in priority order (none applied).**
-
-1. Fix the 13 RAIL FAILs first, since overheating is the one finding that can damage a prototype: widen
-   compute VPH_PWR to about 1.04 mm at both necks, capture +5V to 0.5 mm, HDMI +5V_CAM to 0.82 mm and
-   GMSL VCAM to 0.98 mm at the points above; give each via-limited rail the count in its finding
-   (VCAM 11 to 13 vias, VBAT_P 10, SoM VPH_PWR 11, VBUS 5, the 1 A rails 3), or pour the rail as a zone.
-2. Clear signal tracks out of every layer `tools/route.py` declares a plane (capture In4, and the planes
-   the void and split findings name), so the planes are whole again; re-fill and re-run `make si`.
-3. Route every pair as a coupled pair at its class width and gap (the autorouter's differential-pair
-   mode or a pair-aware search), on one layer between planes where it can, changing layer together.
-4. Recompute the class widths with copper thickness, per layer: `kicad.trace()` uses t = 0 and an outer
-   microstrip for every layer, so even a perfectly routed 0.111 mm pair is 79 ohm outer and 73 ohm
-   inner by these formulas. Then have the fabricator's field solver set the final widths.
-5. Add a GND via within 1 mm of each layer change that swaps reference plane (STITCH findings).
-
-**A bug found in tools/sim.py on the way (not fixed here).** `sim.CU_T` is in metres and `sim.z0` adds it
-to a width in millimetres, so its "35 um" is 35 nm; `sim.line_parameters` also takes millimetre widths as
-metres. The impedance it prints is the t = 0 value and its conductor loss is too small. This audit does
-its own units and its tests pin the difference.
+- A rail's pour is read as a plane by the track checks: two HDMI-card nets that cross the +5V_CAM pour
+  on the bottom layer are reported as routed through a plane layer, and their impedance there is not
+  estimated.
+- STITCH rose on the 4-layer card and the frame: tracks that used to run in a plane layer now change
+  layer through it. The 1 mm stitching radius is a rule of thumb.
+- The per-via rating (a barrel at 20 um plating, IPC-2221 internal) is conservative, and IPC-2221 ignores
+  the copper beside a short neck.
 """
 
 
@@ -1119,7 +1155,8 @@ def report(results, path):
            "trace impedance from width, layer and the plane copper actually under each 0.1 mm of track; how much of each",
            "pair runs side by side; whether the return path is whole; every layer change; trace loss; and the supply copper",
            "against the budgeted currents. **It is an estimate from geometry with closed-form formulas (IPC-2141, IPC-2221),",
-           "not a field solve, and no layout engineer has reviewed these boards.** It moves no copper and gates no release.",
+           "not a field solve, and no layout engineer has reviewed these boards.** It moves no copper; `make release` refuses",
+           "a board with a FAIL here and only counts its WARNs.",
            "Positions are KiCad sheet coordinates in millimetres, as the PCB editor shows them.", "",
            "Severity: **FAIL** would likely break the link, sever a return path or overheat; **WARN** costs margin and needs an",
            "engineer's judgement; **INFO** is a number for the record.", "",
@@ -1155,25 +1192,22 @@ def report(results, path):
     out += [f"| {a} | {b} | {c} |" for a, b, c in LIMITS]
 
     out += ["", "## The class widths themselves", "",
-            "`tools/kicad.py` computes one width per class, for an outer layer, with the IPC-2141 microstrip formula and copper",
-            "of **no thickness**; `tools/sim.py` uses the same formula **with** the 35 um copper. Nothing computes a width for an",
-            "inner layer. The table is what each class width gives by each formula (differential for the pair classes, at the",
-            "class gap); the last column is the same width between two planes one core away on each side.", "",
-            "| Build | Class | Target | Class width | Gap | kicad.py (t = 0) | IPC-2141, 35 um (this audit, sim.py) "
-            "| Hammerstad-Jensen, 35 um "
-            "| Inner layer, stripline |", "|---|---|---|---|---|---|---|---|---|"]
-    seen = set()
+            "`tools/kicad.py` computes each class's width per signal layer from the stack-up of `tools/model.py` and the board's",
+            "plane layers, with the 35 um copper, by the IPC-2141 forms this audit measures with: surface microstrip on an outer",
+            "layer, stripline (offset where the two planes are not equally far) or embedded microstrip inside. The net class",
+            "carries the outer width; `<board>.kicad_dru` carries one rule per class and layer, and `tools/route.py` gives the",
+            "autorouter the same widths. **At min** marks a width the target wants narrower than the fabricator's minimum track:",
+            "the minimum is kept and the class misses its target by what the column shows. A signal layer with no plane on either",
+            "side has no row: no width sets an impedance there.", "",
+            "| Board | Class | Target | Layer | Line | Width mm | IPC-2141, 35 um | Hammerstad-Jensen (outer) | At min |",
+            "|---|---|---|---|---|---|---|---|---|"]
     for slug, (_, _, layers, thickness) in results.items():
-        if (layers, thickness) in seen:
-            continue
-        seen.add((layers, thickness))
-        for name, target, w, gap, z_t0, z_ipc, z_hj, z_strip in model_table(layers, thickness):
-            out.append(f"| {layers} layers, {thickness:g} mm | {name} | {target} | {w:g} | {gap if gap else '-'} | {z_t0:.0f} | "
-                       f"{z_ipc:.0f} ({z_ipc / target - 1:+.0%}) | {z_hj:.0f} ({z_hj / target - 1:+.0%}) | "
-                       f"{z_strip:.0f} ({z_strip / target - 1:+.0%}) |")
-    out += ["", "The formulas disagree with each other by more than the +/-10 % a fabricator holds, so an impedance WARN here means",
-            "\"have the fabricator's field solver set this width\", not \"this trace is wrong by exactly this much\". A FAIL is",
-            "outside what the disagreement can explain."]
+        for name, target, layer, kind, w, z, hj, floor in width_table(slug, layers, thickness):
+            out.append(f"| {slug} | {name} | {target} | {layer} | {kind} | {w:g} | {z:.0f} ({z / target - 1:+.0%}) | "
+                       + (f"{hj:.0f} ({hj / target - 1:+.0%})" if hj else "-") + f" | {'yes' if floor else ''} |")
+    out += ["", "The two microstrip formulas disagree by about as much as the +/-10 % a fabricator holds, so an impedance WARN here",
+            "means \"have the fabricator's field solver set this width\", not \"this trace is wrong by exactly this much\". A FAIL",
+            "is outside what the disagreement can explain."]
 
     for slug, (rows, findings, layers, thickness) in results.items():
         out += ["", f"## {slug}", ""]

@@ -1102,6 +1102,10 @@ def _route(slug, minutes):
     joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
     if joined:
         print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
+    if os.environ.get("ROUTE_PAIRS", "1" if slug in PAIR_BOARDS else "0") == "1":
+        _WIDTHS[board.GetFileName()] = class_widths(board, slug)
+        coupled, single = couple_pairs(board, slug, dst, planes, lock=True)
+        print(f"{slug}: {len(coupled)} pairs routed coupled and locked before the autorouter; {len(single)} left to it")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(dst, board)
     if pushed:
@@ -1137,6 +1141,11 @@ def _route(slug, minutes):
             wide.Remove(zone)
     if not pcbnew.ExportSpecctraDSN(wide, dsn):
         raise SystemExit(f"{slug}: Specctra export failed")
+    thickness = pcbnew.ToMM(wide.GetDesignSettings().GetBoardThickness())
+    with open(dsn) as f:
+        text = dsn_rules(f.read(), planes, kicad.class_widths(wide.GetCopperLayerCount(), thickness, planes))
+    with open(dsn, "w") as f:
+        f.write(text)
     board = pcbnew.LoadBoard(dst)                    # the real rules, for the import and the check
     if os.path.exists(ses):
         os.remove(ses)
@@ -1159,6 +1168,35 @@ def _route(slug, minutes):
     if not pcbnew.ImportSpecctraSES(board, ses):
         return dict(board=slug, routed="session import failed", unrouted="", tracks=0, vias=0, violations="")
     return finish(slug, board, dst, planes)
+
+
+def class_widths(board, slug):
+    """{net class: {layer id: mm}}: the width each impedance class needs on each signal layer of this
+    board (kicad.class_widths, from the stack-up and the board's planes)."""
+    thickness = pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness())
+    by = kicad.class_widths(board.GetCopperLayerCount(), thickness, BOARDS[slug][1])
+    return {cls: {board.GetLayerID(layer): w for layer, w in widths.items()} for cls, widths in by.items()}
+
+
+def dsn_rules(text, planes, widths):
+    """The Specctra file KiCad exported, with what its export leaves out. Each plane layer becomes a
+    power layer, which the autorouter runs vias through and no track on: declared a signal layer it
+    carried 143 tracks on the capture board's In4 and cut the plane to 44 % under the FPGA. And each
+    impedance class gets its width per layer (`widths`: {class: {layer name: mm}}) as layer rules,
+    since a KiCad net class exports one width. Lengths are in the file's unit, micrometres."""
+    for layer in planes:
+        head = f"(layer {layer}\n      (type signal)"
+        if head not in text:
+            raise SystemExit(f"Specctra export: no signal layer {layer} to turn into a plane")
+        text = text.replace(head, f"(layer {layer}\n      (type power)")
+    for cls, by in widths.items():
+        found = re.search(r"\(class %s .*?\(rule\s*\(width ([\d.]+)\)\s*\(clearance [\d.]+\)\s*\)" % re.escape(cls), text, re.S)
+        if not found:
+            continue                                  # the board has no net of this class
+        extra = "".join(f"\n      (layer_rule {layer}\n        (rule (width {w * 1000:g}))\n      )"
+                        for layer, w in by.items() if abs(w * 1000 - float(found.group(1))) > 0.5)
+        text = text[:found.end()] + extra + text[found.end():]
+    return text
 
 
 def lay(slug):
@@ -1211,6 +1249,8 @@ def refresh_minimums(board):
     ds.m_ViasMinAnnularWidth = pcbnew.FromMM((smallest - drill) / 2)
 
 
+PLANE_STUB = 1.5            # mm round a connection's two ends where a last-resort stub may use a plane layer
+_WIDTHS = {}                # board file -> class_widths(), set by finish() for the searches after the router
 RIP_DEPTH = 3               # a net moved out of the way may move one more, and that one a third
 RETRIES = 6                 # attempts to free one connection, each leaving one more net where it is
 ROUNDS = 3                  # passes over what is left: one link closed can open the way for another
@@ -1259,10 +1299,14 @@ def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
     Behind the inner pin row of a micro-HDMI socket only the small one fits. If that finds nothing
     and an end is a ball of a fine-pitch array without a via, the ball gets one in its land and the
     search runs again; the via stays only with a path. `rip` and `ripped` are maze.find()'s."""
-    # the width the router gave this net elsewhere, so a 50 ohm or a supply track stays what it was
-    widths = [t.GetWidth() / 1e6 for t in board.GetTracks()
-              if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == net]
-    width = min(widths) if widths else rules.track_w
+    # an impedance net: its class width on each layer. Any other: the width the router gave it
+    # elsewhere, so a supply track stays what it was
+    info = board.FindNet(net)
+    width = _WIDTHS.get(board.GetFileName(), {}).get(info.GetNetClassName() if info else "")
+    if not width:
+        widths = [t.GetWidth() / 1e6 for t in board.GetTracks()
+                  if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == net]
+        width = min(widths) if widths else rules.track_w
     small = rules_for(board, smallest=True)
     blind = _blind_span(board)
     # Near the two ends first, then the whole board: four of the capture board's last thirteen had a
@@ -1273,18 +1317,21 @@ def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
         if in_pad and not added:
             break
         sizes = [rules] + ([small] if small.via_d < rules.via_d else [])
-        for reach in ([maze.REACH] if rip is None else []) + [maze.WIDE]:
-            # on the whole board only the smaller via: it fits wherever the other does, and a search
-            # that finds nothing there has looked at every cell of the board to say so
-            for trial in sizes if reach == maze.REACH else sizes[-1:]:
-                for a, b in (pair, pair[::-1]):       # the far end is left by a straight exit; try both
-                    hit = []
-                    path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
-                                     blind=blind, rip=rip, ripped=hit, reach=reach)
-                    if path:
-                        if ripped is not None:
-                            ripped += hit
-                        return path, width, None, trial
+        # Plane layers carry no track. Only when every search without one has failed may a stub of
+        # PLANE_STUB round the two ends use a plane layer, and finish() counts what is on the planes at the end.
+        for stub in (0.0, PLANE_STUB):
+            for reach in ([maze.REACH] if rip is None else []) + [maze.WIDE]:
+                # on the whole board only the smaller via: it fits wherever the other does, and a search
+                # that finds nothing there has looked at every cell of the board to say so
+                for trial in sizes if reach == maze.REACH else sizes[-1:]:
+                    for a, b in (pair, pair[::-1]):       # the far end is left by a straight exit; try both
+                        hit = []
+                        path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
+                                         blind=blind, rip=rip, ripped=hit, reach=reach, plane_stub=stub)
+                        if path:
+                            if ripped is not None:
+                                ripped += hit
+                            return path, width, None, trial
         for via in added:
             board.Remove(via)
     return None, width, pair[0], rules
@@ -1350,22 +1397,27 @@ def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
             stuck.append((net, ids, end))
 
 
-def _pair_nets(board):
-    """The nets of the board's differential pairs: a name ending _P or _N whose partner exists."""
+def _pair_nets(board, coax=True):
+    """The nets of the board's differential pairs: a name ending _P or _N whose partner exists.
+    Without `coax`, not the _P/_N of a coax input and its termination, which is one 50 ohm line."""
     names = {str(name) for name in board.GetNetsByName().keys()}
-    return {n for n in names if n[-2:] in ("_P", "_N") and n[:-2] + ("_N" if n.endswith("_P") else "_P") in names}
+    return {n for n in names if n[-2:] in ("_P", "_N") and n[:-2] + ("_N" if n.endswith("_P") else "_P") in names
+            and (coax or not tune_pairs.single_ended(board, n[:-2]))}
 
 
 def _rippable(board, fixed):
     """Which copper a boxed-in connection may push out of its way: a track or via of another signal
     net. Not the nets in `fixed` (the planes, whose pads reconnect through a via and not a track;
     the differential pairs, whose two sides were matched as they lie; the nets this attempt has
-    already routed), not a net with a track wider than the default (a supply or a 50 ohm line: its
-    width is its job, and a wide track is the hardest to find a second way for), nothing locked,
-    and not the fanout inside a fine-pitch array, which has one place it can be."""
+    already routed), not a supply net (a track wider than the default outside the impedance classes:
+    its width is its job, and a wide track is the hardest to find a second way for), nothing locked,
+    and not the fanout inside a fine-pitch array, which has one place it can be. A single-ended
+    impedance line may move: the search routes it again at its class width on each layer, and with
+    plane layers closed to tracks such a line laid tight round a pad was what boxed the pad in."""
     default = rules_for(board).track_w * 1e6 + 1000
+    classed = _WIDTHS.get(board.GetFileName(), {})
     fixed = set(fixed) | {t.GetNetname() for t in board.GetTracks()
-                          if t.Type() == pcbnew.PCB_TRACE_T and t.GetWidth() > default}
+                          if t.Type() == pcbnew.PCB_TRACE_T and t.GetWidth() > default and t.GetNetClassName() not in classed}
     arrays = []
     for fp in board.GetFootprints():
         grid = _array_grid(fp)
@@ -1500,7 +1552,7 @@ def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()
     pair = maze.ends(board, ids)
     if not pair:
         return None
-    keep = set(planes.values()) | _pair_nets(board) | set(fixed)
+    keep = set(planes.values()) | _pair_nets(board, coax=False) | set(fixed)
     for _ in range(RETRIES):
         had, mine, done = _tracks(board), [], set()
         lost = _push(board, net, pair, depth, done, mine, plane_layers, keep)
@@ -1560,6 +1612,7 @@ def finish(slug, board, dst, planes):
     """After the router: close what it boxed in (searched jumpers, plane vias), keep those links only
     if the rule check is no worse for them, and return the board's row for routed/status.csv."""
     refresh_minimums(board)
+    _WIDTHS[dst] = class_widths(board, slug)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.BuildConnectivity()
     pcbnew.SaveBoard(dst, board)
@@ -1595,11 +1648,340 @@ def finish(slug, board, dst, planes):
         os.remove(bare)
     if left:
         board, left, kinds = maze_close(slug, board, dst, planes, kinds)
+    reinforce_rails(board, slug, dst)
+    kinds = rule_errors(dst)
+    board.BuildConnectivity()
+    left = board.GetConnectivity().GetUnconnectedCount(False)
+    on_planes = plane_tracks(board, planes)
+    print(f"{slug}: {len(on_planes)} track segments on plane layers" + (
+        f", {sum(t[2] for t in on_planes):.1f} mm, all last-resort stubs within {PLANE_STUB:g} mm of an end: "
+        + ", ".join(sorted({t[0] for t in on_planes})) if on_planes else ""), flush=True)
     kicad.render(dst)                               # routed/<board>_top.png and _bottom.png for the viewer
     tracks = [t for t in board.GetTracks()]
     vias = sum(1 for t in tracks if t.Type() == pcbnew.PCB_VIA_T)
     return dict(board=slug, routed="yes" if left == 0 else "partly", unrouted=left, tracks=len(tracks) - vias, vias=vias,
                 violations="; ".join(f"{k} {n}" for k, n in sorted(kinds.items())) or "none")
+
+
+RAIL_DT = 20.0              # K: the rise the supply copper is sized for, between the audit's WARN (10) and FAIL (30)
+RAIL_WIDE = 2.0             # mm: no supply track is made wider than this; past it the rail wants an area
+RAIL_REACH = 1.5            # mm from a via that carries too much to the via put beside it
+RAIL_LINK = 0.2             # mm: the track from a via to the one beside it; inside, it carries what a 0.2 mm barrel does
+RAIL_TURNS = 60             # changes tried per rail
+RAIL_FLOOD_MARGIN = 0.5     # mm beyond a rail's own copper on a layer that its pour may spread
+
+
+def _rail_track(board, net, tag, view):
+    """The board's track a cut of si_audit.rail_flow names: on its layer, of its width, through its point."""
+    _, w, li, x, y = tag
+    layer = board.GetLayerID(view.stack.names[li])
+    for t in board.GetTracks():
+        if t.Type() != pcbnew.PCB_TRACE_T or t.GetNetname() != net or t.GetLayer() != layer or abs(t.GetWidth() / 1e6 - w) > 1e-4:
+            continue
+        a, b = (t.GetStart().x / 1e6, t.GetStart().y / 1e6), (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6)
+        if _seg_pt(a, b, (x, y)) < 1e-3:
+            return t, a, b, layer
+    return None
+
+
+def reinforce_rails(board, slug, dst, table=None):
+    """Size the supply copper the router drew for the current each rail is budgeted (si_audit.rails,
+    the numbers the audit reads): the audit's own network of the rail (si_audit.rail_flow) names the
+    narrowest copper between the rail's source and its loads, and that copper is made to carry more
+    until the rail heats by no more than RAIL_DT. A track is widened as far as the copper beside it
+    allows; a via gets another beside it, joined on every layer the first one is used on. Nothing
+    is trusted: a rail's changes are kept only if KiCad's rule check finds nothing new and no
+    connection opens. Returns [(net, amps, carried before, carried after, needed)]."""
+    import si_audit
+    table = si_audit.rails(slug) if table is None else table
+    if not table:
+        return []
+    rules, edges, areas = rules_for(board), board_edges(board), keepouts(board)
+    errors, opened = _save_checked(board, dst)
+    view = si_audit.View(board, slug)
+    planes = BOARDS[slug][1] if slug in BOARDS else {}
+    out, out_first = [], {}
+    jobs = [(net, row, False) for net, row in sorted(table.items(), key=lambda kv: -kv[1][0])]
+    while jobs:
+        net, (amps, sources, loads, _), poured = jobs.pop(0)
+        info = board.FindNet(net)
+        if info is None:
+            continue
+        need = si_audit.rail_need(amps, RAIL_DT)
+        first = last = None
+        widened, added, stuck = [], [], set()
+        if poured:                                    # second try for a rail the tracks and vias alone left short
+            zones = flood_rail(board, net, view, need, planes)
+            added += zones
+            if not zones:
+                continue
+            _save_checked(board, dst)
+            view = si_audit.View(board, slug)
+        for _ in range(RAIL_TURNS):
+            flow = si_audit.rail_flow(view, net, sources, loads)
+            last = flow["capacity"]
+            first = last if first is None else first
+            if last is None or last >= need or last <= 1e-6:
+                break
+            changed = False
+            for tag in sorted(set(flow["cut"]), key=lambda t: t[1:]):
+                if tag in stuck:
+                    continue
+                if tag[0] == "track":
+                    found = _rail_track(board, net, tag, view)
+                    if found and _widen(found, tag, need, net, board, view, edges, areas, rules, widened):
+                        changed = True
+                    else:
+                        stuck.add(tag)
+                elif _twin_via(board, info, tag, view, edges, areas, rules, added):
+                    changed = True
+                else:
+                    stuck.add(tag)
+                if changed:
+                    break                             # one change, then ask the network again
+            if not changed:
+                break
+            view.read_tracks()
+        if widened or added:
+            after, now = _save_checked(board, dst)
+            was = next((row[3] for row in out if row[0] == net), None)
+            idle = poured and was is not None and last is not None and last <= was + 1e-6     # a pour that carries nothing more
+            if sum(after.values()) > sum(errors.values()) or len(now) > len(opened) or idle:
+                for t, w in widened:
+                    t.SetWidth(w)
+                _drop(board, added)
+                _save_checked(board, dst)
+                view = si_audit.View(board, slug) if poured else view
+                view.read_tracks()
+                if not idle:
+                    print(f"{slug}: sizing {net} for {amps:g} A broke a rule or opened a connection ({after}); put back", flush=True)
+                last = was if idle else first
+            else:
+                errors, opened = after, now
+        if first is None:
+            continue
+        short = last < need and last > 1e-6 and math.isfinite(last)
+        if short and not poured:
+            jobs.insert(0, (net, table[net], True))
+        out = [row for row in out if row[0] != net] + [(net, amps, out_first.setdefault(net, first), last, need)]
+        if short and poured:
+            print(f"{slug}: {net} carries {last:.2f} A at 10 K where {amps:g} A needs {need:.2f}; no room for more copper", flush=True)
+        elif last != first:
+            now_a = f"{last:.2f} A at 10 K" if math.isfinite(last) else "a pour all the way"
+            print(f"{slug}: {net} sized for {amps:g} A: {first:.2f} A at 10 K to {now_a} ({len(widened)} tracks widened, "
+                  f"{sum(isinstance(t, pcbnew.PCB_VIA) for t in added)} vias added, "
+                  f"{sum(isinstance(t, pcbnew.ZONE) for t in added)} areas poured)", flush=True)
+    return out
+
+
+def _rail_width(need, outer):
+    """The track width that carries `need` amps at 10 K on an outer or an inner layer (IPC-2221, the audit's)."""
+    import si_audit
+    lo, hi = 0.05, 50.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if si_audit.ampacity(mid, outer) < need else (lo, mid)
+    return math.ceil(hi * 100) / 100
+
+
+def flood_rail(board, net, view, need, planes):
+    """Pour a rail as copper on every signal layer it has a track on: one area over its tracks, pads
+    and vias there, filling whatever the other nets leave free. Its minimum width is the width that
+    carries the rail's whole current on that layer, so the pour has no neck below what the rail
+    needs; where that width does not fit the pour is simply absent. Returns the zones."""
+    info, out = board.FindNet(net), []
+    skip = {board.GetLayerID(name) for name in planes}
+    for layer in board.GetEnabledLayers().CuStack():
+        if layer in skip:
+            continue
+        li = view.index[layer]
+        pts = [p for s in view.segs.get(net, []) if s.li == li for p in (s.a, s.b)]
+        if not pts:
+            continue
+        pts += [(p[2], p[3]) for p in view.pads.get(net, []) if li in p[4]]
+        pts += [(v.x, v.y) for v in view.vias.get(net, []) if v.top <= li <= v.bot]
+        m = RAIL_FLOOD_MARGIN
+        box = (min(p[0] for p in pts) - m, min(p[1] for p in pts) - m, max(p[0] for p in pts) + m, max(p[1] for p in pts) + m)
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(layer)
+        zone.SetNet(info)
+        zone.SetAssignedPriority(2)
+        o = zone.Outline()
+        o.NewOutline()
+        for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])):
+            o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        zone.SetLocalClearance(pcbnew.FromMM(0.1))
+        zone.SetMinThickness(pcbnew.FromMM(min(RAIL_WIDE, _rail_width(need, li in (0, view.layers - 1)))))
+        zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+        board.Add(zone)
+        out.append(zone)
+    return out
+
+
+def _widen(found, tag, need, net, board, view, edges, areas, rules, widened):
+    """Widen one track towards the width that carries `need` on its layer, as far as other nets'
+    copper, the keep-outs and the board edge allow. True if it grew."""
+    import si_audit
+    t, a, b, layer = found
+    outer = tag[2] in (0, view.layers - 1)
+    lo, hi = tag[1], RAIL_WIDE
+    for _ in range(30):                               # the width that carries `need`, by bisection
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if si_audit.ampacity(mid, outer) < need else (lo, mid)
+    want = min(RAIL_WIDE, math.ceil(hi * 100) / 100)
+    box = (min(a[0], b[0]) - want - 1, min(a[1], b[1]) - want - 1, max(a[0], b[0]) + want + 1, max(a[1], b[1]) + want + 1)
+    copper = _copper(board, net, box, rules)
+    w = want
+    while w > tag[1] + 0.02:
+        inside = all(edges[0] + EDGE_TRACK + w / 2 <= p[0] <= edges[2] - EDGE_TRACK - w / 2
+                     and edges[1] + EDGE_TRACK + w / 2 <= p[1] <= edges[3] - EDGE_TRACK - w / 2 for p in (a, b))
+        if inside and track_fits(a, b, layer, copper, rules._replace(track_w=w + 0.01), areas):
+            widened.append((t, t.GetWidth()))
+            t.SetWidth(pcbnew.FromMM(w))
+            return True
+        w = round(w - 0.05, 3) if w - 0.05 > tag[1] + 0.02 else round((w + tag[1]) / 2, 3)
+    return False
+
+
+def _twin_via(board, info, tag, view, edges, areas, rules, added):
+    """A second via beside the one a rail's current squeezes through, of the same size, joined to it
+    by a RAIL_LINK track on every layer the first is used on (where the rail's own area covers both,
+    the area joins them). True if one was placed."""
+    import si_audit
+    net = info.GetNetname()
+    _, drill, _, x, y = tag
+    via = next((v for v in view.vias.get(net, []) if abs(v.x - x) < 1e-4 and abs(v.y - y) < 1e-4), None)
+    if via is None:
+        return False
+    used = si_audit.via_layers(view, net, via)
+    for li in range(via.top, via.bot + 1):            # and the layers where the rail's own area takes it
+        island = view.planes.copper(li, x, y)
+        if island and view.planes.net(island) == net:
+            used.add(li)
+    if via.top != 0 or via.bot != view.layers - 1 or not used:
+        return False                                  # a blind via's twin would be another fabrication step: left alone
+    vr = rules._replace(via_d=via.dia, via_drill=via.drill, hole_to_hole=via.drill + 0.3)
+    link = rules._replace(track_w=RAIL_LINK + 0.01)
+    reach = RAIL_REACH
+    copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), vr)
+    n = int(reach / STEP)
+    spots = sorted((math.hypot(i, k), (round(x + i * STEP, 3), round(y + k * STEP, 3)))
+                   for i in range(-n, n + 1) for k in range(-n, n + 1) if (i or k) and math.hypot(i, k) * STEP <= reach)
+    for _, p in spots:
+        if math.hypot(p[0] - x, p[1] - y) < via.dia + 0.05 or not via_fits(p, copper, edges, vr, areas):
+            continue
+        tracks = []
+        for li in sorted(used):
+            island = view.planes.copper(li, p[0], p[1])
+            if island and view.planes.net(island) == net and island == view.planes.copper(li, x, y):
+                continue
+            layer = board.GetLayerID(view.stack.names[li])
+            if not track_fits((x, y), p, layer, copper, link, areas):
+                tracks = None
+                break
+            tracks.append(layer)
+        if tracks is None:
+            continue
+        twin = _add_via(board, info, p[0], p[1], vr)
+        added.append(twin)
+        for layer in tracks:
+            added.append(_add_track(board, info, layer, (x, y), p, rules._replace(track_w=RAIL_LINK)))
+        return True
+    return False
+
+
+# Boards whose differential pairs are routed as coupled pairs before the autorouter runs, and locked:
+# Freerouting 1.9.0 has no pair mode and routes the two sides as two nets. Before, because on a
+# routed board no corridor is left for two tracks side by side (tried on the 4-layer card on 25 Nov:
+# none of its three pairs found one). One board so far.
+PAIR_BOARDS = ("uno_adp_gmsl",)
+
+
+def couple_pairs(board, slug, dst, planes, lock=False):
+    """Route each differential pair of the board as one: take the two sides' tracks away if it has
+    any, search a centre line for both at the class width and gap (maze.find_pair), split it into
+    the two tracks with a via each where it changes layer, and join the four pads to their ends by
+    the ordinary search. A pair is kept only if KiCad's rule check finds nothing new, both nets are
+    whole and no other connection opened; otherwise the board is put back. `lock` locks what is
+    kept, so the autorouter routes round it. Returns ([pairs coupled], [(pair, why not)])."""
+    from model import IMPEDANCE
+    widths, rules = class_widths(board, slug), rules_for(board)
+    gap = IMPEDANCE[board.GetCopperLayerCount()][2]
+    plane_layers = {board.GetLayerID(name) for name in planes}
+    errors, opened = _save_checked(board, dst)
+    done, left = [], []
+    for base in sorted({n[:-2] for n in _pair_nets(board)}):
+        if tune_pairs.single_ended(board, base):
+            continue                                  # a coax input and its termination, not a pair
+        nets = (base + "_P", base + "_N")
+        width = widths.get(board.FindNet(nets[0]).GetNetClassName())
+        pads = [[p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == n and p.GetNumber()] for n in nets]
+        if not width or any(len(v) != 2 for v in pads):
+            continue                                  # not in a pair class, or more than two ends
+        mate = [min(pads[1], key=lambda q: (q.GetPosition() - p.GetPosition()).EuclideanNorm()) for p in pads[0]]
+        if mate[0] is mate[1]:
+            left.append((base, "its two ends are not two pairs of pads"))
+            continue
+        ends = []
+        for p, q in zip(pads[0], mate):
+            on = [la for la in p.GetLayerSet().CuStack() if la in q.GetLayerSet().CuStack() and la not in plane_layers]
+            ends.append(((p.GetPosition().x + q.GetPosition().x) / 2e6, (p.GetPosition().y + q.GetPosition().y) / 2e6,
+                         on[0] if on else None))
+        had = _tracks(board)
+        removed = [t for t in board.GetTracks() if t.GetNetname() in nets]
+        for t in removed:
+            board.Remove(t)
+        path = maze.find_pair(board, nets, ends[0], ends[1], width, gap, rules, plane_layers, sys.modules[__name__]) \
+            if None not in (ends[0][2], ends[1][2]) else None
+        why = "no room for the two sides together between its breakouts"
+        sides = maze.split_pair(path, width, gap, maze.pair_pitch(rules)) if path else None
+        if path and not sides:
+            why = "its two ends are too close together for a run side by side"
+        if sides:
+            # the side of the centre line the P pad of the first end lies on takes the left tracks
+            (ax, ay, _), (bx, by, _) = path[0], path[1]
+            px, py = pads[0][0].GetPosition().x / 1e6 - ends[0][0], pads[0][0].GetPosition().y / 1e6 - ends[0][1]
+            p_left = -(by - ay) * px + (bx - ax) * py > 0
+            for n, net in enumerate(nets):
+                tracks, vias, _ = sides[0 if (n == 0) == p_left else 1]
+                info = board.FindNet(net)
+                for layer, a, b, w in tracks:
+                    if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6:
+                        _add_track(board, info, layer, a, b, rules._replace(track_w=w))
+                for x, y in vias:
+                    _add_via(board, info, x, y, rules)
+            for n, net in enumerate(nets):
+                tips = sides[0 if (n == 0) == p_left else 1][2]
+                for pad, tip in zip(pads[0] if n == 0 else mate, tips):
+                    c = pad.GetPosition()
+                    link = _maze_link(board, net, [(c.x / 1e6, c.y / 1e6, list(pad.GetLayerSet().CuStack())),
+                                                   (tip[0], tip[1], [tip[2]])], rules, plane_layers)
+                    if link[0]:
+                        maze.draw(board, net, link[0], link[1], link[3], sys.modules[__name__], _blind_span(board))
+            after, now = _save_checked(board, dst)
+            if sum(after.values()) <= sum(errors.values()) and len(now) <= len(opened) \
+                    and all(_gap(board, net) is None for net in nets):
+                errors, opened = after, now
+                done.append(base)
+                for t in board.GetTracks():
+                    if lock and t.GetNetname() in nets:
+                        t.SetLocked(True)
+                _GONE.extend(removed)                 # held, not freed: see _drop()
+                print(f"{slug}: {base} routed as a coupled pair", flush=True)
+                continue
+            why = f"the coupled route broke a rule or left a connection open ({after or 'no rule'}, {len(now)} open against {len(opened)})"
+        _undo(board, dst, had, removed)
+        left.append((base, why))
+        print(f"{slug}: {base} stays as the autorouter left it: {why}", flush=True)
+    return done, left
+
+
+def plane_tracks(board, planes):
+    """Tracks on the board's plane layers that are not the plane's own net: [(net, layer, mm)]."""
+    ids = {board.GetLayerID(name): (name, net) for name, net in planes.items()}
+    return [(t.GetNetname(), ids[t.GetLayer()][0], t.GetLength() / 1e6) for t in board.GetTracks()
+            if t.Type() == pcbnew.PCB_TRACE_T and t.GetLayer() in ids and t.GetNetname() != ids[t.GetLayer()][1]]
 
 
 def save(rows):
@@ -1624,6 +2006,21 @@ def main():
         for slug in args[1:]:
             errors, joined, stranded = lay(slug)
             print(f"{slug}: supply copper connects {joined} pads; left out: {stranded or 'none'}; rule check: {errors or 'none'}")
+        return
+    if args[:1] == ["--pairs"]:                      # route the pairs of boards already routed again, coupled
+        for slug in args[1:]:
+            dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+            board = pcbnew.LoadBoard(dst)
+            _WIDTHS[dst] = class_widths(board, slug)
+            done, left = couple_pairs(board, slug, dst, BOARDS[slug][1])
+            print(f"{slug}: {len(done)} pairs coupled ({', '.join(done) or 'none'}); {len(left)} left as they were")
+        return
+    if args[:1] == ["--rails"]:                      # size the supply copper of boards already routed
+        for slug in args[1:]:
+            dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+            board = pcbnew.LoadBoard(dst)
+            for net, amps, first, last, need in reinforce_rails(board, slug, dst):
+                print(f"{slug}: {net} {amps:g} A: carries {first:.2f} A at 10 K before, {last:.2f} after; needs {need:.2f}")
         return
     if args[:1] == ["--finish"]:                     # close links on boards already routed, without the router
         for slug in args[1:] or [n for n in BOARDS if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]:

@@ -7,7 +7,7 @@ import tempfile
 
 import pcbnew
 
-from model import (CORNER, IMPEDANCE, REVISION, ROOT, Stack, coupling_microstrip, coupling_stripline, err,
+from model import (CORNER, IMPEDANCE, PLANES, REVISION, ROOT, Stack, coupling_microstrip, coupling_stripline, err,
                    som_pads, stackup)
 
 
@@ -371,10 +371,11 @@ FOOTPRINT_RULES = {
 }
 
 
-def write_rules(path, fpids):
-    """<board>.kicad_dru for the footprints on the board that bring a rule; no file when none does."""
+def write_rules(path, fpids, more=()):
+    """<board>.kicad_dru: the rules the footprints on the board bring, then `more` (the impedance
+    classes' width on each layer, width_rules); no file when there is none."""
     dru = path[:-10] + ".kicad_dru"
-    rules = [FOOTPRINT_RULES[f] for f in sorted(set(fpids)) if f in FOOTPRINT_RULES]
+    rules = [FOOTPRINT_RULES[f] for f in sorted(set(fpids)) if f in FOOTPRINT_RULES] + list(more)
     if rules:
         with open(dru, "w") as f:
             f.write("(version 1)\n" + "\n".join(rules) + "\n")
@@ -632,8 +633,9 @@ def write(b, placed):
     b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
     pcbnew.SaveBoard(path, board)
     _stackup(path, b.layers, b.thickness)
-    write_rules(path, [p.fp for p in b.parts])
-    _net_classes(path[:-10] + ".kicad_pro", b.layers)
+    planes = PLANES.get(b.slug)
+    write_rules(path, [p.fp for p in b.parts], width_rules(b.layers, b.thickness, planes) if planes else ())
+    _net_classes(path[:-10] + ".kicad_pro", b.layers, planes, b.thickness)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(LIB_TABLE)
     return path
@@ -712,12 +714,12 @@ def class_widths(layers, thickness, planes):
     return out
 
 
-def width_rules(layers, thickness, planes, power=None):
+def width_rules(layers, thickness, planes):
     """KiCad custom rules (.kicad_dru text) holding the impedance classes' width per layer: a net
-    class holds one width, so the layers where the stack-up needs another get a layer rule. The rule
-    sets the width the router uses (opt) and keeps the fabricator's minimum as the floor, so a neck at
-    a fine-pitch pad stays legal and is reported by tools/si_audit.py rather than by the rule check.
-    `power` is {class or net: width} for the supply rules of tools/route.py."""
+    class holds one width (the outer layers'), so every signal layer gets a layer rule. The rule
+    sets the width KiCad's own router takes (opt) and keeps the fabricator's minimum as the floor,
+    so a neck at a fine-pitch pad stays legal and is reported by tools/si_audit.py rather than by the
+    rule check. tools/route.py gives the autorouter the same widths."""
     out = []
     for cls, by in class_widths(layers, thickness, planes).items():
         for layer, w in by.items():
@@ -727,7 +729,7 @@ def width_rules(layers, thickness, planes, power=None):
     return out
 
 
-def _net_classes(pro, layers):
+def _net_classes(pro, layers, planes=None, thickness=None):
     project = json.load(open(pro))
     settings = project["net_settings"]
     default = settings["classes"][0]
@@ -738,9 +740,12 @@ def _net_classes(pro, layers):
         if isinstance(width, float):
             cls["track_width"] = width
         elif width[0] == "pair":
-            cls.update(diff_pair_width=trace(width[1], layers, True), diff_pair_gap=IMPEDANCE[layers][2])
+            # track_width too: it is the one the Specctra export hands the autorouter, and with the
+            # default there every pair was routed at the rules' minimum
+            w = trace(width[1], layers, True, planes=planes, thickness=thickness)
+            cls.update(track_width=w, diff_pair_width=w, diff_pair_gap=IMPEDANCE[layers][2])
         else:
-            cls["track_width"] = trace(width[1], layers)
+            cls["track_width"] = trace(width[1], layers, planes=planes, thickness=thickness)
         settings["classes"].append(cls)
         settings["netclass_patterns"] += [dict(netclass=name, pattern=p) for p in patterns]
     json.dump(project, open(pro, "w"), indent=2)

@@ -1387,7 +1387,8 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     import fab_release
     path = _routed("uno_compute")
     ok, reasons = fab_release.board_gates(path)
-    assert ok, reasons
+    still = list(reasons)                                           # what holds the routed board as it stands, if anything
+    assert ok == (not reasons) and not any("pair X" in r for r in reasons)
     pairs = tmp_path / "routed" / "pairs.csv"
     pairs.parent.mkdir()
     pairs.write_text("board,pair,before_mm,after_mm,state\nuno_compute,X,1,1,not fully routed\n")
@@ -1400,7 +1401,8 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     ok, reasons = fab_release.board_gates(str(copy))
     assert not ok and any("pair X" in r for r in reasons)
     monkeypatch.setattr(fab_release, "PAIR_WAIVERS", {"X": "test"})
-    assert fab_release.board_gates(str(copy))[0]
+    # the waiver takes exactly that reason away (the copy has its own pairs.csv, with X alone in it)
+    assert fab_release.board_gates(str(copy))[1] == [r for r in still if not r.startswith("pair ")]
 
 
 # ---- the signal-integrity audit (tools/si_audit.py) on boards small enough to know the answer ----
@@ -1630,6 +1632,154 @@ def test_si_audit_rates_supply_copper_by_its_current():
         rail = [f for f in findings if f["code"] == "RAIL"]
         assert len(rail) == 1 and rail[0]["sev"] == sev, findings
     assert "widen the 0.25 mm neck" in rail[0]["fix"]
+
+
+def test_supply_copper_is_sized_for_its_current(tmp_path):
+    """tools/route.py sizes a rail with the audit's own network and limits: a 0.25 mm track asked for
+    2 A is widened until it heats by no more than route.RAIL_DT, and a single via asked for 1 A gets
+    a second beside it. The audit then finds no FAIL, and KiCad's rule check nothing."""
+    import pcbnew
+    import si_audit
+    board = _si_board()
+    _si_net(board, "+5V", [(2.0, 10.0), (18.0, 10.0)], 0.25, refs=("J1", "U1"))
+    _si_net(board, "VCAM", [(2.0, 5.0), (10.0, 5.0), (18.0, 5.0)], 1.0, layers=[pcbnew.F_Cu, pcbnew.B_Cu], refs=("J2", "U2"))
+    for fp in board.GetFootprints():                       # the far pad of the two-layer rail is on the bottom
+        if fp.GetReference() == "U2":
+            ls = pcbnew.LSET()
+            ls.AddLayer(pcbnew.B_Cu)
+            fp.Pads()[0].SetLayerSet(ls)
+    table = {"+5V": (2.0, ["J"], ["U"], "test"), "VCAM": (1.0, ["J"], ["U"], "test")}
+    before = {f["name"]: f["sev"] for f in si_audit.audit_board(board, "test", (), rail_table=table)[1] if f["code"] == "RAIL"}
+    assert before == {"+5V": "FAIL", "VCAM": "FAIL"}
+    dst = str(tmp_path / "rails.kicad_pcb")                # with the 4-layer card's rules: its vias are legal there
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    done = {net: (first, last, need) for net, _, first, last, need in route.reinforce_rails(board, "test", dst, table)}
+    assert done["+5V"][0] == pytest.approx(si_audit.ampacity(0.25, True)) and done["+5V"][1] >= done["+5V"][2]
+    assert done["VCAM"][0] == pytest.approx(si_audit.via_ampacity(0.2)) and done["VCAM"][1] >= done["VCAM"][2]
+    assert done["+5V"][2] == pytest.approx(2.0 / (route.RAIL_DT / si_audit.POWER_DT_WARN) ** 0.44)
+    assert sum(t.Type() == pcbnew.PCB_VIA_T for t in board.GetTracks()) == 2
+    after = [f for f in si_audit.audit_board(pcbnew.LoadBoard(dst), "test", (), rail_table=table)[1] if f["code"] == "RAIL"]
+    assert {f["name"] for f in after} == {"+5V", "VCAM"} and all(f["sev"] != "FAIL" for f in after)
+    assert route.rule_errors(dst) == {}
+
+
+def test_supply_pour_has_no_neck_below_what_the_rail_needs():
+    """A rail poured as copper: one area per signal layer it has a track on, never on a plane layer, and
+    its minimum width is the track width that carries the rail's whole current there, so the audit's
+    reading of pour copper as wide enough holds."""
+    import math
+    import pcbnew
+    import si_audit
+    board = _si_board()
+    _si_net(board, "+5V", [(2.0, 10.0), (18.0, 10.0)], 0.25, refs=("J1", "U1"))
+    need = si_audit.rail_need(2.0, route.RAIL_DT)
+    zones = route.flood_rail(board, "+5V", si_audit.View(board, "test"), need, {"In1.Cu": "GND", "In2.Cu": "GND"})
+    assert [z.GetLayer() for z in zones] == [pcbnew.F_Cu] and zones[0].GetNetname() == "+5V"
+    width = zones[0].GetMinThickness() / 1e6
+    assert width == pytest.approx(route._rail_width(need, True)) and si_audit.ampacity(width, True) >= need
+    assert route._rail_width(need, False) > 2 * width                           # an inner layer needs far more
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    flow = si_audit.rail_flow(si_audit.View(board, "test"), "+5V", ["J"], ["U"])
+    assert math.isinf(flow["capacity"]) or flow["capacity"] > 1e6
+
+
+def test_class_widths_follow_the_layer_and_its_planes():
+    """Each impedance class gets a width per signal layer from the stack-up and the board's planes, by
+    the forms the audit measures with; a plane layer gets none; the rules file and the autorouter's
+    file carry them."""
+    import pcbnew
+    planes = model.PLANES["uno_adp_hdmi"]
+    widths = kicad.class_widths(8, 1.0, planes)
+    stack = model.Stack(8, 1.0)
+    idx = {stack.names.index(n) for n in planes}
+    for cls, target, pair in (("MIPI_100R", 100, True), ("GMSL_50R", 50, False), ("PCIE_85R", 85, True)):
+        assert set(widths[cls]) == set(stack.names) - set(planes)
+        for layer, w in widths[cls].items():
+            z = kicad.layer_impedance(w, pair, stack, stack.names.index(layer), idx)
+            assert z == pytest.approx(target, rel=0.02) or w == kicad.RULES[8][0], (cls, layer, w, z)
+        assert widths[cls]["In3.Cu"] > widths[cls]["In2.Cu"]                 # further from its planes, so wider
+    assert stack.line(3, 0.2, 1, 6)[2] == "stripline" and stack.line(0, 0.2, None, 1)[2] == "microstrip"
+    # the capture board's In5 lies between two planes a core apart: the narrowest of its layers
+    capture_w = kicad.class_widths(8, 1.0, model.PLANES["uno_capture"])["GMSL_50R"]
+    assert capture_w["In5.Cu"] < capture_w["In2.Cu"] and "In4.Cu" not in capture_w
+    rules = "\n".join(kicad.width_rules(8, 1.0, planes))
+    assert "A.NetClass == 'MIPI_100R' && A.Layer == 'In3.Cu'" in rules
+    assert f"(constraint track_width (min 0.075mm) (opt {widths['MIPI_100R']['In3.Cu']:g}mm))" in rules
+    dsn = ("(layer F.Cu\n      (type signal)\n)(layer In1.Cu\n      (type signal)\n)(layer In3.Cu\n      (type signal)\n)"
+           "(class MIPI_100R A_P A_N\n (circuit (use_via v))\n (rule\n (width 75)\n (clearance 75)\n )\n )")
+    out = route.dsn_rules(dsn, {"In1.Cu": "GND"}, {"MIPI_100R": {"F.Cu": 0.075, "In3.Cu": 0.142}, "USB_90R": {"F.Cu": 0.086}})
+    assert "(layer In1.Cu\n      (type power)" in out and "(layer In3.Cu\n      (type signal)" in out
+    assert "(layer_rule In3.Cu\n        (rule (width 142))" in out and "layer_rule F.Cu" not in out
+    with pytest.raises(SystemExit):
+        route.dsn_rules(dsn, {"In6.Cu": "GND"}, {})
+    assert pcbnew.F_Cu not in {route.BOARDS[b][1].get("F.Cu") for b in route.BOARDS}
+
+
+def test_maze_search_runs_no_track_on_a_plane_layer():
+    """A plane layer is not a routing layer: with the only way round on one, the search says there is
+    no path. A stub may use it within a stated distance of the two ends, and no further."""
+    import pcbnew
+    import maze
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    board, rules = _maze_board([pcbnew.F_Cu])
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route)
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, {pcbnew.B_Cu}, route) is None
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, {pcbnew.B_Cu}, route, plane_stub=1.5) is None   # the wall is 2 mm off
+    path = maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, {pcbnew.B_Cu}, route, plane_stub=3.0)
+    assert path and all(min(abs(p[0] - 8.0), abs(p[0] - 12.0)) <= 3.0 for p in path if p[2] == pcbnew.B_Cu)
+    # a width per layer: each piece is drawn at its own layer's
+    path = maze.find(board, "SIG", ends[0], ends[1], {pcbnew.F_Cu: 0.09, pcbnew.B_Cu: 0.15}, rules, set(), route)
+    maze.draw(board, "SIG", path, {pcbnew.F_Cu: 0.09, pcbnew.B_Cu: 0.15}, rules, route)
+    drawn = {(t.GetLayer(), round(t.GetWidth() / 1e6, 3)) for t in board.GetTracks()
+             if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == "SIG"}
+    assert drawn == {(pcbnew.F_Cu, 0.09), (pcbnew.B_Cu, 0.15)}
+
+
+def test_pair_is_split_from_its_centre_line():
+    """The two sides of a coupled pair from one centre line: parallel at width + gap, the left side
+    staying left through a layer change, where each side gets its own via a pitch apart."""
+    import math
+    import pcbnew
+    import maze
+    F, B = pcbnew.F_Cu, pcbnew.B_Cu
+    path = [(0.0, 0.0, F), (2.0, 0.0, F), (5.0, 0.0, F), (5.0, 0.0, B), (5.0, 5.0, B)]
+    (lt, lv, ltips), (rt, rv, rtips) = maze.split_pair(path, {F: 0.1, B: 0.2}, 0.15, 0.56)
+    assert lt[0] == (F, (0.0, 0.125), (5.0, 0.125), 0.1) and rt[0] == (F, (0.0, -0.125), (5.0, -0.125), 0.1)
+    assert lv == [(5.0, 0.28)] and rv == [(5.0, -0.28)]                       # across the line, a pitch apart
+    assert math.dist(lv[0], rv[0]) == pytest.approx(0.56)
+    assert lt[-1][0] == B and lt[-1][3] == 0.2 and lt[-1][1][0] == pytest.approx(5.0 - 0.175) and lt[-1][2][1] == 5.0
+    assert rt[-1][1][0] == pytest.approx(5.0 + 0.175)                           # the wider layer's own half-pitch
+    assert ltips == ((0.0, 0.125, F), (lt[-1][2][0], 5.0, B)) and rtips[0] == (0.0, -0.125, F)
+    off, _ = maze._offset([(0.0, 0.0), (5.0, 0.0), (10.0, 5.0)], 0.2)           # a 45 degree corner keeps the distance
+    assert route._seg_pt((0.0, 0.0), (5.0, 0.0), off[1]) == pytest.approx(0.2, abs=1e-9)
+    assert route._seg_pt((5.0, 0.0), (10.0, 5.0), off[1]) == pytest.approx(0.2, abs=1e-9)
+
+
+def test_pair_is_routed_coupled_between_its_breakouts(tmp_path):
+    """route.couple_pairs on a board with one pair and nothing else: both sides at the class width,
+    side by side over most of their length, locked for the autorouter, rule check clean; the audit
+    reads it as coupled and inside its impedance target."""
+    import pcbnew
+    import si_audit
+    board = _si_board()
+    for name, y in (("CSI9_P", 9.8), ("CSI9_N", 10.3)):
+        _si_net(board, name, [(3.0, y), (17.0, y)], 0.09)
+    for t in list(board.GetTracks()):
+        board.Remove(t)
+    dst = str(tmp_path / "uno_adp_gmsl.kicad_pcb")
+    pcbnew.SaveBoard(dst[:-10] + ".bare.kicad_pcb", board)          # then under its name, so its project is read fresh
+    shutil.copy(dst[:-10] + ".bare.kicad_pcb", dst)
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    board = pcbnew.LoadBoard(dst)
+    route._WIDTHS[dst] = route.class_widths(board, "uno_adp_gmsl")
+    done, left = route.couple_pairs(board, "uno_adp_gmsl", dst, model.PLANES["uno_adp_gmsl"], lock=True)
+    assert (done, left) == (["CSI9"], [])
+    tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+    assert tracks and all(t.IsLocked() for t in tracks) and route.rule_errors(dst) == {}
+    rows, findings = si_audit.audit_board(pcbnew.LoadBoard(dst), "uno_adp_gmsl", (), rail_table={})
+    row = [r for r in rows if r["name"] == "CSI9"][0]
+    assert float(row["coupled_pct"]) >= 80 and abs(float(row["z_dev_pct"])) < 10, row
+    assert not [f for f in findings if f["sev"] == "FAIL"], findings
 
 
 def _maze_board(wall_layers):
@@ -1940,7 +2090,7 @@ def test_freeing_a_connection_tries_again_without_the_net_that_found_no_way_back
     monkeypatch.setattr(route, "_close_all", lambda *a, **k: ({}, [], []))
     monkeypatch.setattr(route, "_undo", lambda board, dst, had, removed: undone.append(1))
     monkeypatch.setattr(route, "_tracks", lambda board: set())
-    monkeypatch.setattr(route, "_pair_nets", lambda board: set())
+    monkeypatch.setattr(route, "_pair_nets", lambda board, coax=True: set())
     monkeypatch.setattr(route.maze, "ends", lambda board, ids: ((0, 0, [0]), (1, 1, [0])))
     assert route._free("x", Board(), "x.kicad_pcb", {}, {}, ("N", ("a", "b"), None), 2, []) == []
     assert held == [set(), {"A"}, {"A", "B"}] and len(undone) == 2
@@ -1962,6 +2112,9 @@ def test_only_signal_copper_outside_the_fanout_may_be_moved():
     for name in ("GND", "CSI0_D0_P", "CSI0_D0_N", "LONE_P"):
         board.Add(pcbnew.NETINFO_ITEM(board, name))
     assert route._pair_nets(board) == {"CSI0_D0_P", "CSI0_D0_N"}
+    for name in ("SIO0_P", "SIO0_N", "SIO0_T"):                  # a coax input and its termination: one line, not a pair
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    assert {"SIO0_P", "SIO0_N"} <= route._pair_nets(board) and not {"SIO0_P", "SIO0_N"} & route._pair_nets(board, coax=False)
     may = route._rippable(board, {"GND"} | route._pair_nets(board))
     track = route._add_track(board, other, pcbnew.F_Cu, (1.0, 1.0), (2.0, 1.0), rules)
     assert may(track) and may(route._add_via(board, other, 3.0, 3.0, rules))
