@@ -15,16 +15,16 @@ camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **All six boards pass the release gate as bare boards** (the three camera adapters, the capture board, the compute board and the module frame); the compute board's assembly is blocked by three connector BOM lines whose drawings could not be fetched. The generated boards are placed but not routed, and the autorouted copies in `routed/` are an autorouter's work followed by a path search, not a layout engineer's. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
+Every board has a KiCad 10 project with real footprints and nets. **No board passes the release gate at present (25 Nov).** The gate now also refuses any FAIL of the signal- and power-integrity audit (`make si`, `si_report.md`), and five boards were routed again with their plane layers closed to signal tracks, class widths per layer and supply copper sized for its current: that took the audit from 186 FAIL to 81 (32 on those five) and left each of the five 1 to 6 connections short. The capture board did not route that way (126 connections still open when the run was stopped) and keeps its routing of 24 Nov: fully connected, 49 audit FAILs. All six passed the gate as it was on 24 Nov; the compute board's assembly is blocked by three connector BOM lines whose drawings could not be fetched. The generated boards are placed but not routed, and the autorouted copies in `routed/` are an autorouter's work followed by a path search, not a layout engineer's. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 280 | 275 | 1031 | **0 — released** (24 Nov) |
-| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **0 — released** (8 layers; 23 Nov) |
-| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
-| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
-| Compute | `compute-board/kicad/uno_compute` | 109 | 114 | 514 | **0 — released** as a bare board (8 layers; 24 Nov); BOM complete, battery lead AWG 24 |
-| Module frame | `compute-board/kicad/uno_som` | 19 | 81 | 285 | **0 — released** (8 layers; 24 Nov) |
+| Capture | `capture-board/kicad/uno_capture` | 280 | 275 | 1031 | 0 open; **held**: 49 audit FAILs (routing of 24 Nov, tracks in its plane layers) |
+| HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **6 open — held** (8 layers; 25 Nov); 15 audit FAILs |
+| GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **5 open — held** (25 Nov); 1 audit FAIL; its 3 pairs routed coupled |
+| 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **5 open — held** (8 layers; 25 Nov); 6 audit FAILs |
+| Compute | `compute-board/kicad/uno_compute` | 109 | 114 | 514 | **5 open — held** (8 layers; 25 Nov); 9 audit FAILs, 1 pair unmatched; BOM complete, battery lead AWG 24 |
+| Module frame | `compute-board/kicad/uno_som` | 19 | 81 | 285 | **1 open — held** (8 layers; 25 Nov); 1 audit FAIL, 2 pairs unmatched |
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
 
@@ -50,7 +50,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses), the ten CAN channels as SocketCAN interfaces, the GMSL2 deserializer and the camera power protector. Compiled and run against models and the FPGA logic, never on hardware; see `src/README.md` |
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
 | `fab/<board>/` | Exports from the **placement-only** boards: a rehearsal of the fabrication pipeline, with every file named `NOT-FOR-FABRICATION` and a `FAB-NOTICE.txt`, because most of their nets are unconnected |
-| `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here. All six boards are released |
+| `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board, and no FAIL in the signal- and power-integrity audit. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here: at present none of the six has one |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`), and their differential pairs length-matched where the router finished them, with `pairs.csv` (`make tune`). First pass only; see below |
 | `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and every event source — UART, classic CAN, ultrasonic trigger and echo, IMU over SPI, GPIO and frame start — with a self-checking testbench (`make rtl`, 63 checks) and unit testbenches for the CAN receiver and the sensor SPI master (`make rtl-units`). Simulated only |
@@ -70,6 +70,7 @@ make case      # STL files and renders of the case (needs the local uno-scad con
 make drivers   # Linux modules, against the kernel headers in KDIR
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
+make si        # audit impedance, coupling, return path, vias and supply copper of the routed boards: si_report.md
 make release   # gate each routed board for fabrication: writes fab/release/<board>/ or says why not
 make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
 make lint      # Python style check

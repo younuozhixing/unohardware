@@ -154,8 +154,8 @@
         "min_text_thickness": 0.08,
         "min_through_hole_diameter": 0.2,
         "min_track_width": 0.09,
-        "min_via_annular_width": 0.125,
-        "min_via_diameter": 0.45,
+        "min_via_annular_width": 0.049999,
+        "min_via_diameter": 0.3,
         "solder_mask_to_copper_clearance": 0.0,
         "use_height_for_length_calcs": true
       },
@@ -302,9 +302,9 @@
         "microvia_drill": 0.1,
         "name": "GMSL_50R",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 2,
+        "priority": 3,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.192,
+        "track_width": 0.148,
         "tuning_profile": "",
         "via_diameter": 0.45,
         "via_drill": 0.2,
@@ -315,15 +315,15 @@
         "clearance": 0.095,
         "diff_pair_gap": 0.15,
         "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.161,
+        "diff_pair_width": 0.117,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
         "name": "MIPI_100R",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 1,
+        "priority": 2,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.09,
+        "track_width": 0.117,
         "tuning_profile": "",
         "via_diameter": 0.45,
         "via_drill": 0.2,
@@ -334,7 +334,7 @@
         "clearance": 0.095,
         "diff_pair_gap": 0.15,
         "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.203,
+        "diff_pair_width": 0.159,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
@@ -342,7 +342,7 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 0,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.09,
+        "track_width": 0.159,
         "tuning_profile": "",
         "via_diameter": 0.45,
         "via_drill": 0.2,
@@ -359,9 +359,28 @@
         "microvia_drill": 0.1,
         "name": "POWER",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 3,
+        "priority": 4,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.25,
+        "tuning_profile": "",
+        "via_diameter": 0.45,
+        "via_drill": 0.2,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.095,
+        "diff_pair_gap": 0.15,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.144,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "USB_90R",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.144,
         "tuning_profile": "",
         "via_diameter": 0.45,
         "via_drill": 0.2,
@@ -385,6 +404,34 @@
       {
         "netclass": "PCIE_85R",
         "pattern": "PCIE_REFCLK*"
+      },
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE?_RX*"
+      },
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE?_TX*"
+      },
+      {
+        "netclass": "PCIE_85R",
+        "pattern": "PCIE?_REFCLK*"
+      },
+      {
+        "netclass": "USB_90R",
+        "pattern": "USB0_SS*"
+      },
+      {
+        "netclass": "USB_90R",
+        "pattern": "USB0_HS*"
+      },
+      {
+        "netclass": "USB_90R",
+        "pattern": "USB0_AUX*"
+      },
+      {
+        "netclass": "USB_90R",
+        "pattern": "USBC_TX*"
       },
       {
         "netclass": "MIPI_100R",
@@ -411,6 +458,10 @@
         "pattern": "GMSL*"
       },
       {
+        "netclass": "GMSL_50R",
+        "pattern": "RF_ANT*"
+      },
+      {
         "netclass": "POWER",
         "pattern": "+*"
       },
@@ -429,6 +480,14 @@
       {
         "netclass": "POWER",
         "pattern": "CAM?_5V"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "VBUS"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "VBAT*"
       }
     ]
   },

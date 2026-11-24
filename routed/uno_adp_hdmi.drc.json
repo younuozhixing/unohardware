@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-24T11:04:03",
+    "date": "2026-11-25T03:05:09",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -30,6 +30,145 @@
     "kicad_version": "10.0.8",
     "schematic_parity": [],
     "source": "uno_adp_hdmi.kicad_pcb",
-    "unconnected_items": [],
+    "unconnected_items": [
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 10 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 104.5
+                    },
+                    "uuid": "3b1daedf-5a80-4a48-a5b7-74b6411d32bb"
+                },
+                {
+                    "description": "Pad 16 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 103.3
+                    },
+                    "uuid": "1920f920-a0bb-4f0b-aae1-7651f8539a03"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [GND] on F.Cu, length 0.8000 mm",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 105.7
+                    },
+                    "uuid": "027313a2-fda0-4fea-a69d-f12baeec4656"
+                },
+                {
+                    "description": "Pad 10 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 104.5
+                    },
+                    "uuid": "3b1daedf-5a80-4a48-a5b7-74b6411d32bb"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 7 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 107.715,
+                        "y": 105.1
+                    },
+                    "uuid": "4dd556d7-b5e9-4227-8b58-7799b6cb7c2f"
+                },
+                {
+                    "description": "Pad 13 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 107.715,
+                        "y": 103.9
+                    },
+                    "uuid": "0a57a040-7061-4ddd-b940-2708f6162235"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 7 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 107.715,
+                        "y": 105.1
+                    },
+                    "uuid": "4dd556d7-b5e9-4227-8b58-7799b6cb7c2f"
+                },
+                {
+                    "description": "Pad 10 [GND] of J11 on F.Cu",
+                    "pos": {
+                        "x": 106.49,
+                        "y": 104.5
+                    },
+                    "uuid": "3b1daedf-5a80-4a48-a5b7-74b6411d32bb"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 16 [GND] of J12 on F.Cu",
+                    "pos": {
+                        "x": 133.51,
+                        "y": 120.7
+                    },
+                    "uuid": "c6047abb-e606-4b6d-9915-59c56d1438ac"
+                },
+                {
+                    "description": "Track [GND] on F.Cu, length 0.6217 mm",
+                    "pos": {
+                        "x": 133.51,
+                        "y": 119.5
+                    },
+                    "uuid": "fa4d5375-c331-451c-9207-f929be5a0b0c"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [CAM3_SCL] of R13 on F.Cu",
+                    "pos": {
+                        "x": 135.38,
+                        "y": 112.5
+                    },
+                    "uuid": "89fff065-fda8-4651-91dd-f045b8078cc9"
+                },
+                {
+                    "description": "Pad 17 [CAM3_SCL] of J13 on F.Cu",
+                    "pos": {
+                        "x": 132.285,
+                        "y": 105.9
+                    },
+                    "uuid": "4e48e5fd-a951-4859-b66d-d71679b31ce5"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        }
+    ],
     "violations": []
 }

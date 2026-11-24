@@ -1,40 +1,40 @@
 board,pair,before_mm,after_mm,state
-uno_adp_gmsl,CSI0_CLK,5.398,0.000,tuned
-uno_adp_gmsl,CSI0_D0,0.501,0.000,tuned
-uno_adp_gmsl,CSI0_D1,1.334,0.000,tuned
-uno_adp_gmsl12,CSI0_CLK,0.753,0.000,tuned
-uno_adp_gmsl12,CSI0_D0,0.655,0.000,tuned
-uno_adp_gmsl12,CSI0_D1,0.416,0.000,tuned
-uno_adp_gmsl12,CSI1_CLK,2.622,0.000,tuned
-uno_adp_gmsl12,CSI1_D0,0.820,0.000,tuned
-uno_adp_gmsl12,CSI1_D1,0.004,0.004,matched as routed
-uno_adp_gmsl12,CSI2_CLK,0.162,0.000,tuned
-uno_adp_gmsl12,CSI2_D0,1.022,0.000,tuned
-uno_adp_gmsl12,CSI2_D1,0.714,0.000,tuned
-uno_adp_hdmi,CAM0_CLK,0.061,0.061,matched as routed
-uno_adp_hdmi,CAM0_D0,3.224,0.000,tuned
-uno_adp_hdmi,CAM0_D1,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM1_CLK,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM1_D0,3.729,0.000,tuned
-uno_adp_hdmi,CAM1_D1,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM2_CLK,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM2_D0,3.838,0.000,tuned
-uno_adp_hdmi,CAM2_D1,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM3_CLK,0.000,0.000,matched as routed
-uno_adp_hdmi,CAM3_D0,9.384,0.126,tuned
-uno_adp_hdmi,CAM3_D1,0.000,0.000,matched as routed
-uno_adp_hdmi,CSI0_CLK,0.392,0.000,tuned
-uno_adp_hdmi,CSI0_D0,1.698,0.000,tuned
-uno_adp_hdmi,CSI0_D1,0.000,0.000,matched as routed
-uno_adp_hdmi,CSI1_CLK,0.733,0.000,tuned
-uno_adp_hdmi,CSI1_D0,2.293,0.000,tuned
-uno_adp_hdmi,CSI1_D1,0.602,0.000,tuned
-uno_adp_hdmi,CSI2_CLK,0.272,0.000,tuned
-uno_adp_hdmi,CSI2_D0,0.456,0.000,tuned
-uno_adp_hdmi,CSI2_D1,1.182,0.000,tuned
-uno_adp_hdmi,CSI3_CLK,3.975,0.000,tuned
-uno_adp_hdmi,CSI3_D0,0.000,0.000,matched as routed
-uno_adp_hdmi,CSI3_D1,2.672,0.000,tuned
+uno_adp_gmsl,CSI0_CLK,0.353,0.000,tuned
+uno_adp_gmsl,CSI0_D0,0.944,0.000,tuned
+uno_adp_gmsl,CSI0_D1,1.665,0.000,tuned
+uno_adp_gmsl12,CSI0_CLK,1.436,0.000,tuned
+uno_adp_gmsl12,CSI0_D0,1.003,0.000,tuned
+uno_adp_gmsl12,CSI0_D1,1.163,0.000,tuned
+uno_adp_gmsl12,CSI1_CLK,1.055,0.000,tuned
+uno_adp_gmsl12,CSI1_D0,0.526,0.000,tuned
+uno_adp_gmsl12,CSI1_D1,2.015,0.000,tuned
+uno_adp_gmsl12,CSI2_CLK,0.290,0.000,tuned
+uno_adp_gmsl12,CSI2_D0,0.860,0.000,tuned
+uno_adp_gmsl12,CSI2_D1,0.198,0.000,tuned
+uno_adp_hdmi,CAM0_CLK,0.103,0.103,matched as routed
+uno_adp_hdmi,CAM0_D0,1.026,0.000,tuned
+uno_adp_hdmi,CAM0_D1,1.651,0.000,tuned
+uno_adp_hdmi,CAM1_CLK,0.031,0.031,matched as routed
+uno_adp_hdmi,CAM1_D0,1.372,0.000,tuned
+uno_adp_hdmi,CAM1_D1,3.778,0.000,tuned
+uno_adp_hdmi,CAM2_CLK,0.378,0.000,tuned
+uno_adp_hdmi,CAM2_D0,3.276,0.000,tuned
+uno_adp_hdmi,CAM2_D1,1.909,0.000,tuned
+uno_adp_hdmi,CAM3_CLK,0.934,0.000,tuned
+uno_adp_hdmi,CAM3_D0,3.232,0.000,tuned
+uno_adp_hdmi,CAM3_D1,2.966,0.000,tuned
+uno_adp_hdmi,CSI0_CLK,2.216,0.000,tuned
+uno_adp_hdmi,CSI0_D0,1.940,0.000,tuned
+uno_adp_hdmi,CSI0_D1,0.270,0.000,tuned
+uno_adp_hdmi,CSI1_CLK,1.578,0.000,tuned
+uno_adp_hdmi,CSI1_D0,0.261,0.000,tuned
+uno_adp_hdmi,CSI1_D1,0.602,0.117,tuned
+uno_adp_hdmi,CSI2_CLK,0.237,0.000,tuned
+uno_adp_hdmi,CSI2_D0,0.293,0.000,tuned
+uno_adp_hdmi,CSI2_D1,0.315,0.000,tuned
+uno_adp_hdmi,CSI3_CLK,0.688,0.000,tuned
+uno_adp_hdmi,CSI3_D0,1.350,0.000,tuned
+uno_adp_hdmi,CSI3_D1,0.839,0.000,tuned
 uno_capture,ADP_SPARE0,5.426,0.000,tuned
 uno_capture,ADP_SPARE1,0.345,0.000,tuned
 uno_capture,CSI0_CLK,1.243,0.000,tuned
@@ -49,45 +49,43 @@ uno_capture,CSI2_D1,0.646,0.000,tuned
 uno_capture,CSI3_CLK,3.554,0.000,tuned
 uno_capture,CSI3_D0,2.268,0.000,tuned
 uno_capture,CSI3_D1,7.043,0.000,tuned
-uno_compute,CSI0_CLK,0.531,0.000,tuned
-uno_compute,CSI0_D0,0.605,0.023,tuned
-uno_compute,CSI0_D1,0.289,0.000,tuned
-uno_compute,CSI1_CLK,0.383,0.000,tuned
-uno_compute,CSI1_D0,1.088,0.014,tuned
-uno_compute,CSI1_D1,0.671,0.000,tuned
-uno_compute,CSI2_CLK,1.106,0.000,tuned
-uno_compute,CSI2_D0,3.980,0.000,tuned
-uno_compute,CSI2_D1,1.407,0.000,tuned
-uno_compute,CSI3_CLK,0.631,0.000,tuned
-uno_compute,CSI3_D0,0.392,0.000,tuned
-uno_compute,CSI3_D1,1.291,0.000,tuned
+uno_compute,CSI0_CLK,1.894,0.000,tuned
+uno_compute,CSI0_D0,1.559,0.000,tuned
+uno_compute,CSI0_D1,0.370,0.000,tuned
+uno_compute,CSI1_CLK,0.283,0.000,tuned
+uno_compute,CSI1_D0,1.088,0.105,tuned
+uno_compute,CSI1_D1,0.388,0.000,tuned
+uno_compute,CSI2_CLK,3.270,0.000,tuned
+uno_compute,CSI2_D0,0.213,0.000,tuned
+uno_compute,CSI2_D1,0.657,0.000,tuned
+uno_compute,CSI3_CLK,0.286,0.000,tuned
 uno_compute,PCIE_REFCLK,2.201,0.000,tuned
-uno_compute,PCIE_RX,0.313,0.000,tuned
-uno_compute,PCIE_TX,1.125,0.000,tuned
-uno_compute,USB0_HS,7.400,0.000,tuned
-uno_compute,USB0_SS_RX0,0.343,0.000,tuned
-uno_compute,USB0_SS_RX1,1.139,0.000,tuned
-uno_compute,USB0_SS_TX0,1.401,0.000,tuned
-uno_compute,USB0_SS_TX1,1.035,0.000,tuned
-uno_compute,USBC_TX1,0.383,0.000,tuned
-uno_compute,USBC_TX2,2.026,0.000,tuned
-uno_som,CSI0_CLK,3.789,0.000,tuned
-uno_som,CSI0_D0,0.133,0.133,matched as routed
-uno_som,CSI0_D1,0.212,0.049,tuned
-uno_som,CSI1_CLK,0.548,0.000,tuned
-uno_som,CSI1_D0,0.175,0.000,tuned
-uno_som,CSI1_D1,0.554,0.132,tuned
-uno_som,CSI2_CLK,0.533,0.000,tuned
-uno_som,CSI2_D0,0.309,0.000,tuned
-uno_som,CSI2_D1,0.032,0.032,matched as routed
-uno_som,CSI3_CLK,1.598,0.000,tuned
-uno_som,CSI3_D0,2.545,0.000,tuned
-uno_som,CSI3_D1,0.219,0.000,tuned
-uno_som,PCIE_REFCLK,1.075,0.000,tuned
-uno_som,PCIE_RX,0.299,0.000,tuned
-uno_som,PCIE_TX,0.027,0.027,matched as routed
-uno_som,USB0_HS,0.206,0.000,tuned
-uno_som,USB0_SS_RX0,0.032,0.032,matched as routed
-uno_som,USB0_SS_RX1,0.140,0.140,matched as routed
-uno_som,USB0_SS_TX0,0.233,0.083,tuned
-uno_som,USB0_SS_TX1,0.209,0.083,tuned
+uno_compute,PCIE_RX,0.178,0.000,tuned
+uno_compute,PCIE_TX,0.657,0.000,tuned
+uno_compute,USB0_HS,3.911,0.000,tuned
+uno_compute,USB0_SS_RX0,5.558,0.000,tuned
+uno_compute,USB0_SS_RX1,1.843,0.000,tuned
+uno_compute,USB0_SS_TX0,1.179,0.000,tuned
+uno_compute,USB0_SS_TX1,1.937,0.000,tuned
+uno_compute,USBC_TX1,0.898,0.000,tuned
+uno_compute,USBC_TX2,7.894,7.894,no room for the missing length; reroute the pair
+uno_som,CSI0_CLK,0.746,0.000,tuned
+uno_som,CSI0_D0,0.335,0.000,tuned
+uno_som,CSI0_D1,0.182,0.000,tuned
+uno_som,CSI1_CLK,0.354,0.000,tuned
+uno_som,CSI1_D0,0.175,0.134,tuned
+uno_som,CSI1_D1,0.258,0.000,tuned
+uno_som,CSI2_CLK,6.990,6.990,no room for the missing length; reroute the pair
+uno_som,CSI2_D0,0.309,0.064,tuned
+uno_som,CSI2_D1,0.194,0.194,no room for the missing length; reroute the pair
+uno_som,CSI3_CLK,0.926,0.000,tuned
+uno_som,CSI3_D0,0.548,0.000,tuned
+uno_som,CSI3_D1,0.219,0.118,tuned
+uno_som,PCIE_REFCLK,1.075,0.134,tuned
+uno_som,PCIE_RX,0.274,0.000,tuned
+uno_som,PCIE_TX,0.010,0.010,matched as routed
+uno_som,USB0_HS,0.162,0.000,tuned
+uno_som,USB0_SS_RX0,0.042,0.042,matched as routed
+uno_som,USB0_SS_RX1,0.018,0.018,matched as routed
+uno_som,USB0_SS_TX0,0.190,0.000,tuned
+uno_som,USB0_SS_TX1,0.209,0.080,tuned

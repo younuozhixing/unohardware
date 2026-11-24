@@ -77,10 +77,10 @@ An **Axelera Metis M.2 2280 card** (214 TOPS INT8, 3.5 to 9 W, 10 W design power
 
 | Board | Parts | Nets | Connections | Routed | Pairs inside 0.15 mm | Release gate |
 |---|---|---|---|---|---|---|
-| `uno_compute` | 109 | 114 | 514 | all, no rule-check error | 22 of 22 | bare board released; BOM complete |
-| `uno_som` | 19 | 81 | 285 | all, no rule-check error | 20 of 20 | released, BOM complete |
+| `uno_compute` | 109 | 114 | 514 | 5 open, no rule-check error | 19 of 20 | held (25 Nov): 5 open, USBC_TX2 unmatched, 9 audit FAILs (4 supply rails, 5 pair impedances); BOM complete |
+| `uno_som` | 19 | 81 | 285 | 1 open, no rule-check error | 18 of 20 | held (25 Nov): 1 open (three VPH_PWR contacts of P2), CSI2_CLK and CSI2_D1 unmatched, 1 audit FAIL (VPH_PWR, 32 K); BOM complete |
 
-Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew and the DFM limits in `fab/release/<board>/README.md`, which are assumed fabricator capabilities and not a quotation. Nothing controls the impedance or coupling of the pairs; they need a layout engineer's pass before fabrication. KiCad's rule check leaves 13 hole-to-hole warnings on the frame board. On the frame board CSI0_D0 passes the skew limit at 0.133 mm, with little margin.
+Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew, the DFM limits (assumed fabricator capabilities, not a quotation) and, since 25 Nov, that the signal- and power-integrity audit (`make si`, `../si_report.md`) finds no FAIL. Both boards were routed again on 25 Nov with the plane layers closed to signal tracks and each impedance class at its own width per layer: the audit's FAILs fell from 42 to 9 on the compute board and from 18 to 1 on the frame, and neither routes completely any more (5 and 1 connections open), so neither is released. Still failing on the compute board: VBAT_P, VCAM, VPH_PWR and VBUS are carried by too few vias or too narrow a neck for their current (the via lists in `tools/compute.py` need more, the search that doubles a via found no room), and five pairs read 20 to 25 % high because their two sides are routed apart. On the frame, VPH_PWR runs 32 K warm against a 30 K limit. The pairs are not routed as coupled pairs; they need a layout engineer's pass before fabrication. KiCad's rule check leaves 13 hole-to-hole warnings on the frame board. On the frame board CSI0_D0 passes the skew limit at 0.133 mm, with little margin.
 
 ## Connector documents
 
