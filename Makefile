@@ -54,7 +54,7 @@ check: lint boards test rtl rtl-units cosim gmsl-test case   ## everything: styl
 
 site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site
-	rsync -a --prune-empty-dirs --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
+	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
 
