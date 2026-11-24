@@ -259,8 +259,11 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 The release proves the bare board *can* be built to these rules. It does not choose a fabricator,
 a surface finish, a solder-mask colour or an assembly house. The board has been through an
-autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched
-but their impedance and coupling have not been reviewed, and nothing has been built or measured.
+autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
+and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`) is in
+si_report.md; on 24 Nov it found 186 FAIL / 1218 WARN across the six boards, none of them fixed in
+this release. It is an estimate from geometry, not a field solve, and no layout engineer has
+reviewed the boards; nothing has been built or measured.
 """)
 
 
