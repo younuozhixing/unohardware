@@ -1860,6 +1860,23 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_a_keep_out_stops_a_stub_only_on_its_own_layers():
+    """A rule area that forbids tracks forbids them on its layers: the keep-out of a supply area on In6
+    does not stop a stub on the top side above it. A via goes through the board and meets it wherever it is."""
+    import pcbnew
+    rules, box = route.FOUR_LAYER, (0.0, 0.0, 10.0, 10.0)
+    no_track = [(box, False, True, {pcbnew.In6_Cu})]
+    assert route._in_keepout(no_track, (5.0, 5.0), "track", rules, pcbnew.In6_Cu)
+    assert not route._in_keepout(no_track, (5.0, 5.0), "track", rules, pcbnew.F_Cu)
+    assert route._in_keepout(no_track, (5.0, 5.0), "track", rules)               # no layer named: as before
+    assert route._in_keepout([(box, False, True)], (5.0, 5.0), "track", rules, pcbnew.F_Cu)   # the search's three-part form
+    assert not route._in_keepout(no_track, (5.0, 5.0), "via", rules)
+    assert route._in_keepout([(box, True, False, {pcbnew.B_Cu})], (5.0, 5.0), "via", rules, pcbnew.F_Cu)
+    copper = ({}, [], [])
+    assert route.track_fits((2.0, 5.0), (8.0, 5.0), pcbnew.F_Cu, copper, rules, no_track)
+    assert not route.track_fits((2.0, 5.0), (8.0, 5.0), pcbnew.In6_Cu, copper, rules, no_track)
+
+
 def test_release_readme_states_the_planes_and_the_via_build(tmp_path):
     """The release's README gives each copper layer the role the board gives it (model.PLANES), not a
     generic eight-layer list, and says what the vias ask of the fabricator: blind spans, filled vias."""
