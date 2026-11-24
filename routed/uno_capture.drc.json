@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-24T10:42:43",
+    "date": "2026-11-24T10:50:37",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -30,53 +30,6 @@
     "kicad_version": "10.0.8",
     "schematic_parity": [],
     "source": "uno_capture.kicad_pcb",
-    "unconnected_items": [
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad R1 [CAN9_RXD] of U1 on F.Cu",
-                    "pos": {
-                        "x": 124.25,
-                        "y": 120.75
-                    },
-                    "uuid": "0efd44a3-0cbe-4e89-a7ec-7890cf51d24a"
-                },
-                {
-                    "description": "Track [CAN9_RXD] on B.Cu, length 0.5000 mm",
-                    "pos": {
-                        "x": 119.75,
-                        "y": 129.75
-                    },
-                    "uuid": "6f345daf-1df7-451f-ac91-6b96783754d3"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [CAN1_RXD] on B.Cu, length 0.4123 mm",
-                    "pos": {
-                        "x": 101.15,
-                        "y": 129.75
-                    },
-                    "uuid": "f43c5a26-e29f-49c2-9905-968ed3b34068"
-                },
-                {
-                    "description": "Pad T6 [CAN1_RXD] of U1 on F.Cu",
-                    "pos": {
-                        "x": 124.75,
-                        "y": 118.25
-                    },
-                    "uuid": "6dd1c398-c74f-40c8-87cc-8d3d8df99751"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        }
-    ],
+    "unconnected_items": [],
     "violations": []
 }

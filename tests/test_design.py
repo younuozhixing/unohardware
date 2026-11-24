@@ -758,6 +758,37 @@ def test_via_search_models_a_round_land_as_a_circle():
     assert min(route._dist(s, centre) for s in pads) >= rules.via_d / 2 + rules.clear   # the gap fits
 
 
+def test_search_models_a_custom_pad_by_its_outline_not_its_anchor():
+    """A custom pad's size is the size of its anchor. J3's mounting pads on the capture board are
+    2.1 x 1.95 mm of copper round a 1 mm anchor: modelled as the anchor, the path search laid
+    CAN1_RXD across the pad and the rule check threw every such path out."""
+    import pcbnew
+    board = pcbnew.BOARD()
+    fp = pcbnew.FOOTPRINT(board)
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("MP")
+    pad.SetShape(pcbnew.PAD_SHAPE_CUSTOM)
+    pad.SetAnchorPadShape(pcbnew.F_Cu, pcbnew.PAD_SHAPE_RECT)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(1.0), pcbnew.FromMM(1.0)))
+    outline = [pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))
+               for x, y in ((-1.0, -1.0), (1.1, -1.0), (1.1, 0.9), (-1.0, 0.9))]
+    pad.AddPrimitivePoly(pcbnew.F_Cu, outline, 0, True)
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0), pcbnew.FromMM(5.0)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Cu)
+    pad.SetLayerSet(layers)
+    fp.Add(pad)
+    board.Add(fp)
+    shape = route._pad_shape(pad)
+    assert route._dist(shape, (6.0, 5.0)) == 0.0                 # on the copper, 0.5 mm outside the anchor
+    assert route._dist(shape, (6.3, 5.0)) == pytest.approx(0.2)  # the outline ends at x = 6.1
+    assert route._dist(shape, (5.0, 3.8)) == pytest.approx(0.2)  # and at y = 4.0
+    rules = route.Rules(0.075, 0.09, 0.25, 0.10, 0.40, 0.125)
+    copper = route._copper(board, "SIG", (3.0, 3.0, 8.0, 8.0), rules)
+    assert not route.track_fits((6.0, 3.0), (6.0, 7.0), pcbnew.F_Cu, copper, rules)
+    assert route.track_fits((6.3, 3.0), (6.3, 7.0), pcbnew.F_Cu, copper, rules)
+
+
 def test_via_search_keeps_the_drill_from_other_copper():
     """A via whose copper clears a neighbouring track can still put its drill too close to it: the
     board's hole-clearance rule is measured from the drill, not the pad. A stitch that broke it was
@@ -1550,6 +1581,44 @@ def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():
     before = len(board.GetTracks())
     assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
     assert len(board.GetTracks()) == before
+
+
+def test_a_late_escape_of_an_array_ball_can_be_a_via_in_its_pad(monkeypatch):
+    """route._late_pad_via: a ball of a via-in-pad array gets the via in its pad when only copper
+    that may move is in its way, and that copper goes. With copper that may not move there, or on a
+    part that is not such an array, nothing is placed and nothing is taken."""
+    import pcbnew
+    board, _ = _maze_board([])
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U1")
+    for r in range(4):
+        for c in range(4):
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber("ABCD"[r] + str(c + 1))
+            pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+            pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+            pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(14.5 + c * 0.5), pcbnew.FromMM(14.5 + r * 0.5)))
+            layers = pcbnew.LSET()
+            layers.AddLayer(pcbnew.F_Cu)
+            pad.SetLayerSet(layers)
+            pad.SetNet(board.FindNet("SIG"))
+            fp.Add(pad)
+    board.Add(fp)
+    ball = next(p for p in fp.Pads() if p.GetNumber() == "A1")
+    rules = route.rules_for(board)
+    under = route._add_track(board, board.FindNet("OTHER"), pcbnew.B_Cu, (14.5, 13.0), (14.5, 16.5), rules)
+    movable = lambda t: t.GetNetname() == "OTHER" and not t.IsLocked()   # noqa: E731
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) is None        # not a via-in-pad array
+    monkeypatch.setitem(route.VIA_IN_PAD, "x", ["U1"])
+    under.SetLocked(True)
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) is None
+    assert len(board.GetTracks()) == 1
+    under.SetLocked(False)
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) == ["OTHER"]
+    left = list(board.GetTracks())
+    assert len(left) == 1 and left[0].Type() == pcbnew.PCB_VIA_T and left[0].IsLocked()
+    assert left[0].GetPosition() == ball.GetPosition() and left[0].GetNetname() == "SIG"
+    assert left[0].GetWidth(pcbnew.F_Cu) == pcbnew.FromMM(route.VIA_IN_PAD_SIZE[0])
 
 
 def test_a_part_moved_in_the_generator_is_moved_on_the_routed_board(tmp_path):

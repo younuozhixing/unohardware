@@ -201,10 +201,16 @@ def _dist(shape, p):
 def _pad_shape(p):
     """A pad as the search's copper shape. A round land is a circle, not the square around it: at a
     0.5 mm pitch the difference is 0.06 mm at the diagonal gap, which is the whole room a fanout via
-    has."""
+    has. A custom pad is the box round its outline."""
     c, w, h = p.GetPosition(), p.GetSizeX() / 1e6, p.GetSizeY() / 1e6
     if p.GetShape() == pcbnew.PAD_SHAPE_CIRCLE and abs(w - h) < 1e-9:
         return ("c", c.x / 1e6, c.y / 1e6, w / 2)
+    if p.GetShape() == pcbnew.PAD_SHAPE_CUSTOM:
+        # The size of a custom pad is its anchor's, not its copper's: J3's mounting pads are 2.1 x
+        # 1.95 mm round a 1 mm anchor, and every path searched for CAN1_RXD ran across one (24 Nov).
+        box = p.GetBoundingBox()
+        return ("r", ((box.GetX() + box.GetRight()) / 2e6, (box.GetY() + box.GetBottom()) / 2e6,
+                      box.GetWidth() / 1e6, box.GetHeight() / 1e6, 1.0, 0.0))
     a = math.radians(p.GetOrientationDegrees())
     return ("r", (c.x / 1e6, c.y / 1e6, w, h, math.cos(a), -math.sin(a)))
 
@@ -617,6 +623,11 @@ def escape(board, slug, rules):
 
 
 RE_ESCAPE_MARGIN = 0.05       # mm beyond the rule's clearance that copper in the way of a late escape is cleared by
+# Nets whose track under a fine-pitch array a late escape may take as well. The capture board's
+# RS485_DE4 leaves ball R3 on In2 straight under R2 and R1 and ends 6 um inside the array's margin,
+# so it counted as fanout; it is a routed track like any other, and the only copper that may not
+# move between ball R1 (CAN9_RXD, open on every route) and a via in its pad.
+RE_ESCAPE_ALSO = {"uno_capture": {"RS485_DE4"}}
 
 
 def _in_way(t, p, stub, layer, rules, margin):
@@ -640,13 +651,50 @@ def _in_way(t, p, stub, layer, rules, margin):
     return _dist(shape, p) < keep or (on and any(_dist(shape, q) < on_stub for q in points))
 
 
+def _late_pad_via(board, slug, ref, pad, movable, margin):
+    """For a ball of a VIA_IN_PAD array with no room for a via beside it: the via in its pad that
+    via_in_pad() gives the interior balls (blind to VIA_IN_PAD_SPAN where the board has one), if
+    every piece of other nets' copper in its way is one `movable` allows. Those pieces are taken
+    away, with what of their nets then leads nowhere. Returns their nets, or None with the board
+    unchanged."""
+    if ref not in VIA_IN_PAD.get(slug, []) or min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < VIA_IN_PAD_SIZE[0]:
+        return None
+    rules = rules_for(board)._replace(via_d=VIA_IN_PAD_SIZE[0], via_drill=VIA_IN_PAD_SIZE[1])
+    stack = list(board.GetEnabledLayers().CuStack())
+    span = VIA_IN_PAD_SPAN.get(slug)
+    bottom = board.GetLayerID(span) if span else pcbnew.B_Cu
+    on = set(stack[:stack.index(bottom) + 1])
+    net, p = pad.GetNetname(), (pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6)
+    keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear)
+    fixed = _copper(board, net, (p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1), rules, skip=movable)[0]
+    if any(_dist(shape, p) < keep for layer, shapes in fixed.items() if layer in on for shape in shapes):
+        return None
+    way = []
+    for t in board.GetTracks():
+        if not movable(t):
+            continue
+        if t.Type() == pcbnew.PCB_VIA_T:
+            c = t.GetPosition()
+            shape, layers = ("c", c.x / 1e6, c.y / 1e6, t.GetFrontWidth() / 2e6), set(t.GetLayerSet().CuStack())
+        else:
+            a, b = t.GetStart(), t.GetEnd()
+            shape, layers = ("s", (a.x / 1e6, a.y / 1e6), (b.x / 1e6, b.y / 1e6), t.GetWidth() / 2e6), {t.GetLayer()}
+        if layers & on and _dist(shape, p) < keep + margin:
+            way.append(t)
+    nets = sorted({t.GetNetname() for t in way})
+    _drop(board, way)
+    _drop(board, _stranded(board, set(nets)))
+    return nets if _pad_via(board, pad, rules, bottom, on) else None
+
+
 def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
     """On a board already routed: the escape via of each ESCAPES pin (or of `pins`, {ref: "pin ..."})
     that has none, at the spot the pre-route board had for it. The router's tracks and vias of other
     nets that stand there are taken away, the fewest a spot needs, with what of their nets then leads
     nowhere; the path search (maze_close) joins those nets again. Copper of the pin's own net and
     anything locked stays. So a pin listed after the board was routed gets its via without a new
-    route of the whole board. Returns [(ref.pin, nets whose copper was taken away)]."""
+    route of the whole board. A ball of a via-in-pad array with no spot beside it gets the via in
+    its pad instead (_late_pad_via). Returns [(ref.pin, nets whose copper was taken away)]."""
     done, edges, areas = [], board_edges(board), keepouts(board)
     for ref, numbers in (ESCAPES.get(slug, {}) if pins is None else pins).items():
         fp = board.FindFootprintByReference(ref)
@@ -665,7 +713,9 @@ def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
             # What the push search may move, and nothing else: no plane, pair, wide net, locked
             # copper or array fanout. Taking a pair's track would undo its matching.
             may = _rippable(board, set(BOARDS.get(slug, ("", {}))[1].values()) | _pair_nets(board) | {net})
-            movable = lambda t: t.GetNetname() != net and may(t)
+            also = RE_ESCAPE_ALSO.get(slug, set())
+            movable = lambda t: t.GetNetname() != net and (may(t) or (
+                t.GetNetname() in also and t.Type() == pcbnew.PCB_TRACE_T and not t.IsLocked()))
             spots = via_spots(x, y, reach, layer, _copper(board, net, box, rules, skip=movable), edges, rules, areas)
             near = [t for t in board.GetTracks() if movable(t) and _in_way(t, (x, y), ((x, y), (x, y)), layer,
                                                                            rules, reach + 1)]
@@ -677,8 +727,12 @@ def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
                 if not way:
                     break
             if best is None:
-                print(f"{slug}: no room for an escape via beside {ref}.{pad.GetNumber()}: copper that may not "
-                      "move (plane, pair, wide or locked) is in the way of every spot")
+                nets = _late_pad_via(board, slug, ref, pad, movable, margin)
+                if nets is None:
+                    print(f"{slug}: no room for an escape via beside {ref}.{pad.GetNumber()}: copper that may not "
+                          "move (plane, pair, wide or locked) is in the way of every spot")
+                else:
+                    done.append((f"{ref}.{pad.GetNumber()}", nets))
                 continue
             p, way = best
             nets = sorted({t.GetNetname() for t in way})
