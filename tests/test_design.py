@@ -1860,6 +1860,27 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_plane_net_pads_get_their_via_before_the_autorouter():
+    """route.plane_vias gives a ground pad that nothing is joined to a via beside it and a stub, once:
+    asked again it finds the pad served. A pad of another net is left alone. The capture board asks for it."""
+    import math
+    import pcbnew
+    board = _si_board()
+    _si_net(board, "GND", [(5.0, 5.0), (15.0, 15.0)], 0.2)
+    _si_net(board, "SIG", [(5.0, 15.0), (15.0, 5.0)], 0.2)
+    for t in list(board.GetTracks()):
+        board.Remove(t)
+    assert route.plane_vias(board, {"GND"}, route.FOUR_LAYER) == (2, [])
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    stubs = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+    assert len(vias) == len(stubs) == 2 and {t.GetNetname() for t in vias + stubs} == {"GND"} and not any(t.IsLocked() for t in vias)
+    for via in vias:
+        d = min(math.hypot(via.GetPosition().x / 1e6 - x, via.GetPosition().y / 1e6 - y) for x, y in ((5.0, 5.0), (15.0, 15.0)))
+        assert route.FOUR_LAYER.via_d / 2 + route.PAD_KEEP <= d <= route.REACH + 0.2
+    assert route.plane_vias(board, {"GND"}, route.FOUR_LAYER) == (0, [])
+    assert "uno_capture" in route.PLANE_VIAS_FIRST
+
+
 def test_capture_supply_copper_carries_its_budget(design):
     """The capture board's three budgeted rails are drawn: every contact of VCAM and +5V on J1 and J2
     and every +5V_SENS contact of J4 lies in an area, each area on In6 is wide enough for its rail at

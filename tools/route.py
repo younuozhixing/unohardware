@@ -1002,6 +1002,46 @@ def stitch_planes(board, path, plane_nets, rules):
     return done
 
 
+# Boards whose plane-net pads get their via before the autorouter, not after it. Freerouting 1.9.0
+# left 213 of the capture board's 319 ground pads without one (3 passes, 25 Nov) and routed the
+# signals through the room beside them; a ground pad boxed in like that is what every board's
+# last open connections were.
+PLANE_VIAS_FIRST = ("uno_capture",)
+
+
+def plane_vias(board, plane_nets, rules):
+    """A via beside every surface pad of a plane net that no copper is joined to yet, with a stub to
+    it, searched like stitch_planes() does after the router: the nearest spot where the via and a
+    straight track to it clear everything, the class via first and then the rules' smallest. Not
+    locked: the autorouter may move one that is in its way. Returns (pads served, pads with no room)."""
+    board.BuildConnectivity()
+    conn, edges, areas = board.GetConnectivity(), board_edges(board), keepouts(board)
+    done, stuck = 0, []
+    sizes = [rules] + ([rules_for(board, smallest=True)] if rules_for(board, smallest=True).via_d < rules.via_d else [])
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            net = pad.GetNetname()
+            if net not in plane_nets or not pad.GetNumber() or pad.GetDrillSize().x:
+                continue
+            if any(not isinstance(c, pcbnew.PAD) for c in conn.GetConnectedItems(pad)):
+                continue                              # a fanout via, a supply area, another pad's stub
+            x, y = pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6
+            reach = REACH + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
+            layer = pad.GetLayerSet().CuStack()[0]
+            for trial in sizes:
+                copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), trial)
+                spots = via_spots(x, y, reach, layer, copper, edges, trial, areas)
+                if spots:
+                    info = board.FindNet(net)
+                    _add_via(board, info, *spots[0][1], trial)
+                    _add_track(board, info, layer, (x, y), spots[0][1], trial)
+                    done += 1
+                    break
+            else:
+                stuck.append(f"{fp.GetReference()}.{pad.GetNumber()}")
+    return done, stuck
+
+
 def find_jumper(board, net, start, end, rules=FOUR_LAYER):
     """The shortest F.Cu stub, via, B.Cu track, via, F.Cu stub from pad `start` to pad `end` that
     fits, as (via1, via2), or None. Both pads are (reference, pin) and must be on `net`."""
@@ -1119,6 +1159,10 @@ def _route(slug, minutes):
             _PAIR_LAYERS[name] = pair_layers(board, planes)
         coupled, single = couple_pairs(board, slug, dst, planes, lock=True)
         print(f"{slug}: {len(coupled)} pairs routed coupled and locked before the autorouter; {len(single)} left to it")
+    if os.environ.get("ROUTE_PLANE_VIAS", "1" if slug in PLANE_VIAS_FIRST else "0") == "1":
+        served, stuck = plane_vias(board, set(planes.values()), rules_for(board))
+        print(f"{slug}: {served} plane-net pads given their via before the autorouter; no room beside {len(stuck)}"
+              + (": " + ", ".join(stuck[:12]) if stuck else ""), flush=True)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(dst, board)
     if pushed:
@@ -1996,64 +2040,75 @@ def couple_pairs(board, slug, dst, planes, lock=False):
             dx, dy = (q.GetPosition().x - p.GetPosition().x) / 1e6, (q.GetPosition().y - p.GetPosition().y) / 1e6
             apart = math.hypot(dx, dy)
             straight.append((dx / apart, dy / apart) if 0 < apart < PAIR_ROW else None)
-        had = _tracks(board)
-        removed = [t for t in board.GetTracks() if t.GetNetname() in nets]
-        for t in removed:
-            board.Remove(t)
-        path = maze.find_pair(board, nets, ends[0], ends[1], width, gap, rules, plane_layers, sys.modules[__name__],
-                              margin=space, layer_cost=dear, blind=span, nodes=PAIR_NODES, straight=straight) \
-            if None not in (ends[0][2], ends[1][2]) else None
-        why = "no room for the two sides together between its breakouts"
-        sides = maze.split_pair(path, width, gap, maze.pair_pitch(rules)) if path else None
-        if path and not sides:
-            why = "its two ends are too close together for a run side by side"
-        if sides:
-            # P takes the left tracks or the right ones, whichever leaves the four pads nearer the ends of their sides
-            def reach(left):
-                return sum(math.hypot(pad.GetPosition().x / 1e6 - tip[0], pad.GetPosition().y / 1e6 - tip[1])
-                           for n in (0, 1) for pad, tip in zip(pads[0] if n == 0 else mate, sides[0 if (n == 0) == left else 1][2]))
-            p_left = reach(True) <= reach(False)
-            for n, net in enumerate(nets):
-                tracks, vias, _ = sides[0 if (n == 0) == p_left else 1]
-                info = board.FindNet(net)
-                for layer, a, b, w in tracks:
-                    if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6:
-                        _add_track(board, info, layer, a, b, rules._replace(track_w=w))
-                for (x, y), change in zip(vias, maze.pair_changes(path)):
-                    via = _add_via(board, info, x, y, rules)
-                    if span and set(change) <= set(span):     # inside the sub-laminate: it stops at its last layer
-                        via.SetViaType(pcbnew.VIATYPE_BLIND)
-                        via.SetLayerPair(span[0], span[-1])
-            for n, net in enumerate(nets):
-                tips = sides[0 if (n == 0) == p_left else 1][2]
-                for pad, tip in zip(pads[0] if n == 0 else mate, tips):
-                    c = pad.GetPosition()
-                    link = _maze_link(board, net, [(c.x / 1e6, c.y / 1e6, list(pad.GetLayerSet().CuStack())),
-                                                   (tip[0], tip[1], [tip[2]])], rules, plane_layers, breakout=True)
-                    if link[0]:
-                        maze.draw(board, net, link[0], link[1], link[3], sys.modules[__name__], _blind_span(board))
-            after, now = _save_checked(board, dst)
-            # A side's pad must be joined to the end of the coupled run beside it, on the pad's own
-            # layer. A link that needed a via of its own went somewhere else: on the capture board one
-            # side reached its far pad on another layer and left its half of the pair a dead stub.
-            own = [sum(1 for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net
-                       and t.m_Uuid.AsString() not in had) for net in nets]
-            if sum(after.values()) <= sum(errors.values()) and len(now) <= len(opened) \
-                    and all(_gap(board, net) is None for net in nets) and own == [len(sides[0][1])] * 2:
-                errors, opened = after, now
-                done.append(base)
-                for t in board.GetTracks():
-                    if lock and t.GetNetname() in nets:
-                        t.SetLocked(True)
-                _GONE.extend(removed)                 # held, not freed: see _drop()
-                print(f"{slug}: {base} routed as a coupled pair", flush=True)
-                continue
-            why = f"the coupled route broke a rule or left a connection open ({after or 'no rule'}, {len(now)} open against {len(opened)})"
-            if own != [len(sides[0][1])] * 2:
-                why = "a side did not reach its pad from the end of the coupled run"
-        _undo(board, dst, had, removed)
-        left.append((base, why))
-        print(f"{slug}: {base} stays as the autorouter left it: {why}", flush=True)
+        # Before the autorouter (`lock`) the pair's nets carry only their fanout: a ball's dogbone or
+        # in-pad via, an escape. That stays; on a routed board the two sides' tracks are what is replaced.
+        mine = [] if lock else [t for t in board.GetTracks() if t.GetNetname() in nets]
+        # A second search may use an inner layer with ground on one side at the price of the others,
+        # where the first, kept to the layers between two planes, found no way: the last pairs of a row.
+        # The outer layers keep their price: at par a pair ran 39 mm across the top side.
+        easy = {k: v for k, v in dear.items() if v != PAIR_ONE_SIDE or k in (stack[0], stack[-1])}
+        costs = [dear] + ([easy] if easy != dear else [])
+        for cost in costs:
+            had = _tracks(board)
+            removed = list(mine)
+            for t in removed:
+                board.Remove(t)
+            path = maze.find_pair(board, nets, ends[0], ends[1], width, gap, rules, plane_layers, sys.modules[__name__],
+                                  margin=space, layer_cost=cost, blind=span, nodes=PAIR_NODES, straight=straight) \
+                if None not in (ends[0][2], ends[1][2]) else None
+            why = "no room for the two sides together between its breakouts"
+            sides = maze.split_pair(path, width, gap, maze.pair_pitch(rules)) if path else None
+            if path and not sides:
+                why = "its two ends are too close together for a run side by side"
+            if sides:
+                # P takes the left tracks or the right ones, whichever leaves the four pads nearer the ends of their sides
+                def reach(left):
+                    return sum(math.hypot(pad.GetPosition().x / 1e6 - tip[0], pad.GetPosition().y / 1e6 - tip[1])
+                               for n in (0, 1) for pad, tip in zip(pads[0] if n == 0 else mate, sides[0 if (n == 0) == left else 1][2]))
+                p_left = reach(True) <= reach(False)
+                for n, net in enumerate(nets):
+                    tracks, vias, _ = sides[0 if (n == 0) == p_left else 1]
+                    info = board.FindNet(net)
+                    for layer, a, b, w in tracks:
+                        if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6:
+                            _add_track(board, info, layer, a, b, rules._replace(track_w=w))
+                    for (x, y), change in zip(vias, maze.pair_changes(path)):
+                        via = _add_via(board, info, x, y, rules)
+                        if span and set(change) <= set(span):     # inside the sub-laminate: it stops at its last layer
+                            via.SetViaType(pcbnew.VIATYPE_BLIND)
+                            via.SetLayerPair(span[0], span[-1])
+                for n, net in enumerate(nets):
+                    tips = sides[0 if (n == 0) == p_left else 1][2]
+                    for pad, tip in zip(pads[0] if n == 0 else mate, tips):
+                        c = pad.GetPosition()
+                        link = _maze_link(board, net, [(c.x / 1e6, c.y / 1e6, list(pad.GetLayerSet().CuStack())),
+                                                       (tip[0], tip[1], [tip[2]])], rules, plane_layers, breakout=True)
+                        if link[0]:
+                            maze.draw(board, net, link[0], link[1], link[3], sys.modules[__name__], _blind_span(board))
+                after, now = _save_checked(board, dst)
+                # A side's pad must be joined to the end of the coupled run beside it, on the pad's own
+                # layer. A link that needed a via of its own went somewhere else: on the capture board one
+                # side reached its far pad on another layer and left its half of the pair a dead stub.
+                own = [sum(1 for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net
+                           and t.m_Uuid.AsString() not in had) for net in nets]
+                if sum(after.values()) <= sum(errors.values()) and len(now) <= len(opened) \
+                        and all(_gap(board, net) is None for net in nets) and own == [len(sides[0][1])] * 2:
+                    errors, opened = after, now
+                    done.append(base)
+                    for t in board.GetTracks():
+                        if lock and t.GetNetname() in nets:
+                            t.SetLocked(True)
+                    _GONE.extend(removed)             # held, not freed: see _drop()
+                    print(f"{slug}: {base} routed as a coupled pair", flush=True)
+                    break
+                why = (f"the coupled route broke a rule or left a connection open ({after or 'no rule'}, "
+                       f"{len(now)} open against {len(opened)})")
+                if own != [len(sides[0][1])] * 2:
+                    why = "a side did not reach its pad from the end of the coupled run"
+            _undo(board, dst, had, removed)
+        else:
+            left.append((base, why))
+            print(f"{slug}: {base} stays as the autorouter left it: {why}", flush=True)
     return done, left
 
 
