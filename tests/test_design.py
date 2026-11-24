@@ -1073,6 +1073,21 @@ def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
     assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
 
 
+def test_pair_tuner_uses_lower_teeth_where_a_full_one_does_not_fit(tmp_path):
+    """A foreign track 0.4 mm from the short side leaves no room for a 0.3 mm tooth and room for a
+    0.2 mm one: the tuner takes the lower teeth, more of them, and stays the clearance away."""
+    blocker = ((10, 9.60), (20, 9.60))
+    board = _pair_board(tmp_path, blocker=blocker)
+    added = tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000)
+    assert 0 < added <= 2_000_000
+    ys = [tune_pairs.xy(p)[1] for t in tune_pairs.net_tracks(board)["D_P"] for p in (t.GetStart(), t.GetEnd())]
+    assert min(ys) == 10_000_000 - max(h for h in tune_pairs.AMP_LOW if h <= 200_000)       # the apexes: 0.2 mm up, not 0.3
+    a, b = [(int(x * 1e6), int(y * 1e6)) for x, y in blocker]
+    gap = min(tune_pairs.seg_seg(tune_pairs.xy(t.GetStart()), tune_pairs.xy(t.GetEnd()), a, b)
+              for t in tune_pairs.net_tracks(board)["D_P"])
+    assert gap - 100_000 >= 90_000
+
+
 def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):
     """The tuner looks obstacles up by 2 mm cell. A short track ending 0.05 mm before x = 12 mm was
     filed under the cell on its side only, so the tooth that starts at x = 12.0 did not see it and was

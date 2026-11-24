@@ -31,6 +31,7 @@ from model import ROOT
 SKEW_MAX = 150_000          # nanometres: 0.15 mm, about 1 % of a unit interval at 1.35 Gbps
 PITCH = 300_000             # nm: one full zig-zag tooth
 AMP_MAX = 300_000           # nm: a serpentine never strays further than this from the original line
+AMP_LOW = (200_000, 150_000, 100_000)    # nm: the heights tried where a tooth of the height wanted does not fit
 MARGIN = 150_000            # nm: keep teeth this far from the ends of a segment
 TEMP = ".pair-test.kicad_pcb"
 
@@ -181,6 +182,8 @@ def add_detour(board, net, extra, clearance, first=1, off_planes=False):
             continue
         layer, width = t.GetLayer(), t.GetWidth()
         obs = Obstacles(board, layer, net)
+        mates = [(xy(m.GetStart()), xy(m.GetEnd())) for m in net_tracks(board).get(net[:-1] + ("N" if net.endswith("P") else "P"), [])
+                 if m.GetLayer() == layer]
         need = clearance + width / 2
         ux, uy = (b[0] - a[0]) / seg, (b[1] - a[1]) / seg
         start = (seg - slots * PITCH) / 2
@@ -193,9 +196,14 @@ def add_detour(board, net, extra, clearance, first=1, off_planes=False):
             s0 = start + i * PITCH
             p0 = (a[0] + ux * s0, a[1] + uy * s0)
             p1 = (a[0] + ux * (s0 + PITCH), a[1] + uy * (s0 + PITCH))
-            for side in (first, -first):
-                apex = (a[0] + ux * (s0 + PITCH / 2) - uy * amp * side,
-                        a[1] + uy * (s0 + PITCH / 2) + ux * amp * side)
+            # The full tooth first, then lower ones: beside a coupled pair's neighbour only a low tooth
+            # fits, and several of those add the same length. A low tooth points away from the partner:
+            # towards it, it fits inside the clearance and closes the pair's gap.
+            mid = (a[0] + ux * (s0 + PITCH / 2), a[1] + uy * (s0 + PITCH / 2))
+            for wanted, (amp, side) in enumerate((h, side) for h in [amp] + [h for h in AMP_LOW if h < amp] for side in (first, -first)):
+                apex = (mid[0] - uy * amp * side, mid[1] + ux * amp * side)
+                if wanted > 1 and mates and min(seg_dist(apex, p, q) for p, q in mates) < min(seg_dist(mid, p, q) for p, q in mates):
+                    continue
                 if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
                     if pts[-1] != p0:
                         pts.append(p0)
