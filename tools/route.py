@@ -125,7 +125,7 @@ def supply_copper(board, slug):
     Nothing here is trusted: an area that covers another net's pad, or a via that comes out in
     one, stops the run with the list."""
     model = _supply(slug)
-    if model is None or not (model.pours or model.vias):
+    if model is None or not (model.pours or model.vias or getattr(model, "floods", [])):
         return []
     X = lambda x: pcbnew.FromMM(kicad.OX + x)
     Y = lambda y: pcbnew.FromMM(kicad.OY + model.h - y)
@@ -184,6 +184,29 @@ def supply_copper(board, slug):
             zone.SetMinThickness(pcbnew.FromMM(0.1))
             zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
             board.Add(zone)
+    # A flood is a supply spread over an inner layer that stays a routing layer: no keep-out, and the
+    # drawn areas (priority 1) are cut out of it. A via into its copper connects a pad of its net.
+    floods = {}
+    for layer, net, x0, y0, x1, y1 in getattr(model, "floods", []):
+        if board.FindNet(net) is None or not layer.startswith("In"):
+            raise SystemExit(f"{slug}: a flood names {net} on {layer}: it must be a net of the board, on an inner layer")
+        floods.setdefault((board.GetLayerID(layer), net), []).append((X(x0), Y(y1), X(x1), Y(y0)))
+    for (lid, net), boxes in floods.items():
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(lid)
+        zone.SetNet(board.FindNet(net))
+        o = zone.Outline()
+        for box in boxes:
+            o.NewOutline()
+            for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])):
+                o.Append(x, y)
+        o.Simplify()
+        if o.OutlineCount() != 1:
+            raise SystemExit(f"{slug}: the {net} flood on {board.GetLayerName(lid)} does not merge into one outline")
+        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        zone.SetLocalClearance(pcbnew.FromMM(0.1))
+        zone.SetMinThickness(pcbnew.FromMM(0.1))
+        board.Add(zone)
     reach = pcbnew.FromMM(SUPPLY_VIA[0] / 2 + 0.1)
     rules = rules_for(board)._replace(via_d=SUPPLY_VIA[0], via_drill=SUPPLY_VIA[1])
     for net, x, y in model.vias:
@@ -210,9 +233,29 @@ def supply_copper(board, slug):
 
 
 def supply_nets(slug):
-    """Nets that have a supply area on an inner layer: a via into the area connects a pad of one."""
+    """Nets that have a supply area or a flood on an inner layer: a via into it connects a pad of one."""
     model = _supply(slug)
-    return {net for layer, net, *_ in model.pours if layer.startswith("In")} if model else set()
+    return {net for layer, net, *_ in model.pours + getattr(model, "floods", []) if layer.startswith("In")} if model else set()
+
+
+def flood_nets(slug):
+    """Nets spread over an inner layer as a flood (Board.floods)."""
+    model = _supply(slug)
+    return {net for _, net, *_ in getattr(model, "floods", [])} if model else set()
+
+
+def reaches_plane(board, net, x, y, own=None):
+    """True if a through via of `net` at (x, y) mm lands in copper of its net on a layer other than
+    `own`: inside a zone of the net there, and not inside another net's zone that is filled first
+    (a drawn supply area lies on top of a flood)."""
+    at = pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    zones = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetLayer() != own]
+    for z in zones:
+        if z.GetNetname() == net and z.Outline().Contains(at) and not any(
+                o.GetNetname() != net and o.GetLayer() == z.GetLayer() and o.GetAssignedPriority() > z.GetAssignedPriority()
+                and o.Outline().Contains(at) for o in zones):
+            return True
+    return False
 
 
 def _edge_strip(board, x0, y0, x1, y1, tracks):
@@ -1006,7 +1049,6 @@ def stitch_planes(board, path, plane_nets, rules):
         reach = REACH + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
         layer = pad.GetLayerSet().CuStack()[0]
         spots, used = [], rules
-        inner = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == net and z.GetLayer() != layer]
         # The class default first, then the rules' own minimum: beside a 0201 decoupling cap the
         # 0.45 mm via of the cards has no room, but a 0.30 mm one (0.2 mm drill, 0.05 mm ring, the
         # fabricator minimum the release gate checks) does.
@@ -1014,14 +1056,12 @@ def stitch_planes(board, path, plane_nets, rules):
             copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), trial)
             spots = via_spots(x, y, reach, layer, copper, board_edges(board), trial, keepouts(board))
             # a supply area covers part of its layer: a via beside a pad elsewhere reaches nothing
-            at = lambda spot: pcbnew.VECTOR2I(pcbnew.FromMM(spot[1][0]), pcbnew.FromMM(spot[1][1]))
-            spots = [spot for spot in spots if any(z.Outline().Contains(at(spot)) for z in inner)]
+            spots = [spot for spot in spots if reaches_plane(board, net, spot[1][0], spot[1][1], layer)]
             if spots:
                 used = trial
                 break
         if not spots:
-            if any(z.GetAssignedPriority() == 0 for z in inner):       # a whole plane: the via had no room
-                print(f"{os.path.basename(path)[:-10]}: no room for a {net} via beside {ref}.{pin}; left open")
+            print(f"{os.path.basename(path)[:-10]}: no room for a {net} via beside {ref}.{pin}; left open")
             continue
         info = board.FindNet(net)
         _add_via(board, info, *spots[0][1], used)
@@ -1058,7 +1098,8 @@ def plane_vias(board, plane_nets, rules):
             layer = pad.GetLayerSet().CuStack()[0]
             for trial in sizes:
                 copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), trial)
-                spots = via_spots(x, y, reach, layer, copper, edges, trial, areas)
+                spots = [spot for spot in via_spots(x, y, reach, layer, copper, edges, trial, areas)
+                         if reaches_plane(board, net, spot[1][0], spot[1][1], layer)]
                 if spots:
                     info = board.FindNet(net)
                     _add_via(board, info, *spots[0][1], trial)
@@ -1188,7 +1229,7 @@ def _route(slug, minutes):
         coupled, single = couple_pairs(board, slug, dst, planes, lock=True)
         print(f"{slug}: {len(coupled)} pairs routed coupled and locked before the autorouter; {len(single)} left to it")
     if os.environ.get("ROUTE_PLANE_VIAS", "1" if slug in PLANE_VIAS_FIRST else "0") == "1":
-        served, stuck = plane_vias(board, set(planes.values()), rules_for(board))
+        served, stuck = plane_vias(board, set(planes.values()) | flood_nets(slug), rules_for(board))
         print(f"{slug}: {served} plane-net pads given their via before the autorouter; no room beside {len(stuck)}"
               + (": " + ", ".join(stuck[:12]) if stuck else ""), flush=True)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())

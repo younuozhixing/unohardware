@@ -308,6 +308,9 @@ CSI_KEEP = (3.0, J1_XY[1] - 2.95, 10.9, J1_XY[1] + 2.95)
 #   +5V_SENS  outer layers only: from the switch along the bottom side to three vias, and a bar
 #             under J4's body on the top side that joins J4's twelve supply pins from behind.
 #             J3's four pins feed the external IMU alone and are left to the autorouter.
+#   +1V8      has no budget to speak of (0.4 A to the camera card) and 76 pads all over the board.
+#             It takes what is left of In6 as a flood (supply_floods): every pad is one via from it,
+#             and In6 stays a routing layer, the flood giving way to the tracks.
 DF40_PITCH, DF40_ROW, DF40_PAD = 0.4, 1.54, (0.2, 0.7)   # Hirose DF40 80-pin: pin pitch, row offset, pad
 FFC_PAD = (0.3, 1.1)                                     # F32Q: pad; J4's pads are at BH - 5.69
 J4_PAD_Y = BH - 5.69
@@ -346,6 +349,15 @@ SENS_RISER = (32.6, 33.1)                # x of the bottom-side strip from the s
 VCAM_BAND = (8.0, 13.2)                  # y of the VCAM area on In6 from J1 eastward (5.2 mm)
 VCAM_RISER = (29.0, 33.9)                # x of its run north to J2 (4.9 mm)
 P5V_BAND = (6.0, 7.8)                    # y of the +5V area on In6, south of the VCAM band (1.8 mm)
+
+
+def supply_floods():
+    """[(layer, net, x0, y0, x1, y1)]: +1V8 over In6, round the strip at J1's camera pins. There the
+    pairs leave their pads on the bottom side, the layer next to In6: copper under them that vias cut
+    into pieces would be a split reference plane to the audit, and no copper is only a stub off its plane."""
+    x0, y0, x1, y1 = CSI_KEEP
+    e = 0.3
+    return [("In6.Cu", "+1V8") + box for box in ((e, e, x0, BH - e), (x1, e, BW - e, BH - e), (x0, e, x1, y0), (x0, y1, x1, BH - e))]
 
 
 def supply_copper():
@@ -637,6 +649,7 @@ def build():
     b.fiducials("top", [(2.5, 8.6), (32.0, 16.5), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
     b.pours, b.vias = supply_copper()
+    b.floods = supply_floods()
     b.label = ("UNO-CAP", 26.6, 20.9, "top")
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate.",

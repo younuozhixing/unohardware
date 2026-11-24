@@ -2008,6 +2008,33 @@ def test_capture_supply_copper_carries_its_budget(design):
             assert si_audit.rail_flow(view, net, sources, loads)["capacity"] >= amps, net
 
 
+def test_capture_1v8_floods_what_in6_has_left(design):
+    """+1V8 is spread over In6 as a flood: a zone with no keep-out, under the drawn areas in priority,
+    with a hole round J1's camera pins. A via lands in it where the flood is and not inside the VCAM
+    area on top of it or in the hole; plane_vias then serves a +1V8 pad like a ground pad."""
+    import pcbnew
+    cap = design["boards"][0]
+    assert {(layer, net) for layer, net, *_ in cap.floods} == {("In6.Cu", "+1V8")}
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    before = len([z for z in board.Zones() if z.GetIsRuleArea()])
+    route.supply_copper(board, "uno_capture")
+    flood = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "+1V8"]
+    assert len(flood) == 1 and board.GetLayerName(flood[0].GetLayer()) == "In6.Cu" and flood[0].GetAssignedPriority() == 0
+    assert flood[0].Outline().OutlineCount() == 1 and flood[0].Outline().HoleCount(0) == 1
+    areas = [z for z in board.Zones() if z.GetIsRuleArea()]
+    assert len(areas) - before == len(cap.pours)                  # one keep-out per drawn area, none for the flood
+    at = lambda x, y: (kicad.OX + x, kicad.OY + cap.h - y)
+    band_y = sum(capture.VCAM_BAND) / 2
+    assert route.reaches_plane(board, "+1V8", *at(5.0, 30.0))
+    assert not route.reaches_plane(board, "+1V8", *at(25.0, band_y))            # the VCAM area lies on top
+    assert route.reaches_plane(board, "VCAM", *at(25.0, band_y)) and not route.reaches_plane(board, "VCAM", *at(5.0, 30.0))
+    assert not route.reaches_plane(board, "+1V8", *at(7.0, capture.J1_XY[1]))   # the hole at J1's camera pins
+    assert route.reaches_plane(board, "GND", *at(7.0, capture.J1_XY[1]))
+    assert route.flood_nets("uno_capture") == {"+1V8"} and "+1V8" in route.supply_nets("uno_capture")
+    assert route.flood_nets("uno_compute") == set()
+
+
 def test_capture_camera_pins_keep_room_to_change_layer(design):
     """Round J1's camera pins no other part has a pad on either side of the board (capture.CSI_KEEP):
     a sensor over them (the IMU and the barometer stood there) leaves the pairs no place for their
