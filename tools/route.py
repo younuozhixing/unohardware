@@ -582,7 +582,10 @@ def fanout(board, rules, skip=()):
 # only room for U9's plane via, and U9.14 was left open. Its via placed first keeps the spot.
 # The capture board's J3.52 (GND, its plane via) and the CAN1/CAN9 RXD pins of U3/U7 were left open
 # by every route: the router filled the room beside them. A via there gives the path search a start.
-ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7"},
+# The FPGA ends of those two nets, balls R1 (CAN9_RXD) and T6 (CAN1_RXD), are in the array's outer
+# ring, which gets no dogbone and no in-pad via, and the router left them with no copper at all.
+# Other nets' inner-layer tracks pass under both, so an in-pad via does not fit either.
+ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7", "U1": "R1 T6"},
            "uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
            "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")}}
 
@@ -679,15 +682,71 @@ def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
                 continue
             p, way = best
             nets = sorted({t.GetNetname() for t in way})
-            for t in way:
-                board.Remove(t)
-            for t in _stranded(board, set(nets)):
-                board.Remove(t)
+            _drop(board, way)
+            _drop(board, _stranded(board, set(nets)))
             info = board.FindNet(net)
             _add_via(board, info, *p, rules).SetLocked(True)
             _add_track(board, info, layer, (x, y), p, rules).SetLocked(True)
             done.append((f"{ref}.{pad.GetNumber()}", nets))
     return done
+
+
+def _on_pad(t, pad, rules, margin):
+    """Whether track or via t of another net is on a layer of `pad` and closer to it than the rules
+    allow, plus margin."""
+    shape, layers = _pad_shape(pad), pad.GetLayerSet().CuStack()
+    if t.Type() == pcbnew.PCB_VIA_T:
+        c = t.GetPosition()
+        keep = max(t.GetFrontWidth() / 2e6 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
+        return any(la in layers for la in t.GetLayerSet().CuStack()) and _dist(shape, (c.x / 1e6, c.y / 1e6)) < keep
+    if t.GetLayer() not in layers:
+        return False
+    s, e = t.GetStart(), t.GetEnd()
+    n = max(1, int(math.hypot(e.x - s.x, e.y - s.y) / 1e6 / 0.03))
+    keep = t.GetWidth() / 2e6 + rules.clear + margin
+    return any(_dist(shape, ((s.x + (e.x - s.x) * i / n) / 1e6, (s.y + (e.y - s.y) * i / n) / 1e6)) < keep
+               for i in range(n + 1))
+
+
+def sync_placement(board, path, rules=None, fixed=(), margin=RE_ESCAPE_MARGIN):
+    """On a board already routed: move each part whose place, side or rotation in the generated
+    placement file `path` (<folder>/<board>_pos.csv) differs to where that file puts it. The copper
+    that led to its pads where they were goes too, with what of those nets then leads nowhere, and
+    the path search joins the pads again. So a part moved in the generator reaches the routed board
+    without a new route. Other nets' copper within the rules' clearance of the pads where they now
+    are goes as well, if the push search may move it (_rippable: no net in `fixed`, no pair, wide
+    net, locked copper or array fanout); what may not is left for the rule check to report.
+    Returns the references moved."""
+    origin = board.GetDesignSettings().GetAuxOrigin()
+    rules = rules or rules_for(board)
+    moved = []
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        fp = board.FindFootprintByReference(row["Ref"])
+        if not fp:
+            continue
+        x, y = origin.x / 1e6 + float(row["PosX"]), origin.y / 1e6 - float(row["PosY"])
+        rot, bottom = float(row["Rot"]), row["Side"] == "bottom"
+        at = fp.GetPosition()
+        if (math.hypot(at.x / 1e6 - x, at.y / 1e6 - y) < 1e-3 and fp.IsFlipped() == bottom
+                and abs((fp.GetOrientationDegrees() - rot + 180) % 360 - 180) < 1e-3):
+            continue
+        pads = [p for p in fp.Pads() if p.GetNetname()]
+        nets = {p.GetNetname() for p in pads}
+        _drop(board, [t for t in board.GetTracks() if t.GetNetname() in nets and not t.IsLocked() and any(
+            p.GetNetname() == t.GetNetname() and (p.HitTest(t.GetStart()) or p.HitTest(t.GetEnd())) for p in pads)])
+        if fp.IsFlipped() != bottom:
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+        fp.SetOrientationDegrees(rot)
+        may = _rippable(board, set(fixed) | _pair_nets(board) | nets)
+        under = [t for t in board.GetTracks() if may(t) and any(_on_pad(t, p, rules, margin) for p in pads)]
+        nets |= {t.GetNetname() for t in under}
+        _drop(board, under)
+        _drop(board, [t for t in _stranded(board, nets) if not t.IsLocked()])
+        moved.append(row["Ref"])
+    return moved
 
 
 def stitch_planes(board, path, plane_nets, rules):
@@ -1064,6 +1123,18 @@ def _rippable(board, fixed):
     return may
 
 
+_GONE = []
+
+
+def _drop(board, items):
+    """Take `items` off the board and hold them for the rest of the run: Python freeing an item the
+    board let go of leaves KiCad's Python types broken (the next GetDesignSettings() or
+    GetTracks() comes back as a bare SwigPyObject)."""
+    for t in items:
+        board.Remove(t)
+        _GONE.append(t)
+
+
 def _stranded(board, nets):
     """Tracks and vias of `nets` that no copper joins to any pad. The rule check counts such an
     island as one more open connection, and joining it to its net again would connect nothing."""
@@ -1292,6 +1363,9 @@ def main():
         for slug in args[1:] or [n for n in BOARDS if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]:
             dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
             board = pcbnew.LoadBoard(dst)
+            for ref in sync_placement(board, os.path.join(ROOT, BOARDS[slug][0], slug + "_pos.csv"),
+                                      fixed=set(BOARDS[slug][1].values())):
+                print(f"{slug}: moved {ref} to its generated place; took away the copper to its old pads and under its new")
             for pin, nets in re_escape(board, slug, rules_for(board)):
                 print(f"{slug}: escape via placed beside {pin}; took away copper of {', '.join(nets) or 'nothing'}")
             row = finish(slug, board, dst, BOARDS[slug][1])

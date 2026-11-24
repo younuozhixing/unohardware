@@ -394,6 +394,13 @@ def build():
         term += [("R", "60.4R", f"CAN{i}_H", f"CAN{i}_T", True), ("R", "60.4R", f"CAN{i}_L", f"CAN{i}_T", True),
                  ("C", "4.7n", f"CAN{i}_T", "GND", True)]
     b.row(2.0, 8.85, term + [("C", "100n", n, "GND") for n in ["+5V", "+1V8"] * 5], per_row=15)
+    # U5's +5V cap: in the row its +5V pad sat 8.4 mm from U5.3, boxed in on B.Cu by +1V8 and on
+    # every inner layer by CSI pairs and planes, and it stayed unconnected on every route. On the
+    # top side above U5 it is 5.6 mm away, with room for a via beside each pad. Moved, not taken out
+    # of the row, so no reference after it is renumbered.
+    c23 = next(p for p in b.parts if p.ref == "C23")
+    assert c23.pins == {"1": "+5V", "2": "GND"}, c23.pins
+    c23.x, c23.y, c23.rot, c23.side = 7.95, 7.55, 90, "top"
     # The RS-232 chips' +3V3 pin (14) is in the pad row nearest the edge. At y = 2.6 its plane via had
     # no spot: 0.6 mm from the edge and 0.225 mm from the pad cannot both hold on the 0.1 mm via
     # grid, so U8.14 and U9.14 were left open on every route. 0.15 mm higher (and the RS-485 row

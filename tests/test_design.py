@@ -1507,7 +1507,7 @@ def test_escape_vias_are_listed_for_pins_that_exist():
     """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
     Every listed pin is a CSI-2 output of a deserializer, a signal pin of a micro-HDMI socket's
     second row, or on the capture board a +3V3 pin of an RS-232 transceiver in the edge row, a GND
-    pin of J3, or a CAN transceiver's RXD."""
+    pin of J3, or a CAN RXD at a transceiver or at the FPGA's outer ring."""
     expect = {"uno_adp_gmsl12": ("CSI",), "uno_adp_hdmi": ("CAM",), "uno_capture": ("+3V3", "GND", "CAN")}
     for slug, parts in route.ESCAPES.items():
         card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi,
@@ -1550,6 +1550,55 @@ def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():
     before = len(board.GetTracks())
     assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
     assert len(board.GetTracks()) == before
+
+
+def test_a_part_moved_in_the_generator_is_moved_on_the_routed_board(tmp_path):
+    """route.sync_placement: a part whose row in the placement file differs from the routed board is
+    put there, on the side and at the rotation the file gives; the unlocked copper that led to its
+    old pads goes, locked copper stays, and a part already in place is left alone."""
+    import pcbnew
+    board, rules = _maze_board([])
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 10.0), (8.0, 14.0), rules)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 14.0), (12.0, 14.0), rules)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (12.0, 10.0), (12.0, 14.0), rules)
+    route._add_via(board, board.FindNet("SIG"), 5.0, 5.0, rules).SetLocked(True)
+    pos = tmp_path / "x_pos.csv"
+    head = "Ref,Val,Package,PosX,PosY,Rot,Side\n"
+    pos.write_text(head + '"R1","1k","R",0.000000,0.000000,0.000000,top\n')   # where it is: nothing to do
+    assert route.sync_placement(board, str(pos)) == []
+    pos.write_text(head + '"R1","1k","R",15.000000,-6.000000,90.000000,bottom\n')
+    assert route.sync_placement(board, str(pos)) == ["R1"]
+    fp = board.FindFootprintByReference("R1")
+    assert (fp.GetPosition().x, fp.GetPosition().y) == (pcbnew.FromMM(15.0), pcbnew.FromMM(6.0))
+    assert fp.IsFlipped() and round(fp.GetOrientationDegrees()) == 90
+    left = list(board.GetTracks())
+    assert len(left) == 1 and left[0].Type() == pcbnew.PCB_VIA_T and left[0].IsLocked()
+    assert route.sync_placement(board, str(pos)) == []
+    # Moved back onto other nets' copper: the track across pad 1 goes, with the end of it that then
+    # leads nowhere; what still reaches that net's pad stays, and so does a locked track too close.
+    other = board.FindNet("OTHER")
+    r2 = pcbnew.FOOTPRINT(board)
+    r2.SetReference("R2")
+    pad = pcbnew.PAD(r2)
+    pad.SetNumber("1")
+    pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(13.0)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Cu)
+    pad.SetLayerSet(layers)
+    pad.SetNet(other)
+    r2.Add(pad)
+    board.Add(r2)
+    route._add_track(board, other, pcbnew.F_Cu, (6.0, 9.0), (8.0, 9.0), rules)
+    route._add_track(board, other, pcbnew.F_Cu, (8.0, 9.0), (8.0, 11.0), rules)
+    kept = route._add_track(board, other, pcbnew.F_Cu, (8.0, 11.0), (10.0, 13.0), rules)
+    locked = route._add_track(board, other, pcbnew.F_Cu, (12.3, 9.0), (12.3, 11.0), rules)   # 0.055 mm from pad 2
+    locked.SetLocked(True)
+    pos.write_text(head + '"R1","1k","R",0.000000,0.000000,0.000000,top\n')
+    assert route.sync_placement(board, str(pos), rules) == ["R1"]
+    ids = {t.m_Uuid.AsString() for t in board.GetTracks() if t.GetNetname() == "OTHER"}
+    assert ids == {kept.m_Uuid.AsString(), locked.m_Uuid.AsString()}
 
 
 def test_every_driver_the_capture_driver_names_is_built():
