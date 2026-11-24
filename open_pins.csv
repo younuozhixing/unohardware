@@ -63,14 +63,14 @@ uno_capture,U20,TDK ICM-45686,3,reserved; may be left open (TDK signal table)
 uno_capture,U30,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_capture,U31,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_capture,U32,TI TPS62823DLCR,4,no internal connection (data sheet)
-uno_capture,U11,TI SN74LV8T245RKSR,11,output of an unused channel
-uno_capture,U11,TI SN74LV8T245RKSR,12,output of an unused channel
-uno_capture,U11,TI SN74LV8T245RKSR,13,output of an unused channel
-uno_capture,U11,TI SN74LV8T245RKSR,14,output of an unused channel
+uno_capture,U10,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U10,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U12,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U12,TI SN74LV8T245RKSR,12,output of an unused channel
 uno_capture,U13,TI SN74LV8T245RKSR,11,output of an unused channel
 uno_capture,U13,TI SN74LV8T245RKSR,12,output of an unused channel
-uno_capture,U13,TI SN74LV8T245RKSR,13,output of an unused channel
-uno_capture,U13,TI SN74LV8T245RKSR,14,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,12,output of an unused channel
 uno_capture,D15,TI TPD8E003DQDR,7,spare protection channel
 uno_capture,D15,TI TPD8E003DQDR,8,spare protection channel
 uno_adp_hdmi,J10,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"

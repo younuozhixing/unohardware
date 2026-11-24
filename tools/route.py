@@ -356,9 +356,27 @@ def _dist(shape, p):
     return _rect_dist(shape[1], p)
 
 
-def _copper(board, net, box, rules=FOUR_LAYER):
+def _pad_shape(p):
+    """A pad as the search's copper shape. A round land is a circle, not the square around it: at a
+    0.5 mm pitch the difference is 0.06 mm at the diagonal gap, which is the whole room a fanout via
+    has. A custom pad is the box round its outline."""
+    c, w, h = p.GetPosition(), p.GetSizeX() / 1e6, p.GetSizeY() / 1e6
+    if p.GetShape() == pcbnew.PAD_SHAPE_CIRCLE and abs(w - h) < 1e-9:
+        return ("c", c.x / 1e6, c.y / 1e6, w / 2)
+    if p.GetShape() == pcbnew.PAD_SHAPE_CUSTOM:
+        # The size of a custom pad is its anchor's, not its copper's: J3's mounting pads are 2.1 x
+        # 1.95 mm round a 1 mm anchor, and every path searched for CAN1_RXD ran across one (24 Nov).
+        box = p.GetBoundingBox()
+        return ("r", ((box.GetX() + box.GetRight()) / 2e6, (box.GetY() + box.GetBottom()) / 2e6,
+                      box.GetWidth() / 1e6, box.GetHeight() / 1e6, 1.0, 0.0))
+    a = math.radians(p.GetOrientationDegrees())
+    return ("r", (c.x / 1e6, c.y / 1e6, w, h, math.cos(a), -math.sin(a)))
+
+
+def _copper(board, net, box, rules=FOUR_LAYER, skip=None):
     """Copper inside box, sorted for the search: other nets' shapes per copper layer, every pad
-    whatever its net, and every via centre."""
+    whatever its net, and every via centre. A track or via for which skip(item) is true is left out:
+    the path search prices that copper instead of forbidding it (maze.find, rip)."""
     x0, y0, x1, y1 = box
     inside = lambda x, y, r: x0 - r <= x <= x1 + r and y0 - r <= y <= y1 + r
     foreign, pads, vias = {}, [], []
@@ -367,13 +385,7 @@ def _copper(board, net, box, rules=FOUR_LAYER):
             c, w, h = p.GetPosition(), p.GetSizeX() / 1e6, p.GetSizeY() / 1e6
             if not p.GetNumber() or not inside(c.x / 1e6, c.y / 1e6, max(w, h)):
                 continue                         # an un-numbered aperture is paste, not copper
-            a = math.radians(p.GetOrientationDegrees())
-            # A round land is a circle, not the square around it: at a 0.5 mm pitch the difference
-            # is 0.06 mm at the diagonal gap, which is the whole room a fanout via has.
-            if p.GetShape() == pcbnew.PAD_SHAPE_CIRCLE and abs(w - h) < 1e-9:
-                rect = ("c", c.x / 1e6, c.y / 1e6, w / 2)
-            else:
-                rect = ("r", (c.x / 1e6, c.y / 1e6, w, h, math.cos(a), -math.sin(a)))
+            rect = _pad_shape(p)
             pads.append(rect)
             # Only other nets' pads are added as foreign copper: a pad that is both would be
             # tested twice, and the tighter pad keep-out would win.
@@ -381,6 +393,8 @@ def _copper(board, net, box, rules=FOUR_LAYER):
                 for layer in p.GetLayerSet().CuStack():
                     foreign.setdefault(layer, []).append(rect)
     for t in board.GetTracks():
+        if skip is not None and skip(t):
+            continue
         if t.Type() == pcbnew.PCB_VIA_T:
             c = t.GetPosition()
             if inside(c.x / 1e6, c.y / 1e6, rules.via_d):
@@ -528,8 +542,11 @@ def join_pads(board, path, rules):
     track clears the way to. That is what the HDMI card's connector needs: the router runs a track
     from the pad outward and stops short, so the pad is left on its own island with clear room all
     around it. Every join is a straight run tested against the copper around it, never a stored
-    coordinate, and the rule check runs again after."""
+    coordinate, and the rule check runs again after. Copper the pad is already joined to is no
+    target: a second track on top of the first closes nothing."""
     done = []
+    board.BuildConnectivity()
+    conn = board.GetConnectivity()
     for ref, pin, net in open_pads(path):
         fp = board.FindFootprintByReference(ref)
         pad = next((p for p in fp.Pads() if p.GetNumber() == pin and p.GetNetname() == net), None) if fp else None
@@ -539,8 +556,9 @@ def join_pads(board, path, rules):
         mine = set(pad.GetLayerSet().CuStack())      # a track only touches the pad on one of its layers
         copper = _copper(board, net, (px - 3, py - 3, px + 3, py + 3), rules)
         others = []
+        joined = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(pad)}
         for t in board.GetTracks():
-            if t.GetNetname() != net:
+            if t.GetNetname() != net or t.m_Uuid.AsString() in joined:
                 continue
             layers = (t.GetLayerSet().CuStack() if t.Type() == pcbnew.PCB_VIA_T else [t.GetLayer()])
             for layer in layers:
@@ -548,7 +566,7 @@ def join_pads(board, path, rules):
                            (t.GetEnd().x / 1e6, t.GetEnd().y / 1e6, layer)]
         for f in board.GetFootprints():
             for q in f.Pads():
-                if q is not pad and q.GetNetname() == net and q.GetNumber():
+                if q is not pad and q.GetNetname() == net and q.GetNumber() and q.m_Uuid.AsString() not in joined:
                     for layer in q.GetLayerSet().CuStack():
                         others.append((q.GetPosition().x / 1e6, q.GetPosition().y / 1e6, layer))
         near = sorted((math.hypot(x - px, y - py), (x, y), layer) for x, y, layer in others
@@ -648,26 +666,32 @@ def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=()):
                 continue
             if min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < size[0]:
                 raise SystemExit(f"{slug}: {ref}.{pad.GetNumber()} is smaller than a {size[0]} mm via land")
-            p = (pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6)
-            # A through via meets the other side too: a part under the array (a decoupling capacitor,
-            # a connector) can have a pad of another net right where the via comes out. Those balls
-            # keep the dogbone instead. Only the layers the via is on count.
             through = bottom == pcbnew.B_Cu or pad.GetNetname() in deep
-            on = set(stack) if through else reach
-            foreign = _copper(board, pad.GetNetname(), (p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1), rules)[0]
-            if not all(_dist(shape, p) >= max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear)
-                       for layer, shapes in foreign.items() if layer in on for shape in shapes):
+            if _pad_via(board, pad, rules, pcbnew.B_Cu if through else bottom, set(stack) if through else reach):
+                done.append(f"{ref}.{pad.GetNumber()}")
+            else:
                 blocked.append(f"{ref}.{pad.GetNumber()}")
-                continue
-            via = _add_via(board, pad.GetNet(), *p, rules)
-            if not through:
-                via.SetViaType(pcbnew.VIATYPE_BLIND)
-                via.SetLayerPair(pcbnew.F_Cu, bottom)
-            via.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
-            via.SetCappingMode(pcbnew.CAPPING_MODE_CAPPED)
-            via.SetLocked(True)
-            done.append(f"{ref}.{pad.GetNumber()}")
     return done, blocked
+
+
+def _pad_via(board, pad, rules, bottom, on):
+    """A filled and capped via in the centre of a pad, from the top layer to `bottom`, if no other
+    net's copper is in its way on the layers `on` it meets; locked. Returns the via, or None.
+    A through via meets the other side too: a part under the array (a decoupling capacitor, a
+    connector) can have a pad of another net right where the via comes out."""
+    p = (pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6)
+    foreign = _copper(board, pad.GetNetname(), (p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1), rules)[0]
+    if not all(_dist(shape, p) >= max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear)
+               for layer, shapes in foreign.items() if layer in on for shape in shapes):
+        return None
+    via = _add_via(board, pad.GetNet(), *p, rules)
+    if bottom != pcbnew.B_Cu:
+        via.SetViaType(pcbnew.VIATYPE_BLIND)
+        via.SetLayerPair(pcbnew.F_Cu, bottom)
+    via.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
+    via.SetCappingMode(pcbnew.CAPPING_MODE_CAPPED)
+    via.SetLocked(True)
+    return via
 
 
 def fanout(board, rules, skip=()):
@@ -721,7 +745,16 @@ def fanout(board, rules, skip=()):
 # The HDMI card's micro-HDMI sockets have their even pins in a second row behind the first: the pads
 # are 0.17 mm apart, so no track passes between them, and the only way out is a via in the strip
 # between the pad and the socket body. Placed first, all five signal pins of each socket get one.
-ESCAPES = {"uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
+# The capture board's RS-232 chips have their +3V3 pin in the pad row 0.78 mm from the board edge,
+# between two charge-pump pins whose tracks the router lays along that strip; on 24 Nov they took the
+# only room for U9's plane via, and U9.14 was left open. Its via placed first keeps the spot.
+# The capture board's J3.52 (GND, its plane via) and the CAN1/CAN9 RXD pins of U3/U7 were left open
+# by every route: the router filled the room beside them. A via there gives the path search a start.
+# The FPGA ends of those two nets, balls R1 (CAN9_RXD) and T6 (CAN1_RXD), are in the array's outer
+# ring, which gets no dogbone and no in-pad via, and the router left them with no copper at all.
+# Other nets' inner-layer tracks pass under both, so an in-pad via does not fit either.
+ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7", "U1": "R1 T6"},
+           "uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
            "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")},
            # The ideal diode's gate track is cut off by the VBAT_P area on B.Cu, and P1's low-speed
            # pins sit between the camera lanes and the supply pins: a via each lets them leave on an inner layer.
@@ -755,6 +788,187 @@ def escape(board, slug, rules):
             _add_track(board, info, layer, (x, y), spots[0][1], rules).SetLocked(True)
             added += 1
     return added
+
+
+RE_ESCAPE_MARGIN = 0.05       # mm beyond the rule's clearance that copper in the way of a late escape is cleared by
+# Nets whose track under a fine-pitch array a late escape may take as well. The capture board's
+# RS485_DE4 leaves ball R3 on In2 straight under R2 and R1 and ends 6 um inside the array's margin,
+# so it counted as fanout; it is a routed track like any other, and the only copper that may not
+# move between ball R1 (CAN9_RXD, open on every route) and a via in its pad.
+RE_ESCAPE_ALSO = {"uno_capture": {"RS485_DE4"}}
+
+
+def _in_way(t, p, stub, layer, rules, margin):
+    """Whether track or via t stands where a through via at p, or a track on `layer` along `stub`,
+    would go: within the clearance the rules ask of the two, plus margin."""
+    keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
+    on_stub = rules.track_w / 2 + rules.clear + margin
+    n = max(2, int(math.hypot(stub[1][0] - stub[0][0], stub[1][1] - stub[0][1]) / 0.03))
+    points = [(stub[0][0] + (stub[1][0] - stub[0][0]) * i / n, stub[0][1] + (stub[1][1] - stub[0][1]) * i / n)
+              for i in range(n + 1)]
+    if t.Type() == pcbnew.PCB_VIA_T:
+        c = t.GetPosition()
+        shape = ("c", c.x / 1e6, c.y / 1e6, t.GetFrontWidth() / 2e6)
+        if math.hypot(p[0] - shape[1], p[1] - shape[2]) < rules.hole_to_hole + margin:
+            return True
+        on = layer in t.GetLayerSet().CuStack()
+    else:
+        s, e = t.GetStart(), t.GetEnd()
+        shape = ("s", (s.x / 1e6, s.y / 1e6), (e.x / 1e6, e.y / 1e6), t.GetWidth() / 2e6)
+        on = t.GetLayer() == layer
+    return _dist(shape, p) < keep or (on and any(_dist(shape, q) < on_stub for q in points))
+
+
+def _late_pad_via(board, slug, ref, pad, movable, margin):
+    """For a ball of a VIA_IN_PAD array with no room for a via beside it: the via in its pad that
+    via_in_pad() gives the interior balls (blind to VIA_IN_PAD_SPAN where the board has one), if
+    every piece of other nets' copper in its way is one `movable` allows. Those pieces are taken
+    away, with what of their nets then leads nowhere. Returns their nets, or None with the board
+    unchanged."""
+    if ref not in VIA_IN_PAD.get(slug, []) or min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < VIA_IN_PAD_SIZE[0]:
+        return None
+    rules = rules_for(board)._replace(via_d=VIA_IN_PAD_SIZE[0], via_drill=VIA_IN_PAD_SIZE[1])
+    stack = list(board.GetEnabledLayers().CuStack())
+    span = VIA_IN_PAD_SPAN.get(slug)
+    bottom = board.GetLayerID(span) if span else pcbnew.B_Cu
+    on = set(stack[:stack.index(bottom) + 1])
+    net, p = pad.GetNetname(), (pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6)
+    keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear)
+    fixed = _copper(board, net, (p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1), rules, skip=movable)[0]
+    if any(_dist(shape, p) < keep for layer, shapes in fixed.items() if layer in on for shape in shapes):
+        return None
+    way = []
+    for t in board.GetTracks():
+        if not movable(t):
+            continue
+        if t.Type() == pcbnew.PCB_VIA_T:
+            c = t.GetPosition()
+            shape, layers = ("c", c.x / 1e6, c.y / 1e6, t.GetFrontWidth() / 2e6), set(t.GetLayerSet().CuStack())
+        else:
+            a, b = t.GetStart(), t.GetEnd()
+            shape, layers = ("s", (a.x / 1e6, a.y / 1e6), (b.x / 1e6, b.y / 1e6), t.GetWidth() / 2e6), {t.GetLayer()}
+        if layers & on and _dist(shape, p) < keep + margin:
+            way.append(t)
+    nets = sorted({t.GetNetname() for t in way})
+    _drop(board, way)
+    _drop(board, _stranded(board, set(nets)))
+    return nets if _pad_via(board, pad, rules, bottom, on) else None
+
+
+def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
+    """On a board already routed: the escape via of each ESCAPES pin (or of `pins`, {ref: "pin ..."})
+    that has none, at the spot the pre-route board had for it. The router's tracks and vias of other
+    nets that stand there are taken away, the fewest a spot needs, with what of their nets then leads
+    nowhere; the path search (maze_close) joins those nets again. Copper of the pin's own net and
+    anything locked stays. So a pin listed after the board was routed gets its via without a new
+    route of the whole board. A ball of a via-in-pad array with no spot beside it gets the via in
+    its pad instead (_late_pad_via). Returns [(ref.pin, nets whose copper was taken away)]."""
+    done, edges, areas = [], board_edges(board), keepouts(board)
+    for ref, numbers in (ESCAPES.get(slug, {}) if pins is None else pins).items():
+        fp = board.FindFootprintByReference(ref)
+        for pad in fp.Pads() if fp else []:
+            net = pad.GetNetname()
+            if pad.GetNumber() not in numbers.split() or not net:
+                continue
+            x, y = pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6
+            reach = 0.8 + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
+            if any(t.Type() == pcbnew.PCB_VIA_T and t.IsLocked() and t.GetNetname() == net
+                   and math.hypot(t.GetPosition().x / 1e6 - x, t.GetPosition().y / 1e6 - y) <= reach + 0.01
+                   for t in board.GetTracks()):
+                continue                              # placed before routing, or by an earlier run
+            layer = pad.GetLayerSet().CuStack()[0]
+            box = (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1)
+            # What the push search may move, and nothing else: no plane, pair, wide net, locked
+            # copper or array fanout. Taking a pair's track would undo its matching.
+            may = _rippable(board, set(BOARDS.get(slug, ("", {}))[1].values()) | _pair_nets(board) | {net})
+            also = RE_ESCAPE_ALSO.get(slug, set())
+            movable = lambda t: t.GetNetname() != net and (may(t) or (
+                t.GetNetname() in also and t.Type() == pcbnew.PCB_TRACE_T and not t.IsLocked()))
+            spots = via_spots(x, y, reach, layer, _copper(board, net, box, rules, skip=movable), edges, rules, areas)
+            near = [t for t in board.GetTracks() if movable(t) and _in_way(t, (x, y), ((x, y), (x, y)), layer,
+                                                                           rules, reach + 1)]
+            best = None
+            for distance, p in spots:
+                way = [t for t in near if _in_way(t, p, ((x, y), p), layer, rules, margin)]
+                if best is None or len(way) < len(best[1]):
+                    best = (p, way)
+                if not way:
+                    break
+            if best is None:
+                nets = _late_pad_via(board, slug, ref, pad, movable, margin)
+                if nets is None:
+                    print(f"{slug}: no room for an escape via beside {ref}.{pad.GetNumber()}: copper that may not "
+                          "move (plane, pair, wide or locked) is in the way of every spot")
+                else:
+                    done.append((f"{ref}.{pad.GetNumber()}", nets))
+                continue
+            p, way = best
+            nets = sorted({t.GetNetname() for t in way})
+            _drop(board, way)
+            _drop(board, _stranded(board, set(nets)))
+            info = board.FindNet(net)
+            _add_via(board, info, *p, rules).SetLocked(True)
+            _add_track(board, info, layer, (x, y), p, rules).SetLocked(True)
+            done.append((f"{ref}.{pad.GetNumber()}", nets))
+    return done
+
+
+def _on_pad(t, pad, rules, margin):
+    """Whether track or via t of another net is on a layer of `pad` and closer to it than the rules
+    allow, plus margin."""
+    shape, layers = _pad_shape(pad), pad.GetLayerSet().CuStack()
+    if t.Type() == pcbnew.PCB_VIA_T:
+        c = t.GetPosition()
+        keep = max(t.GetFrontWidth() / 2e6 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
+        return any(la in layers for la in t.GetLayerSet().CuStack()) and _dist(shape, (c.x / 1e6, c.y / 1e6)) < keep
+    if t.GetLayer() not in layers:
+        return False
+    s, e = t.GetStart(), t.GetEnd()
+    n = max(1, int(math.hypot(e.x - s.x, e.y - s.y) / 1e6 / 0.03))
+    keep = t.GetWidth() / 2e6 + rules.clear + margin
+    return any(_dist(shape, ((s.x + (e.x - s.x) * i / n) / 1e6, (s.y + (e.y - s.y) * i / n) / 1e6)) < keep
+               for i in range(n + 1))
+
+
+def sync_placement(board, path, rules=None, fixed=(), margin=RE_ESCAPE_MARGIN):
+    """On a board already routed: move each part whose place, side or rotation in the generated
+    placement file `path` (<folder>/<board>_pos.csv) differs to where that file puts it. The copper
+    that led to its pads where they were goes too, with what of those nets then leads nowhere, and
+    the path search joins the pads again. So a part moved in the generator reaches the routed board
+    without a new route. Other nets' copper within the rules' clearance of the pads where they now
+    are goes as well, if the push search may move it (_rippable: no net in `fixed`, no pair, wide
+    net, locked copper or array fanout); what may not is left for the rule check to report.
+    Returns the references moved."""
+    origin = board.GetDesignSettings().GetAuxOrigin()
+    rules = rules or rules_for(board)
+    moved = []
+    with open(path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        fp = board.FindFootprintByReference(row["Ref"])
+        if not fp:
+            continue
+        x, y = origin.x / 1e6 + float(row["PosX"]), origin.y / 1e6 - float(row["PosY"])
+        rot, bottom = float(row["Rot"]), row["Side"] == "bottom"
+        at = fp.GetPosition()
+        if (math.hypot(at.x / 1e6 - x, at.y / 1e6 - y) < 1e-3 and fp.IsFlipped() == bottom
+                and abs((fp.GetOrientationDegrees() - rot + 180) % 360 - 180) < 1e-3):
+            continue
+        pads = [p for p in fp.Pads() if p.GetNetname()]
+        nets = {p.GetNetname() for p in pads}
+        _drop(board, [t for t in board.GetTracks() if t.GetNetname() in nets and not t.IsLocked() and any(
+            p.GetNetname() == t.GetNetname() and (p.HitTest(t.GetStart()) or p.HitTest(t.GetEnd())) for p in pads)])
+        if fp.IsFlipped() != bottom:
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+        fp.SetOrientationDegrees(rot)
+        may = _rippable(board, set(fixed) | _pair_nets(board) | nets)
+        under = [t for t in board.GetTracks() if may(t) and any(_on_pad(t, p, rules, margin) for p in pads)]
+        nets |= {t.GetNetname() for t in under}
+        _drop(board, under)
+        _drop(board, [t for t in _stranded(board, nets) if not t.IsLocked()])
+        moved.append(row["Ref"])
+    return moved
 
 
 def stitch_planes(board, path, plane_nets, rules):
@@ -1001,30 +1215,83 @@ def refresh_minimums(board):
     ds.m_ViasMinAnnularWidth = pcbnew.FromMM((smallest - drill) / 2)
 
 
-RIP_NEAR = 1.5              # mm: a boxed-in pad's neighbours are ripped up within this distance of it
-BOXED = 20000               # grid cells: a search that reaches fewer from an end started in a closed pocket
+RIP_DEPTH = 3               # a net moved out of the way may move one more, and that one a third
+RETRIES = 6                 # attempts to free one connection, each leaving one more net where it is
+ROUNDS = 3                  # passes over what is left: one link closed can open the way for another
 
 
-def _maze_link(board, net, pair, rules, plane_layers):
-    """Search a path for one open connection, from either end. Returns (path, width, boxed, rules)
-    where boxed is the end the search could not get away from, if there is one, and rules carries
-    the via the path was found with: the class default first, then the board's minimum, as the
-    stitch search does. Behind the inner pin row of a micro-HDMI socket only the small one fits."""
+def _blind_span(board):
+    """The copper layers the board's blind vias span, top first; empty if it has none. A board built
+    with blind vias (the capture board's top four layers are drilled and plated as one sub-laminate
+    for the FPGA's in-pad vias) can have more of them on that span at no new fabrication step, and a
+    blind via fits where a through via does not: above a part on the other side, or a track below."""
+    for t in board.GetTracks():
+        if t.Type() == pcbnew.PCB_VIA_T and t.GetViaType() == pcbnew.VIATYPE_BLIND:
+            return list(t.GetLayerSet().CuStack())
+    return []
+
+
+def _ball_via(board, net, end):
+    """A via in the land of the fine-pitch ball at `end`, like the ones via_in_pad() gives the
+    interior balls before routing, for a ball the router boxed in on its own layer: on the outer
+    ring that is a neighbour's track across its way out. Only on a board that already has blind
+    in-pad vias, and only if the ball has no via yet. Returns the via, or None."""
+    span = _blind_span(board)
+    if not span:
+        return None
+    for fp in board.GetFootprints():
+        if _array_grid(fp) is None:
+            continue
+        for pad in fp.Pads():
+            c = pad.GetPosition()
+            if pad.GetNetname() != net or math.hypot(c.x / 1e6 - end[0], c.y / 1e6 - end[1]) > 1e-3 \
+                    or span[0] not in pad.GetLayerSet().CuStack() \
+                    or min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < VIA_IN_PAD_SIZE[0]:
+                continue
+            if any(t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net and t.GetPosition() == c
+                   for t in board.GetTracks()):
+                return None
+            rules = rules_for(board)._replace(via_d=VIA_IN_PAD_SIZE[0], via_drill=VIA_IN_PAD_SIZE[1])
+            return _pad_via(board, pad, rules, span[-1], set(span))
+    return None
+
+
+def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
+    """Search a path for one open connection, from either end. Returns (path, width, stuck, rules)
+    where stuck is an end of a connection no path was found for, and rules carries the via the path
+    was found with: the class default first, then the board's minimum, as the stitch search does.
+    Behind the inner pin row of a micro-HDMI socket only the small one fits. If that finds nothing
+    and an end is a ball of a fine-pitch array without a via, the ball gets one in its land and the
+    search runs again; the via stays only with a path. `rip` and `ripped` are maze.find()'s."""
     # the width the router gave this net elsewhere, so a 50 ohm or a supply track stays what it was
     widths = [t.GetWidth() / 1e6 for t in board.GetTracks()
               if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == net]
     width = min(widths) if widths else rules.track_w
-    boxed = None
     small = rules_for(board, smallest=True)
-    for trial in [rules] + ([small] if small.via_d < rules.via_d else []):
-        for a, b in (pair, pair[::-1]):               # the far end is left by a straight exit; try both
-            stats = {}
-            path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__], stats=stats)
-            if path:
-                return path, width, None, trial
-            if stats.get("reached", BOXED) < BOXED:
-                boxed = a
-    return None, width, boxed, rules
+    blind = _blind_span(board)
+    # Near the two ends first, then the whole board: four of the capture board's last thirteen had a
+    # clear path that left the 3 mm corridor between their ends. A path that moves other nets is
+    # searched on the whole board at once, because the cheapest one moves the fewest.
+    for in_pad in (False, True):
+        added = [v for v in (_ball_via(board, net, end) for end in pair) if v] if in_pad else []
+        if in_pad and not added:
+            break
+        sizes = [rules] + ([small] if small.via_d < rules.via_d else [])
+        for reach in ([maze.REACH] if rip is None else []) + [maze.WIDE]:
+            # on the whole board only the smaller via: it fits wherever the other does, and a search
+            # that finds nothing there has looked at every cell of the board to say so
+            for trial in sizes if reach == maze.REACH else sizes[-1:]:
+                for a, b in (pair, pair[::-1]):       # the far end is left by a straight exit; try both
+                    hit = []
+                    path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
+                                     blind=blind, rip=rip, ripped=hit, reach=reach)
+                    if path:
+                        if ripped is not None:
+                            ripped += hit
+                        return path, width, None, trial
+        for via in added:
+            board.Remove(via)
+    return None, width, pair[0], rules
 
 
 def _save_checked(board, dst):
@@ -1040,54 +1307,116 @@ def _open_link(item):
     return (net.group(1) if net else None), tuple(i["uuid"] for i in item["items"])
 
 
-def _close_all(slug, board, dst, plane_layers, only=None, quiet=False):
+def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
     """Search a path for every open connection (of the nets in `only`, if given). Each path is checked
-    on its own and taken out again if KiCad's rule check finds anything new: judged as one batch, two
-    bad paths out of forty cost the capture board all forty (22 Nov). Whether the connection count
-    fell is still the caller's to judge."""
-    rules, tried, boxed = rules_for(board), set(), []
+    on its own and taken out again if KiCad's rule check finds anything new or no connection closed:
+    judged as one batch, two bad paths out of forty cost the capture board all forty (22 Nov).
+    The connections in `skip` are left alone.
+    Returns the rule errors, what is open, and the connections no path was found for."""
+    rules, tried, stuck = rules_for(board), set(skip), []
     errors, open_now = _save_checked(board, dst)
     while True:
         todo = [u for u in open_now if _open_link(u)[1] not in tried
                 and (only is None or _open_link(u)[0] in only)]
         if not todo:
-            return errors, open_now, boxed
+            return errors, open_now, stuck
         net, ids = _open_link(todo[0])
         tried.add(ids)
         pair = maze.ends(board, ids)
         if net is None or pair is None or board.FindNet(net) is None:
             continue
-        path, width, stuck, used = _maze_link(board, net, pair, rules, plane_layers)
+        had = _tracks(board)
+        path, width, end, used = _maze_link(board, net, pair, rules, plane_layers)
         if path:
-            had = _tracks(board)
-            maze.draw(board, net, path, width, used, sys.modules[__name__])
+            maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
             after, now = _save_checked(board, dst)
-            if sum(after.values()) > sum(errors.values()):
+            # A via through a plane can cut the neck an island of that plane hung by: the link is
+            # closed and a pad of the plane's net is open instead. That pad gets a path of its own
+            # before the two are judged together.
+            known = {_open_link(u)[1] for u in open_now}
+            fresh = [_open_link(u) for u in now if _open_link(u)[1] not in known]
+            if ids not in {_open_link(u)[1] for u in now} and len(now) >= len(open_now) and len(fresh) <= 2:
+                for other, its in fresh:
+                    ends = maze.ends(board, its)
+                    mend = _maze_link(board, other, ends, rules, plane_layers) if other and ends else [None]
+                    if mend[0]:
+                        maze.draw(board, other, mend[0], mend[1], mend[3], sys.modules[__name__], _blind_span(board))
+                after, now = _save_checked(board, dst)
+            if sum(after.values()) > sum(errors.values()) or len(now) >= len(open_now):
                 open_now = _undo(board, dst, had, [])
                 if not quiet:
-                    print(f"{slug}: the path searched for {net} broke a rule ({after}); removed")
+                    print(f"{slug}: the path searched for {net} broke a rule or closed nothing ({after}); removed")
                 continue
             errors, open_now = after, now
             if not quiet:
                 print(f"{slug}: searched a path for {net}; {len(open_now)} connections left")
-        elif stuck:
-            boxed.append((net, ids, stuck))
+        elif end:
+            stuck.append((net, ids, end))
 
 
-def _rip_near(board, point, plane_nets, keep):
-    """Other nets' tracks and vias within RIP_NEAR of a boxed-in end, nearest net first, as
-    {net: [items]}. Plane nets stay: their pads reconnect through a via, not a track."""
-    found, order = {}, {}
+def _pair_nets(board):
+    """The nets of the board's differential pairs: a name ending _P or _N whose partner exists."""
+    names = {str(name) for name in board.GetNetsByName().keys()}
+    return {n for n in names if n[-2:] in ("_P", "_N") and n[:-2] + ("_N" if n.endswith("_P") else "_P") in names}
+
+
+def _rippable(board, fixed):
+    """Which copper a boxed-in connection may push out of its way: a track or via of another signal
+    net. Not the nets in `fixed` (the planes, whose pads reconnect through a via and not a track;
+    the differential pairs, whose two sides were matched as they lie; the nets this attempt has
+    already routed), not a net with a track wider than the default (a supply or a 50 ohm line: its
+    width is its job, and a wide track is the hardest to find a second way for), nothing locked,
+    and not the fanout inside a fine-pitch array, which has one place it can be."""
+    default = rules_for(board).track_w * 1e6 + 1000
+    fixed = set(fixed) | {t.GetNetname() for t in board.GetTracks()
+                          if t.Type() == pcbnew.PCB_TRACE_T and t.GetWidth() > default}
+    arrays = []
+    for fp in board.GetFootprints():
+        grid = _array_grid(fp)
+        if grid:
+            arrays.append((grid[1][0] - 0.3, grid[2][0] - 0.3, grid[1][-1] + 0.3, grid[2][-1] + 0.3))
+
+    def under(p):
+        return any(x0 <= p.x / 1e6 <= x1 and y0 <= p.y / 1e6 <= y1 for x0, y0, x1, y1 in arrays)
+
+    def may(t):
+        if not t.GetNetname() or t.GetNetname() in fixed or t.IsLocked():
+            return False
+        if t.Type() == pcbnew.PCB_VIA_T:
+            return not under(t.GetPosition())
+        return t.Type() == pcbnew.PCB_TRACE_T and not (under(t.GetStart()) and under(t.GetEnd()))
+    return may
+
+
+_GONE = []
+
+
+def _drop(board, items):
+    """Take `items` off the board and hold them for the rest of the run: Python freeing an item the
+    board let go of leaves KiCad's Python types broken (the next GetDesignSettings() or
+    GetTracks() comes back as a bare SwigPyObject)."""
+    for t in items:
+        board.Remove(t)
+        _GONE.append(t)
+
+
+def _stranded(board, nets):
+    """Tracks and vias of `nets` that no copper joins to any pad. The rule check counts such an
+    island as one more open connection, and joining it to its net again would connect nothing."""
+    board.BuildConnectivity()
+    conn, known, out = board.GetConnectivity(), {}, []
     for t in board.GetTracks():
-        name = t.GetNetname()
-        if name == keep or name in plane_nets or not name:
+        if t.GetNetname() not in nets:
             continue
-        ends = [t.GetPosition()] if t.Type() == pcbnew.PCB_VIA_T else [t.GetStart(), t.GetEnd()]
-        d = min(math.hypot(e.x / 1e6 - point[0], e.y / 1e6 - point[1]) for e in ends)
-        if d <= RIP_NEAR:
-            found.setdefault(name, []).append(t)
-            order[name] = min(order.get(name, 9.0), d)
-    return [(name, found[name]) for name in sorted(found, key=order.get)]
+        uuid = t.m_Uuid.AsString()
+        if uuid not in known:
+            cluster = list(conn.GetConnectedItems(t))
+            padded = any(isinstance(c, (pcbnew.PAD, pcbnew.ZONE)) for c in cluster)
+            known.update({c.m_Uuid.AsString(): padded for c in cluster})
+            known[uuid] = padded
+        if not known[uuid]:
+            out.append(t)
+    return out
 
 
 def _tracks(board):
@@ -1105,60 +1434,128 @@ def _undo(board, dst, had, removed):
     return _save_checked(board, dst)[1]
 
 
-def _free(slug, board, dst, planes, kinds, link, depth, taken):
-    """Free one boxed-in end: take a neighbouring net's copper away near it, route the stuck
-    connection, then route the neighbour again around it. If the neighbour is then boxed in itself,
-    the same is tried for it, `depth` levels deep. Kept only if no rule is broken and fewer
-    connections are open than before; the copper taken away is appended to `taken` so that a caller
-    which rejects the whole attempt can put it back. Returns the open connections, or None."""
-    net, ids, point = link
+def _gap(board, net):
+    """One missing connection of `net`, as maze.ends() gives the two ends: a pad of the piece with
+    the fewest pads and the nearest pad of another piece. None when every pad is joined."""
+    board.BuildConnectivity()
+    conn = board.GetConnectivity()
+    pads = [p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == net and p.GetNumber()]
+    group = {}
+    for pad in pads:
+        if pad.m_Uuid.AsString() not in group:
+            ids = {c.m_Uuid.AsString() for c in conn.GetConnectedItems(pad)} | {pad.m_Uuid.AsString()}
+            group.update({i: len(group) for i in ids if i not in group})
+    sets = {}
+    for pad in pads:
+        sets.setdefault(group[pad.m_Uuid.AsString()], []).append(pad)
+    if len(sets) < 2:
+        return None
+    first = min(sets.values(), key=len)
+    a = first[0]
+    b = min((p for p in pads if group[p.m_Uuid.AsString()] != group[a.m_Uuid.AsString()]),
+            key=lambda p: (p.GetPosition() - a.GetPosition()).EuclideanNorm())
+    return [(p.GetPosition().x / 1e6, p.GetPosition().y / 1e6, list(p.GetLayerSet().CuStack())) for p in (a, b)]
+
+
+def _push(board, net, pair, depth, done, taken, plane_layers, keep):
+    """Join `net` across `pair` (without one: until all its pads are joined) by the path that runs
+    through the least of other nets' copper, take exactly the pieces it runs through away, and join
+    the nets that lost a piece again the same way, `depth` levels deep. A net joined here is added
+    to `done` and is not moved again; the copper taken away is appended to `taken`. Returns None
+    when everything is joined, or the name of the net that was left with no path: the caller puts
+    everything back."""
+    done.add(net)
+    for _ in range(8):
+        ends = pair or _gap(board, net)
+        if ends is None:
+            return None
+        hit = []
+        rip = _rippable(board, keep | done) if depth > 0 else (lambda t: False)
+        path, width, _, used = _maze_link(board, net, ends, rules_for(board), plane_layers, rip=rip, ripped=hit)
+        if not path:
+            return net
+        moved = sorted({t.GetNetname() for t in hit})
+        for t in hit:
+            board.Remove(t)
+        taken += hit
+        for t in _stranded(board, set(moved)):        # what led to the pieces taken away, and now leads nowhere
+            board.Remove(t)
+            taken.append(t)
+        maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
+        for other in moved:
+            lost = _push(board, other, None, depth - 1, done, taken, plane_layers, keep)
+            if lost:
+                return lost
+        if pair:
+            return None
+    return None if _gap(board, net) is None else net
+
+
+def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()):
+    """Close a connection that has no path by moving other nets out of its way (_push). Kept only if
+    KiCad's rule check finds nothing new and fewer connections are open than before; the copper
+    taken away is appended to `taken`. Otherwise the board is put back as it was, and the attempt is
+    made again with the net that found no way back left where it is, RETRIES times: the cheapest
+    path pushes the fewest nets, not the ones that have somewhere else to go, and on the capture
+    board every first choice pushed one that had not (24 Nov). Returns the open connections, or None."""
+    net, ids, _ = link
     plane_layers = {board.GetLayerID(name) for name in planes}
     _, before = _save_checked(board, dst)
-    for other, items in _rip_near(board, point, set(planes.values()), net)[:6]:
-        had, mine = _tracks(board), list(items)
-        for t in items:
-            board.Remove(t)
-        pair = maze.ends(board, ids)
-        path, width, _, used = _maze_link(board, net, pair, rules_for(board), plane_layers) if pair \
-            else (None, 0, None, None)
-        if path:
-            maze.draw(board, net, path, width, used, sys.modules[__name__])
-            errors, now, boxed = _close_all(slug, board, dst, plane_layers, only={other, net}, quiet=True)
-            for inner in boxed if depth > 1 else []:
-                if inner[1] in {_open_link(u)[1] for u in now}:
-                    now = _free(slug, board, dst, planes, kinds, inner, depth - 1, mine) or now
-            errors, now = _save_checked(board, dst)
+    pair = maze.ends(board, ids)
+    if not pair:
+        return None
+    keep = set(planes.values()) | _pair_nets(board) | set(fixed)
+    for _ in range(RETRIES):
+        had, mine, done = _tracks(board), [], set()
+        lost = _push(board, net, pair, depth, done, mine, plane_layers, keep)
+        if lost is None:
+            # a new via can cut the neck an island of a plane hung by: those pads get a path too
+            known = {_open_link(u)[1] for u in before}
+            errors, now, _ = _close_all(slug, board, dst, plane_layers, only=set(planes.values()), quiet=True, skip=known)
             if sum(errors.values()) <= sum(kinds.values()) and len(now) < len(before):
-                print(f"{slug}: freed {net} by re-routing {other} around it; {len(now)} connections left")
+                moved = sorted(done - {net})
+                print(f"{slug}: freed {net} by re-routing {', '.join(moved) or 'nothing'} around it; "
+                      f"{len(now)} connections left", flush=True)
                 taken += mine
                 return now
         _undo(board, dst, had, mine)
+        if lost in (None, net) or lost in keep:
+            return None                               # nothing to learn from: the same attempt again
+        keep.add(lost)
+        pair = maze.ends(board, ids)                  # the items are the same; their wrappers are new
+        if not pair:
+            return None
     return None
 
 
 def maze_close(slug, board, dst, planes, kinds):
-    """Close the connections that are still open with a searched path each (tools/maze.py). A pad the
-    router boxed in — its neighbours' tracks closed around it and no via fits inside — is freed by
-    moving a neighbour (_free). Every step is kept only if KiCad's rule check finds nothing new and
-    fewer connections are open than before; otherwise the board is put back as it was.
+    """Close the connections that are still open with a searched path each (tools/maze.py). A
+    connection with no path — its neighbours' tracks closed around a pad and no via fits inside — is
+    freed by moving the nets in its way (_free). Every step is kept only if KiCad's rule check finds
+    nothing new and fewer connections are open than before; otherwise the board is put back as it was.
     Returns the board, what is left open and the rule errors."""
     plane_layers = {board.GetLayerID(name) for name in planes}
     _, before = _save_checked(board, dst)
     had = _tracks(board)
-    errors, after, boxed = _close_all(slug, board, dst, plane_layers)
+    errors, after, _ = _close_all(slug, board, dst, plane_layers)
     if sum(errors.values()) > sum(kinds.values()) or len(after) > len(before):
         print(f"{slug}: searched paths broke a rule ({errors}); removed")
-        after, boxed = _undo(board, dst, had, []), []
+        after = _undo(board, dst, had, [])
     else:
         kinds = errors
-    for link in boxed:
-        if link[1] not in {_open_link(u)[1] for u in after}:
-            continue
-        now = _free(slug, board, dst, planes, kinds, link, 2, [])
-        if now is None:
-            print(f"{slug}: {link[0]} is boxed in and no neighbour could be moved; left open")
-        else:
-            after = now
+    for turn in range(ROUNDS):
+        closed = False
+        for u in list(after):
+            net, ids = _open_link(u)
+            if net is None or ids not in {_open_link(v)[1] for v in after}:
+                continue
+            now = _free(slug, board, dst, planes, kinds, (net, ids, None), RIP_DEPTH, [])
+            if now is not None:
+                after, closed = now, True
+        if not closed:
+            break
+    for u in after:
+        print(f"{slug}: {_open_link(u)[0]} has no path and no net in its way could be moved; left open")
     board.BuildConnectivity()
     return board, len(after), rule_errors(dst)
 
@@ -1235,7 +1632,13 @@ def main():
     if args[:1] == ["--finish"]:                     # close links on boards already routed, without the router
         for slug in args[1:] or [n for n in BOARDS if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]:
             dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
-            row = finish(slug, pcbnew.LoadBoard(dst), dst, BOARDS[slug][1])
+            board = pcbnew.LoadBoard(dst)
+            for ref in sync_placement(board, os.path.join(ROOT, BOARDS[slug][0], slug + "_pos.csv"),
+                                      fixed=set(BOARDS[slug][1].values())):
+                print(f"{slug}: moved {ref} to its generated place; took away the copper to its old pads and under its new")
+            for pin, nets in re_escape(board, slug, rules_for(board)):
+                print(f"{slug}: escape via placed beside {pin}; took away copper of {', '.join(nets) or 'nothing'}")
+            row = finish(slug, board, dst, BOARDS[slug][1])
             save([row])
             print(f"{slug}: {row['routed']}, {row['unrouted']} connections left, rule check: {row['violations']}")
         return

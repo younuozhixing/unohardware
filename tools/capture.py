@@ -394,20 +394,31 @@ def build():
         term += [("R", "60.4R", f"CAN{i}_H", f"CAN{i}_T", True), ("R", "60.4R", f"CAN{i}_L", f"CAN{i}_T", True),
                  ("C", "4.7n", f"CAN{i}_T", "GND", True)]
     b.row(2.0, 8.85, term + [("C", "100n", n, "GND") for n in ["+5V", "+1V8"] * 5], per_row=15)
+    # U5's +5V cap: in the row its +5V pad sat 8.4 mm from U5.3, boxed in on B.Cu by +1V8 and on
+    # every inner layer by CSI pairs and planes, and it stayed unconnected on every route. On the
+    # top side above U5 it is 5.6 mm away, with room for a via beside each pad. Moved, not taken out
+    # of the row, so no reference after it is renumbered.
+    c23 = next(p for p in b.parts if p.ref == "C23")
+    assert c23.pins == {"1": "+5V", "2": "GND"}, c23.pins
+    c23.x, c23.y, c23.rot, c23.side = 7.95, 7.55, 90, "top"
+    # The RS-232 chips' +3V3 pin (14) is in the pad row nearest the edge. At y = 2.6 its plane via had
+    # no spot: 0.6 mm from the edge and 0.225 mm from the pad cannot both hold on the 0.1 mm via
+    # grid, so U8.14 and U9.14 were left open on every route. 0.15 mm higher (and the RS-485 row
+    # above with them, whose courtyards they touch) gives the via its spot.
     rs232_caps = []
     for i, x in enumerate((27.6, 32.2)):
         a, c, r = 2 * i, 2 * i + 1, f"U{8 + i}"
-        b.add(r, "RS232", x, 2.6, {1: r + "_C1N", 2: r + "_C2P", 3: r + "_C2N", 4: r + "_VN",
-                                   5: f"RS232_{c}_TX", 6: f"RS232_{c}_RX", 7: f"UART{c}_RXD", 8: f"UART{c}_TXD",
-                                   9: f"UART{a}_TXD", 10: f"UART{a}_RXD", 11: f"RS232_{a}_RX", 12: f"RS232_{a}_TX",
-                                   13: "GND", 14: "+3V3", 15: r + "_VP", 16: r + "_C1P", 17: "GND"}, side="bottom")
+        b.add(r, "RS232", x, 2.75, {1: r + "_C1N", 2: r + "_C2P", 3: r + "_C2N", 4: r + "_VN",
+                                    5: f"RS232_{c}_TX", 6: f"RS232_{c}_RX", 7: f"UART{c}_RXD", 8: f"UART{c}_TXD",
+                                    9: f"UART{a}_TXD", 10: f"UART{a}_RXD", 11: f"RS232_{a}_RX", 12: f"RS232_{a}_TX",
+                                    13: "GND", 14: "+3V3", 15: r + "_VP", 16: r + "_C1P", 17: "GND"}, side="bottom")
         rs232_caps += [("C", "100n", r + "_C1P", r + "_C1N"), ("C", "100n", r + "_C2P", r + "_C2N"),
                        ("C", "100n", r + "_VP", "GND"), ("C", "100n", r + "_VN", "GND"),
                        ("C", "1u", "+3V3", "GND")]                  # 1 uF: needed for the IEC ESD rating
     b.row(35.4, 0.9, rs232_caps, per_row=3)
     for i in range(4):
         n = 4 + i
-        b.add(f"U{14 + i}", "RS485", 27.0 + 2.7 * i, 6.3,
+        b.add(f"U{14 + i}", "RS485", 27.0 + 2.7 * i, 6.45,
               {1: f"UART{n}_RXD", 2: f"RS485_DE{n}", 3: f"RS485_DE{n}", 4: f"UART{n}_TXD", 5: "GND",
                6: f"RS485_{n}_A", 7: f"RS485_{n}_B", 8: "+3V3"}, side="bottom")
     b.caps(37.3, 5.85, ["+3V3"] * 4, per_row=2)
@@ -455,31 +466,49 @@ def build():
     b.row(27.8, 22.6, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
 
     # ---- bottom side, upper strip (next to J4): ultrasonic buffers and field ESD ----
-    trig = [f"US{i}_TRIG" for i in range(12)] + ["GND"] * 4
-    echo = [f"US{i}_ECHO" for i in range(12)]
-    for k, (ref, vcc, a_side, b_side) in enumerate((
-            ("U10", "+5V", trig[:8], [n + "_5V" for n in trig[:8]]),
-            ("U11", "+5V", trig[8:], [n + "_5V" for n in trig[8:12]] + [""] * 4),
-            ("U12", "+1V8", [n + "_5V" for n in echo[:8]], echo[:8]),
-            ("U13", "+1V8", [n + "_5V" for n in echo[8:]] + ["GND"] * 4, echo[8:] + [""] * 4))):
+    # J4 carries US6-11 and GPIO4-7 on its left half and US0-5 and GPIO0-3 on its right half, so each
+    # half has its own trigger buffer, echo buffer and two ESD arrays right under its pins. Ordering the
+    # strip by channel number instead sends every field net across the whole board width.
+    def ESD(chans, gpios):
+        return [f"US{i}_{t}_5V" for i in chans for t in ("TRIG", "ECHO")] + [f"GPIO{g}_F" for g in gpios]
+
+    def buffer(ref, x, a_side, b_side, vcc, rot, pulls):
         pins = {1: vcc, 10: "GND", 19: "GND", 20: vcc, 21: "GND"}
-        pins.update({2 + i: n for i, n in enumerate(a_side)})
+        pins.update({2 + i: n for i, n in enumerate(a_side + ["GND"] * (8 - len(a_side)))})
         pins.update({18 - i: n for i, n in enumerate(b_side)})
-        b.add(ref, "BUF", 3.2 + 5.8 * k, 31.6, pins, rot=90, side="bottom",
-              nc={18 - i: "output of an unused channel" for i, n in enumerate(b_side) if not n})
-    b.caps(4.0, 28.9, ["+5V", "+5V", "+1V8", "+1V8"], per_row=4)
-    # triggers stay low while the FPGA is unconfigured and its pins float
-    b.row(4.0, 27.95, [("R", "100k", f"US{i}_TRIG", "GND") for i in range(12)])
-    # a disconnected sensor leaves the echo inputs open: unused inputs must not float
-    b.row(4.0, 27.05, [("R", "100k", f"US{i}_ECHO_5V", "GND") for i in range(12)])
-    direct = [f"GPIO{i}" for i in range(8)] + IMU1
-    b.row(28.0, 28.0, [("R", "33R", n, n + "_F") for n in direct], per_row=7)
-    field = ([f"US{i}_TRIG_5V" for i in range(12)] + [f"US{i}_ECHO_5V" for i in range(12)]
-             + [n + "_F" for n in direct])
-    for k in range(5):
-        lines = field[8 * k:8 * k + 8]
-        b.add(f"D{11 + k}", "ESD8", 25.4 + 2.7 * k, 31.8, dict(pinmap(lines), **{"9": "GND"}), side="bottom",
-              nc={i: "spare protection channel" for i in range(len(lines) + 1, 9)})
+        b.add(ref, "BUF", x, 31.6, pins, rot=rot, side="bottom",
+              nc={18 - i: "output of an unused channel" for i in range(len(b_side), 8)})
+        b.row(x - 1.55, 28.9, [("C", "100n", vcc, "GND")] + pulls, per_row=3, dy=-0.9)
+
+    left, right = list(range(6, 12)), list(range(6))
+    x, esd_ref = 0.4, iter(range(11, 16))
+    # Both echo buffers sit next to each other in the middle, nearest the FPGA's echo balls (bank 3/4,
+    # columns K-T, right of centre); the left trigger buffer goes outboard of them, on the side of the
+    # trigger balls (bank 1, columns E-G). With the left echo buffer at the far end of the strip its six
+    # 1.8 V nets crossed the whole board and three of them found no path (24 Nov).
+    for kind, arg in (("esd", ESD((10, 11), range(4, 8))), ("esd", ESD(range(6, 10), ())), ("trig", left),
+                      ("echo", left), ("echo", right), ("esd", ESD((4, 5), range(4))), ("trig", right),
+                      ("esd", ESD(range(4), ())), ("esd", [n + "_F" for n in IMU1])):
+        w = 2.7 if kind == "esd" else 5.8
+        c = x + w / 2
+        x += w
+        if kind == "trig":          # FPGA side (pins 2-9) faces the FPGA; channel order falls with x, as on J4
+            ch = [f"US{i}_TRIG" for i in arg]
+            # triggers stay low while the FPGA is unconfigured and its pins float
+            buffer(f"U{10 + (arg is right)}", c, ch, [n + "_5V" for n in ch], "+5V", 90,
+                   [("R", "100k", n, "GND") for n in ch])
+        elif kind == "echo":        # turned round so its 5 V side faces the board edge and the ESD arrays, as
+            # the trigger buffer's does; reversed so the channel order falls with x, as on J4
+            ch = [f"US{i}_ECHO" for i in arg][::-1]
+            # a disconnected sensor leaves the echo inputs open: unused inputs must not float
+            buffer(f"U{12 + (arg is right)}", c, [n + "_5V" for n in ch], ch, "+1V8", 270,
+                   [("R", "100k", n + "_5V", "GND") for n in ch])
+        else:
+            b.add(f"D{next(esd_ref)}", "ESD8", c, 31.8, dict(pinmap(arg), **{"9": "GND"}), side="bottom",
+                  nc={i: "spare protection channel" for i in range(len(arg) + 1, 9)})
+            series = [f"GPIO{g}" for g in range(8) if f"GPIO{g}_F" in arg] + [n for n in IMU1 if n + "_F" in arg]
+            if series:              # 33 ohm series resistors of the direct lines, under their ESD array
+                b.row(c - 0.775, 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (32.0, 16.5), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])

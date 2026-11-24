@@ -89,6 +89,7 @@ def seg_seg(p, q, a, b):
 class Obstacles:
     """Everything on the run's layer that a meander must not touch, plus an index by 2 mm cell."""
     CELL = pcbnew.FromMM(2.0)
+    NEAR = pcbnew.FromMM(0.5)           # more than any clearance plus half a track width asked of clear()
 
     def __init__(self, board, layer, skip):
         self.layer, self.grid = layer, {}
@@ -115,9 +116,12 @@ class Obstacles:
                 self._add((c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), short / 2 * 1.2)
 
     def _add(self, a, b, grow):
-        item = (a, b, grow)
-        for cx in range(int(min(a[0], b[0]) // self.CELL), int(max(a[0], b[0]) // self.CELL) + 1):
-            for cy in range(int(min(a[1], b[1]) // self.CELL), int(max(a[1], b[1]) // self.CELL) + 1):
+        # Filed under every cell its copper comes within NEAR of, not only the cells its centre line
+        # crosses: a via 0.16 mm beyond a cell's edge was invisible to a tooth just inside the next
+        # cell, and the capture board's CSI0_CLK was tuned into it (23 Nov).
+        item, r = (a, b, grow), grow + self.NEAR
+        for cx in range(int((min(a[0], b[0]) - r) // self.CELL), int((max(a[0], b[0]) + r) // self.CELL) + 1):
+            for cy in range(int((min(a[1], b[1]) - r) // self.CELL), int((max(a[1], b[1]) + r) // self.CELL) + 1):
                 self.grid.setdefault((cx, cy), []).append(item)
 
     def clear(self, p, q, need):
@@ -147,12 +151,26 @@ def tooth_amp(gain):
     return math.sqrt(((gain + PITCH) / 2) ** 2 - (PITCH / 2) ** 2)
 
 
-def add_detour(board, net, extra, clearance):
+def plane_layers(board, net):
+    """Layers carrying a zone of some other net: a tooth there carves into that net's plane."""
+    return {layer for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() != net
+            for layer in z.GetLayerSet().Seq()}
+
+
+# Ways to lay out the teeth, tried in turn until one breaks no rule: the first side that is clear
+# (left first), the same with right first, and off any plane layer. Teeth on the capture board's
+# +3V3 plane layer cut the plane into an island (ADP_SPARE1, 24 Nov), so the pair needed the third.
+STYLES = ((1, False), (-1, False), (1, True), (-1, True))
+
+
+def add_detour(board, net, extra, clearance, first=1, off_planes=False):
     """Add `extra` nm to `net` as triangular teeth on its straight segments, longest first, each
-    tooth on whichever side is clear of other copper. Returns the length added."""
+    tooth on whichever side is clear of other copper, side `first` tried first; with `off_planes`,
+    never on a layer where another net has a zone. Returns the length added."""
     added = 0
     full = tooth_gain(AMP_MAX)
-    segs = sorted((t for t in net_tracks(board)[net]), key=lambda t: -t.GetLength())
+    skip = plane_layers(board, net) if off_planes else set()
+    segs = sorted((t for t in net_tracks(board)[net] if t.GetLayer() not in skip), key=lambda t: -t.GetLength())
     for t in segs:
         if extra - added < 1000:                  # within a micron
             break
@@ -175,7 +193,7 @@ def add_detour(board, net, extra, clearance):
             s0 = start + i * PITCH
             p0 = (a[0] + ux * s0, a[1] + uy * s0)
             p1 = (a[0] + ux * (s0 + PITCH), a[1] + uy * (s0 + PITCH))
-            for side in (1, -1):
+            for side in (first, -first):
                 apex = (a[0] + ux * (s0 + PITCH / 2) - uy * amp * side,
                         a[1] + uy * (s0 + PITCH / 2) + ux * amp * side)
                 if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
@@ -246,24 +264,25 @@ def tune(slug):
         by = net_tracks(pcbnew.LoadBoard(path))
         short = base + ("_P" if length(by[base + "_P"]) < length(by[base + "_N"]) else "_N")
         shutil.copyfile(path, backup)
-        for _ in range(4):                        # teeth that did not fit get another try elsewhere
-            board = pcbnew.LoadBoard(path)
-            need = skews(board)[base]
-            if need <= SKEW_MAX:
+        for first, off_planes in STYLES:
+            for _ in range(4):                    # teeth that did not fit get another try elsewhere
+                board = pcbnew.LoadBoard(path)
+                need = skews(board)[base]
+                if need <= SKEW_MAX:
+                    break
+                if add_detour(board, short, need, clear, first, off_planes) <= 0:
+                    break
+                pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
+                pcbnew.SaveBoard(path, board)
+            left = skews(pcbnew.LoadBoard(path))[base]
+            if left > SKEW_MAX:
+                state[base] = "no room for the missing length; reroute the pair"
+            elif any(n > baseline.get(k, 0) for k, n in kicad.check(path).items()) or unrouted(path) > open_before:
+                state[base] = "tuning broke a design rule; left as routed"
+            else:
+                state[base] = "tuned"
                 break
-            if add_detour(board, short, need, clear) <= 0:
-                break
-            pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
-            pcbnew.SaveBoard(path, board)
-        left = skews(pcbnew.LoadBoard(path))[base]
-        if left > SKEW_MAX:
-            state[base] = "no room for the missing length; reroute the pair"
-        elif any(n > baseline.get(k, 0) for k, n in kicad.check(path).items()) or unrouted(path) > open_before:
-            state[base] = "tuning broke a design rule; left as routed"
-        else:
-            state[base] = "tuned"
-            continue
-        shutil.copyfile(backup, path)             # put this pair back
+            shutil.copyfile(backup, path)         # put this pair back before the next layout
     if os.path.exists(backup):
         os.remove(backup)
     after = skews(pcbnew.LoadBoard(path))

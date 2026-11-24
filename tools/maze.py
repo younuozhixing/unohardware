@@ -3,9 +3,18 @@
 Freerouting leaves a dense board a handful of connections short, a different handful on every run,
 and more passes do not close them. Each is a pad or a track end with a legal path to the rest of its
 net that the router's rip-up order never found. This module finds that path on the finished board:
-an A* search over a 0.05 mm grid on every signal layer, with through vias, against the copper that
-is really there. A via the net already has is a way between its layers too: a fine-pitch ball's only
-way off the top layer is its fanout via, and no second via fits beside that one.
+a search over a 0.05 mm grid on every signal layer, with through vias and, where the board is
+already built with them, blind vias, against the copper that is really there.
+
+A connection is open between two pieces of one net, not between two points: the search starts from
+all the copper already joined to one end and stops on any copper of the net that is not, so it
+takes the shortest way between the two pieces wherever that is. A via the net already has is copper
+like any other, on every layer it spans: a fine-pitch ball's only way off the top layer is its
+fanout via, and no second via fits beside that one.
+
+Where no path exists, the search can be told which of the other nets' copper may be moved (`rip`):
+that copper is then not forbidden but dear, and the path found names the pieces it runs through.
+The caller takes those away and routes their nets again.
 
 Nothing found here is trusted. route.finish() adds one link, runs KiCad's rule check on the file and
 keeps the link only if no rule is broken and the connection count went down; otherwise the board is
@@ -19,26 +28,35 @@ import pcbnew
 
 GRID = 0.05                 # mm
 MARGIN = 0.01               # mm kept beyond the rule's clearance: a diagonal step can clip a corner
-REACH = 3.0                 # mm searched around the two ends
+REACH = 3.0                 # mm searched around the two ends at first
+WIDE = 60.0                 # mm: and then, which is the whole of any of these boards
 VIA_COST = 30               # a via costs as much as this many grid steps of track
 OWN_PAD_KEEP = 0.1          # mm between a via and a pad of its own net (other nets' pads: route.PAD_KEEP)
 PLANE_COST = 4              # a step on a plane layer costs this many: it cuts the plane, so only where it must
 ESCAPE = 2.0                # mm: how far a straight exit from the far pad may run before it joins the grid
 NODES = 1_500_000           # give up on a search that has expanded this many cells
+SAMPLE = 0.1                # mm between the points of the net's own copper a path may start or end on
+JOIN = 0.1                  # mm: a path joins such a point from a grid cell no further away than this
+RIP_COST = 40               # a step through copper that may be moved costs this many: 2 mm of detour first
+RIP_VIA = 200               # and a via where such copper is, on any of its layers
+BUCKET = 0.5                # mm: cell of the index the exact tests look copper up in
+
+
+def _bounds(shape):
+    if shape[0] == "c":
+        return (shape[1] - shape[3], shape[2] - shape[3]), (shape[1] + shape[3], shape[2] + shape[3])
+    if shape[0] == "s":
+        (ax, ay), (bx, by), hw = shape[1], shape[2], shape[3]
+        return (min(ax, bx) - hw, min(ay, by) - hw), (max(ax, bx) + hw, max(ay, by) + hw)
+    cx, cy, w, h = shape[1][:4]
+    d = math.hypot(w, h) / 2
+    return (cx - d, cy - d), (cx + d, cy + d)
 
 
 def _mark(grid, x0, y0, shape, reach):
     """Set the cells of grid whose centre is nearer than `reach` to the edge of a copper shape
     ('c', x, y, r), ('s', a, b, half width) or ('r', (cx, cy, w, h, cos, sin))."""
-    if shape[0] == "c":
-        lo, hi = (shape[1] - shape[3], shape[2] - shape[3]), (shape[1] + shape[3], shape[2] + shape[3])
-    elif shape[0] == "s":
-        (ax, ay), (bx, by), hw = shape[1], shape[2], shape[3]
-        lo, hi = (min(ax, bx) - hw, min(ay, by) - hw), (max(ax, bx) + hw, max(ay, by) + hw)
-    else:
-        cx, cy, w, h = shape[1][:4]
-        d = math.hypot(w, h) / 2
-        lo, hi = (cx - d, cy - d), (cx + d, cy + d)
+    lo, hi = _bounds(shape)
     nx, ny = grid.shape
     i0, i1 = max(0, int((lo[0] - reach - x0) / GRID)), min(nx, int((hi[0] + reach - x0) / GRID) + 2)
     j0, j1 = max(0, int((lo[1] - reach - y0) / GRID)), min(ny, int((hi[1] + reach - y0) / GRID) + 2)
@@ -49,6 +67,7 @@ def _mark(grid, x0, y0, shape, reach):
     if shape[0] == "c":
         dist = np.hypot(x - shape[1], y - shape[2]) - shape[3]
     elif shape[0] == "s":
+        (ax, ay), (bx, by), hw = shape[1], shape[2], shape[3]
         dx, dy = bx - ax, by - ay
         l2 = dx * dx + dy * dy
         t = np.zeros_like(x + y) if l2 == 0 else np.clip(((x - ax) * dx + (y - ay) * dy) / l2, 0.0, 1.0)
@@ -59,6 +78,29 @@ def _mark(grid, x0, y0, shape, reach):
         qy = np.abs((y - cy) * cos - (x - cx) * sin) - h / 2
         dist = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0))
     grid[i0:i1, j0:j1] |= dist < reach
+
+
+class _Near:
+    """Copper shapes per layer, looked up by place: the exact track test against the handful of
+    shapes around a point instead of every shape in the search window."""
+
+    def __init__(self, by_layer):
+        self.cells = {}
+        for layer, shapes in by_layer.items():
+            for shape in shapes:
+                lo, hi = _bounds(shape)
+                for i in range(math.floor((lo[0] - BUCKET) / BUCKET), math.floor((hi[0] + BUCKET) / BUCKET) + 1):
+                    for j in range(math.floor((lo[1] - BUCKET) / BUCKET), math.floor((hi[1] + BUCKET) / BUCKET) + 1):
+                        self.cells.setdefault((layer, i, j), []).append(shape)
+
+    def around(self, layer, p, q):
+        """Every shape on layer within BUCKET of the segment p-q (and some further away)."""
+        n = int(math.hypot(q[0] - p[0], q[1] - p[1]) / (BUCKET / 2)) + 1
+        keys = {(layer, math.floor((p[0] + (q[0] - p[0]) * k / n) / BUCKET),
+                 math.floor((p[1] + (q[1] - p[1]) * k / n) / BUCKET)) for k in range(n + 1)}
+        if len(keys) == 1:
+            return self.cells.get(keys.pop(), ())
+        return list({id(s): s for key in keys for s in self.cells.get(key, ())}.values())
 
 
 def _rule_areas(board):
@@ -86,15 +128,109 @@ def _keepouts(grid, x0, y0, areas, kind, half):
             _mark(grid, x0, y0, ("r", ((ax0 + ax1) / 2, (ay0 + ay1) / 2, ax1 - ax0, ay1 - ay0, 1.0, 0.0)), half)
 
 
-def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, stats=None):
-    """A path for `net` from end a to end b, each (x, y, [layer ids]) in mm, as a list of
-    (x, y, layer) points with a via wherever the layer changes; None if the search finds none.
-    `helpers` is tools/route.py: its copper model and its exact track test are reused."""
+def _points(item):
+    """Where a path may join a piece of its own net: [(x, y)] along a track, the centre of a via, the
+    centre of a pad and the rest of a long pad's centre line. Then its copper layers."""
+    if isinstance(item, pcbnew.PAD):
+        c, w, h = item.GetPosition(), item.GetSizeX() / 1e6, item.GetSizeY() / 1e6
+        a = math.radians(item.GetOrientationDegrees())
+        ux, uy = (math.cos(a), -math.sin(a)) if w >= h else (math.sin(a), math.cos(a))
+        n = int((abs(w - h) / 2) / SAMPLE)
+        return [(c.x / 1e6 + ux * k * SAMPLE, c.y / 1e6 + uy * k * SAMPLE) for k in range(-n, n + 1)], \
+            list(item.GetLayerSet().CuStack())
+    if item.Type() == pcbnew.PCB_VIA_T:
+        c = item.GetPosition()
+        return [(c.x / 1e6, c.y / 1e6)], list(item.GetLayerSet().CuStack())
+    s, e = item.GetStart(), item.GetEnd()
+    (ax, ay), (bx, by) = (s.x / 1e6, s.y / 1e6), (e.x / 1e6, e.y / 1e6)
+    n = max(1, int(math.ceil(math.hypot(bx - ax, by - ay) / SAMPLE)))
+    return [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(n + 1)], [item.GetLayer()]
+
+
+def _pieces(board, net, end):
+    """The net's pads, vias and tracks in two lists: those joined by copper to `end`, and those of
+    its other pieces that hold a pad or a filled plane. A piece that holds neither is a stub the
+    router left behind: reaching it joins nothing, and the connection would still be open. Third,
+    the filled planes the end is joined to already. (None, [], []) if nothing of the net is at `end`."""
+    items = {}
+    for f in board.GetFootprints():
+        for p in f.Pads():
+            if p.GetNetname() == net and p.GetNumber():
+                items[p.m_Uuid.AsString()] = p
+    for t in board.GetTracks():
+        if t.GetNetname() == net and t.Type() in (pcbnew.PCB_VIA_T, pcbnew.PCB_TRACE_T):
+            items[t.m_Uuid.AsString()] = t
+    seed = None
+    for item in items.values():
+        pts, layers = _points(item)
+        if isinstance(item, pcbnew.PCB_TRACK) and item.Type() == pcbnew.PCB_TRACE_T:
+            pts = [pts[0], pts[-1]]
+        elif isinstance(item, pcbnew.PAD):
+            pts = [(item.GetPosition().x / 1e6, item.GetPosition().y / 1e6)]
+        if set(layers) & set(end[2]) and any(math.hypot(x - end[0], y - end[1]) < 2e-3 for x, y in pts):
+            seed = item
+            break
+    if seed is None:
+        return None, [], []
+    board.BuildConnectivity()
+    conn = board.GetConnectivity()
+    joined = list(conn.GetConnectedItems(seed))
+    mine = {c.m_Uuid.AsString() for c in joined} | {seed.m_Uuid.AsString()}
+    worth = {}
+    for uuid, item in items.items():
+        if uuid not in mine and uuid not in worth:
+            cluster = list(conn.GetConnectedItems(item)) + [item]
+            held = any(isinstance(c, (pcbnew.PAD, pcbnew.ZONE)) for c in cluster)
+            worth.update({c.m_Uuid.AsString(): held for c in cluster})
+    return ([item for uuid, item in items.items() if uuid in mine],
+            [item for uuid, item in items.items() if uuid not in mine and worth[uuid]],
+            [c.m_Uuid.AsString() for c in joined if isinstance(c, pcbnew.ZONE)])
+
+
+def _soft(board, net, box, rip):
+    """Other nets' tracks and vias in box that the caller allows to be moved: {layer: [shape]},
+    {id(shape): item} and the vias' centres as (x, y, item)."""
+    x0, y0, x1, y1 = box
+    inside = lambda x, y: x0 - 0.5 <= x <= x1 + 0.5 and y0 - 0.5 <= y <= y1 + 0.5
+    shapes, items, centres = {}, {}, []
+    for t in board.GetTracks():
+        if t.GetNetname() == net or not rip(t):
+            continue
+        if t.Type() == pcbnew.PCB_VIA_T:
+            c = t.GetPosition()
+            if inside(c.x / 1e6, c.y / 1e6):
+                centres.append((c.x / 1e6, c.y / 1e6, t))
+                for layer in t.GetLayerSet().CuStack():
+                    shape = ("c", c.x / 1e6, c.y / 1e6, t.GetFrontWidth() / 2e6)
+                    shapes.setdefault(layer, []).append(shape)
+                    items[id(shape)] = t
+        elif t.Type() == pcbnew.PCB_TRACE_T:
+            s, e = t.GetStart(), t.GetEnd()
+            a, b = (s.x / 1e6, s.y / 1e6), (e.x / 1e6, e.y / 1e6)
+            if inside(*a) or inside(*b) or inside((a[0] + b[0]) / 2, (a[1] + b[1]) / 2):
+                shape = ("s", a, b, t.GetWidth() / 2e6)
+                shapes.setdefault(t.GetLayer(), []).append(shape)
+                items[id(shape)] = t
+    return shapes, items, centres
+
+
+def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, stats=None,
+         blind=(), rip=None, ripped=None, reach=REACH, nodes=NODES):
+    """A path for `net` that joins the copper at end a to the rest of the net, each end (x, y,
+    [layer ids]) in mm, as a list of (x, y, layer) points with a via wherever the layer changes; None
+    if the search finds none. The path starts on the piece of the net that a belongs to and ends on
+    any other piece, b first of all. `helpers` is tools/route.py: its copper model and its exact
+    track test are reused.
+
+    `blind` is the span of the board's blind vias, as layer ids: a layer change inside the span is
+    made with one, which needs room on those layers only. `rip(item)` says which tracks and vias of
+    other nets may be moved; the ones the path runs through are appended to `ripped`. `reach` is
+    how far around the two ends the search looks, in mm, and `nodes` how many cells it may expand."""
     edges = helpers.board_edges(board)
-    x0 = max(edges[0] + helpers.EDGE_TRACK + width / 2, min(a[0], b[0]) - REACH)
-    y0 = max(edges[1] + helpers.EDGE_TRACK + width / 2, min(a[1], b[1]) - REACH)
-    x1 = min(edges[2] - helpers.EDGE_TRACK - width / 2, max(a[0], b[0]) + REACH)
-    y1 = min(edges[3] - helpers.EDGE_TRACK - width / 2, max(a[1], b[1]) + REACH)
+    x0 = max(edges[0] + helpers.EDGE_TRACK + width / 2, min(a[0], b[0]) - reach)
+    y0 = max(edges[1] + helpers.EDGE_TRACK + width / 2, min(a[1], b[1]) - reach)
+    x1 = min(edges[2] - helpers.EDGE_TRACK - width / 2, max(a[0], b[0]) + reach)
+    y1 = min(edges[3] - helpers.EDGE_TRACK - width / 2, max(a[1], b[1]) + reach)
     # the grid passes exactly through end a, so a track leaves a fine-pitch pad on its centre line
     x0 = a[0] - GRID * math.floor((a[0] - x0) / GRID)
     y0 = a[1] - GRID * math.floor((a[1] - y0) / GRID)
@@ -104,31 +240,63 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     # Plane layers are searched too, at a price: the autorouter already runs short tracks on them,
     # and a connection it left open can end on one.
     layers = list(board.GetEnabledLayers().CuStack())
-    copper = helpers._copper(board, net, (x0 - 1, y0 - 1, x1 + 1, y1 + 1), rules)
-    foreign, pads, vias = copper
+    box = (x0 - 1, y0 - 1, x1 + 1, y1 + 1)
+    movable = (lambda t: t.GetNetname() != net and rip(t)) if rip else None
+    copper = helpers._copper(board, net, box, rules, skip=movable)
+    foreign, _, vias = copper
+    soft, soft_item, soft_vias = _soft(board, net, box, rip) if rip else ({}, {}, [])
     areas = _rule_areas(board)
+    span = [layer for layer in layers if layer in blind]
+    pads = []                                             # (shape, its copper layers, of this net)
+    for f in board.GetFootprints():
+        for p in f.Pads():
+            c, size = p.GetPosition(), max(p.GetSizeX(), p.GetSizeY()) / 1e6
+            if p.GetNumber() and box[0] - size <= c.x / 1e6 <= box[2] + size and box[1] - size <= c.y / 1e6 <= box[3] + size:
+                pads.append((helpers._pad_shape(p), set(p.GetLayerSet().CuStack()), p.GetNetname() == net))
 
-    block = {}
-    for layer in layers:
-        grid = np.zeros((nx, ny), dtype=bool)
-        for shape in foreign.get(layer, []):
-            _mark(grid, x0, y0, shape, width / 2 + rules.clear + margin)
-        _keepouts(grid, x0, y0, _on(areas, layer), "track", width / 2)
-        block[layer] = grid
-    no_via = np.zeros((nx, ny), dtype=bool)
+    near_track = width / 2 + rules.clear + margin
     keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
-    for shapes in foreign.values():                       # a through via meets every layer, planes included
-        for shape in shapes:
-            _mark(no_via, x0, y0, shape, keep)
-    theirs = {id(shape) for shapes in foreign.values() for shape in shapes}
-    for shape in pads:                                    # no via in a pad, whatever its net
-        _mark(no_via, x0, y0, shape, rules.via_d / 2 + (helpers.PAD_KEEP if id(shape) in theirs else OWN_PAD_KEEP))
-    for vx, vy in vias:
-        _mark(no_via, x0, y0, ("c", vx, vy, 0.0), rules.hole_to_hole + margin)
-    _keepouts(no_via, x0, y0, [area[:3] for area in areas], "via", rules.via_d / 2)   # a through via: any layer's
     xs, ys = x0 + GRID * np.arange(nx), y0 + GRID * np.arange(ny)
-    no_via[(xs < edges[0] + helpers.EDGE_KEEP) | (xs > edges[2] - helpers.EDGE_KEEP), :] = True
-    no_via[:, (ys < edges[1] + helpers.EDGE_KEEP) | (ys > edges[3] - helpers.EDGE_KEEP)] = True
+
+    def new():
+        return np.zeros((nx, ny), dtype=bool)
+
+    def via_grids(shapes, centres, fixed):
+        """Where a via may not stand: (blind, through). A blind via meets only the layers of its
+        span; a through via meets every layer, planes included."""
+        top, rest = new(), new()
+        for layer in layers:
+            for shape in shapes.get(layer, []):
+                _mark(top if layer in span else rest, x0, y0, shape, keep)
+        for vx, vy in centres:                            # two drills, whatever their nets and spans
+            _mark(top, x0, y0, ("c", vx, vy, 0.0), rules.hole_to_hole + margin)
+        if fixed:
+            for shape, on, own in pads:                   # no via in a pad, whatever its net
+                _mark(top if on & set(span) else rest, x0, y0, shape,
+                      rules.via_d / 2 + (OWN_PAD_KEEP if own else helpers.PAD_KEEP))
+            _keepouts(top, x0, y0, [ar[:3] for ar in areas if ar[3] & set(span)], "via", rules.via_d / 2)
+            _keepouts(rest, x0, y0, [ar[:3] for ar in areas if not ar[3] & set(span)], "via", rules.via_d / 2)
+            top[(xs < edges[0] + helpers.EDGE_KEEP) | (xs > edges[2] - helpers.EDGE_KEEP), :] = True
+            top[:, (ys < edges[1] + helpers.EDGE_KEEP) | (ys > edges[3] - helpers.EDGE_KEEP)] = True
+        return top.tobytes(), (top | rest).tobytes()
+
+    block, hard, dear = {}, [], []
+    for layer in layers:
+        grid = new()
+        for shape in foreign.get(layer, []):
+            _mark(grid, x0, y0, shape, near_track)
+        # A diagonal step between two cells that both clear a keep-out's corner sags towards it by
+        # up to half the step; against copper MARGIN covers that, here the track's own half-width
+        # is all there is, and KiCad forbids a track that so much as touches the area.
+        _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(width / 2, GRID * 0.7072) + margin)
+        block[layer] = grid
+        hard.append(grid.tobytes())
+        grid = new()
+        for shape in soft.get(layer, []):
+            _mark(grid, x0, y0, shape, near_track)
+        dear.append(grid.tobytes() if rip else None)
+    no_blind, no_via = via_grids(foreign, vias, True)
+    dear_blind, dear_via = via_grids(soft, [v[:2] for v in soft_vias], False) if rip else (None, None)
 
     def cell(x, y):
         return int(round((x - x0) / GRID)), int(round((y - y0) / GRID))
@@ -136,24 +304,59 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
     def at(i, j):
         return round(x0 + i * GRID, 4), round(y0 + j * GRID, 4)
 
-    # The net's own vias, by cell: the search changes layer through one for the price of a step. Until
-    # it could, a ball of the FPGA's array was a dead end: its dogbone via forbids a new via within a
-    # drill's spacing, and nothing leaves the ball on the top layer.
-    own = {}
-    for t in board.GetTracks():
-        if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net:
-            vx, vy = t.GetPosition().x / 1e6, t.GetPosition().y / 1e6
-            i, j = cell(vx, vy)
-            if 0 <= i < nx and 0 <= j < ny:
-                own[(i, j)] = (round(vx, 4), round(vy, 4), set(t.GetLayerSet().CuStack()))
+    index = {layer: n for n, layer in enumerate(layers)}
+    near = _Near(foreign)
+    exact = rules._replace(track_w=width, clear=rules.clear + margin / 2)
+    on_layer = {layer: _on(areas, layer) for layer in layers}
 
+    def fits(p, q, layer):
+        return helpers.track_fits(p, q, layer, ({layer: near.around(layer, p, q)},), exact, on_layer[layer])
+
+    def attach(p, layer, into):
+        """The free cells within JOIN of point p of the net's copper, each with p as its exact end:
+        that copper is rarely on the grid, and between two neighbours at the rule's clearance its
+        own centre line is the only place a track fits."""
+        i0, j0 = cell(*p)
+        n = int(JOIN / GRID)
+        for i in range(max(0, i0 - n), min(nx, i0 + n + 1)):
+            for j in range(max(0, j0 - n), min(ny, j0 + n + 1)):
+                c = at(i, j)
+                d = math.hypot(c[0] - p[0], c[1] - p[1])
+                key = (index[layer], i, j)
+                if d > JOIN + 1e-9 or hard[index[layer]][i * ny + j] or (key in into and into[key][1] <= d):
+                    continue
+                if fits(p, c, layer):
+                    into[key] = (p, d)
+
+    def inside(p):
+        return x0 <= p[0] <= x0 + (nx - 1) * GRID and y0 <= p[1] <= y0 + (ny - 1) * GRID
+
+    starts, goals = {}, {}
+    si, sj = cell(a[0], a[1])
+    for layer in a[2]:                                    # end a itself, whatever stands around it
+        if layer in index and 0 <= si < nx and 0 <= sj < ny:
+            starts[(index[layer], si, sj)] = ((a[0], a[1]), 0.0)
+    mine, others, on_plane = _pieces(board, net, a)
+    # A plane of the net is the rest of the net wherever its copper is: a path may end on any cell of
+    # the plane's layer that the fill covers, which is what a stitching via does, at the end of a
+    # track where no via fits beside the pad itself.
+    fills = {}
+    for zone in board.Zones():
+        if not zone.GetIsRuleArea() and zone.GetNetname() == net and zone.m_Uuid.AsString() not in on_plane:
+            fills.update({index[layer]: zone for layer in zone.GetLayerSet().CuStack() if layer in index})
+    for group, into in ((mine or [], starts), (others, goals)):
+        for item in group:
+            pts, on = _points(item)
+            for layer in on:
+                if layer in index:
+                    for p in pts:
+                        if inside(p):
+                            attach(p, layer, into)
     # End b is not on the grid, and between two pins of a 0.5 mm package a track 0.02 mm off the
     # centre line is already too close. So b is left by an exact straight exit, tested as a real
     # track, and the search may end on any cell such an exit reaches.
-    exact = rules._replace(track_w=width, clear=rules.clear + margin / 2)
-    goals = {}
     for layer in b[2]:
-        if layer not in block:
+        if layer not in index:
             continue
         for k in range(16):
             ux, uy = math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)
@@ -163,88 +366,147 @@ def find(board, net, a, b, width, rules, plane_layers, helpers, margin=MARGIN, s
                 i, j = cell(*p)
                 if not (0 <= i < nx and 0 <= j < ny):
                     break
-                if d and not helpers.track_fits((b[0], b[1]), p, layer, copper, exact, _on(areas, layer)):
+                if d and not fits((b[0], b[1]), p, layer):
                     break
-                c = at(i, j)
-                if not block[layer][i, j] and helpers.track_fits(p, c, layer, copper, exact, _on(areas, layer)):
-                    goals.setdefault((layer, i, j), p)
+                key = (index[layer], i, j)
+                if not hard[index[layer]][i * ny + j] and key not in goals and fits(p, at(i, j), layer):
+                    goals[key] = (p, d)
+                    if d:
+                        goals[key] = (p, d, (b[0], b[1]))
                 d += GRID
-    if not goals:
+    if not goals and not fills:
         if stats is not None:
             stats.update(goals=0)
         return None
-    gi, gj = cell(b[0], b[1])
-    si, sj = cell(a[0], a[1])
-    index = {layer: n for n, layer in enumerate(layers)}
-    best, came, heap, seen = {}, {}, [], 0
-    for layer in a[2]:
-        if layer in block and 0 <= si < nx and 0 <= sj < ny:
-            best[(layer, si, sj)] = 0.0
-            heapq.heappush(heap, (0.0, 0.0, index[layer], si, sj))
-    steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
-             (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
+    if fills:                                             # a plane can be met anywhere
+        gi0, gi1, gj0, gj1 = 0, nx, 0, ny
+    else:
+        gi0, gi1 = min(k[1] for k in goals), max(k[1] for k in goals)
+        gj0, gj1 = min(k[2] for k in goals), max(k[2] for k in goals)
+
+    def ahead(i, j):                                      # never more than the way to the nearest goal
+        di, dj = max(gi0 - i, i - gi1, 0), max(gj0 - j, j - gj1, 0)
+        return max(di, dj) + 0.4142 * min(di, dj)
+
+    # A node is one integer, (layer * nx + i) * ny + j, and the best cost so far a flat list: the
+    # search looks at every cell of the board before it says there is no path.
+    size, count = nx * ny, len(layers)
+    first = {(li * nx + i) * ny + j: v for (li, i, j), v in starts.items()}
+    last = {(li * nx + i) * ny + j: v for (li, i, j), v in goals.items()}
+    best, came, heap, seen = [1e18] * (count * size), {}, [], 0
+    for node in first:
+        best[node] = 0.0
+        heapq.heappush(heap, (ahead(node % size // ny, node % ny), 0.0, node))
+    steps = [(di, dj, c, di * ny + dj) for di, dj, c in
+             ((1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
+              (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142))]
+    price = [PLANE_COST if layer in plane_layers else 1 for layer in layers]
+    in_span = [layer in span for layer in layers]
+    push, pop = heapq.heappush, heapq.heappop
     end = None
     while heap:
-        _, cost, li, i, j = heapq.heappop(heap)
-        layer = layers[li]
-        node = (layer, i, j)
-        if cost > best.get(node, 1e18):
+        _, cost, node = pop(heap)
+        if cost > best[node]:
             continue
-        if node in goals:
+        if node in last:
             end = node
             break
         seen += 1
-        if seen > NODES:
-            return None
-        grid = block[layer]
-        moves = []
-        price = PLANE_COST if layer in plane_layers else 1
-        for di, dj, c in steps:
+        if seen > nodes:
+            break
+        li, k = divmod(node, size)
+        i, j = divmod(k, ny)
+        if li in fills and node not in first and fills[li].HitTestFilledArea(
+                layers[li], pcbnew.VECTOR2I(pcbnew.FromMM(x0 + i * GRID), pcbnew.FromMM(y0 + j * GRID))):
+            end = node
+            break
+        wall, toll, unit, base = hard[li], dear[li], price[li], li * size
+        for di, dj, c, dk in steps:
             p, q = i + di, j + dj
-            if 0 <= p < nx and 0 <= q < ny and not grid[p, q]:
-                moves.append(((layer, p, q), c * price))
-        mine = own.get((i, j))
-        if mine and layer in mine[2]:
-            for other in layers:
-                if other != layer and other in mine[2] and not block[other][i, j]:
-                    moves.append(((other, i, j), 1.0))
-        elif not no_via[i, j]:
-            for other in layers:
-                if other != layer and not block[other][i, j]:
-                    moves.append(((other, i, j), VIA_COST))
-        for nxt, c in moves:
-            new = cost + c
-            if new < best.get(nxt, 1e18):
-                best[nxt] = new
+            if 0 <= p < nx and 0 <= q < ny and not wall[k + dk]:
+                total = cost + c * unit + (RIP_COST if toll and toll[k + dk] else 0)
+                nxt = base + k + dk
+                if total < best[nxt]:
+                    best[nxt] = total
+                    came[nxt] = node
+                    push(heap, (total + ahead(p, q), total, nxt))
+        if no_blind[k]:                                   # where no blind via fits, no through via does
+            continue
+        here = ahead(i, j)
+        for lo in range(count):
+            if lo == li or hard[lo][k]:
+                continue
+            short = in_span[li] and in_span[lo]
+            if not short and no_via[k]:
+                continue
+            total = cost + VIA_COST
+            if rip:
+                total += (RIP_COST if dear[lo][k] else 0) + (RIP_VIA if (dear_blind if short else dear_via)[k] else 0)
+            nxt = lo * size + k
+            if total < best[nxt]:
+                best[nxt] = total
                 came[nxt] = node
-                di, dj = abs(nxt[1] - gi), abs(nxt[2] - gj)
-                heapq.heappush(heap, (new + max(di, dj) + 0.4142 * min(di, dj), new, index[nxt[0]], nxt[1], nxt[2]))
+                push(heap, (total + here, total, nxt))
     if stats is not None:
-        stats.update(expanded=seen, goals=len(goals), reached=len(best))
+        stats.update(expanded=seen, goals=len(goals), reached=len(came) + len(first))
     if end is None:
         return None
-    path = [(b[0], b[1], end[0]), goals[end] + (end[0],)]
+
+    def point(node):
+        return at(node % size // ny, node % ny) + (layers[node // size],)
+
+    layer = layers[end // size]
+    path = []
+    if end in last:
+        path = [last[end][2] + (layer,)] if len(last[end]) > 2 else []
+        path.append(last[end][0] + (layer,))
     node = end
     while node is not None:
-        # on one of the net's own vias the path stands on the via's centre, not the cell's
-        path.append((own[node[1:]][:2] if node[1:] in own else at(node[1], node[2])) + (node[0],))
-        node = came.get(node)
+        path.append(point(node))
+        origin, node = node, came.get(node)
+    path.append(first[origin][0] + (layers[origin // size],))
     path.reverse()
-    path[0] = (a[0], a[1], path[0][2])
+    path = [p for n, p in enumerate(path) if n == 0 or p != path[n - 1]]
+    if rip and ripped is not None:
+        ripped += _through(path, soft, soft_item, soft_vias, span, layers, exact, keep, rules, helpers)
     return path
 
 
-def draw(board, net, path, width, rules, helpers):
-    """Add the path's tracks and vias to the board, merging straight runs into one segment."""
+def _through(path, soft, soft_item, soft_vias, span, layers, exact, keep, rules, helpers):
+    """The movable tracks and vias a path runs through or too close to."""
+    near, hit = _Near(soft), {}
+    for p, q in zip(path, path[1:]):
+        if p[2] == q[2]:
+            for shape in near.around(p[2], p, q):
+                if id(shape) not in hit and not helpers.track_fits(p[:2], q[:2], p[2], ({p[2]: [shape]},), exact):
+                    hit[id(shape)] = soft_item[id(shape)]
+            continue
+        for layer in (span if p[2] in span and q[2] in span else layers):
+            for shape in near.around(layer, p, p):
+                if helpers._dist(shape, p[:2]) < keep:
+                    hit[id(shape)] = soft_item[id(shape)]
+        for vx, vy, item in soft_vias:
+            if math.hypot(vx - p[0], vy - p[1]) < rules.hole_to_hole + MARGIN:
+                hit[id(item)] = item
+    return list({item.m_Uuid.AsString(): item for item in hit.values()}.values())
+
+
+def draw(board, net, path, width, rules, helpers, blind=()):
+    """Add the path's tracks and vias to the board, merging straight runs into one segment. A layer
+    change inside the span `blind` becomes a blind via over that whole span, as find() assumed."""
     info = board.FindNet(net)
     wide = rules._replace(track_w=width)
+    span = [layer for layer in board.GetEnabledLayers().CuStack() if layer in blind]
     have = [(t.GetPosition().x / 1e6, t.GetPosition().y / 1e6) for t in board.GetTracks()
             if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net]
     run = path[0]
     for prev, here, nxt in zip(path, path[1:], path[2:] + [None]):
         if here[2] != prev[2]:                       # a layer change at one point: a via, no copper to draw
             if not any(math.hypot(here[0] - x, here[1] - y) < 1e-3 for x, y in have):   # not on one it has
-                helpers._add_via(board, info, here[0], here[1], rules)
+                via = helpers._add_via(board, info, here[0], here[1], rules)
+                if here[2] in span and prev[2] in span:
+                    via.SetViaType(pcbnew.VIATYPE_BLIND)
+                    via.SetLayerPair(span[0], span[-1])
             run = here
             continue
         straight = nxt is not None and nxt[2] == here[2] and abs(

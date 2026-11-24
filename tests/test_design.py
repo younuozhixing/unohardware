@@ -942,6 +942,37 @@ def test_via_search_models_a_round_land_as_a_circle():
     assert min(route._dist(s, centre) for s in pads) >= rules.via_d / 2 + rules.clear   # the gap fits
 
 
+def test_search_models_a_custom_pad_by_its_outline_not_its_anchor():
+    """A custom pad's size is the size of its anchor. J3's mounting pads on the capture board are
+    2.1 x 1.95 mm of copper round a 1 mm anchor: modelled as the anchor, the path search laid
+    CAN1_RXD across the pad and the rule check threw every such path out."""
+    import pcbnew
+    board = pcbnew.BOARD()
+    fp = pcbnew.FOOTPRINT(board)
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("MP")
+    pad.SetShape(pcbnew.PAD_SHAPE_CUSTOM)
+    pad.SetAnchorPadShape(pcbnew.F_Cu, pcbnew.PAD_SHAPE_RECT)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(1.0), pcbnew.FromMM(1.0)))
+    outline = [pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))
+               for x, y in ((-1.0, -1.0), (1.1, -1.0), (1.1, 0.9), (-1.0, 0.9))]
+    pad.AddPrimitivePoly(pcbnew.F_Cu, outline, 0, True)
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0), pcbnew.FromMM(5.0)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Cu)
+    pad.SetLayerSet(layers)
+    fp.Add(pad)
+    board.Add(fp)
+    shape = route._pad_shape(pad)
+    assert route._dist(shape, (6.0, 5.0)) == 0.0                 # on the copper, 0.5 mm outside the anchor
+    assert route._dist(shape, (6.3, 5.0)) == pytest.approx(0.2)  # the outline ends at x = 6.1
+    assert route._dist(shape, (5.0, 3.8)) == pytest.approx(0.2)  # and at y = 4.0
+    rules = route.Rules(0.075, 0.09, 0.25, 0.10, 0.40, 0.125)
+    copper = route._copper(board, "SIG", (3.0, 3.0, 8.0, 8.0), rules)
+    assert not route.track_fits((6.0, 3.0), (6.0, 7.0), pcbnew.F_Cu, copper, rules)
+    assert route.track_fits((6.3, 3.0), (6.3, 7.0), pcbnew.F_Cu, copper, rules)
+
+
 def test_via_search_keeps_the_drill_from_other_copper():
     """A via whose copper clears a neighbouring track can still put its drill too close to it: the
     board's hole-clearance rule is measured from the drill, not the pad. A stitch that broke it was
@@ -1036,6 +1067,40 @@ def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
     board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
     assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) == 0
     assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
+
+
+def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):
+    """The tuner looks obstacles up by 2 mm cell. A short track ending 0.05 mm before x = 12 mm was
+    filed under the cell on its side only, so the tooth that starts at x = 12.0 did not see it and was
+    drawn 0.03 mm from it: the capture board's CSI0_CLK failed its rule check that way."""
+    blocker = ((11.95, 9.80), (11.95, 9.50))
+    board = _pair_board(tmp_path, blocker=blocker)
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) > 0
+    a, b = [(int(x * 1e6), int(y * 1e6)) for x, y in blocker]
+    gap = min(tune_pairs.seg_seg(tune_pairs.xy(t.GetStart()), tune_pairs.xy(t.GetEnd()), a, b)
+              for t in tune_pairs.net_tracks(board)["D_P"])
+    assert gap - 100_000 >= 90_000                               # edge to edge, both tracks 0.1 mm wide
+
+
+def test_pair_tuner_can_keep_its_teeth_off_a_plane_layer(tmp_path):
+    """Teeth on a layer that carries another net's plane cut that plane: the capture board's
+    ADP_SPARE1 teeth on In6 split the +3V3 plane and the tuning was undone. Asked to, the tuner
+    only puts teeth on segments of layers without a plane, and tries the other side first if told."""
+    import pcbnew
+    board = _pair_board(tmp_path)
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(pcbnew.F_Cu)
+    zone.SetNet(board.FindNet("OTHER"))
+    outline = zone.Outline()
+    outline.NewOutline()
+    for x, y in ((0, 0), (30, 0), (30, 30), (0, 30)):
+        outline.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    board.Add(zone)
+    assert tune_pairs.plane_layers(board, "D_P") == {pcbnew.F_Cu}
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000, off_planes=True) == 0
+    assert tune_pairs.add_detour(board, "D_P", 300_000, 90_000, first=-1) > 0
+    ys = [p.y for t in tune_pairs.net_tracks(board)["D_P"] for p in (t.GetStart(), t.GetEnd())]
+    assert min(ys) < pcbnew.FromMM(10) and max(ys) == pcbnew.FromMM(10)      # the tooth went to -y
 
 
 def test_pair_tuner_tooth_geometry():
@@ -1426,11 +1491,252 @@ def test_maze_search_changes_layer_through_a_via_the_net_already_has():
     for a, b in (ends, ends[::-1]):
         path = maze.find(board, "SIG", a, b, 0.09, rules, set(), route)
         assert path, "the ball's own via is the way out"
-        down = [p[:2] for p, q in zip(path, path[1:]) if p[2] != q[2] and p[:2] == (8.25, 10.25)]
-        assert down == [(8.25, 10.25)]                            # through the existing via, on its centre
+        # the via is copper of the net on both layers: the path leaves it, or arrives at it, under
+        # the ring and on its centre, and changes layer only once more, beyond the wall
+        assert (8.25, 10.25, pcbnew.B_Cu) in (path[0], path[-1])
+        assert sum(p[2] != q[2] for p, q in zip(path, path[1:])) == 1
     maze.draw(board, "SIG", path, 0.09, rules, route)
     vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
     assert len(vias) == 2                                         # the dogbone, and one beyond the wall
+
+
+def test_maze_search_joins_the_nearest_copper_of_the_net_not_the_point_it_was_given():
+    """An open connection is between two pieces of a net. The rule check names one point of each,
+    and the search used to run between exactly those two: with the named point walled in, it gave up
+    although a track of the same piece passed in the clear 1 mm away."""
+    import pcbnew
+    import maze
+    board, rules = _maze_board([])
+    sig, other = board.FindNet("SIG"), board.FindNet("OTHER")
+    # pad 2 has a track that leads out to (14, 12); pad 2 itself is ringed on both layers
+    route._add_track(board, sig, pcbnew.F_Cu, (12.0, 10.0), (12.0, 10.4), rules)
+    route._add_via(board, sig, 12.0, 10.4, rules)
+    route._add_track(board, sig, pcbnew.B_Cu, (12.0, 10.4), (12.0, 12.0), rules)
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        for a, b in (((11.2, 9.2), (12.8, 9.2)), ((12.8, 9.2), (12.8, 11.0)), ((11.2, 11.0), (11.2, 9.2))):
+            route._add_track(board, other, layer, a, b, rules)
+    for a, b in (((11.2, 11.0), (11.7, 11.0)), ((12.3, 11.0), (12.8, 11.0))):     # a gap only its own track fills
+        route._add_track(board, other, pcbnew.B_Cu, a, b, rules)
+    route._add_track(board, other, pcbnew.F_Cu, (11.2, 11.0), (12.8, 11.0), rules)
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    for a, b in (ends, ends[::-1]):
+        path = maze.find(board, "SIG", a, b, 0.09, rules, set(), route)
+        assert path, "the piece of the net outside the ring can be reached"
+        far = path[-1] if a is ends[0] else path[0]
+        assert far[2] == pcbnew.B_Cu and abs(far[0] - 12.0) < 1e-6 and 11.1 < far[1] <= 12.0    # on its track
+    before = len(list(board.GetTracks()))
+    maze.draw(board, "SIG", path, 0.09, rules, route)
+    board.BuildConnectivity()
+    assert len(list(board.GetTracks())) > before
+    assert maze._pieces(board, "SIG", ends[0])[1] == []            # the net is in one piece
+
+
+def test_maze_search_ends_on_the_plane_of_a_plane_net(tmp_path):
+    """A supply pad with no room for a via beside it (a QFN pin 0.8 mm from the board edge, its
+    neighbours' tracks on both sides) is not joined by a track to some far pad of the supply: the
+    path runs to the nearest spot where a via fits and ends on the plane there."""
+    import pcbnew
+    import maze
+    board, rules = _maze_board([])
+    board.SetCopperLayerCount(4)
+    sig = board.FindNet("SIG")
+    route.add_planes(board, {"In2.Cu": "SIG"})
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    # pad 2 is on the plane through a via; pad 1 is not, and no via fits beside it
+    route._add_via(board, sig, 12.0, 10.5, rules)
+    route._add_track(board, sig, pcbnew.F_Cu, (12.0, 10.0), (12.0, 10.5), rules)
+    other = board.FindNet("OTHER")
+    for a, b in (((7.4, 9.4), (9.2, 9.4)), ((7.4, 10.6), (9.2, 10.6)), ((7.4, 9.4), (7.4, 10.6))):
+        route._add_track(board, other, pcbnew.F_Cu, a, b, rules)
+    for y in (9.7, 10.0, 10.3):                                  # and another net's tracks run beneath it
+        route._add_track(board, other, pcbnew.B_Cu, (7.0, y), (9.3, y), rules)
+    route._add_track(board, other, pcbnew.F_Cu, (10.5, 5.0), (10.5, 15.0), rules)   # the long way to pad 2
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    path = maze.find(board, "SIG", (8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]), 0.09, rules,
+                     {pcbnew.In2_Cu}, route)
+    assert path and path[-1][2] == pcbnew.In2_Cu and path[-2][2] == pcbnew.F_Cu
+    assert path[-1][:2] == path[-2][:2] and 9.3 < path[-1][0] < 10.5      # a via just past the fence
+    assert all(p[2] == pcbnew.F_Cu for p in path[:-1])
+    maze.draw(board, "SIG", path, 0.09, rules, route)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    assert maze._pieces(board, "SIG", (8.0, 10.0, [pcbnew.F_Cu]))[1] == []
+
+
+def test_maze_search_uses_a_blind_via_only_on_the_span_the_board_is_built_with():
+    """Under a part on the bottom side no through via fits. Where the board's top layers are already
+    drilled as a sub-laminate (the capture board's in-pad vias), a blind via on that span does: it
+    meets only those layers. Without a span the same search finds nothing."""
+    import pcbnew
+    import maze
+    board, rules = _maze_board([pcbnew.F_Cu, pcbnew.In1_Cu])
+    board.SetCopperLayerCount(4)
+    other = board.FindNet("OTHER")
+    # the wall is on F.Cu and In1.Cu; In2.Cu is free, B.Cu is one solid pad of another net
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U9")
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("1")
+    pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(19.0), pcbnew.FromMM(19.0)))
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(10.0)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.B_Cu)
+    pad.SetLayerSet(layers)
+    pad.SetNet(other)
+    fp.Add(pad)
+    board.Add(fp)
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route) is None
+    span = [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu]
+    path = maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route, blind=span)
+    assert path and {p[2] for p in path} == {pcbnew.F_Cu, pcbnew.In2_Cu}
+    maze.draw(board, "SIG", path, 0.09, rules, route, blind=span)
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == 2 and all(v.GetViaType() == pcbnew.VIATYPE_BLIND for v in vias)
+    assert all(list(v.GetLayerSet().CuStack()) == span for v in vias)             # never down to B.Cu
+
+
+def test_maze_search_names_the_copper_it_has_to_move_and_moves_no_more_than_that():
+    """With another net's track across the way on every layer there is no path. Told that the track
+    may be moved, the search goes through it where that costs least and names the pieces it crossed:
+    one segment on one layer. Copper it was not allowed to move stays a wall."""
+    import pcbnew
+    import maze
+    ends = ((8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu]))
+    board, rules = _maze_board([pcbnew.F_Cu, pcbnew.B_Cu])
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route) is None
+    hit = []
+    path = maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route, rip=lambda t: True, ripped=hit)
+    assert path and {p[2] for p in path} == {pcbnew.F_Cu}                 # straight across, no via
+    assert len(hit) == 1 and hit[0].GetNetname() == "OTHER" and hit[0].GetLayer() == pcbnew.F_Cu
+    hit = []
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route, rip=lambda t: False, ripped=hit) is None
+    assert hit == []
+    # a track that can be walked round is not moved: the detour is cheaper than the crossing
+    board, rules = _maze_board([])
+    route._add_track(board, board.FindNet("OTHER"), pcbnew.F_Cu, (10.0, 9.5), (10.0, 10.5), rules)
+    hit = []
+    assert maze.find(board, "SIG", ends[0], ends[1], 0.09, rules, set(), route, rip=lambda t: True, ripped=hit)
+    assert hit == []
+
+
+def test_a_walled_in_pad_is_freed_by_moving_the_net_in_its_way(tmp_path):
+    """route._free on a real file, judged by KiCad's rule check: pad 1 of SIG stands inside a ring
+    that is closed on the top layer by another net's only track between its two pads. The path goes
+    through that track, the track is taken away, and the other net is routed again around the new
+    one: both nets end up connected and no rule is broken. With that net declared fixed nothing may
+    be moved, and the board is left exactly as it was."""
+    import pcbnew
+    board, _ = _maze_board([])
+    rules = route.rules_for(board)
+    other = board.FindNet("OTHER")
+    wall = pcbnew.NETINFO_ITEM(board, "WALL")
+    board.Add(wall)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("R2")
+    for n, y in (("1", 8.0), ("2", 12.0)):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(n)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(9.5), pcbnew.FromMM(y)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(layers)
+        pad.SetNet(other)
+        fp.Add(pad)
+    board.Add(fp)
+    route._add_track(board, other, pcbnew.F_Cu, (9.5, 8.0), (9.5, 12.0), rules)
+    ring = [((9.0, 9.0), (7.0, 9.0)), ((7.0, 9.0), (7.0, 11.0)), ((7.0, 11.0), (9.0, 11.0))]
+    for a, b in ring:
+        route._add_track(board, wall, pcbnew.F_Cu, a, b, rules)
+    for a, b in ring + [((9.0, 9.0), (9.0, 11.0))]:
+        route._add_track(board, wall, pcbnew.B_Cu, a, b, rules)
+    route._add_via(board, wall, 7.0, 10.0, rules)                # one net, one piece
+    dst = str(tmp_path / "ring.kicad_pcb")
+    kinds, open_now = route._save_checked(board, dst)
+    assert kinds == {} and [route._open_link(u)[0] for u in open_now] == ["SIG"]
+    link = route._open_link(open_now[0]) + (None,)
+    before = route._tracks(board)
+
+    assert route._free("ring", board, dst, {}, kinds, link, 2, [], fixed={"OTHER", "WALL"}) is None
+    assert route._tracks(board) == before
+
+    taken = []
+    assert route._free("ring", board, dst, {}, kinds, link, 2, taken, fixed={"WALL"}) == []
+    assert [(t.GetNetname(), t.GetLayer()) for t in taken] == [("OTHER", pcbnew.F_Cu)]
+    errors, open_now = route._save_checked(board, dst)
+    assert open_now == [] and errors == {}
+    nets = {t.GetNetname() for t in board.GetTracks() if t.m_Uuid.AsString() not in before}
+    assert nets == {"SIG", "OTHER"}                              # the new link, and the neighbour's new way
+
+
+def test_join_does_not_lay_a_second_track_on_copper_a_pad_already_has(tmp_path):
+    """route.join_pads gives an isolated pad a short track to its net. A pad that already had a stub
+    was "joined" to the end of that stub again on every clean-up run, one more identical track each
+    time, while the open connection was somewhere else."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for pad in board.FindFootprintByReference("R1").Pads():
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 10.0), (9.5, 10.0), rules)   # pad 1's stub
+    dst = str(tmp_path / "join.kicad_pcb")
+    pcbnew.SaveBoard(dst, board)
+    done = route.join_pads(board, dst, rules)
+    assert done == [("R1.2", (9.5, 10.0))]                       # pad 2 to the stub; nothing from pad 1
+    assert len([t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]) == 2
+
+
+def test_freeing_a_connection_tries_again_without_the_net_that_found_no_way_back(monkeypatch):
+    """The cheapest path through other nets' copper pushes the fewest nets, and one of them may have
+    nowhere else to go. The attempt is then undone and made again with that net held where it is,
+    until a path is found whose pushed nets all re-route."""
+    held, undone = [], []
+
+    def push(board, net, pair, depth, done, taken, plane_layers, keep):
+        held.append(set(keep))
+        return None if {"A", "B"} <= keep else ("A" if "A" not in keep else "B")
+
+    class Board:
+        GetLayerID = staticmethod(lambda name: 0)
+
+    link = {"items": [{"uuid": "a", "description": "Pad [N]"}, {"uuid": "b", "description": ""}]}
+    monkeypatch.setattr(route, "_push", push)
+    monkeypatch.setattr(route, "_save_checked", lambda board, dst: ({}, [link]))
+    monkeypatch.setattr(route, "_close_all", lambda *a, **k: ({}, [], []))
+    monkeypatch.setattr(route, "_undo", lambda board, dst, had, removed: undone.append(1))
+    monkeypatch.setattr(route, "_tracks", lambda board: set())
+    monkeypatch.setattr(route, "_pair_nets", lambda board: set())
+    monkeypatch.setattr(route.maze, "ends", lambda board, ids: ((0, 0, [0]), (1, 1, [0])))
+    assert route._free("x", Board(), "x.kicad_pcb", {}, {}, ("N", ("a", "b"), None), 2, []) == []
+    assert held == [set(), {"A"}, {"A", "B"}] and len(undone) == 2
+    # a net that cannot be freed whatever is held: it gives up after RETRIES, the board put back each time
+    held.clear()
+    undone.clear()
+    monkeypatch.setattr(route, "_push", lambda board, net, pair, depth, done, taken, pl, keep:
+                        held.append(1) or "Z%d" % len(held))
+    assert route._free("x", Board(), "x.kicad_pcb", {}, {}, ("N", ("a", "b"), None), 2, []) is None
+    assert len(held) == route.RETRIES == len(undone)
+
+
+def test_only_signal_copper_outside_the_fanout_may_be_moved():
+    """What a stuck connection may push aside (route._rippable): not a plane net, not a differential
+    pair, nothing locked, and not the dogbones inside a fine-pitch array."""
+    import pcbnew
+    board, rules = _maze_board([])
+    other = board.FindNet("OTHER")
+    for name in ("GND", "CSI0_D0_P", "CSI0_D0_N", "LONE_P"):
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    assert route._pair_nets(board) == {"CSI0_D0_P", "CSI0_D0_N"}
+    may = route._rippable(board, {"GND"} | route._pair_nets(board))
+    track = route._add_track(board, other, pcbnew.F_Cu, (1.0, 1.0), (2.0, 1.0), rules)
+    assert may(track) and may(route._add_via(board, other, 3.0, 3.0, rules))
+    for name in ("GND", "CSI0_D0_P"):
+        assert not may(route._add_track(board, board.FindNet(name), pcbnew.F_Cu, (1.0, 2.0), (2.0, 2.0), rules))
+    assert may(route._add_track(board, board.FindNet("LONE_P"), pcbnew.F_Cu, (1.0, 3.0), (2.0, 3.0), rules))
+    track.SetLocked(True)
+    assert not may(track)
 
 
 def test_escape_vias_are_listed_for_pins_that_exist(design):
@@ -1441,7 +1747,9 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
     built = {b.slug: b for b in design["boards"]}
     wanted = {"uno_adp_gmsl12": lambda n: n.startswith("CSI"), "uno_adp_hdmi": lambda n: n.startswith("CAM"),
               "uno_compute": lambda n: n == "REV_GATE" or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
-              "uno_som": lambda n: n.startswith("WL_SDIO_")}
+              "uno_som": lambda n: n.startswith("WL_SDIO_"),
+              # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, or a CAN RXD pin
+              "uno_capture": lambda n: n.startswith(("+3V3", "GND", "CAN"))}
     for slug, parts in route.ESCAPES.items():
         by_ref = {p.ref: p for p in built[slug].parts}
         for ref, pins in parts.items():
@@ -1449,6 +1757,125 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
                 assert wanted[slug](nets.get(pin, "")), (slug, ref, pin, nets.get(pin))
+
+
+def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():
+    """route.re_escape on a routed board: the via goes beside the pin at the spot that needs the
+    fewest other tracks taken away, and only signal copper may go. With a pair's track in the way
+    instead, nothing is taken and no via is placed."""
+    import pcbnew
+    board, rules = _maze_board([])
+    other = board.FindNet("OTHER")
+    # a ring of another net's track round R1.1 at 0.35 mm on F.Cu, the only layer of the pad
+    ring = [(8.0 + 0.35 * dx, 10.0 + 0.35 * dy) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        route._add_track(board, other, pcbnew.F_Cu, a, b, rules)
+    for a, b in zip(ring, ring[1:] + ring[:1]):       # and on B.Cu, so a through via has no free spot
+        route._add_track(board, other, pcbnew.B_Cu, a, b, rules)
+    done = route.re_escape(board, "x", rules, pins={"R1": "1"})
+    assert done and done[0][0] == "R1.1" and done[0][1] == ["OTHER"]
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "SIG"]
+    assert len(vias) == 1 and vias[0].IsLocked()
+    # run again: the pin has its via, so nothing changes
+    assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
+
+    board, rules = _maze_board([])
+    for name in ("CSI0_D0_P", "CSI0_D0_N"):
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    pair = board.FindNet("CSI0_D0_P")
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            route._add_track(board, pair, layer, a, b, rules)
+    before = len(board.GetTracks())
+    assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
+    assert len(board.GetTracks()) == before
+
+
+def test_a_late_escape_of_an_array_ball_can_be_a_via_in_its_pad(monkeypatch):
+    """route._late_pad_via: a ball of a via-in-pad array gets the via in its pad when only copper
+    that may move is in its way, and that copper goes. With copper that may not move there, or on a
+    part that is not such an array, nothing is placed and nothing is taken."""
+    import pcbnew
+    board, _ = _maze_board([])
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U1")
+    for r in range(4):
+        for c in range(4):
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber("ABCD"[r] + str(c + 1))
+            pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+            pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+            pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(14.5 + c * 0.5), pcbnew.FromMM(14.5 + r * 0.5)))
+            layers = pcbnew.LSET()
+            layers.AddLayer(pcbnew.F_Cu)
+            pad.SetLayerSet(layers)
+            pad.SetNet(board.FindNet("SIG"))
+            fp.Add(pad)
+    board.Add(fp)
+    ball = next(p for p in fp.Pads() if p.GetNumber() == "A1")
+    rules = route.rules_for(board)
+    under = route._add_track(board, board.FindNet("OTHER"), pcbnew.B_Cu, (14.5, 13.0), (14.5, 16.5), rules)
+    movable = lambda t: t.GetNetname() == "OTHER" and not t.IsLocked()   # noqa: E731
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) is None        # not a via-in-pad array
+    monkeypatch.setitem(route.VIA_IN_PAD, "x", ["U1"])
+    under.SetLocked(True)
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) is None
+    assert len(board.GetTracks()) == 1
+    under.SetLocked(False)
+    assert route._late_pad_via(board, "x", "U1", ball, movable, 0.05) == ["OTHER"]
+    left = list(board.GetTracks())
+    assert len(left) == 1 and left[0].Type() == pcbnew.PCB_VIA_T and left[0].IsLocked()
+    assert left[0].GetPosition() == ball.GetPosition() and left[0].GetNetname() == "SIG"
+    assert left[0].GetWidth(pcbnew.F_Cu) == pcbnew.FromMM(route.VIA_IN_PAD_SIZE[0])
+
+
+def test_a_part_moved_in_the_generator_is_moved_on_the_routed_board(tmp_path):
+    """route.sync_placement: a part whose row in the placement file differs from the routed board is
+    put there, on the side and at the rotation the file gives; the unlocked copper that led to its
+    old pads goes, locked copper stays, and a part already in place is left alone."""
+    import pcbnew
+    board, rules = _maze_board([])
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 10.0), (8.0, 14.0), rules)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (8.0, 14.0), (12.0, 14.0), rules)
+    route._add_track(board, board.FindNet("SIG"), pcbnew.F_Cu, (12.0, 10.0), (12.0, 14.0), rules)
+    route._add_via(board, board.FindNet("SIG"), 5.0, 5.0, rules).SetLocked(True)
+    pos = tmp_path / "x_pos.csv"
+    head = "Ref,Val,Package,PosX,PosY,Rot,Side\n"
+    pos.write_text(head + '"R1","1k","R",0.000000,0.000000,0.000000,top\n')   # where it is: nothing to do
+    assert route.sync_placement(board, str(pos)) == []
+    pos.write_text(head + '"R1","1k","R",15.000000,-6.000000,90.000000,bottom\n')
+    assert route.sync_placement(board, str(pos)) == ["R1"]
+    fp = board.FindFootprintByReference("R1")
+    assert (fp.GetPosition().x, fp.GetPosition().y) == (pcbnew.FromMM(15.0), pcbnew.FromMM(6.0))
+    assert fp.IsFlipped() and round(fp.GetOrientationDegrees()) == 90
+    left = list(board.GetTracks())
+    assert len(left) == 1 and left[0].Type() == pcbnew.PCB_VIA_T and left[0].IsLocked()
+    assert route.sync_placement(board, str(pos)) == []
+    # Moved back onto other nets' copper: the track across pad 1 goes, with the end of it that then
+    # leads nowhere; what still reaches that net's pad stays, and so does a locked track too close.
+    other = board.FindNet("OTHER")
+    r2 = pcbnew.FOOTPRINT(board)
+    r2.SetReference("R2")
+    pad = pcbnew.PAD(r2)
+    pad.SetNumber("1")
+    pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(13.0)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Cu)
+    pad.SetLayerSet(layers)
+    pad.SetNet(other)
+    r2.Add(pad)
+    board.Add(r2)
+    route._add_track(board, other, pcbnew.F_Cu, (6.0, 9.0), (8.0, 9.0), rules)
+    route._add_track(board, other, pcbnew.F_Cu, (8.0, 9.0), (8.0, 11.0), rules)
+    kept = route._add_track(board, other, pcbnew.F_Cu, (8.0, 11.0), (10.0, 13.0), rules)
+    locked = route._add_track(board, other, pcbnew.F_Cu, (12.3, 9.0), (12.3, 11.0), rules)   # 0.055 mm from pad 2
+    locked.SetLocked(True)
+    pos.write_text(head + '"R1","1k","R",0.000000,0.000000,0.000000,top\n')
+    assert route.sync_placement(board, str(pos), rules) == ["R1"]
+    ids = {t.m_Uuid.AsString() for t in board.GetTracks() if t.GetNetname() == "OTHER"}
+    assert ids == {kept.m_Uuid.AsString(), locked.m_Uuid.AsString()}
 
 
 def test_every_driver_the_capture_driver_names_is_built():
@@ -1493,6 +1920,7 @@ def test_a_searched_path_that_breaks_a_rule_is_removed_alone(monkeypatch):
 
     class Board:
         FindNet = staticmethod(lambda net: object())
+        GetTracks = staticmethod(lambda: [])
 
     monkeypatch.setattr(route, "_save_checked", checked)
     monkeypatch.setattr(route, "_undo", undo)
