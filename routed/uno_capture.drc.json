@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-24T07:21:41",
+    "date": "2026-11-24T08:43:54",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -35,20 +35,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 14 [+3V3] of U9 on B.Cu",
+                    "description": "Pad 52 [GND] of J3 on F.Cu",
                     "pos": {
-                        "x": 132.45,
-                        "y": 132.8625
+                        "x": 130.75,
+                        "y": 128.31
                     },
-                    "uuid": "d682093e-afca-4b63-a231-058c99a56d8d"
+                    "uuid": "7010c5a1-2d8b-491a-8754-369191981518"
                 },
                 {
-                    "description": "Via [+3V3] on F.Cu - B.Cu",
+                    "description": "Track [GND] on F.Cu, length 0.8018 mm",
                     "pos": {
-                        "x": 129.35,
-                        "y": 132.7125
+                        "x": 129.75,
+                        "y": 128.31
                     },
-                    "uuid": "514b7768-5695-4aaf-a1a8-1dc03a2aef36"
+                    "uuid": "1eadf4f3-02dd-483a-b5c2-ce737555be4b"
                 }
             ],
             "severity": "error",
@@ -58,20 +58,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [US1_TRIG_5V] on B.Cu, length 0.4855 mm",
+                    "description": "Pad 7 [CAN9_RXD] of U7 on B.Cu",
                     "pos": {
-                        "x": 132.1325,
-                        "y": 102.0
+                        "x": 119.75,
+                        "y": 129.75
                     },
-                    "uuid": "6293f8d4-6b81-4c12-8104-b0facbb4f765"
+                    "uuid": "b910a381-b44f-48fe-bed1-6d8c1d7705c1"
                 },
                 {
-                    "description": "Pad 17 [US1_TRIG_5V] of U11 on B.Cu",
+                    "description": "Pad R1 [CAN9_RXD] of U1 on F.Cu",
                     "pos": {
-                        "x": 129.55,
-                        "y": 101.2125
+                        "x": 124.25,
+                        "y": 120.75
                     },
-                    "uuid": "d32cfad3-26ad-423d-ab4c-6375e770d813"
+                    "uuid": "0efd44a3-0cbe-4e89-a7ec-7890cf51d24a"
                 }
             ],
             "severity": "error",
@@ -81,20 +81,43 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [UART2_TXD] on F.Cu, length 0.3536 mm",
+                    "description": "Pad 7 [CAN1_RXD] of U3 on B.Cu",
                     "pos": {
-                        "x": 119.25,
-                        "y": 114.25
+                        "x": 101.15,
+                        "y": 129.75
                     },
-                    "uuid": "ba17a003-ceb4-4dbb-88d4-399f4d4391c7"
+                    "uuid": "2e37bcf0-4a19-474d-be2e-dbe4864dcaca"
                 },
                 {
-                    "description": "Pad 9 [UART2_TXD] of U9 on B.Cu",
+                    "description": "Pad T6 [CAN1_RXD] of U1 on F.Cu",
                     "pos": {
-                        "x": 133.6625,
-                        "y": 130.65
+                        "x": 124.75,
+                        "y": 118.25
                     },
-                    "uuid": "244532cc-77d1-4323-885f-c1e97433b62d"
+                    "uuid": "6dd1c398-c74f-40c8-87cc-8d3d8df99751"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [+5V] of C23 on B.Cu",
+                    "pos": {
+                        "x": 110.98,
+                        "y": 123.35
+                    },
+                    "uuid": "69cba545-f382-4b5b-a255-fac135945961"
+                },
+                {
+                    "description": "Track [+5V] on B.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 113.3,
+                        "y": 121.54
+                    },
+                    "uuid": "bff72018-3657-4b65-925f-7c45e98ada3d"
                 }
             ],
             "severity": "error",
