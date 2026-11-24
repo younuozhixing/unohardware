@@ -1505,16 +1505,18 @@ def test_only_signal_copper_outside_the_fanout_may_be_moved():
 
 def test_escape_vias_are_listed_for_pins_that_exist():
     """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
-    Every listed pin is a CSI-2 output of a deserializer, or a signal pin of a micro-HDMI socket's
-    second row."""
+    Every listed pin is a CSI-2 output of a deserializer, a signal pin of a micro-HDMI socket's
+    second row, or a +3V3 pin of an RS-232 transceiver in the capture board's edge row."""
+    expect = {"uno_adp_gmsl12": "CSI", "uno_adp_hdmi": "CAM", "uno_capture": "+3V3"}
     for slug, parts in route.ESCAPES.items():
-        card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi}[slug]()
+        card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi,
+                "uno_capture": capture.build}[slug]()
         by_ref = {p.ref: p for p in card.parts}
         for ref, pins in parts.items():
             assert ref in by_ref, ref
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
-                assert nets.get(pin, "").startswith("CSI" if slug == "uno_adp_gmsl12" else "CAM"), (ref, pin)
+                assert nets.get(pin, "").startswith(expect[slug]), (ref, pin)
 
 
 def test_every_driver_the_capture_driver_names_is_built():

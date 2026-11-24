@@ -402,9 +402,9 @@ def build():
     for i, x in enumerate((27.6, 32.2)):
         a, c, r = 2 * i, 2 * i + 1, f"U{8 + i}"
         b.add(r, "RS232", x, 2.75, {1: r + "_C1N", 2: r + "_C2P", 3: r + "_C2N", 4: r + "_VN",
-                                   5: f"RS232_{c}_TX", 6: f"RS232_{c}_RX", 7: f"UART{c}_RXD", 8: f"UART{c}_TXD",
-                                   9: f"UART{a}_TXD", 10: f"UART{a}_RXD", 11: f"RS232_{a}_RX", 12: f"RS232_{a}_TX",
-                                   13: "GND", 14: "+3V3", 15: r + "_VP", 16: r + "_C1P", 17: "GND"}, side="bottom")
+                                    5: f"RS232_{c}_TX", 6: f"RS232_{c}_RX", 7: f"UART{c}_RXD", 8: f"UART{c}_TXD",
+                                    9: f"UART{a}_TXD", 10: f"UART{a}_RXD", 11: f"RS232_{a}_RX", 12: f"RS232_{a}_TX",
+                                    13: "GND", 14: "+3V3", 15: r + "_VP", 16: r + "_C1P", 17: "GND"}, side="bottom")
         rs232_caps += [("C", "100n", r + "_C1P", r + "_C1N"), ("C", "100n", r + "_C2P", r + "_C2N"),
                        ("C", "100n", r + "_VP", "GND"), ("C", "100n", r + "_VN", "GND"),
                        ("C", "1u", "+3V3", "GND")]                  # 1 uF: needed for the IEC ESD rating
