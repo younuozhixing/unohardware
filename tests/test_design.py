@@ -1399,6 +1399,223 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     assert fab_release.board_gates(str(copy))[0]
 
 
+# ---- the signal-integrity audit (tools/si_audit.py) on boards small enough to know the answer ----
+
+def _si_board(hole=None):
+    """A 20 x 20 mm four-layer board of the GMSL card's build (1.0 mm) with a ground plane over the
+    whole of In1 and In2, filled. `hole` (x0, y0, x1, y1) cuts an opening out of the In1 plane."""
+    import pcbnew
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(4)
+    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.0))
+    for a, b in (((0, 0), (20, 0)), ((20, 0), (20, 20)), ((20, 20), (0, 20)), ((0, 20), (0, 0))):
+        edge = pcbnew.PCB_SHAPE(board)
+        edge.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        edge.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        edge.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        edge.SetLayer(pcbnew.Edge_Cuts)
+        board.Add(edge)
+    gnd = pcbnew.NETINFO_ITEM(board, "GND")
+    board.Add(gnd)
+    for layer in (pcbnew.In1_Cu, pcbnew.In2_Cu):
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(layer)
+        zone.SetNet(gnd)
+        o = zone.Outline()
+        o.NewOutline()
+        for x, y in ((0, 0), (20, 0), (20, 20), (0, 20)):
+            o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        if hole and layer == pcbnew.In1_Cu:
+            o.NewHole()
+            x0, y0, x1, y1 = hole
+            for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+                o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y), -1, 0)
+        zone.SetMinThickness(pcbnew.FromMM(0.1))
+        zone.SetLocalClearance(pcbnew.FromMM(0.1))
+        board.Add(zone)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    return board
+
+
+def _si_net(board, name, points, width, layers=None, refs=None):
+    """A net of SMD pads at its two ends and tracks through `points` (mm), on F.Cu unless `layers`
+    names the layer of each piece; a via is placed wherever the layer changes. Each end pad is a
+    footprint of its own, named by `refs`."""
+    import pcbnew
+    info = board.FindNet(name) or pcbnew.NETINFO_ITEM(board, name)
+    board.Add(info)
+    for n, (x, y) in enumerate((points[0], points[-1])):
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference(refs[n] if refs else f"J{len(board.GetFootprints()) + 1}")
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber("1")
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(ls)
+        pad.SetNet(info)
+        fp.Add(pad)
+        board.Add(fp)
+    layers = layers or [pcbnew.F_Cu] * (len(points) - 1)
+    for i, (a, b) in enumerate(zip(points, points[1:])):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        t.SetWidth(pcbnew.FromMM(width))
+        t.SetLayer(layers[i])
+        t.SetNet(info)
+        board.Add(t)
+        if i and layers[i] != layers[i - 1]:
+            v = pcbnew.PCB_VIA(board)
+            v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+            v.SetWidth(pcbnew.FromMM(0.45))
+            v.SetDrill(pcbnew.FromMM(0.2))
+            v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+            v.SetNet(info)
+            board.Add(v)
+
+
+def _si_width(target, pair):
+    """The track width that gives `target` ohms by the audit's own formulas on the 4-layer build."""
+    import si_audit
+    h, er, gap = model.IMPEDANCE[4]
+    lo, hi = 0.03, 1.0
+    for _ in range(60):
+        w = (lo + hi) / 2
+        z = si_audit.z_microstrip(w, h, er) * (2 * si_audit.coupling_microstrip(gap, h) if pair else 1)
+        lo, hi = (w, hi) if z > target else (lo, w)
+    return lo
+
+
+def _si_audit(board):
+    import si_audit
+    rows, findings = si_audit.audit_board(board, "test", (), rail_table={})
+    return {r["name"]: r for r in rows}, findings
+
+
+def _si_pair(board, base, y, gap, width, n_points=None):
+    """A straight pair along x from 2 to 18 mm, P at y and N at y + width + gap."""
+    _si_net(board, base + "_P", [(2.0, y), (18.0, y)], width)
+    _si_net(board, base + "_N", n_points or [(2.0, y + width + gap), (18.0, y + width + gap)], width)
+
+
+def test_si_microstrip_formula_is_the_one_sim_uses():
+    """The audit's microstrip is tools/sim.py's z0, and its stripline reduces to the symmetric
+    IPC-2141 form when the two planes are equally far."""
+    import math
+    import si_audit
+    # sim.z0 adds sim.CU_T, which is in metres, to widths in millimetres: it is the same formula with
+    # copper 35 nm thick, i.e. kicad.py's t = 0. The audit passes 0.035 mm.
+    for w in (0.09, 0.134, 0.192, 0.3):
+        for h, er in ((0.07, 4.2), (0.10, 4.2), (0.2, 3.8)):
+            assert si_audit.z_microstrip(w, h, er, sim.CU_T) == pytest.approx(sim.z0(w, h, er), rel=1e-12)
+            assert si_audit.z_microstrip(w, h, er) < sim.z0(w, h, er)
+    w, h, er, t = 0.1, 0.12, 4.2, 0.035
+    b = 2 * h + t
+    assert si_audit.z_stripline(w, h, h, er, t) == pytest.approx(60 / math.sqrt(er) * math.log(1.9 * b / (0.8 * w + t)))
+    assert si_audit.z_stripline(w, h, 3 * h, er, t) > si_audit.z_stripline(w, h, h, er, t)    # a farther plane, a higher impedance
+    # the two microstrip formulas agree to within 15 % at this board's widths, and the class width is
+    # what kicad.py writes for copper of no thickness
+    assert abs(si_audit.z_hammerstad(0.192, 0.10, 4.2) / si_audit.z_microstrip(0.192, 0.10, 4.2) - 1) < 0.15
+    assert si_audit.z_microstrip(kicad.trace(50, 4), 0.10, 4.2, 0.0) == pytest.approx(50, abs=0.5)
+
+
+def test_si_audit_passes_a_clean_pair_and_flags_a_pair_routed_apart():
+    """A pair side by side at the class gap, at the width the audit's formula gives 100 ohm, over
+    an unbroken plane: nothing above INFO. The same pair 2 mm apart: uncoupled, two single-ended
+    lines, about twice the single-ended impedance."""
+    w = _si_width(100, True)
+    gap = model.IMPEDANCE[4][2]
+    board = _si_board()
+    _si_pair(board, "CSI0_D0", 5.0, gap, w)
+    rows, findings = _si_audit(board)
+    bad = [f for f in findings if f["sev"] != "INFO" and f["code"] != "WIDTH"]
+    assert bad == [], bad
+    r = rows["CSI0_D0"]
+    assert float(r["coupled_pct"]) > 95 and abs(float(r["z_dev_pct"])) < 3
+    assert float(r["gap_min_mm"]) == pytest.approx(gap, abs=0.01)
+
+    board = _si_board()
+    _si_pair(board, "CSI0_D0", 5.0, 2.0, w)
+    rows, findings = _si_audit(board)
+    codes = {f["code"] for f in findings if f["sev"] != "INFO"}
+    assert {"UNCOUPLED", "UNCOUPLED_RUN", "Z"} <= codes, codes
+    r = rows["CSI0_D0"]
+    assert float(r["coupled_pct"]) == 0 and float(r["uncoupled_run_mm"]) > 10
+    import si_audit
+    single = si_audit.z_microstrip(w, model.IMPEDANCE[4][0], model.IMPEDANCE[4][1])
+    assert float(r["z_ohm"]) == pytest.approx(2 * single, rel=0.02) and float(r["z_dev_pct"]) > 10
+
+
+def test_si_audit_reports_a_track_over_a_plane_opening():
+    """A 50 ohm track over a 3 mm opening in the plane under it: about 3 mm reported over a void,
+    a FAIL, and no split since the copper either side is one piece. Without the opening, nothing."""
+    w = _si_width(50, False)
+    board = _si_board(hole=(8.0, 2.0, 11.0, 18.0))
+    _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w)
+    rows, findings = _si_audit(board)
+    voids = [f for f in findings if f["code"] == "REF_VOID"]
+    assert len(voids) == 1 and voids[0]["sev"] == "FAIL", findings
+    assert float(rows["GMSL0_COAX"]["void_run_mm"]) == pytest.approx(3.0 + 2 * 0.1, abs=0.4)  # plus the fill's clearance
+    assert rows["GMSL0_COAX"]["splits"] == 0
+    board = _si_board()
+    _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w)
+    rows, findings = _si_audit(board)
+    # only the width: the 50 ohm width with 35 um copper is narrower than the class width kicad.py writes
+    assert [f["code"] for f in findings if f["sev"] != "INFO"] == ["WIDTH"]
+
+
+@pytest.mark.parametrize("scale, sign", [(1.2, -1), (0.8, 1)])
+def test_si_audit_reports_a_wrong_width_with_the_sign_of_its_impedance_error(scale, sign):
+    """A track 20 % wider than its 50 ohm width has a lower impedance, 20 % narrower a higher one:
+    the width is reported, and the impedance error carries the right sign and size."""
+    import si_audit
+    w = _si_width(50, False) * scale
+    board = _si_board()
+    _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w)
+    rows, findings = _si_audit(board)
+    r = rows["GMSL0_COAX"]
+    expect = si_audit.z_microstrip(w, model.IMPEDANCE[4][0], model.IMPEDANCE[4][1]) / 50 - 1
+    assert sign * float(r["z_dev_pct"]) > 9 and float(r["z_dev_pct"]) == pytest.approx(expect * 100, abs=0.5)
+    assert {"WIDTH", "Z"} <= {f["code"] for f in findings if f["sev"] != "INFO"}
+
+
+def test_si_audit_reports_a_via_without_its_partner():
+    """P drops to B.Cu and back for 4 mm while N stays on F.Cu: two vias on one side, none on the
+    other, each reported alone, and the counts differ."""
+    import pcbnew
+    w = _si_width(100, True)
+    gap = model.IMPEDANCE[4][2]
+    board = _si_board()
+    y = 5.0
+    _si_net(board, "CSI0_D0_P", [(2.0, y), (8.0, y), (12.0, y), (18.0, y)], w, [pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.F_Cu])
+    _si_net(board, "CSI0_D0_N", [(2.0, y + w + gap), (18.0, y + w + gap)], w)
+    rows, findings = _si_audit(board)
+    r = rows["CSI0_D0"]
+    assert (r["vias_p"], r["vias_n"], r["vias_unpaired"]) == (2, 0, 2)
+    codes = [f["code"] for f in findings if f["sev"] != "INFO"]
+    assert "VIA_COUNT" in codes and codes.count("VIA_ALONE") == 2
+    # both through vias leave a stub: the pair uses F and B, so the stub is the copper beyond B: none
+    assert float(r["stub_mm"]) == 0
+
+
+def test_si_audit_rates_supply_copper_by_its_current():
+    """A 0.25 mm outer track carries about 0.9 A for a 10 K rise by IPC-2221: 0.5 A on it passes and
+    2 A fails with a wider track as the fix."""
+    import si_audit
+    assert si_audit.ampacity(0.25, True) == pytest.approx(0.875, rel=0.02)
+    for amps, sev in ((0.5, "INFO"), (2.0, "FAIL")):
+        board = _si_board()
+        _si_net(board, "+5V", [(2.0, 10.0), (18.0, 10.0)], 0.25, refs=("J1", "U1"))
+        rows, findings = si_audit.audit_board(board, "test", (), rail_table={"+5V": (amps, ["J"], ["U"], "test")})
+        rail = [f for f in findings if f["code"] == "RAIL"]
+        assert len(rail) == 1 and rail[0]["sev"] == sev, findings
+    assert "widen the 0.25 mm neck" in rail[0]["fix"]
+
+
 def _maze_board(wall_layers):
     """Two pads of net SIG, 4 mm apart on F.Cu, with another net's track across the way between them
     on each layer in wall_layers, from edge to edge of a 20 x 20 mm two-layer board."""

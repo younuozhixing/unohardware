@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route tune release cosim gmsl-test rtl-units models case drivers rtl example lint test check site serve clean
+.PHONY: all boards route tune si release cosim gmsl-test rtl-units models case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -39,6 +39,9 @@ cosim:         ## run the unmodified Linux driver against the FPGA logic in the 
 
 gmsl-test:     ## run the unmodified camera-card drivers (deserializer, power protector) against models of their chips
 	cosim/gmsl/run.sh
+
+si:            ## audit impedance, coupling, return path, vias and supply copper of the routed boards; writes si_report.md and routed/si.csv (read-only, not a release gate)
+	$(KIPY) -B tools/si_audit.py
 
 lint:          ## Python style and unused code
 	flake8 tools/ tests/ examples/
