@@ -451,8 +451,10 @@ def supply_strips(board):
 
 
 def keepouts(board):
-    """((x0, y0, x1, y1), no_via, no_track) for every rule area on the board, including the ones a
-    footprint carries. The search has to respect them: the fiducial clear areas forbid vias and
+    """((x0, y0, x1, y1), no_via, no_track, copper layers) for every rule area on the board, including
+    the ones a footprint carries. A track is kept out of an area only on the area's own layers: the
+    rule area over a supply area on In3 says nothing about a stub on the top side above it.
+    The search has to respect them: the fiducial clear areas forbid vias and
     tracks, the edge strips keep both off the rim, and a connector's own keepout forbids both inside
     its body. Without this a stitch or join lands inside one and the rule check takes the link out."""
     out = []
@@ -464,16 +466,19 @@ def keepouts(board):
             continue
         b = z.GetBoundingBox()
         out.append(((b.GetLeft() / 1e6, b.GetTop() / 1e6, b.GetRight() / 1e6, b.GetBottom() / 1e6),
-                    z.GetDoNotAllowVias(), z.GetDoNotAllowTracks()))
+                    z.GetDoNotAllowVias(), z.GetDoNotAllowTracks(), set(z.GetLayerSet().CuStack())))
     return out
 
 
-def _in_keepout(areas, p, mine, rules):
+def _in_keepout(areas, p, mine, rules, layer=None):
     """True if point p, standing for a via or track of half-width `rules`, falls inside a rule area of
-    kind `mine` ('via' or 'track'). The keepout is honoured at the copper's edge, not its centre."""
+    kind `mine` ('via' or 'track'); a track on `layer` only inside an area that is on that layer.
+    The keepout is honoured at the copper's edge, not its centre."""
     half = rules.via_d / 2 if mine == "via" else rules.track_w / 2
-    for (x0, y0, x1, y1), no_via, no_track in areas:
+    for (x0, y0, x1, y1), no_via, no_track, *on in areas:
         if not (no_via if mine == "via" else no_track):
+            continue
+        if mine == "track" and layer is not None and on and layer not in on[0]:
             continue
         if x0 - half <= p[0] <= x1 + half and y0 - half <= p[1] <= y1 + half:
             return True
@@ -504,7 +509,7 @@ def track_fits(a, b, layer, copper, rules=FOUR_LAYER, areas=None):
     shapes = copper[0].get(layer, [])
     n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03))
     points = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
-    if areas and any(_in_keepout(areas, p, "track", rules) for p in points):
+    if areas and any(_in_keepout(areas, p, "track", rules, layer) for p in points):
         return False
     return all(_dist(shape, p) >= rules.track_w / 2 + rules.clear for shape in shapes for p in points)
 
@@ -823,18 +828,28 @@ ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": 
            # The ideal diode's gate track is cut off by the VBAT_P area on B.Cu, and P1's low-speed
            # pins sit between the camera lanes and the supply pins: a via each lets them leave on an inner layer.
            # The port controller's VBUS sense pin faces the board edge and was boxed in on every run.
-           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "U20": "2"},
+           # J5's pin 63 (a camera lane) lies over the 3.8 V inductor's output pad on the other side, where no
+           # through via of another net can stand: its via goes below the pad, 3.5 mm down a stub (ESCAPE_FAR).
+           # Left to the router the pin was open on every run of 25 Nov.
+           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "U20": "2", "J5": "63"},
            # The protector's I2C data pin faces the deserializer across 1.2 mm; the router closed that channel (25 Nov).
            # So did the track to its fourth camera's supply pin, on the side that faces the coax filters.
            "uno_adp_gmsl": {"U2": "13 19"},
            # The module's outer-ring SDIO data pad between two in-pad-via neighbours was boxed in.
-           "uno_som": {"U1": "33"}}
+           # The camera pairs' pins of plug P2 are its inner row, under the module's pad rows: each gets its
+           # via in a gap between the module's pads first. Left to the router, one of them was open on
+           # every one of nine runs on 25 Nov, a different one each time.
+           "uno_som": {"U1": "33", "P2": " ".join(str(n) for i in range(12) for n in (6 * i + 3, 6 * i + 5))}}
+
+
+ESCAPE_FAR = 4.0              # mm an escape via may stand from its pin when no spot beside the pin is free
 
 
 def escape(board, slug, rules):
     """A via beside each pin listed in ESCAPES, with a stub to it, searched like a stitch via: the
-    nearest spot where the via and a straight track to it clear everything. Locked, so the router
-    routes from them instead of taking them away. Returns the number added."""
+    nearest spot where the via and a straight track to it clear everything; with none beside the
+    pin (a pad of another net under it on the other side), the nearest within ESCAPE_FAR. Locked,
+    so the router routes from them instead of taking them away. Returns the number added."""
     added, edges, areas = 0, board_edges(board), keepouts(board)
     for ref, pins in ESCAPES.get(slug, {}).items():
         fp = board.FindFootprintByReference(ref)
@@ -846,12 +861,27 @@ def escape(board, slug, rules):
             reach = 0.8 + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
             layer = pad.GetLayerSet().CuStack()[0]
             copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), rules)
-            spots = via_spots(x, y, reach, layer, copper, edges, rules, areas)
+            spots, used = via_spots(x, y, reach, layer, copper, edges, rules, areas), rules
+            if not spots:
+                # under a fine-pitch array on the other side: a gap between the array's pads, with the
+                # small via and the keep-out a dogbone has there (fanout)
+                small = rules_for(board, smallest=True)
+                around = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), small)
+                n = int(reach / STEP)
+                spots = sorted((math.hypot(i, k) * STEP, p) for i in range(-n, n + 1) for k in range(-n, n + 1)
+                               for p in [(round(x + i * STEP, 3), round(y + k * STEP, 3))]
+                               if not pad.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(p[0]), pcbnew.FromMM(p[1])))
+                               and _fanout_fits(p, around, edges, small, areas) and track_fits((x, y), p, layer, around, small, areas))
+                used = small if spots else rules
+            if not spots:
+                far = ESCAPE_FAR
+                spots = via_spots(x, y, far, layer, _copper(board, net, (x - far - 1, y - far - 1, x + far + 1, y + far + 1), rules),
+                                  edges, rules, areas)
             if not spots:
                 print(f"{slug}: no room for an escape via beside {ref}.{pad.GetNumber()}")
                 continue
             info = board.FindNet(net)
-            _add_via(board, info, *spots[0][1], rules).SetLocked(True)
+            _add_via(board, info, *spots[0][1], used, tented=used is not rules).SetLocked(True)
             _add_track(board, info, layer, (x, y), spots[0][1], rules).SetLocked(True)
             added += 1
     return added
@@ -954,7 +984,7 @@ def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False, f
                 for trial, own in [(t, 0.0) for t in sizes] + [(t, EXPOSED_PAD) for t in sizes]:
                     around = _copper(board, net, box, trial, own_from=own)
                     spots = via_spots(x, y, far, layer, around, edges, trial, areas)
-                    if spots and crowded(spots[0][1]):
+                    if crowded((x, y)) and (not spots or crowded(spots[0][1])):
                         wide = (x - far - PLANE_FAR - 1, y - far - PLANE_FAR - 1, x + far + PLANE_FAR + 1, y + far + PLANE_FAR + 1)
                         clear = [sp for sp in via_spots(x, y, far + PLANE_FAR, layer, _copper(board, net, wide, trial, own_from=own),
                                                         edges, trial, areas) if not crowded(sp[1])]
@@ -1071,19 +1101,24 @@ def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
             box = (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1)
             # What the push search may move, and nothing else: no plane, pair, wide net, locked
             # copper or array fanout. Taking a pair's track would undo its matching.
-            may = _rippable(board, set(BOARDS.get(slug, ("", {}))[1].values()) | _pair_nets(board) | {net})
+            held = set() if os.environ.get("ROUTE_MOVE_PAIRS") == "1" else _pair_nets(board)     # see finish()
+            may = _rippable(board, set(BOARDS.get(slug, ("", {}))[1].values()) | held | {net})
             also = RE_ESCAPE_ALSO.get(slug, set())
             movable = lambda t: t.GetNetname() != net and (may(t) or (
                 t.GetNetname() in also and t.Type() == pcbnew.PCB_TRACE_T and not t.IsLocked()))
-            spots = via_spots(x, y, reach, layer, _copper(board, net, box, rules, skip=movable), edges, rules, areas)
-            near = [t for t in board.GetTracks() if movable(t) and _in_way(t, (x, y), ((x, y), (x, y)), layer,
-                                                                           rules, reach + 1)]
             best = None
-            for distance, p in spots:
-                way = [t for t in near if _in_way(t, p, ((x, y), p), layer, rules, margin)]
-                if best is None or len(way) < len(best[1]):
-                    best = (p, way)
-                if not way:
+            for far in (reach, ESCAPE_FAR):               # beside the pin, or as far off as escape() may go
+                box = (x - far - 1, y - far - 1, x + far + 1, y + far + 1)
+                spots = via_spots(x, y, far, layer, _copper(board, net, box, rules, skip=movable), edges, rules, areas)
+                near = [t for t in board.GetTracks() if movable(t) and _in_way(t, (x, y), ((x, y), (x, y)), layer,
+                                                                               rules, far + 1)]
+                for distance, p in spots:
+                    way = [t for t in near if _in_way(t, p, ((x, y), p), layer, rules, margin)]
+                    if best is None or len(way) < len(best[1]):
+                        best = (p, way)
+                    if not way:
+                        break
+                if best is not None:
                     break
             if best is None:
                 nets = _late_pad_via(board, slug, ref, pad, movable, margin)
@@ -1497,6 +1532,32 @@ def _ball_via(board, net, end):
     return None
 
 
+PAIR_ROUND = (2.0, 5.0)     # a pair side's searched path may be this many times the straight way, or this many mm longer
+PAIR_LONGER = 2.0           # mm a pair's side may grow when the search moves it out of another connection's way
+
+
+def _pair_side(board, net):
+    """Whether `net` is one side of a differential pair (not a coax input and its termination)."""
+    return net[-2:] in ("_P", "_N") and board.FindNet(net[:-2] + ("_N" if net.endswith("_P") else "_P")) is not None \
+        and not tune_pairs.single_ended(board, net[:-2])
+
+
+def _net_mm(board, net):
+    return sum(t.GetLength() for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == net) / 1e6
+
+
+def _way_round(board, net, pair, path):
+    """True for a path of a pair's side that goes a long way round: more than PAIR_ROUND of the
+    straight way between its two ends. The search takes whatever path is free, and on the frame it
+    closed one side of a pair by a path 124 mm longer than the other (25 Nov): connected, and no
+    longer a pair. Such a path is not taken; the connection stays open and says so."""
+    if not _pair_side(board, net):
+        return False
+    straight = math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1])
+    length = sum(math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(path, path[1:]))
+    return length > max(PAIR_ROUND[0] * straight, straight + PAIR_ROUND[1])
+
+
 def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
     """Search a path for one open connection, from either end. Returns (path, width, stuck, rules)
     where stuck is an end of a connection no path was found for, and rules carries the via the path
@@ -1533,7 +1594,7 @@ def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
                         hit = []
                         path = maze.find(board, net, a, b, width, trial, plane_layers, sys.modules[__name__],
                                          blind=blind, rip=rip, ripped=hit, reach=reach, plane_stub=stub)
-                        if path:
+                        if path and not _way_round(board, net, pair, path):
                             if ripped is not None:
                                 ripped += hit
                             return path, width, None, trial
@@ -1740,6 +1801,7 @@ def _push(board, net, pair, depth, done, taken, plane_layers, keep):
         if not path:
             return net
         moved = sorted({t.GetNetname() for t in hit})
+        was = {n: _net_mm(board, n) for n in moved if _pair_side(board, n)}
         for t in hit:
             board.Remove(t)
         taken += hit
@@ -1751,6 +1813,8 @@ def _push(board, net, pair, depth, done, taken, plane_layers, keep):
             lost = _push(board, other, None, depth - 1, done, taken, plane_layers, keep)
             if lost:
                 return lost
+            if other in was and _net_mm(board, other) > was[other] + PAIR_LONGER:
+                return other                          # a pair's side moved a long way round: as good as lost
         if pair:
             return None
     return None if _gap(board, net) is None else net

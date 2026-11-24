@@ -2356,6 +2356,21 @@ def test_plane_pads_get_their_via_before_the_router():
         assert in_pad == (not [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T])
 
 
+def test_the_release_readme_names_the_filled_and_the_blind_vias():
+    """A drill file does not say which vias are filled or how far a blind one goes; the release
+    README lists the vias by kind (fab_release.via_kinds)."""
+    import fab_release
+    import pcbnew
+    board, rules = _maze_board([])
+    other = board.FindNet("OTHER")
+    route._add_via(board, other, 3.0, 3.0, rules)
+    route._add_via(board, other, 4.0, 3.0, rules)
+    filled = route._add_via(board, other, 5.0, 3.0, rules._replace(via_d=0.45, via_drill=0.2))
+    filled.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
+    assert fab_release.via_kinds(board) == [("through, 0.25 mm land, 0.1 mm drill", 2),
+                                            ("through, 0.45 mm land, 0.2 mm drill, filled and capped", 1)]
+
+
 def test_a_plane_via_keeps_out_of_a_fine_pitch_array_when_it_can(monkeypatch):
     """A ground pad on the other side, under a fine-pitch array: the nearest place for its via is a
     gap between the array's pads, which the array's own pads need to change layer. route.plane_vias
@@ -2498,8 +2513,8 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
     built = {b.slug: b for b in design["boards"]}
     wanted = {"uno_adp_gmsl12": lambda n: n.startswith(("CSI", "CAM_I2C0_")) or n.endswith("_FB"),
               "uno_adp_hdmi": lambda n: n.startswith("CAM"),
-              "uno_compute": lambda n: n == "REV_GATE" or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
-              "uno_som": lambda n: n.startswith("WL_SDIO_"),
+              "uno_compute": lambda n: n in ("REV_GATE", "CSI3_D0_P") or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
+              "uno_som": lambda n: n.startswith(("WL_SDIO_", "CSI")),
               # the power protector's I2C data pin and its fourth camera's supply pin
               "uno_adp_gmsl": lambda n: n == "CAM_I2C0_SDA" or n.endswith("_PWR"),
               # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, or a CAN RXD pin
@@ -2511,6 +2526,73 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
                 assert wanted[slug](nets.get(pin, "")), (slug, ref, pin, nets.get(pin))
+
+
+def test_an_escape_via_stands_further_off_when_a_pad_lies_under_the_pin(monkeypatch):
+    """route.escape: with another net's pad on the other side under the pin and everything round it,
+    no through via fits within the usual reach; the via then goes to the nearest spot within
+    ESCAPE_FAR, at the end of a straight stub, locked like any escape."""
+    import math
+    import pcbnew
+    board, rules = _maze_board([])
+    monkeypatch.setitem(route.ESCAPES, "x", {"R1": "1"})
+    assert route.escape(board, "x", rules) == 1
+    near = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0].GetPosition()
+    assert math.hypot(near.x / 1e6 - 8.0, near.y / 1e6 - 10.0) <= 1.0
+    board, rules = _maze_board([])
+    _pad(board, "L1", "OTHER", 8.0, 10.0, (3.0, 3.0), layer=pcbnew.B_Cu)
+    assert route.escape(board, "x", rules) == 1
+    via = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0]
+    far = math.hypot(via.GetPosition().x / 1e6 - 8.0, via.GetPosition().y / 1e6 - 10.0)
+    assert 1.5 < far <= route.ESCAPE_FAR and via.IsLocked() and via.GetNetname() == "SIG"
+    stub = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == "SIG"]
+    assert len(stub) == 1 and stub[0].GetLength() / 1e6 == pytest.approx(far, abs=1e-3) and stub[0].IsLocked()
+
+
+def test_a_track_keep_out_holds_on_its_own_layers_only():
+    """A rule area that forbids tracks on one layer (the one over a supply area on an inner layer)
+    says nothing about a track on another: route.keepouts gives each area's layers, and a track is
+    tested against the areas of its own layer. A via goes through every layer and meets them all."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for no_via in (False, True):
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(no_via)
+        keep.SetLayer(pcbnew.B_Cu)
+        o = keep.Outline()
+        o.NewOutline()
+        x0 = 14.0 if no_via else 2.0
+        for px, py in ((x0, 2.0), (x0 + 4.0, 2.0), (x0 + 4.0, 6.0), (x0, 6.0)):
+            o.Append(pcbnew.FromMM(px), pcbnew.FromMM(py))
+        board.Add(keep)
+    areas = route.keepouts(board)
+    assert sorted(a[3] == {pcbnew.B_Cu} for a in areas) == [True, True]
+    copper = ({}, [], [])
+    assert not route.track_fits((1.0, 4.0), (7.0, 4.0), pcbnew.B_Cu, copper, rules, areas)
+    assert route.track_fits((1.0, 4.0), (7.0, 4.0), pcbnew.F_Cu, copper, rules, areas)
+    assert route.via_fits((4.0, 4.0), copper, route.board_edges(board), rules, areas)       # vias are allowed in the first
+    assert not route.via_fits((16.0, 4.0), copper, route.board_edges(board), rules, areas)  # and in the second on no layer
+    assert route._in_keepout([((2.0, 2.0, 6.0, 6.0), False, True)], (4.0, 4.0), "track", rules, pcbnew.F_Cu)   # no layers given: all
+
+
+def test_a_pair_side_is_not_closed_by_a_path_that_goes_a_long_way_round():
+    """route._way_round: the search takes any free path, and for one side of a differential pair a
+    path several times the straight way is a connection but no longer a pair. Such a path is
+    refused for a pair's side and taken for any other net."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for name in ("CSI0_D0_P", "CSI0_D0_N", "SIO0_P", "SIO0_N", "SIO0_T"):
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    ends = [(8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu])]
+    direct = [(8.0, 10.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]
+    detour = [(8.0, 10.0, pcbnew.F_Cu), (8.0, 2.0, pcbnew.F_Cu), (12.0, 2.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]   # 20 mm for 4
+    assert route._pair_side(board, "CSI0_D0_P") and not route._pair_side(board, "SIG") and not route._pair_side(board, "SIO0_P")
+    assert not route._way_round(board, "CSI0_D0_P", ends, direct) and route._way_round(board, "CSI0_D0_P", ends, detour)
+    assert not route._way_round(board, "SIG", ends, detour) and not route._way_round(board, "SIO0_P", ends, detour)
+    slack = [(8.0, 10.0, pcbnew.F_Cu), (8.0, 8.0, pcbnew.F_Cu), (12.0, 8.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]    # 8 mm for 4
+    assert not route._way_round(board, "CSI0_D0_N", ends, slack)
 
 
 def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():

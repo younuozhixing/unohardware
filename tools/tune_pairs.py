@@ -240,7 +240,7 @@ def open_nets(path):
     return nets
 
 
-WALL_REACH = (0.5, 1.0, 2.0)                   # mm past the straight line between a side's pads that a wall may reach
+WALL_REACH = (0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0)   # mm past the straight line between a side's pads that a wall may reach
 WALL_COUNT = (1, 2)                            # walls across that line, from alternate sides
 WALL_FAR = 8.0                                 # mm a wall runs on its own side: nothing goes round that end
 REROUTE_TRIES = 4                              # of the layouts searched, how many are tuned and rule-checked
