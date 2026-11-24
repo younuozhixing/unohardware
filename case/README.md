@@ -53,7 +53,7 @@ Inside, the carrier board with the M.2 socket rides in a groove in each long wal
 
 The boards have no screw holes, which is what let them shrink from 47.5 to 40 mm.
 
-1. Plug the three boards together and fit the two flat cables.
+1. Plug the four boards together (adapter card, capture, compute, module frame) and fit the two flat cables.
 2. Slide shell A and shell B onto the stack from the two short ends. Lips on each end wall grip the short edges of the adapter card and the capture board, and form a ledge under the compute board. The flat cables pass through the slots in the long walls, which are open at the joint.
 3. Put a 0.75 mm soft thermal pad on the module; the lid presses it to about 0.5 mm. Fit the lid with four M1.6 x 8 pan-head thread-forming screws, two into each shell. The lid ties the shells together and presses the compute board onto its ledge.
 4. Screw the fan into the pocket (four M3 into tapped bosses, 24 mm spacing) and run its cable down the channel in end wall A to the fan header on the compute board.

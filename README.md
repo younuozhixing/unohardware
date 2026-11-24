@@ -58,7 +58,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
 | `tests/` | 102 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
-| `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
+| `lib/uno.pretty` | The 15 land patterns not in KiCad's libraries; `model.py` gives the source of each |
 | `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
 
