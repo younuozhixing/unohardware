@@ -81,6 +81,7 @@ LOADS = {
     "VPH_PWR": som.VPH_A,
 }
 VOLTS = {"VCAM": 12.0, "+5V": 5.0, "VPH_PWR": 3.8}
+# CONTACT_A: Pico-Lock, 4 circuits all powered, AWG 24 leads (Molex PS-504051-001 rev K); 2.5 A on AWG 26
 BATTERY_MIN_V, EFFICIENCY, CONTACT_A, FUSE_A = 18.0, 0.90, 3.0, 7.0
 INPUT_A = sum(LOADS[r] * VOLTS[r] for r in LOADS) / EFFICIENCY / BATTERY_MIN_V       # every rail at its worst, at 18 V
 for _rail, _amps in LOADS.items():

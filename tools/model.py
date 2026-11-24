@@ -38,11 +38,12 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
           "BUCK12": 1.2, "L3u3": 1.2, "DF40_S15": 1.5,
           # compute board. Data-sheet maxima: LM656x5 0.7, XGL5020 2.1, SF-2410FP 2.16 + 0.20, SMBJ 2.44,
-          # PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16 (GCT drawing).
-          # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines), the Pico-Lock and
-          # F32Q connectors (2.0 mm, distributor summaries) and the large capacitors (typical maxima).
+          # PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16 (GCT drawing), Pico-Lock
+          # 2 + 0.15 (Molex 5040500000-SD), F32Q 2.00 + 0.20 general tolerance (Amphenol A-S0200).
+          # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines) and the large
+          # capacitors (typical maxima).
           "BUCK65": 0.7, "L2u2": 2.1, "L3u3X": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
-          "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.0, "FAN_HDR": 2.0, "FFC18": 2.0, "QFAN": 1.12,
+          "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.15, "FAN_HDR": 2.15, "FFC18": 2.2, "QFAN": 1.12,
           "0805": 1.45, "1206": 1.8}
 
 
@@ -159,24 +160,37 @@ CATALOG = {
              "is mirror-symmetric, so column 1 on the right rests on both figures being top views, as they are labelled"),
     "USBC": ("GCT USB4080-03-A", "USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",
              "uno:GCT_USB4080",
-             "GCT drawing USB4080 rev A4 (14/10/24), fetched from gct.co: pin table and 3.16 mm height on sheet 1, "
+             "GCT drawing USB4080 rev A4 (14/10/24): pin table, 8.94 mm shell width and 3.16 mm height on sheet 1, "
              "land on sheet 2 drawn as uno:GCT_USB4080; 5 A over the four VBUS contacts, 20 000 cycles, shell is "
-             "ground. The shell's 1.05 mm overhang past the board edge is measured off the drawing, not dimensioned"),
+             "ground (current ratings, sheet 1); the shell's 1.05 mm overhang past the board edge is 7.25 (sheet 1 "
+             "side view, shell front to the rear stake centres) less 6.20 (sheet 2, rear stake centres to the "
+             "board edge)"),
     "BATT": ("Molex 504050-0491", "Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",
              "Connector_Molex:Molex_Pico-Lock_504050-0491_1x04-1MP_P1.50mm_Horizontal",
-             "Molex Pico-Lock family data sheet: 3.0 A per contact, 150 V, 30 cycles; KiCad library footprint; the "
-             "Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm mated height and the "
-             "3.0 A rating with two contacts per pole"),
+             "Molex sales drawing 5040500000-SD part 000 rev B (2020-07-07, hosted by Molex): order code on "
+             "sheet 3, 2 +/-0.15 mm high on sheet 1 and (2) mated on sheet 2, recommended layout on sheet 2 "
+             "(0.6 x 1.0 pads at 1.5 pitch, 1.25 x 1.8 nails 3.79 behind the pads, circuit 1 where the KiCad "
+             "footprint has pad 1, within 0.01 mm); Molex product specification PS-504051-001 rev K sheet 2: "
+             "3.0 A per contact for 3 to 4 circuits on AWG 24 with all circuits powered, 30 C rise (2.5 A on "
+             "AWG 26), so two contacts per pole carry 6.0 A only with AWG 24 leads; mates with housing "
+             "504051-0401 (5040510000-SD rev B) and crimp 504052-0098 for AWG 24 to 28 (5040520000-SD rev A)"),
     "FAN_HDR": ("Molex 504050-0291", "Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",
                 "Connector_Molex:Molex_Pico-Lock_504050-0291_1x02-1MP_P1.50mm_Horizontal",
-                "Molex Pico-Lock family data sheet: 3.0 A per contact; KiCad library footprint; the Molex sales "
-                "drawing could not be fetched, to confirm: pin-1 side, 2.0 mm height and the mating housing 504051-0201"),
+                "Molex sales drawing 5040500000-SD part 001 rev B (2020-07-07, hosted by Molex): order code on "
+                "sheet 3 of that part, 2 +/-0.15 mm high on its sheet 1, recommended layout on its sheet 2 "
+                "(circuit 1 where the KiCad footprint has pad 1, nails within 0.01 mm); Molex PS-504051-001 "
+                "rev K sheet 2: 3.5 A per contact for 2 circuits on AWG 24; mates with housing 504051-0201 "
+                "(order chart of 5040510000-SD rev B) and crimp 504052-0098"),
     "FFC18": ("Amphenol F32Q-1A7H1-11018", "18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",
               "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11018_1x18-1MP_P0.5mm_Horizontal",
-              "KiCad library (Amphenol drawing), as the 60-pin part of the same series on the capture board; the "
-              "order code follows that part's pattern and no Amphenol document was fetched for this board, to "
-              "confirm: the order code, 0.5 A per contact, 2.0 mm height and "
-              "the loss of the pair of contacts at 8 GHz, for which no data was found"),
+              "Amphenol Aorora drawing A-S0200 rev D (2020-08-12; F32Q/F32T, upper contact; copy hosted by "
+              "LCSC), sheet 1: the order code from its part-number legend (2Q with logo, 7H gold, 110 + "
+              "positions) and the 18-way row of its dimension list, 2.00 mm high (+/-0.20 general tolerance), "
+              "P.C.B layout as the KiCad footprint within 0.01 mm (0.30 x 1.10 pads at 0.5 pitch, 2.10 x 1.95 "
+              "notched anchors 3.30 outside the end pads); Amphenol data sheet AORORAF32R32Q0719EA4 (copy hosted "
+              "by Mouser): 0.5 A per contact, 50 V, 2Q is top contact. The 18 contacts are alike and the drawing "
+              "does not number them: the numbering is the footprint's, and the flex is to follow it. Neither "
+              "document gives high-speed data; the PCIe pairs' loss through it is an open item of the flex"),
     "QFAN": ("Vishay Si2342DS-T1-GE3", "N-MOSFET 8 V, 22 mOhm at 1.8 V gate drive, switches the fan",
              "Package_TO_SOT_SMD:SOT-23",
              "Vishay data sheet 63302: 8 V, 0.022 Ohm max at 1.8 V gate drive, threshold 0.35 to 0.8 V; SOT-23 "

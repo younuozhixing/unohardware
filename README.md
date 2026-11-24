@@ -23,7 +23,7 @@ Every board has a KiCad 10 project with real footprints and nets. **All six boar
 | HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **0 — released** (8 layers; 23 Nov) |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
 | 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
-| Compute | `compute-board/kicad/uno_compute` | 109 | 114 | 514 | **0 — released** as a bare board (8 layers; 24 Nov); assembly blocked by 3 BOM lines |
+| Compute | `compute-board/kicad/uno_compute` | 109 | 114 | 514 | **0 — released** as a bare board (8 layers; 24 Nov); BOM complete, battery lead AWG 24 |
 | Module frame | `compute-board/kicad/uno_som` | 19 | 81 | 285 | **0 — released** (8 layers; 24 Nov) |
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.

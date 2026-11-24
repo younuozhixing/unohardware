@@ -21,7 +21,7 @@ Unpriced fitted lines: 0. `cost.csv` has every line.
 | Capture board | 42 | 243 | 30 | 194 | 0 |
 | HDMI-cable adapter (ADP-H) | 22 | 72 | 0 | 47 | 0 |
 | GMSL2 adapter (ADP-G) | 29 | 72 | 0 | 52 | 0 |
-| Compute board | 50 | 109 | 0 | 79 | 3 |
+| Compute board | 50 | 109 | 0 | 79 | 0 |
 | 12-camera GMSL2 adapter (ADP-G12) | 35 | 194 | 0 | 142 | 0 |
 | Module frame | 5 | 12 | 0 | 9 | 0 |
 
@@ -73,9 +73,6 @@ Texas Instruments supplies 15 of the 51 chosen part numbers. Every chosen part h
 
 | Board | Part | Qty | Reason |
 |---|---|---|---|
-| Compute board | Molex 504050-0491 | 1 | to confirm: the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm mated height and the 3.0 A rating with two contacts per pole |
-| Compute board | Amphenol F32Q-1A7H1-11018 | 1 | to confirm: the order code follows that part's pattern and no Amphenol document was fetched for this board, to confirm: the order code, 0.5 A per contact, 2.0 mm height and the loss of the pair of contacts at 8 GHz, for which no data was found |
-| Compute board | Molex 504050-0291 | 1 | to confirm: the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm height and the mating housing 504051-0201 |
 
 ## Outside the boards
 

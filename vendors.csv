@@ -1,6 +1,6 @@
 vendor,website,part,function,qty_uno_capture,qty_uno_adp_hdmi,qty_uno_adp_gmsl,qty_uno_compute,qty_uno_adp_gmsl12,qty_uno_som,selection,status
 Abracon,https://abracon.com,ABM11-25.000MHZ-D2X-T3,"Deserializer reference, 25 MHz, CL 10 pF",0,0,1,0,3,0,chosen,checked
-Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11018,"18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",0,0,0,1,0,0,chosen,"to confirm: the order code follows that part's pattern and no Amphenol document was fetched for this board, to confirm: the order code, 0.5 A per contact, 2.0 mm height and the loss of the pair of contacts at 8 GHz, for which no data was found"
+Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11018,"18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",0,0,0,1,0,0,chosen,checked
 Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,2,0,0,0,0,0,chosen,checked
 Analog Devices,https://www.analog.com,MAX20087ATPA/VY+,Quad camera power protector,0,0,1,0,2,0,chosen,checked
 Analog Devices,https://www.analog.com,MAX20087ATPB/VY+,"Quad camera power protector, I2C address 0x2A",0,0,0,0,1,0,chosen,checked
@@ -22,8 +22,8 @@ Hirose Electric,https://www.hirose.com,U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm
 IMDT,https://www.imd-tec.com,IM-SOM-8553,"Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; 37 x 30 mm, 504-pad BGA at 0.6 mm pitch",0,0,0,0,0,1,chosen,checked
 Lattice Semiconductor,https://www.latticesemi.com,LFCPNX-100-9ASG256I,"FPGA, 256-ball 9x9 mm, 0.5 mm pitch",1,0,0,0,0,0,chosen,checked
 Molex,https://www.molex.com,46765-0001,"Micro-HDMI (type D) receptacle, SMT",0,4,0,0,0,0,chosen,checked
-Molex,https://www.molex.com,504050-0291,"Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",0,0,0,1,0,0,chosen,"to confirm: the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm height and the mating housing 504051-0201"
-Molex,https://www.molex.com,504050-0491,"Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",0,0,0,1,0,0,chosen,"to confirm: the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm mated height and the 3.0 A rating with two contacts per pole"
+Molex,https://www.molex.com,504050-0291,"Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",0,0,0,1,0,0,chosen,checked
+Molex,https://www.molex.com,504050-0491,"Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",0,0,0,1,0,0,chosen,checked
 Molex,https://www.molex.com,"Molex Pico-Lock 504051-0401 housing, two contacts per pole, 24 AWG",Battery lead,0,0,0,0,0,0,outside the boards,not part of any board in this repository
 Murata,https://www.murata.com,DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",3,0,1,2,2,0,chosen,checked
 Murata,https://www.murata.com,LQW18CNR65J00D,"PoC filter L1, 650 nH, 430 mA, 0603",0,0,4,0,12,0,chosen,checked

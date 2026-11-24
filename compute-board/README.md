@@ -44,12 +44,12 @@ What the design uses of the module:
 | Radio supplies | 2 x TI TPS62823 from +5V: 3.3 V and 1.8 V | TI data sheet |
 | Wi-Fi 6 / Bluetooth | u-blox MAYA-W261-00B (NXP IW611), on SDIO and a UART | u-blox data sheet UBX-22009721 R07 |
 | Antennas | 2 x Hirose U.FL-R-SMT-1 (J10 Wi-Fi, J11 Bluetooth) | Hirose spec sheet |
-| USB Type-C, one port | GCT USB4080-03-A, top mount, 3.16 mm high | GCT drawing rev A4. The shell's 1.05 mm overhang past the board edge is measured off the drawing, not dimensioned |
+| USB Type-C, one port | GCT USB4080-03-A, top mount, 3.16 mm high | GCT drawing rev A4. The shell's 1.05 mm overhang past the board edge is 7.25 mm (sheet 1) less 6.20 mm (sheet 2) |
 | USB-C port controller | onsemi FUSB302B | onsemi data sheet |
 | VBUS out | TI TPS2553, limited to 1.5 A | TI data sheet |
 | ESD on the USB pairs | 3 x TI TPD4E05U06 | KiCad symbol and footprint; **the TI data sheet was not read** |
-| PCIe to the accelerator | Amphenol F32Q-1A7H1-11018, 18-way 0.5 mm flat-cable connector (J12) | **to confirm**, see below |
-| Fan header | Molex 504050-0291 (J9), switched by a Vishay Si2342DS | header **to confirm**, see below |
+| PCIe to the accelerator | Amphenol F32Q-1A7H1-11018, 18-way 0.5 mm flat-cable connector (J12), top contact, 2.0 mm | Amphenol drawing A-S0200 rev D, data sheet AORORAF32R32Q0719EA4 |
+| Fan header | Molex 504050-0291 (J9), switched by a Vishay Si2342DS | Molex drawing 5040500000-SD rev B, spec PS-504051-001 rev K |
 | To the capture board | Hirose DF40C-80DP-0.4V(51) (P1), 4.0 mm | KiCad library (Hirose drawing) |
 | To the module frame | 2 x Hirose DF40C-80DS-0.4V(51) (J5, J6), 1.5 mm | KiCad library (Hirose drawing) |
 
@@ -77,30 +77,29 @@ An **Axelera Metis M.2 2280 card** (214 TOPS INT8, 3.5 to 9 W, 10 W design power
 
 | Board | Parts | Nets | Connections | Routed | Pairs inside 0.15 mm | Release gate |
 |---|---|---|---|---|---|---|
-| `uno_compute` | 109 | 114 | 514 | all, no rule-check error | 22 of 22 | bare board released; assembly blocked by 3 BOM lines |
+| `uno_compute` | 109 | 114 | 514 | all, no rule-check error | 22 of 22 | bare board released; BOM complete |
 | `uno_som` | 19 | 81 | 285 | all, no rule-check error | 20 of 20 | released, BOM complete |
 
 Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew and the DFM limits in `fab/release/<board>/README.md`, which are assumed fabricator capabilities and not a quotation. Nothing controls the impedance or coupling of the pairs; they need a layout engineer's pass before fabrication. KiCad's rule check leaves 13 hole-to-hole warnings on the frame board. On the frame board CSI0_D0 passes the skew limit at 0.133 mm, with little margin.
 
-## The three BOM lines that block assembly
+## Connector documents
 
-No manufacturer drawing could be fetched for these, so the release gate refuses to call the compute board's BOM complete:
+The three connectors that blocked assembly are now checked against the manufacturers' drawings:
 
-1. **Molex 504050-0491**, battery input. The footprint is KiCad's and the 3.0 A per contact is from the Pico-Lock family data sheet. To confirm from the sales drawing: the pin-1 side, the 2.0 mm mated height, and the 3.0 A rating with two contacts per pole.
-2. **Amphenol F32Q-1A7H1-11018**, flat-cable connector to the accelerator. The order code follows the pattern of the 60-pin part of the same series on the capture board; no Amphenol document was fetched for it. To confirm: the order code, 0.5 A per contact, the 2.0 mm height, and the loss of a pair of contacts at 8 GHz, for which no data was found.
-3. **Molex 504050-0291**, fan header. To confirm from the sales drawing: the pin-1 side, the 2.0 mm height and the mating housing 504051-0201.
+1. **Molex 504050-0491**, battery input (J8): sales drawing 5040500000-SD part 000 rev B and product specification PS-504051-001 rev K. The footprint matches the recommended layout within 0.01 mm, with pad 1 at circuit 1. The part is 2 +/-0.15 mm high. A contact carries 3.0 A with all four circuits powered on AWG 24 leads, so the two contacts of each pole carry 6.0 A against the 5.35 A drawn at 18 V. On AWG 26 a contact carries 2.5 A, which is not enough: **the battery lead must be AWG 24**. It mates with housing 504051-0401 and crimp 504052-0098.
+2. **Amphenol F32Q-1A7H1-11018**, flat cable to the accelerator (J12): drawing A-S0200 rev D (a copy hosted by LCSC) and data sheet AORORAF32R32Q0719EA4 (a copy hosted by Mouser). Both the part-number legend and the dimension list cover this order code. The footprint matches within 0.01 mm. The part is 2.00 mm high, is rated 0.5 A per contact, and has top contacts.
+3. **Molex 504050-0291**, fan header (J9): sales drawing 5040500000-SD part 001 rev B. The footprint matches, the part is 2 +/-0.15 mm high, and it mates with housing 504051-0201.
 
 ## Open items
 
-1. **The three connectors above.**
+1. **PCIe through J12.** Amphenol publishes no high-speed data for the F32Q. The loss of the Gen 3 pairs through the connector and flex is unknown until the flex is designed and measured. The flex must number its contacts as J12's footprint does.
 2. **VPHR_SENSE.** The module's supply-sense pad is tied to VPH_PWR at the module, as there is no shunt. To be confirmed with IMDT.
 3. **Module height.** The 2.1 mm above the frame is taken from IMDT's 3D model, not a measurement. The thermal pad between module and lid is 1.0 mm; a thinner one could give back up to 0.5 mm of case height once a module is measured.
-4. **USB-C receptacle.** The shell's overhang past the board edge is scaled off GCT's drawing; the wall opening depends on it.
-5. **ESD arrays.** The TPD4E05U06 data sheet was not read.
-6. **Accelerator carrier and PCIe flex:** not designed. The antennas are not selected.
-7. **Software.** IMDT's Linux release has not been read: camera inputs, SPI, the PCIe root port, and how many cameras the image pipeline runs at once are all unconfirmed.
-8. **Nothing is built or measured.** Power, temperature and the pairs' signal integrity are estimates or vendor figures.
-9. **Price and lead time** of the module: IMDT publishes neither.
+4. **ESD arrays.** The TPD4E05U06 data sheet was not read.
+5. **Accelerator carrier and PCIe flex:** not designed. The antennas are not selected.
+6. **Software.** IMDT's Linux release has not been read: camera inputs, SPI, the PCIe root port, and how many cameras the image pipeline runs at once are all unconfirmed.
+7. **Nothing is built or measured.** Power, temperature and the pairs' signal integrity are estimates or vendor figures.
+8. **Price and lead time** of the module: IMDT publishes neither.
 
 ## Sources
 
