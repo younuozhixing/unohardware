@@ -125,4 +125,58 @@ uno_capture,200k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 020
 uno_capture,24.9k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,453k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,66.5k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,TI LM65645SRZTRQ1,3,4.6800,14.0400,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $3.12
+uno_compute,u-blox MAYA-W261-00B,1,12.0000,12.0000,estimate,2026-11-23,PLACEHOLDER: price not found; sold on reels of 500; a round figure to be quoted
+uno_compute,Coilcraft XGL5020-222MEC,2,1.5000,3.0000,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
+uno_compute,Hirose DF40C-80DS-0.4V(51),2,1.4000,2.8000,estimate,2026-11-23,PLACEHOLDER: price not found; set at the mating plug's DigiKey price
+uno_compute,Hirose U.FL-R-SMT-1(10),2,1.2038,2.4076,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
+uno_compute,TI LM74700QDBVRQ1,1,2.0950,2.0950,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $1.132
+uno_compute,TI TPS62823DLCR,2,0.9906,1.9812,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
+uno_compute,4.7u 100V 1206,6,0.3000,1.8000,estimate,2026-11-23,typical price for a 1206 capacitor
+uno_compute,Coilcraft XGL5020-332MEC,1,1.5000,1.5000,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
 uno_compute,Hirose DF40C-80DP-0.4V(51),1,1.3950,1.3950,DigiKey,2026-11-15,cut tape; 47k in stock
+uno_compute,GCT USB4080-03-A,1,1.2000,1.2000,estimate,2026-11-23,PLACEHOLDER: price not found (gct.co quotes on request); a round figure to be quoted
+uno_compute,TI TPD4E05U06DQAR,3,0.3432,1.0296,DigiKey,2026-11-15,out of stock; 3000 due 2026-12-28
+uno_compute,Amphenol F32Q-1A7H1-11018,1,0.8000,0.8000,estimate,2026-11-23,PLACEHOLDER: price not found; the order code is to confirm; a round figure to be quoted
+uno_compute,onsemi FUSB302BMPX,1,0.7000,0.7000,estimate,2026-11-23,PLACEHOLDER: price not found for this order code (onsemi.com lists $0.6976 on the FUSB302B page without naming the code); to be quoted
+uno_compute,TI TPS2553DRVR,1,0.6521,0.6521,DigiKey,2026-11-15,cut tape; reel 3000 $0.54
+uno_compute,Bourns SF-2410FP700W-2,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,Molex 504050-0491,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,Vishay SiS862ADN-T1-GE3,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,1u 0402,10,0.0580,0.5800,DigiKey,2026-11-15,typical price for a 0402 capacitor
+uno_compute,Molex 504050-0291,1,0.4500,0.4500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,100n 100V 0402,6,0.0580,0.3480,DigiKey,2026-11-15,typical price for a 0402 capacitor
+uno_compute,Murata DFE201610P-R47M,2,0.1512,0.3024,DigiKey,2026-11-15,cut tape; reel 3000 $0.111
+uno_compute,10u 0402,5,0.0580,0.2900,DigiKey,2026-11-15,typical price for a 0402 capacitor
+uno_compute,Vishay Si2342DS-T1-GE3,1,0.2500,0.2500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,22u 10V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
+uno_compute,22u 25V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
+uno_compute,47u 6.3V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
+uno_compute,100n 0402,3,0.0580,0.1740,DigiKey,2026-11-15,typical price for a 0402 capacitor
+uno_compute,Vishay SMBJ36A-E3/52,1,0.1500,0.1500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,100n 0201,7,0.0139,0.0973,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_compute,47k 0201,5,0.0188,0.0940,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,10u 0603,2,0.0407,0.0814,DigiKey,2026-11-15,typical price for a 0603 capacitor
+uno_compute,100k 0201,4,0.0188,0.0752,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,100n 25V 0402,1,0.0580,0.0580,DigiKey,2026-11-15,typical price for a 0402 capacitor
+uno_compute,10k 0201,3,0.0188,0.0564,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,10u 10V 0603,1,0.0407,0.0407,DigiKey,2026-11-15,typical price for a 0603 capacitor
+uno_compute,22n 100V 0603,1,0.0407,0.0407,DigiKey,2026-11-15,typical price for a 0603 capacitor
+uno_compute,100k 1% 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,15.8k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,2.2k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,10p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_compute,120p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_compute,330p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_compute,10.2k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,15k 1% 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,1k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,200k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,26.7k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,453k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,7.15k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_som,Hirose DF40C-80DP-0.4V(51),2,1.3950,2.7900,DigiKey,2026-11-15,cut tape; 47k in stock
+uno_som,22u 0603,6,0.0407,0.2442,DigiKey,2026-11-15,typical price for a 0603 capacitor
+uno_som,100n 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
+uno_som,10k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_som,IMDT IM-SOM-8553,1,0.0000,0.0000,estimate,2026-11-23,PLACEHOLDER: price not found; IMDT publishes none and the module is not in any total here

@@ -111,6 +111,8 @@ def dfm(board):
                 continue                       # SMD: no hole
             if mm(d.x) < MIN_DRILL - EPSILON or mm(d.y) < MIN_DRILL - EPSILON:
                 bad.append(("drill", f"{fp.GetReference()}.{pad.GetNumber()} drill {mm(d.x):.3f} mm"))
+            if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+                continue                       # an unplated locating hole has no copper, so no ring to measure
             ring_x = (mm(pad.GetSize().x) - mm(d.x)) / 2
             ring_y = (mm(pad.GetSize().y) - mm(d.y)) / 2
             if min(ring_x, ring_y) < MIN_ANNULAR - EPSILON:
@@ -156,8 +158,9 @@ def bom_blockers(slug):
     import bom
     import capture
     import compute
+    import som
     build = {"uno_capture": capture.build, "uno_adp_hdmi": adapters.hdmi, "uno_adp_gmsl": adapters.gmsl,
-             "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build}[slug]
+             "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build, "uno_som": som.build}[slug]
     out = [(r["part"], r["qty"], bom.risk(r)) for r in bom.lines([build()]) if bom.risk(r)]
     if slug == "uno_compute":
         out += [(need, 1, "planned, not on the board: " + who) for _, need, who in compute.PLANNED]
@@ -262,7 +265,7 @@ but their impedance and coupling have not been reviewed, and nothing has been bu
 
 
 def main():
-    names = sys.argv[1:] or ["uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute"]
+    names = sys.argv[1:] or ["uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute", "uno_som"]
     failed = 0
     for slug in names:
         ok, msg = release(slug)

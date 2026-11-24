@@ -1,2 +1,51 @@
 refs,qty,part,function,footprint,fit,source
+C9 C17 C26 C35 C39 C49 C50 C51 C52 C53,10,1u 0402,Capacitor,C_0402_1005Metric,,
+C29 C30 C31 C32 C36 C37 C54,7,100n 0201,Capacitor,C_0201_0603Metric,,
+C3 C4 C11 C12 C20 C21,6,4.7u 100V 1206,Capacitor,C_1206_3216Metric,,
+C7 C8 C15 C16 C24 C25,6,100n 100V 0402,Capacitor,C_0402_1005Metric,,
+C38 C42 C43 C46 C47,5,10u 0402,Capacitor,C_0402_1005Metric,,
+C10 C18 C27,3,100n 0402,Capacitor,C_0402_1005Metric,,
+C5 C6,2,22u 10V 0805,Capacitor,C_0805_2012Metric,,
+C13 C14,2,22u 25V 0805,Capacitor,C_0805_2012Metric,,
+C19 C28,2,10p 0201,Capacitor,C_0201_0603Metric,,
+C22 C23,2,47u 6.3V 0805,Capacitor,C_0805_2012Metric,,
+C33 C34,2,330p 0201,Capacitor,C_0201_0603Metric,,
+C41 C45,2,10u 0603,Capacitor,C_0603_1608Metric,,
+C44 C48,2,120p 0201,Capacitor,C_0201_0603Metric,,
+C1,1,100n 25V 0402,Capacitor,C_0402_1005Metric,,
+C2,1,22n 100V 0603,Capacitor,C_0603_1608Metric,,
+C40,1,10u 10V 0603,Capacitor,C_0603_1608Metric,,
+D2 D3 D4,3,TI TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",USON-10_2.5x1.0mm_P0.5mm,,KiCad symbol and footprint; TI data sheet not read
+D1,1,Vishay SMBJ36A-E3/52,"TVS 36 V stand-off, clamps 58.1 V at 10.3 A, 600 W, unidirectional",D_SMB,,"Vishay data sheet 88392 (SMBJ): 36 V stand-off, breakdown 40.0 to 44.2 V, 58.1 V at 10.3 A, body 2.13 to 2.44 mm high; pad 1 of the stock footprint is the cathode"
+F1,1,Bourns SF-2410FP700W-2,"Fuse 7 A fast, 125 V DC, 2410",Bourns_SF-2410FP,,"Bourns SF-2410FP-W data sheet: 7 A, 125 V DC, interrupts 50 A, 9.4 mOhm, I2t 14.34 A2s; land from its Recommended Pad Layout (3.00 x 3.15 pads, 8.60 over both)"
+J5 J6,2,Hirose DF40C-80DS-0.4V(51),"80-pin mezzanine receptacle, 1.5 mm stack",Hirose_DF40C-80DS-0.4V_NoSilk,,"KiCad library (Hirose drawing), silkscreen left off"
+J10 J11,2,Hirose U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",U.FL_Hirose_U.FL-R-SMT-1_Vertical,,"Hirose spec sheet D31209: 60 V AC rated, 25 mOhm centre / 15 mOhm outer contact, 30 cycles, and no contact current rating is published: 0.3 A over the contact dissipates 2.3 mW, but that is a design decision to record, not a rating to check"
+J8,1,Molex 504050-0491,"Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",Molex_Pico-Lock_504050-0491_1x04-1MP_P1.50mm_Horizontal,,"Molex Pico-Lock family data sheet: 3.0 A per contact, 150 V, 30 cycles; KiCad library footprint; the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm mated height and the 3.0 A rating with two contacts per pole"
+J7,1,GCT USB4080-03-A,"USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",GCT_USB4080,,"GCT drawing USB4080 rev A4 (14/10/24), fetched from gct.co: pin table and 3.16 mm height on sheet 1, land on sheet 2 drawn as uno:GCT_USB4080; 5 A over the four VBUS contacts, 20 000 cycles, shell is ground. The shell's 1.05 mm overhang past the board edge is measured off the drawing, not dimensioned"
+J12,1,Amphenol F32Q-1A7H1-11018,"18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",Amphenol_F32Q-1A7x1-11018_1x18-1MP_P0.5mm_Horizontal,,"KiCad library (Amphenol drawing), as the 60-pin part of the same series on the capture board; the order code follows that part's pattern and no Amphenol document was fetched for this board, to confirm: the order code, 0.5 A per contact, 2.0 mm height and the loss of the pair of contacts at 8 GHz, for which no data was found"
+J9,1,Molex 504050-0291,"Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",Molex_Pico-Lock_504050-0291_1x02-1MP_P1.50mm_Horizontal,,"Molex Pico-Lock family data sheet: 3.0 A per contact; KiCad library footprint; the Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm height and the mating housing 504051-0201"
+L2 L4,2,Coilcraft XGL5020-222MEC,"Inductor 2.2 uH, 5.3 x 5.5 x 2.1 mm, 16.3 mOhm",L_Coilcraft_XAL5020-XXX,,"Coilcraft Doc 1620-1 (XGL5020): Isat 5.4 A at a 20 % drop and 7.6 A at 30 %, Irms 7.8 A for a 20 C rise, DCR 18.8 mOhm max; its land (1.18 x 4.7 pads, 3.31 apart) is the stock XAL5020 pattern"
+L22 L23,2,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,"Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it"
+L3,1,Coilcraft XGL5020-332MEC,"Inductor 3.3 uH, 5.3 x 5.5 x 2.1 mm, 23.4 mOhm",L_Coilcraft_XAL5020-XXX,,"Coilcraft Doc 1620-1 (XGL5020): Isat 4.5 A at a 20 % drop and 6.5 A at 30 %, Irms 6.8 A for a 20 C rise, DCR 27.0 mOhm max; land as the stock XAL5020 pattern"
 P1,1,Hirose DF40C-80DP-0.4V(51),80-pin mezzanine plug,Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm,,KiCad library (Hirose drawing)
+Q1,1,Vishay SiS862ADN-T1-GE3,"N-MOSFET 60 V, 7.2 mOhm at 10 V, for the ideal diode",Vishay_PowerPAK_1212-8_Single,,"Vishay data sheet 76785: 60 V, 7.2 mOhm max at 10 V, gate +/-20 V, 1.12 mm high; source pads 1 to 3, gate 4, drain is the one pad the stock footprint calls 5 (land per Vishay AN826)"
+Q2,1,Vishay Si2342DS-T1-GE3,"N-MOSFET 8 V, 22 mOhm at 1.8 V gate drive, switches the fan",SOT-23,,"Vishay data sheet 63302: 8 V, 0.022 Ohm max at 1.8 V gate drive, threshold 0.35 to 0.8 V; SOT-23 with gate 1, source 2, drain 3"
+R17 R18 R19 R20 R21,5,47k 0201,Resistor,R_0201_0603Metric,,
+R12 R14 R16 R25,4,100k 0201,Resistor,R_0201_0603Metric,,
+R10 R23 R24,3,10k 0201,Resistor,R_0201_0603Metric,,
+R1 R5,2,15.8k 0201,Resistor,R_0201_0603Metric,,
+R3 R6,2,100k 1% 0201,Resistor,R_0201_0603Metric,,
+R8 R9,2,2.2k 0201,Resistor,R_0201_0603Metric,,
+R2,1,10.2k 0201,Resistor,R_0201_0603Metric,,
+R4,1,7.15k 0201,Resistor,R_0201_0603Metric,,
+R7,1,26.7k 0201,Resistor,R_0201_0603Metric,,
+R11,1,15k 1% 0201,Resistor,R_0201_0603Metric,,
+R13,1,453k 0201,Resistor,R_0201_0603Metric,,
+R15,1,200k 0201,Resistor,R_0201_0603Metric,,
+R22,1,1k 0201,Resistor,R_0201_0603Metric,,
+U2 U3 U4,3,TI LM65645SRZTRQ1,"Buck converter, 3 to 65 V in (70 V for 100 ms), 4.5 A, 300 kHz to 2.2 MHz",Texas_RZT0020A_WQFN-20,,"TI data sheet SNVSCH2A (LM656x5-Q1): pin functions Table 5-1, ratings 6.1 and 6.3 (VIN 72 V abs, 65 V operating; BIAS 3.3 to 30 V), land pattern drawing 4228518/C drawn as uno:Texas_RZT0020A_WQFN-20; 0.7 mm high"
+U22 U23,2,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C
+U1,1,TI LM74700QDBVRQ1,"Ideal-diode controller, 3.2 to 65 V, reverse-battery protection",SOT-23-6,,"TI data sheet LM74700-Q1: 1 VCAP, 2 GND, 3 EN, 4 CATHODE, 5 GATE, 6 ANODE; ANODE +/-65 V; EN needs 2.6 V at most to read high, so it is tied to ANODE"
+U20,1,onsemi FUSB302BMPX,"USB Type-C port controller with PD, I2C",WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm,,"onsemi data sheet FUSB302B/D: pins page 5, VDD 2.7 to 5.5 V, I2C pull-up 1.71 V to VDD (Table 43), 0.8 mm high; stock footprint, same numbering, exposed pad 15"
+U21,1,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553)
+U30,1,u-blox MAYA-W261-00B,"Wi-Fi 6 and Bluetooth 5.x module (NXP IW611), SDIO and UART, two antenna pins",ublox_MAYA-W2,,"u-blox data sheet UBX-22009721 R07: pins Table 20 and Figure 15, land Figure 16 drawn as uno:ublox_MAYA-W2, 3V3 3.14 to 3.46 V at 400 mA peak and 1V8 1.71 to 1.89 V at 1 A peak; the land is mirror-symmetric, so column 1 on the right rests on both figures being top views, as they are labelled"

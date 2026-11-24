@@ -430,6 +430,10 @@
         "pattern": "USB0_AUX*"
       },
       {
+        "netclass": "USB_90R",
+        "pattern": "USBC_TX*"
+      },
+      {
         "netclass": "MIPI_100R",
         "pattern": "CSI*"
       },
@@ -454,6 +458,10 @@
         "pattern": "GMSL*"
       },
       {
+        "netclass": "GMSL_50R",
+        "pattern": "RF_ANT*"
+      },
+      {
         "netclass": "POWER",
         "pattern": "+*"
       },
@@ -472,6 +480,14 @@
       {
         "netclass": "POWER",
         "pattern": "CAM?_5V"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "VBUS"
+      },
+      {
+        "netclass": "POWER",
+        "pattern": "VBAT*"
       }
     ]
   },

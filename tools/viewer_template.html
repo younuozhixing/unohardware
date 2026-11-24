@@ -146,7 +146,7 @@ document.getElementById("theme").onclick = () => { const r = document.documentEl
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const nav = document.getElementById("nav");
 VIEWS.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.dataset.v = k; b.onclick = () => { view = k; sideSel = "top"; render(); }; nav.appendChild(b); });
 
@@ -304,7 +304,7 @@ function pairTable(slug) { const rows = pairsOf(slug); if (!rows.length) return 
 function renderBom() {
   const B = DATA.bom;
   if (!B) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>BOM</h2><div class="mute">No BOM data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
-  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
+  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_som", "Module frame"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
   const NAME = Object.fromEntries(BOARDS);
   const lines = [].concat(...BOARDS.map(([s]) => (B.boards[s] || []).map(r => Object.assign({board: s}, r))));
   const risky = lines.filter(r => r.risk).length, unpriced = lines.filter(r => r.usd == null && !r.dnp).length;
@@ -312,11 +312,11 @@ function renderBom() {
   const tabs = BOARDS.map(([s, n]) => `<button data-btab="${s}" class="${bomSel === s ? "on" : ""}">${esc(n)} <span style="opacity:.65">${(B.boards[s] || []).length}</span></button>`).join("");
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-   <div class="tile"><div class="l">BOM lines, all five boards</div><div class="v">${lines.length}</div><div class="n">${lines.reduce((s, r) => s + r.qty, 0).toLocaleString()} placements</div></div>
+   <div class="tile"><div class="l">BOM lines, all six boards</div><div class="v">${lines.length}</div><div class="n">${lines.reduce((s, r) => s + r.qty, 0).toLocaleString()} placements</div></div>
    <div class="tile"><div class="l">Lines not ready to order</div><div class="v" style="color:${risky ? "var(--warn)" : "var(--good)"}">${risky}</div><div class="n">placeholder value, generic part or a source still to confirm</div></div>
    <div class="tile"><div class="l">Fitted lines without a price</div><div class="v" style="color:${unpriced ? "var(--warn)" : "var(--good)"}">${unpriced}</div><div class="n">${unpriced ? "see the Cost tab" : "every fitted line priced"}</div></div>
    <div class="tile"><div class="l">Fitted parts, all boards</div><div class="v">$${tot.toFixed(0)}</div><div class="n">distributor prices; not a quote</div></div>
-   <div class="tile"><div class="l">Distinct vendors</div><div class="v">${B.vendors.filter(v => v.vendor !== "not selected").length}</div><div class="n">${B.planned.length} parts are planned for the compute board and not yet placed</div></div>
+   <div class="tile"><div class="l">Distinct vendors</div><div class="v">${B.vendors.filter(v => v.vendor !== "not selected").length}</div><div class="n">${B.planned.length} things are outside the boards: accelerator, its carrier, flex, fan, antennas, battery lead</div></div>
   </div>
   <div class="card"><h3>BOM, by board</h3>
    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px">${tabs}</div>
@@ -328,9 +328,9 @@ function renderBom() {
    <div class="card"><h3>Vendors</h3><table><tr><th>Vendor</th><th>Parts</th><th class="num">Placements</th></tr>
     ${B.vendors.map(v => `<tr><td>${v.website ? `<a href="${esc(v.website)}" target="_blank" rel="noopener">${esc(v.vendor)}</a>` : esc(v.vendor)}</td><td>${v.parts}</td><td class="num">${v.total}</td></tr>`).join("")}</table>
     <div class="mute" style="margin-top:8px;font-size:12px">ICs, connectors and inductors only: passives are bought by value and size from any qualified maker, and are not listed against one house.</div></div>
-   <div class="card"><h3>Planned, not on any board</h3><table><tr><th>Function</th><th>What it needs</th><th>Vendor</th></tr>
+   <div class="card"><h3>Outside the boards</h3><table><tr><th>Function</th><th>What it needs</th><th>Vendor</th></tr>
     ${B.planned.map(p => `<tr><td>${esc(p.function)}</td><td>${esc(p.need)}</td><td>${esc(p.vendor)}</td></tr>`).join("")}</table>
-    <div class="mute" style="margin-top:8px;font-size:12px">The compute board has one placed part. These ${B.planned.length} lines are what it still needs, and none of them has a part number yet.</div></div>
+    <div class="mute" style="margin-top:8px;font-size:12px">Every part of the compute board is placed. These ${B.planned.length} lines are what the box needs besides its six boards; the carrier and the flex are not designed.</div></div>
   </div></div>`);
   const draw = () => {
     const q = (document.getElementById("bomq").value || "").toLowerCase();
@@ -349,7 +349,7 @@ function renderBom() {
 function renderCost() {
   const C = DATA.cost, c = DATA.case;
   if (!C) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Cost</h2><div class="mute">No price list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
-  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
+  const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_som", "Module frame"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
   const NAME = Object.fromEntries(BOARDS);
   const money = v => "$" + (+v).toFixed(2);
   const est = new Set(C.estimated);
@@ -375,16 +375,16 @@ function renderCost() {
   </div>
   <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
    <div class="card"><h3>One system, three ways to build it</h3>${sys}
-    <div class="mute" style="margin-top:8px;font-size:12px">Capture board, compute board and one adapter card, electronics only. The Thundercomm module, the case parts, the flat cables and the bare boards are not in any BOM, so they are not in these totals: a real unit costs well above the number here.</div>
+    <div class="mute" style="margin-top:8px;font-size:12px">Capture board, compute board, module frame and one adapter card, electronics only. The IMDT module is on the frame's BOM at no price (IMDT publishes none), and the case parts, the flat cables and the bare boards are not in any BOM, so none of them is in these totals: a real unit costs well above the number here.</div>
     ${delta()}</div>
    <div class="card"><h3>Where the money goes</h3>${frows}
-    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all five boards, at the prices below. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
+    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all six boards, at the prices below. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
   </div>
   <div class="card"><h3>The twelve most expensive lines</h3><table><tr><th>Board</th><th>Part</th><th>Qty</th><th>Total</th><th>Price from</th></tr>${topRows}</table></div>
   <div class="card"><h3>What this total is, and is not</h3>
    <table><tr><td>Prices</td><td>Distributor unit prices looked up on ${esc(C.date.join(", ") || "an unrecorded date")}, at the ${C.breaks.slice().sort((a, b) => a - b).map(n => n.toLocaleString("en-US")).join(", ")}-piece breaks where the distributor publishes one, and at single-unit price where it does not. They are not a quote: volume, the contract manufacturer and what is in stock on the day all move them. ${C.priced} of ${C.lines} fitted BOM lines carry one.</td></tr>
    <tr><td>Passives</td><td>Priced by value and size, not by maker: a 10k 0201 resistor is costed at a representative 0201 resistor. Any qualified maker will do, so that is the honest figure.</td></tr>
-   <tr><td>Not included</td><td>Bare boards (8-layer HDI, 4-layer), assembly and test, the case (aluminium lid, printed shells, fan, screws), the flat cables, the breakout board, cables and cameras. The compute board's own BOM has one connector, so its line above is that connector, not the module: ${C.planned} more parts are planned and priced nowhere.</td></tr>
+   <tr><td>Not included</td><td>Bare boards (8-layer HDI, 4-layer), assembly and test, the case (aluminium lid, printed shells, fan, screws), the flat cables, the breakout board, cables and cameras. The compute module has no public price and is counted at zero; ${C.estimated.length} lines carry a placeholder, not a looked-up price; the ${C.planned} things outside the boards (accelerator card, its carrier, flex, fan, antennas, battery lead) are priced nowhere.</td></tr>
    <tr><td>Volume</td><td>One unit, at a small-quantity break. A production order would price the FPGA, the deserializers and the connectors far better; nothing here models that.</td></tr></table>
    <ul class="open" style="margin-top:8px">${estNote}<li>The case parts, screws and thermal pad are listed in <code>bom_analysis.md</code> without prices.</li></ul></div>
   </div></div>`);
@@ -392,7 +392,7 @@ function renderCost() {
 }
 function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug].unrouted; return r && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
 function releasedLine() {
-  const REL = DATA.released || [], NAME = {uno_capture: "capture", uno_compute: "compute", uno_adp_hdmi: "HDMI", uno_adp_gmsl: "GMSL2", uno_adp_gmsl12: "12-camera"};
+  const REL = DATA.released || [], NAME = {uno_capture: "capture", uno_compute: "compute", uno_som: "module frame", uno_adp_hdmi: "HDMI", uno_adp_gmsl: "GMSL2", uno_adp_gmsl12: "12-camera"};
   const left = Object.entries(DATA.routed).filter(([k, r]) => r.unrouted !== "" && +r.unrouted > 0)
     .sort((a, b) => a[1].unrouted - b[1].unrouted).map(([k, r]) => `${+r.unrouted} on ${esc(NAME[k] || k)}`).join(", ");
   if (REL.length) return `<b>${REL.length} board${REL.length > 1 ? "s" : ""} released for fabrication</b> (${REL.map(d => esc(NAME[d] || d)).join(", ")}) in <code>fab/release/</code>. ${left ? `Still routing: ${left}.` : ""}`;
@@ -402,18 +402,18 @@ function renderHome() {
   const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + DATA.status[b.slug].parts, 0);
   const tot = B.reduce((s, b) => s + DATA.status[b.slug].unrouted, 0), left = B.reduce((s, b) => { const r = DATA.routed[b.slug]; return s + (r && r.unrouted !== "" ? +r.unrouted : DATA.status[b.slug].unrouted); }, 0);
   const ch = DATA.sim.filter(r => /^ADP-\S+ ch \d+/.test(r.check) && r.margin.startsWith("IL ")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
-  const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base"};
+  const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base", som: "som"};
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov">
-  <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus the processor's own NPU, ${esc(String(DATA.system.cpu_ghz))} GHz Oryon cores, in ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} x ${c.width} x ${c.height} mm.</p><button class="cta" id="go3d">Turn it over in 3D</button></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
+  <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus the processor's own NPU, ${esc(DATA.system.soc)} with ${esc(DATA.system.cpu_layout)} cores, in ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} x ${c.width} x ${c.height} mm.</p><button class="cta" id="go3d">Turn it over in 3D</button></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
   <div style="display:grid;gap:14px;align-content:start">
    <div class="tiles">
     <div class="tile"><div class="l">Case</div><div class="v">${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height}</div><div class="n">mm with the AI card; ${c.length} x ${c.width} x ${c.height} without</div></div>
     <div class="tile" data-sys><div class="l">AI compute</div><div class="v">${DATA.system.total_tops} TOPS</div><div class="n">accelerator card, plus the processor's NPU (no TOPS figure published); in the ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm case</div></div>
-    <div class="tile" data-sys><div class="l">Processor</div><div class="v">${DATA.system.cores} x ${DATA.system.cpu_ghz} GHz</div><div class="n">Qualcomm Oryon cores, Arm 64-bit; ${esc(DATA.system.ram)}</div></div>
+    <div class="tile" data-sys><div class="l">Processor</div><div class="v">${DATA.system.cores} cores</div><div class="n">${esc(DATA.system.soc)}, ${esc(DATA.system.cpu_layout)} Kryo cores, Arm 64-bit; ${esc(DATA.system.ram)}</div></div>
     <div class="tile"><div class="l">Connections autorouted</div><div class="v">${(tot - left).toLocaleString()} / ${tot.toLocaleString()}</div><div class="n">first pass, ${left} left</div></div>
     <div class="tile"><div class="l">Heat sink to air</div><div class="v">${c.cooling.r_sink} K/W</div><div class="n">modelled: fan at ${c.cooling.flow_cfm} CFM, ${Math.round(12 * c.cooling.r_sink)} K rise at 12 W</div></div>
     <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst of ${ch.length} channels on both cards against ADI's mask, modelled</div></div>
-    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on five boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
+    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
     ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">$${(+DATA.cost.systems[2].total).toFixed(0)}</div><div class="n">electronics at distributor prices; not a quote</div></div>` : ""}
    </div>
    <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? "stale" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
@@ -421,7 +421,7 @@ function renderHome() {
    <div class="card"><h3>Checks</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${DATA.sim.map(r => `<span class="badge ${r.verdict === "pass" ? "good" : "warn"}" title="${esc(r.result)}"><b>${r.verdict === "pass" ? "✓ pass" : "! note"}</b>${esc(r.check)}</span>`).join("")}</div>
    <h3>Still open</h3><ul class="open">
    <li>${releasedLine()}</li>
-   <li>Compute board layout waits for the module's pad map (NDA): ${DATA.cost ? DATA.cost.planned : 17} parts are planned and not placed.</li>
+   <li>The module's height above its frame is from IMDT's 3D model, not a measurement, and the accelerator's carrier board and its flex are not designed.</li>
    <li>The FPGA logic passes its testbenches in simulation and is run against the driver in the simulator; it has not been synthesised for the device or run on one.</li>
    <li>Nothing is built or measured: thermal, EMC and the URS performance items need hardware.</li>
    <li>Cost is a distributor price list, not a quote; the case, bare boards, assembly and the module are not in it.</li></ul></div>
@@ -438,13 +438,13 @@ function renderSys() {
   const ins = [["Up to 12 cameras", "GMSL2 coax, or 4 on HDMI cable"], ["10 x CAN-FD", ""], ["8 x UART", "RS-232, RS-485"], ["12 x ultrasonic", ""], ["2 x IMU, 8 GPIO", ""]];
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-   <div class="tile"><div class="l">Architecture</div><div class="v">Arm 64-bit</div><div class="n">${esc(s.soc)}, ${esc(s.process)}; ${esc(s.not_arch)}</div></div>
-   <div class="tile"><div class="l">CPU</div><div class="v">${s.cores} x ${s.cpu_ghz} GHz</div><div class="n">Qualcomm Oryon cores, not Cortex</div></div>
+   <div class="tile"><div class="l">Architecture</div><div class="v">Arm 64-bit</div><div class="n">${esc(s.soc)}; ${esc(s.not_arch)}</div></div>
+   <div class="tile"><div class="l">CPU</div><div class="v">${s.cores} cores</div><div class="n">Qualcomm Kryo, ${esc(s.cpu_layout)}; no clock speed in IMDT's documents</div></div>
    <div class="tile"><div class="l">AI accelerator card</div><div class="v">${s.accel_tops} TOPS</div><div class="n">${esc(s.accel)}</div></div>
-   <div class="tile"><div class="l">NPU, in the module</div><div class="v">Hexagon</div><div class="n">no TOPS figure published for this chip</div></div>
+   <div class="tile"><div class="l">NPU, in the module</div><div class="v">no figure</div><div class="n">${esc(s.npu)}</div></div>
    <div class="tile"><div class="l">GPU</div><div class="v">${esc(s.gpu)}</div><div class="n">OpenCL, through tinygrad</div></div>
-   <div class="tile"><div class="l">Memory</div><div class="v">16 GB</div><div class="n">LPDDR5X, with ${esc(s.storage)}</div></div>
-   <div class="tile"><div class="l">Box power</div><div class="v">18 to 33 W</div><div class="n">typical to peak, estimate</div></div>
+   <div class="tile"><div class="l">Memory</div><div class="v">${esc(s.ram.split(" LP")[0])}</div><div class="n">LPDDR5X, with ${esc(s.storage)}</div></div>
+   <div class="tile"><div class="l">Module supply</div><div class="v">14 W peak</div><div class="n">${esc(s.power)}</div></div>
   </div>
   <div class="card"><h3>Architecture</h3>
    <svg viewBox="0 0 1100 372" style="width:100%;height:auto;display:block" role="img" aria-label="Block diagram: sensors feed the capture board's FPGA, which streams to the compute module over PCIe">
@@ -454,17 +454,17 @@ function renderSys() {
     <text x="440" y="250" text-anchor="middle" font-size="10.5" style="fill:var(--mute)">Lattice CertusPro-NX, 96k cells</text>
     ${arrow(560, 186, 678, 186, "SPI + interrupt")}
     ${box(680, 60, 250, 252, "Compute module", s.soc, true)}
-    <text x="805" y="232" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${s.cores} Oryon cores, ${s.cpu_ghz} GHz</text>
+    <text x="805" y="232" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${s.cores} Kryo cores, ${esc(s.cpu_layout)}</text>
     <text x="805" y="250" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${esc(s.ram)}, ${esc(s.storage)}</text>
     ${arrow(930, 110, 988, 110)}${box(990, 84, 100, 52, "AI card", s.accel_tops + " TOPS, PCIe")}
-    ${arrow(930, 186, 988, 186)}${box(990, 160, 100, 52, "USB-C", "with display")}
+    ${arrow(930, 186, 988, 186)}${box(990, 160, 100, 52, "USB-C", "USB 3.2 Gen 2")}
     ${arrow(988, 262, 932, 262)}${box(990, 236, 100, 52, "24 V in", "18 to 36 V")}
    </svg></div>
   <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
    <div class="card"><h3>Compute</h3><table>
-    <tr><td>Architecture</td><td>${esc(s.arch)} (${esc(s.not_arch)})</td></tr><tr><td>Chip</td><td>${esc(s.soc)}, ${esc(s.process)}</td></tr><tr><td>Module</td><td>${esc(s.module)}</td></tr>
+    <tr><td>Architecture</td><td>${esc(s.arch)} (${esc(s.not_arch)})</td></tr><tr><td>Chip</td><td>${esc(s.soc)}</td></tr><tr><td>Module</td><td>${esc(s.module)}</td></tr>
     <tr><td>CPU</td><td>${esc(s.cpu)}</td></tr><tr><td>NPU</td><td>${esc(s.npu)}</td></tr><tr><td>Accelerator</td><td>${s.accel_tops} TOPS, ${esc(s.accel)}</td></tr><tr><td>GPU</td><td>${esc(s.gpu)}</td></tr>
-    <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Camera path</td><td>${esc(s.camera_path)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr></table></div>
+    <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Camera path</td><td>${esc(s.camera_path)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr><tr><td>Temperature</td><td>${esc(s.temperature)}</td></tr><tr><td>Price</td><td>${esc(s.price)}</td></tr></table></div>
    <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
@@ -522,7 +522,7 @@ function renderPower() {
     ${P.map(r => `<tr><td><code>${esc(r.rail)}</code>, ${r.volts} V</td><td>${esc(r.made_by)}</td><td>${r.contacts.length ? r.contacts.map(x => `${x.ref} ${x.pins} pins`).join(", ") : "on the board"}</td><td>${r.load_a ? r.load_a + " A" : "—"}</td><td>${r.margin == null ? "—" : `<span style="color:${r.ok ? "var(--good)" : "var(--warn)"}">${r.ok ? "✓" : "!"} ${r.capacity_a} A of contacts, ${Math.round(r.margin * 100)}% spare</span>`}</td></tr>`).join("")}
    </table></div>
    <div class="card"><h3>Why it is wired this way</h3>
-    <table><tr><td>Camera power</td><td>Twelve GMSL2 cameras draw 3.53 A at 12 V at the protector's limit. A DF40 contact carries 0.3 A, so the rail needs 16 contacts and returns; the two 60-pin mezzanines had none to spare, so both are 80-pin DF40 of the same family and stack height. The 47.3 x 37.7 x 31.9 mm case is unchanged.</td></tr>
+    <table><tr><td>Camera power</td><td>Twelve GMSL2 cameras draw 3.53 A at 12 V at the protector's limit. A DF40 contact carries 0.3 A, so the rail needs 16 contacts and returns; the two 60-pin mezzanines had none to spare, so both are 80-pin DF40 of the same family and stack height. The case grew to 47.3 x 37.7 x 34.4 mm later, when the module frame went in under the compute module.</td></tr>
     <tr><td>Every sensor in its connector</td><td>Cameras on J1/J2, ultrasonics and the external IMU on J4 and J3. No sensor has a supply lead of its own, so the case needs no opening for one.</td></tr>
     <tr><td>HDMI card</td><td>Its port switches take at most 6.5 V, so the card makes its own 5 V from the 12 V rail with a TPS563200 buck: 2.1 A at 5 V from 0.95 A at 12 V.</td></tr>
     <tr><td>Field buses</td><td>CAN-FD, RS-232 and RS-485 carry no power to the field: those devices are self-powered. Only the transceivers on the capture board take supply, from its own rails.</td></tr></table></div>
@@ -544,7 +544,8 @@ function render3d() {
     {n: "Case shells", d: `Two shells, ${c.shell} mm tall, slide on from the short ends`, cls: "shell", x: 0, y: 0, w: c.length, h: c.width, z: 0, html: ""},
     {n: adp.name, d: "Faces down; plugs into the capture board from below", cls: "pcbl", x: ox, y: oy + DATA.adp_y0, w: adp.w, h: adp.h, z: z.adp, html: boardSvg(adp, "bottom", true), go: adpSel},
     {n: "Capture board", d: "FPGA, field interfaces and sensors; hangs face-down", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cap, html: boardSvg(DATA.boards.capture, "bottom", true), go: "capture"},
-    {n: "Compute board", d: "Qualcomm module on top, power stage underneath", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cmp, html: boardSvg(DATA.boards.base, "top", false), go: "base"},
+    {n: "Compute board", d: "Power stage, USB-C, radio and the links to both neighbours", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cmp, html: boardSvg(DATA.boards.base, "bottom", false), go: "base"},
+    {n: "Module frame", d: "The Qualcomm module on its frame, plugged into the compute board 1.5 mm below", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.som, html: boardSvg(DATA.boards.som, "top", false), go: "som"},
     {n: "Heat-sink lid and fan", d: `${c.fin} mm fins, ${c.fan} mm fan flush in a pocket`, cls: "lidl", x: 0, y: 0, w: c.length, h: c.width, z: z.top + 3, html: `<div class="fanb" style="width:${30 * S}px;height:${30 * S}px"><i></i></div>`},
   ];
   const els = L.map((l, i) => { const d = document.createElement("div"); d.className = "layer " + l.cls; d.style.cssText = `left:${l.x * S}px;top:${l.y * S}px;width:${l.w * S}px;height:${l.h * S}px`; d.innerHTML = l.html;
@@ -567,7 +568,7 @@ function render3d() {
 // ---- real 3D: boards as KiCad exports them, case parts from OpenSCAD (viewer/3d/*.js, written by tools/models3d.py) ----
 const gl3 = document.getElementById("gl"), lbl = document.getElementById("lbl");
 const SLUGS = Object.fromEntries(Object.entries(DATA.boards).map(([k, b]) => [b.slug, k]));
-const MODELS = [["uno_case_ai","Case with the AI card"],["uno_case","Case"],["uno_capture","Capture board"],["uno_adp_hdmi","HDMI adapter"],["uno_adp_gmsl","GMSL2 adapter"],["uno_adp_gmsl12","12-camera adapter"],["uno_compute","Compute board"]];
+const MODELS = [["uno_case_ai","Case with the AI card"],["uno_case","Case"],["uno_capture","Capture board"],["uno_adp_hdmi","HDMI adapter"],["uno_adp_gmsl","GMSL2 adapter"],["uno_adp_gmsl12","12-camera adapter"],["uno_compute","Compute board"],["uno_som","Module frame"]];
 const BOXCOL = {ic:[52,56,64],conn:[216,199,160],pwr:[201,111,74],passive:[185,163,122],mod:[159,180,200],pcb:[38,110,62],module:[143,163,184],zone:[57,135,229]};
 const ENCLOSURE = {"Shell A":"One of the two shells: slides onto the stack from a short end, and its lips grip the board edges","Shell B":"The other shell: the end with USB-C and the power input","Heat-sink lid":"Finned lid, to be machined from aluminium; presses on the module through a thermal pad","Fan":"30 mm fan, flush in a pocket in the fins","Door":"Four screws: the accelerator card goes in through here, without opening the stack"};
 const FOV = 0.6, HILITE = [0.16, 0.62, 1.0];
@@ -646,7 +647,7 @@ function buildScene(G) {
       pick("board:" + ref, "board", bb, {title: ref, sub: [p.what, p.side + " side", `${(bb[3] - bb[0]).toFixed(1)} x ${(bb[4] - bb[1]).toFixed(1)} x ${(bb[5] - bb[2]).toFixed(1)} mm`].filter(Boolean).join(", "), port: ports[ref]}, {mesh: fm, i0, n}); });
     b.parts.forEach(p => { const zone = p.kind === "zone"; if ((!zone && (have[p.ref] || !p.z)) || (zone && !/^(top|bottom): /.test(p.ref))) return;
       const solid = zone && p.z, h = zone ? p.z || 0.3 : p.z, z0 = p.side === "top" ? T : -h, bb = [p.x, p.y, z0, p.x + p.w, p.y + p.h, z0 + h], id = zone ? p.label : p.ref;
-      boxes.push(pick("board:" + id, zone ? "zone" : "board", bb, {title: id, sub: solid ? `${p.w} x ${p.h} x ${p.z} mm on the ${p.side} side, drawn as a box: its pad map is under NDA, so no footprint is placed yet` : zone ? `Reserved area on the ${p.side} side, ${p.w} x ${p.h} mm: no footprint is placed yet` : [p.what, p.side + " side", `${p.w} x ${p.h} x ${p.z} mm`, "drawn as a box: KiCad's library has no 3D model of it", p.zn].filter(Boolean).join(", "), port: ports[id]}, {rgb: solid ? BOXCOL.module : BOXCOL[p.kind] || BOXCOL.ic, alpha: zone && !solid ? 0.5 : 1})); });
+      boxes.push(pick("board:" + id, zone ? "zone" : "board", bb, {title: id, sub: solid ? `${p.w} x ${p.h} x ${p.z} mm on the ${p.side} side, drawn as a box` : zone ? `Reserved area on the ${p.side} side, ${p.w} x ${p.h} mm: no footprint is placed yet` : [p.what, p.side + " side", `${p.w} x ${p.h} x ${p.z} mm`, "drawn as a box: KiCad's library has no 3D model of it", p.zn].filter(Boolean).join(", "), port: ports[id]}, {rgb: solid ? BOXCOL.module : BOXCOL[p.kind] || BOXCOL.ic, alpha: zone && !solid ? 0.5 : 1})); });
     S.ports = b.ports.map(p => ({id: "board:" + p.ref, ref: p.ref, what: p.what, note: [p.part, p.side + " side"].filter(Boolean).join(", ")}));
   } else {
     const c = name === "uno_case_ai" ? DATA.case_ai : DATA.case;

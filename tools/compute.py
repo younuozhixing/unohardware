@@ -1,52 +1,57 @@
-"""Compute board. Only the outline and the capture-board link can be drawn: the module's
-pad map is released by Thundercomm under NDA, so everything else is a planning rectangle."""
-from model import BH, BW, Board
+"""Compute board: the power stage, the ports and the radio, under the module frame.
+
+The compute module (IMDT IM-SOM-8553) is soldered to its own frame board (tools/som.py), which plugs
+into J5 and J6 on the top side of this board, 1.5 mm above it. Everything else is here:
+
+  battery in (18 to 36 V) -> fuse -> ideal diode -> TVS -> three 65 V bucks: 12 V for the cameras,
+  5 V for the capture board, the USB port and the fan, 3.8 V for the module;
+  one USB Type-C port, a Wi-Fi 6 / Bluetooth module, the flat cable to the AI accelerator's carrier,
+  the fan header, and the plug P1 to the capture board 4.0 mm below.
+
+The top side faces the frame across 1.5 mm, so it carries J5, J6 and parts of 0.55 mm; the taller
+parts are on the underside, which shares a 4.0 mm gap with the capture board's parts
+(tools/case.py checks both). Supply paths of several amps are copper areas and via groups, listed
+here beside the parts they join (Board.pours, Board.vias) and laid by tools/route.py before the
+router runs; the router only makes the signal connections and the 0.3 A branches.
+"""
+from model import BH, BW, Board, err, pinmap
 import capture
+import som
 
-# Parts this board needs but that cannot be placed yet: (function, requirement, vendor)
-PLANNED = [
-    ("Compute module", "TurboX C8750 (Qualcomm Dragonwing Q-8750, 8 Oryon cores up to 4.32 GHz), 16 GB + 128 GB, "
-     "39 x 33 mm LGA", "Thundercomm"),
-    ("Input protection", "TVS + ideal-diode controller + eFuse for the 24 V battery", "not selected"),
-    ("Main buck", "18-36 V to 3.8 V at 6 A, under 2.5 mm tall; feeds the module and Wi-Fi only (about 14 W peak)", "not selected"),
-    ("5 V rail", "buck from the battery, 18-36 V to 5 V at 4 A, under 2.5 mm tall: capture board 1.45 A, "
-     "the USB-C ports and the 12 V camera buck", "not selected"),
-    ("Camera supply", "12 V at up to 4 A for the camera cards, quiet enough for the images: one buck from the "
-     "battery, protected, on J1's VCAM pins. It crosses J1, runs through the capture board and leaves on J2, so "
-     "each camera card takes its power from the same connector it plugs into: no supply lead, no case opening", "not selected"),
-    ("AI accelerator", "Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, on the module's "
-     "one PCIe port (Gen3, 2 lanes); 22 x 80 mm, so it goes in the uno_case_ai case", "Axelera"),
-    ("M.2 socket", "M-key, 5.6 mm high, on the carrier board in the plinth of the AI case", "not selected"),
-    ("PCIe flex", "from this board to the carrier: one lane, in two 3.2 mm tails that run down the corners of one "
-     "long wall, the only path the connectors on all four sides leave free", "custom"),
-    ("3.3 V rail", "buck from the battery, 18-36 V to 3.3 V at 4 A, for the accelerator card", "not selected"),
-    ("Wi-Fi / Bluetooth", "Wi-Fi 6 module on USB: the accelerator has the only PCIe port", "not selected"),
-    ("Level shifter", "none needed for the capture link: SPI, interrupt and PPS are 1.8 V at both ends", "not needed"),
-    ("USB-C receptacles", "three, like a laptop: two full-function (USB 3.1 + DisplayPort + 5 V in or out), one "
-     "data-only; each with ESD and CC parts. Mid-mount (sunk) type, at most 3.1 mm below the board, because the "
-     "capture board hangs 4.0 mm underneath and parts reach 1.1 mm up into that gap; a standard 3.2 mm top-mount "
-     "receptacle does not fit", "not selected"),
-    ("Battery input", "2-pin locking power connector rated 5 A (the accelerators alone take 3.4 A at 3.3 V), or "
-     "24 V in and out through two of the USB-C ports at 100 W each, as a laptop does", "not selected"),
-    ("Antenna connectors", "2 x u.FL", "not selected"),
-    ("Supervisor and watchdog", "voltage supervisor with a window watchdog on the module's reset line: "
-     "restarts the processor if it hangs or its supply sags", "not selected"),
-    ("Fan header", "2-pin side-entry at the board edge, 5 V switched by the module (PWM)", "not selected"),
-    ("Fan", "Sunon MF30060V1-1000U-A99, 30 x 30 x 6.5 mm axial, 5 V, 0.56 W, in the heat-sink lid", "Sunon"),
+# Outside the boards of this repository: (function, requirement, vendor)
+EXTERNAL = [
+    ("AI accelerator", "Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, 10 W design power; "
+     "22 x 80 mm, so it goes in the uno_case_ai case", "Axelera"),
+    ("Accelerator carrier", "board in the plinth of the AI case: M.2 M-key socket 5.6 mm high, 18-way 0.5 mm flat-cable "
+     "connector, 12 V to 3.3 V converter for the card (3 A). Not designed", "not selected"),
+    ("PCIe flex", "18-way, 0.5 mm pitch, from J12 to the carrier: one PCIe lane as three 85 ohm pairs with a ground "
+     "either side, reset, clock request, wake and 12 V at 1 A over three contacts; two layers with a ground plane, "
+     "not a plain flat cable. It leaves J12 at the long edge, turns down in a relief in that wall and splits into two "
+     "3.2 mm tails that run down its corners. Not designed", "custom"),
+    ("Fan", "Sunon MF30060V1-1000U-A99, 30 x 30 x 6.5 mm axial, 5 V, 0.56 W, in the heat-sink lid; its lead needs a "
+     "Molex Pico-Lock 504051-0201 housing", "Sunon"),
+    ("Antennas", "2 x 2.4 / 5 GHz with U.FL pigtails, one for Wi-Fi (J10) and one for Bluetooth (J11)", "not selected"),
+    ("Battery lead", "Molex Pico-Lock 504051-0401 housing, two contacts per pole, 24 AWG", "Molex"),
 ]
+# Parts this board needs but that are not placed. Empty: the release gate refuses a board with any.
+PLANNED = []
 
-# What the system is, for the viewer. Vendor figures (Thundercomm and its distributors for the C8750 module,
-# Axelera, Lattice); none measured on this design.
+# What the system is, for the viewer. Module figures are IMDT's (data sheet rev 1.6, brochure, pin
+# map), the accelerator's are Axelera's, the FPGA's Lattice's; none is measured on this design.
 SYSTEM = dict(
-    arch="Arm 64-bit (ARMv9)", not_arch="not x86",
-    soc="Qualcomm Dragonwing Q-8750", module="Thundercomm TurboX C8750, 39 x 33 mm solder-down module", process="3 nm",
-    cpu="8 Qualcomm Oryon cores (custom, not Cortex): prime cores up to 4.32 GHz, performance cores up to 3.53 GHz",
-    cores=8, cpu_ghz=4.32,
-    npu_tops=None, npu="Hexagon NPU; the vendors publish no TOPS figure for this chip", accel_tops=214, total_tops=214,
+    arch="Arm 64-bit", not_arch="not x86",
+    soc="Qualcomm QCS8550", module="IMDT IM-SOM-8553, 37 x 30 mm solder-down module on its own frame board",
+    cpu="8 Qualcomm Kryo cores: 1 prime, 4 gold and 3 silver (the 'AC' variant IMDT fits to the IM-SOM-8553); "
+        "IMDT's documents give no clock speed",
+    cores=8, cpu_layout="1 + 4 + 3",
+    npu_tops=None, npu="the processor's own NPU; neither IMDT nor Qualcomm documents read here give a TOPS figure",
+    accel_tops=214, total_tops=214,
     accel="Axelera Metis M.2 card with its own fan cooler, INT8, 10 W design power, about $300",
-    gpu="Adreno 830", ram="16 GB LPDDR5X", storage="128 GB UFS 3.1", os="Linux or Android 15",
-    links="cameras straight into four CSI-2 inputs (2 lanes each); SPI and one interrupt to the FPGA for the sensors; "
-          "one lane of the PCIe Gen3 port to the AI accelerator, over a flex; USB to Wi-Fi; USB 3.1 Type-C with DisplayPort",
+    gpu="Qualcomm Adreno (IMDT names no model)", ram="8 GB LPDDR5X", storage="128 GB UFS 3.1",
+    os="Linux; the release is IMDT's board support package, not read here",
+    links="cameras straight into four of the module's eight CSI-2 inputs (2 lanes each); SPI and one interrupt to the "
+          "FPGA for the sensors; one lane of the module's PCIe Gen 4 port to the AI accelerator, over a flex; SDIO and "
+          "a UART to the Wi-Fi 6 / Bluetooth module; one USB 3.2 Gen 2 Type-C port (no DisplayPort in this revision)",
     camera_path="Deserializer to processor with no FPGA in between: hardware image pipeline, frames in DMA buffers "
                 "the GPU and NPU import without a copy. The FPGA sets the frame-sync pulse and records its time.",
     fpga="Lattice CertusPro-NX LFCPNX-100, about 96k logic cells, 9 x 9 mm; its SerDes and camera receivers are unused",
@@ -54,50 +59,233 @@ SYSTEM = dict(
          "or 4 over HDMI cable; 1080p30 RAW10"),
         ("CAN-FD", "10 channels"), ("UART", "8: 4 x RS-232, 4 x RS-485"),
         ("Ultrasonic", "12 trigger and echo pairs"), ("IMU", "2: one on board with magnetometer and barometer"),
-        ("GPIO", "8, with PPS in and out")],
-    power="whole box about 18 W typical, 33 W peak with the accelerator (estimates carried over from the C8550)",
+        ("GPIO", "8, with PPS in and out"), ("USB", "1 x Type-C, USB 3.2 Gen 2, 5 V at 1.5 A out"),
+        ("Radio", "Wi-Fi 6 and Bluetooth, two U.FL antenna connectors")],
+    power="module about 14 W peak (3.7 A at 3.8 V, the budget its supply is sized for); the whole box is not measured",
     supply="24 V battery, 18 to 36 V",
-    note="Vendor figures, none measured here. The module's camera inputs, pin compatibility with the C8550 "
-         "footprint and power draw are not confirmed.",
+    temperature="module -25 to +85 C (IMDT)",
+    price="IMDT publishes no price for the module",
+    note="Vendor figures, none measured here. IMDT's 3D model, not a measurement, gives the module's height above "
+         "its frame.",
 )
 
-# Tallest part allowed in each planned area on the bottom side, in mm (matched on the area's text).
-# They share the 4.0 mm gap with the capture board's parts; tools/case.py checks the fit.
-# A USB-C receptacle sinks 2.6 mm through the board (mid-mount); its shell then stands across the board's
-# lower face, so that is what the 4.0 mm gap must take, not the 3.2 mm of a top-mount body.
-PLANNED_HEIGHT = {"USB-C": 2.6, "buck": 2.5, "24 V in": 2.5, "fan header": 2.5, "Wi-Fi": 2.0,
-                  "eFuse": 1.5, "5 V rail": 2.5, "u.FL": 1.5, "PCIe flex": 1.5, "camera buck": 2.5}
+# ---- supply budget, in amps at each rail --------------------------------------------------------
+BUCK_A = 4.5                        # LM65645-Q1 output rating (data sheet 6.3)
+ACCEL_A = 0.93                      # accelerator: 10 W design power through a 90 % converter on its carrier, at 12 V
+USB_A = 1.5                         # VBUS, limited by the TPS2553 (15 k: 1.61 A minimum trip)
+FAN_A = 0.12                        # 0.56 W at 5 V
+WL_3V3_A, WL_1V8_A = 0.4, 1.0       # MAYA-W2 peaks (data sheet 4.2); both rails are bucks from +5V
+LOADS = {
+    "VCAM": capture.LOAD_VCAM_A + ACCEL_A,
+    "+5V": capture.LOAD_5V_A + USB_A + FAN_A + (WL_3V3_A * 3.3 + WL_1V8_A * 1.8) / 0.85 / 5.0,
+    "VPH_PWR": som.VPH_A,
+}
+VOLTS = {"VCAM": 12.0, "+5V": 5.0, "VPH_PWR": 3.8}
+BATTERY_MIN_V, EFFICIENCY, CONTACT_A, FUSE_A = 18.0, 0.90, 3.0, 7.0
+INPUT_A = sum(LOADS[r] * VOLTS[r] for r in LOADS) / EFFICIENCY / BATTERY_MIN_V       # every rail at its worst, at 18 V
+for _rail, _amps in LOADS.items():
+    if _amps > BUCK_A:
+        err(f"uno_compute: {_rail} is budgeted {_amps:.2f} A, the LM65645 is rated {BUCK_A} A")
+if INPUT_A > 2 * CONTACT_A or INPUT_A > FUSE_A:
+    err(f"uno_compute: {INPUT_A:.2f} A from an {BATTERY_MIN_V:g} V battery is more than two contacts or the fuse carry")
+
+VIA = (0.45, 0.2)                   # mm: land and drill of the supply vias; filled and capped where they sit in a pad
+
+
+def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, -1.2, -0.6, 0.0, 0.6, 1.2, 1.8),
+          dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(3.195, -1.9),
+          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95))):
+    """One LM65645 buck on the underside, drawn for s = 1 with the inductor to the right of the
+    converter and turned half a turn for s = -1. From the centre of the converter: its two input
+    capacitors above and below it (VIN at the corner pins, PGND at the middle of each end, as the
+    data sheet lays it out), the inductor 4.85 mm along, two output capacitors beyond it; on the top
+    side, the small parts round the control pins. Vout = 0.8 V x (1 + 100k / fb_bottom); with no
+    fb_bottom the converter's fixed 5 V is selected (FB to VCC). rt sets the frequency:
+    f[MHz] = 16.4 / (rt[k] + 0.633)."""
+    sw, bst, vcc, fb, rtn = (f"{rail}_{k}" for k in ("SW", "BST", "VCC", "FB", "RT"))
+    if rail.startswith("VPH"):
+        sw, bst, vcc, fb, rtn = (f"VPH_{k}" for k in ("SW", "BST", "VCC", "FB", "RT"))
+    P = lambda x, y: (round(cx + s * x, 3), round(cy + s * y, 3))
+    R = lambda x0, y0, x1, y1: (min(cx + s * x0, cx + s * x1), min(cy + s * y0, cy + s * y1),
+                                max(cx + s * x0, cx + s * x1), max(cy + s * y0, cy + s * y1))
+    rot = 0 if s > 0 else 180
+    u, ell = f"U{n}", f"L{n}"
+    b.add(u, "BUCK65", *P(0, 0), {2: "", 3: fb if fb_bottom else vcc, 4: vcc, 5: vcc, 6: rtn, 7: "VBAT_P", 9: "GND",
+                                  11: "VBAT_P", 13: sw, 14: sw, 15: bst, 17: "VBAT_P", 19: "GND", 20: rail, 21: "GND"},
+          rot=rot, side="bottom",
+          nc={"1 8 10 12 16 18": "no connection: leave floating (data sheet Table 5-1)",
+              "2": "open-drain power-good flag, not read: left open"})
+    b.add(ell, l_key, *P(4.85, 0), {1: sw, 2: rail}, rot=rot, side="bottom")
+    for k, sy in enumerate((1, -1)):                       # input capacitors: ground on the left pad, VIN on the right
+        x, y = P(-0.6, sy * 3.40)
+        b.two("C", "4.7u 100V", "GND", "VBAT_P", x, y, size="1206", rot=rot, side="bottom")
+        # each capacitor pad, and a strip from it to its pin: the two nets come no closer than the pads do
+        b.pours += [("B.Cu", "GND") + R(-2.65, sy * 2.45, -1.50, sy * 4.30), ("B.Cu", "GND") + R(-2.65, sy * 2.07, 0.075, sy * 2.45),
+                    ("B.Cu", "GND") + R(-0.175, sy * 1.05, 0.075, sy * 2.45),
+                    ("B.Cu", "VBAT_P") + R(0.30, sy * 2.45, 1.45, sy * 4.30), ("B.Cu", "VBAT_P") + R(0.925, sy * 1.375, 1.50, sy * 2.60)]
+        dy = cin_dy[k]
+        b.vias += [("GND",) + P(-2.075 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
+        b.vias += [("VBAT_P",) + P(0.875 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
+    b.vias += [("GND",) + P(-0.075, y) for y in dap]       # under the exposed pad, into the ground planes
+    # switch node: both SW pins to the inductor, and one via (in the inductor's pad) for the bootstrap capacitor
+    b.pours += [("B.Cu", sw) + R(0.90, -0.125, 3.785, 0.625)]
+    b.vias += [(sw,) + P(*sw_via)]
+    # output: vias in the inductor's far pad into the rail's plane, and two capacitors beyond it
+    b.vias += [(rail,) + P(6.505, y) for y in vias_l]
+    for sy in (1, -1):
+        x, y = P(8.92, sy * 2.0)
+        nets = (rail, "GND") if (sy > 0) == (s > 0) else ("GND", rail)      # pad 1 is the lower pad when turned 90
+        b.two("C", cout, nets[0], nets[1], x, y, size="0805", rot=90, side="bottom")
+    b.vias += [(rail if kind == "rail" else "GND",) + P(8.92, y) for kind, y in cout_vias]
+    b.pours += [("B.Cu", rail) + R(5.915, -1.55, 9.645, 1.55)]
+    # top side: high-frequency input capacitors over the input vias, then the control parts
+    for x, y in hf:
+        hx, hy = P(x, y)
+        b.two("C", "100n 100V", "GND" if s > 0 else "VBAT_P", "VBAT_P" if s > 0 else "GND", hx, hy, size="0402", side="top")
+    gx, gy = P(*grp)
+    b.two("C", "1u", vcc, "GND", gx, gy, size="0402", side="top")
+    b.two("C", "100n", bst, sw, gx + 2.0, gy, size="0402", side="top")
+    b.two("R", rt, rtn, "GND", gx - 0.2, gy - 1.0, side="top")
+    if fb_bottom:
+        b.two("R", "100k 1%", rail, fb, gx + 1.35, gy - 1.0, side="top")
+        b.two("R", fb_bottom, fb, "GND", gx + 2.9, gy - 1.0, side="top")
+        b.two("C", "10p", rail, fb, gx + 1.35, gy - 1.85, side="top")
+
+
+def _wl_buck(b, ref, y, rail, r_top):
+    """TPS62823 for one of the radio module's rails, on the top side in the 4 mm strip beside the
+    frame's opening (the converter and its inductor are 1.0 mm tall), its small parts beside it under
+    the opening. Vout = 0.6 V x (1 + r_top / 100k)."""
+    sw, fb = f"{rail}_SW", f"{rail}_FB"
+    b.add(ref, "BUCK", 1.75, y, {1: "+5V", 2: fb, 3: "GND", 5: "GND", 6: sw, 7: "+5V", 8: "WL_PDN"}, rot=180, side="top",
+          nc={4: "no internal connection (data sheet)"})
+    b.add("L" + ref[1:], "L470n", 2.2, y + 2.4, {1: sw, 2: rail}, side="top")
+    b.two("C", "10u", "+5V", "GND", 2.0, y - 2.1, size="0603", side="top")
+    b.two("C", "10u", rail, "GND", 5.2, y + 2.9, size="0402", side="top")
+    b.two("C", "10u", rail, "GND", 5.2, y + 1.9, size="0402", side="top")
+    b.row(4.95, y + 0.9, [("R", r_top, rail, fb), ("R", "100k", fb, "GND"), ("C", "120p", rail, fb)], side="top", per_row=1, dy=-0.9)
 
 
 def build():
     b = Board("uno_compute", "compute-board", "Compute board", BW, BH, layers=8, thickness=1.2, flipped=True)
-    # rests on a ledge of the case; the lid clamps it from above. The 1.5 mm strip at each short edge is
-    # free for the sunk body of the USB-C receptacles, which must reach the wall.
-    b.keep = [("bottom", 2.0, 32.0)]
+    b.vcam = VOLTS["VCAM"]
+    b.pours, b.vias = [], []          # (layer, net, x0, y0, x1, y1) and (net, x, y), board coordinates
+    # Rests on a ledge of the case; the lid clamps it from above. The ledge is cut where the USB-C
+    # receptacle and the fan header reach the end wall. The frame's ledge, in the 1.5 mm above this
+    # board, is where the top side keeps its edge free.
+    b.keep = [("bottom", 2.0, 5.2), ("bottom", 15.4, 22.4), ("top", 2.0, 7.2), ("top", 29.5, 32.0)]
+
+    # ---- links to the other boards ----
     # the capture board hangs face-down below this board, so its J1 appears mirrored in y
     p1 = b.add("P1", "DF40_P", capture.J1_XY[0], BH - capture.J1_XY[1], {"MP": "GND"}, side="bottom")
     p1.mate = ("uno_capture", "J1")
-    b.drawings = [
-        (0.5, 0.5, 39.0, 33.0, "top: Thundercomm C8750 module, 39 x 33 mm LGA (pad map under NDA)"),
-        # Underside plan, all of it facing the capture board across the 4.0 mm gap. Four USB-C ports, as on
-        # a laptop, one or two per wall the case opens. Where a port can sit is set by that gap: a USB-C
-        # needs the 2.6 mm its mid-mount body sinks through the board, and the capture board's tallest
-        # parts (1.1 mm) leave exactly that much only along the edges. Nothing may sit on the mezzanine
-        # plug P1 (x 1.2-20.8, y 17.8-22.2); it meets the capture board's 80-pin J1.
-        (0.0, 6.0, 8.0, 8.0, "bottom: USB-C 1, full function"),
-        (32.0, 14.0, 8.0, 8.0, "bottom: USB-C 2, full function"),
-        (10.0, 0.0, 8.0, 8.0, "bottom: USB-C 3, full function"),
-        (22.0, 26.0, 8.0, 8.0, "bottom: USB-C 4, data"),
-        (1.0, 27.0, 8.0, 6.5, "bottom: 24 V in"),
-        (10.0, 27.0, 7.0, 6.5, "bottom: 2 x u.FL"),
-        (19.0, 2.0, 8.0, 7.0, "bottom: TVS, ideal diode, eFuse"),
-        (19.2, 9.9, 12.8, 7.4, "bottom: 24 V to 3.8 V / 6 A buck"),
-        (31.0, 2.0, 8.0, 7.0, "bottom: 5 V rail from the battery, 4 A"),
-        (21.4, 18.4, 10.0, 7.0, "bottom: 24 V to 12 V camera buck, 4 A"),
-        (10.0, 9.0, 8.0, 6.0, "bottom: Wi-Fi 6 / BT module"),
-        (10.0, 15.5, 3.0, 1.6, "bottom: PCIe flex connector to the AI card"),
-        (0.5, 15.9, 3.0, 1.4, "bottom: fan header, side entry"),
-    ]
-    b.planned_height = PLANNED_HEIGHT
-    b.notes = ["Outline and capture-board link only. Layout waits for the module pad map."]
+    for ref in ("J5", "J6"):
+        b.add(ref, "DF40_S15", *som.LINK_XY[ref], pinmap(som.LINK[ref]))
+
+    # ---- battery input: connector, fuse, ideal diode, TVS ----
+    b.add("J8", "BATT", 31.0, 3.86, {1: "GND", 2: "GND", 3: "VBAT", 4: "VBAT", "MP": "GND"}, rot=180, side="bottom")
+    b.add("F1", "FUSE7", 23.05, 9.8, {1: "VBAT", 2: "VBAT_F"}, rot=90, side="bottom")
+    b.add("Q1", "QREV", 23.05, 17.0, {1: "VBAT_F", 2: "VBAT_F", 3: "VBAT_F", 4: "REV_GATE", 5: "VBAT_P"}, rot=90, side="bottom")
+    b.add("U1", "IDEAL", 23.2, 21.2, {1: "REV_VCAP", 2: "GND", 3: "VBAT_F", 4: "VBAT_P", 5: "REV_GATE", 6: "VBAT_F"}, side="bottom")
+    b.add("D1", "TVS36", 17.4, 24.8, {1: "VBAT_P", 2: "GND"}, rot=180, side="bottom")
+    b.two("C", "100n 25V", "REV_VCAP", "VBAT_F", 22.3, 24.2, size="0402", side="top")
+    b.two("C", "22n 100V", "VBAT_F", "GND", 23.2, 23.75, size="0603", side="bottom")
+    b.pours += [("B.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4), ("In3.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4),
+                ("B.Cu", "VBAT_F", 22.5, 11.1, 24.625, 16.07),
+                ("B.Cu", "VBAT_P", 21.94, 16.7, 24.16, 18.42),
+                ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7), ("In3.Cu", "VBAT_P", 18.3, 23.65, 21.4, 25.95)]
+    b.vias += [("VBAT", x, 7.9) for x in (25.2, 25.9, 26.6, 27.3, 28.0, 28.7)]
+    b.vias += [("VBAT_F", 23.6, y) for y in (14.6,)]                     # where the controller's ANODE and EN are reached
+    b.vias += [("VBAT_P", x, y) for x in (22.5, 23.6) for y in (17.2, 18.0)]
+    b.vias += [("VBAT_P", 19.55, y) for y in (24.1, 24.8, 25.5)] + [("GND", 15.25, y) for y in (24.1, 24.8, 25.5)]
+
+    # ---- the three rails ----
+    _cell(b, 2, "+5V", 35.82, 12.35, -1, "L2u2", "15.8k", None, grp=(4.4, 0.6), cout="22u 10V")
+    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L3u3X", "10.2k", "7.15k", grp=(2.3, 1.7), cout="22u 25V",
+          vias_l=(-1.8, -1.2, -0.6, 0.0))
+    _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
+          vias_l=(0.0, 0.6, 1.2, 1.8), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
+          sw_via=(3.195, 1.9), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)))
+    # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
+    b.pours += [("In2.Cu", "VPH_PWR", 24.0, 3.3, 33.2, 6.0), ("In2.Cu", "VPH_PWR", 29.0, 6.0, 33.2, 33.6),
+                ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, 23.2), ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, 29.0)]
+
+    # ---- USB Type-C: receptacle, port controller, VBUS switch, ESD ----
+    usb = {"A1": "GND", "A2": "USBC_TX1_P", "A3": "USBC_TX1_N", "A4": "VBUS", "A5": "USBC_CC1", "A6": "USB0_HS_P",
+           "A7": "USB0_HS_N", "A9": "VBUS", "A10": "USB0_SS_RX1_N", "A11": "USB0_SS_RX1_P", "A12": "GND",
+           "B1": "GND", "B2": "USBC_TX2_P", "B3": "USBC_TX2_N", "B4": "VBUS", "B5": "USBC_CC2", "B6": "USB0_HS_P",
+           "B7": "USB0_HS_N", "B9": "VBUS", "B10": "USB0_SS_RX0_N", "B11": "USB0_SS_RX0_P", "B12": "GND", "SH": "GND"}
+    b.add("J7", "USBC", 6.2, 10.3, usb, rot=90, side="bottom",
+          nc={"A8 B8": "SBU: no DisplayPort alternate mode in this revision"})
+    b.add("U20", "PDCTL", 2.1, 9.2, {1: "USBC_CC2", 2: "VBUS", 3: "+3V3", 4: "+3V3", 5: "USBC_INT_N", 6: "I2C_SCL",
+                                     7: "I2C_SDA", 8: "GND", 9: "GND", 10: "USBC_CC1", 11: "USBC_CC1", 12: "+5V",
+                                     13: "+5V", 14: "USBC_CC2", 15: "GND"},
+          rot=180)   # VBUS sense (pin 2) faces the receptacle; at 0 degrees it faced the board edge, boxed in
+    b.add("U21", "SW5V", 2.0, 12.55, {1: "VBUS", 2: "USBC_ILIM", 4: "VBUS_EN", 5: "GND", 6: "+5V", 7: "GND"},
+          nc={3: "open-drain fault flag: no module pin is assigned to read it"})
+    open_ = {"6 7 9 10": "no internal connection; pads only for straight-through routing"}
+    b.add("D2", "ESD4", 9.8, 10.2, {1: "USB0_HS_P", 2: "USB0_HS_N", 4: "USBC_CC1", 5: "USBC_CC2", 3: "GND", 8: "GND"}, nc=open_)
+    b.add("D3", "ESD4", 9.8, 13.3, {1: "USBC_TX1_P", 2: "USBC_TX1_N", 4: "USB0_SS_RX0_P", 5: "USB0_SS_RX0_N",
+                                    3: "GND", 8: "GND"}, nc=open_)
+    b.add("D4", "ESD4", 9.8, 7.1, {1: "USBC_TX2_P", 2: "USBC_TX2_N", 4: "USB0_SS_RX1_P", 5: "USB0_SS_RX1_N",
+                                   3: "GND", 8: "GND"}, nc=open_)
+    # SuperSpeed transmit pairs are AC-coupled next to the receptacle (IMDT integration guide 4.2)
+    b.row(11.9, 13.7, [("C", "100n", "USB0_SS_TX0_P", "USBC_TX1_P"), ("C", "100n", "USB0_SS_TX0_N", "USBC_TX1_N")],
+          side="top", per_row=1, dy=-0.8)
+    b.row(11.9, 7.5, [("C", "100n", "USB0_SS_TX1_P", "USBC_TX2_P"), ("C", "100n", "USB0_SS_TX1_N", "USBC_TX2_N")],
+          side="top", per_row=1, dy=-0.8)
+    b.row(11.9, 10.6, [("C", "330p", "USBC_CC1", "GND"), ("C", "330p", "USBC_CC2", "GND")], side="top", per_row=1, dy=-0.8)
+    b.two("C", "1u", "+3V3", "GND", 5.2, 8.6, size="0402", side="top")
+    b.row(5.0, 9.6, [("C", "100n", "+3V3", "GND"), ("C", "100n", "+5V", "GND")], side="top", per_row=1, dy=0.9)
+    b.two("C", "10u", "+5V", "GND", 5.2, 11.5, size="0402", side="top")
+    b.row(7.2, 8.9, [("R", "2.2k", "I2C_SCL", "+1V8_SOM"), ("R", "2.2k", "I2C_SDA", "+1V8_SOM"),
+                     ("R", "10k", "USBC_INT_N", "+1V8_SOM")], side="top", per_row=1, dy=0.8)
+    b.row(5.0, 12.4, [("R", "15k 1%", "USBC_ILIM", "GND"), ("R", "100k", "VBUS_EN", "GND")], side="top")
+    b.two("C", "1u", "+5V", "GND", 7.2, 11.5, size="0402", side="top")
+    b.two("C", "10u 10V", "VBUS", "GND", 2.71, 3.95, size="0603", side="top")
+
+    # ---- Wi-Fi 6 / Bluetooth: module, its two rails, antenna connectors ----
+    open_pins = {
+        "B1 C2 D2 E2 F2 G2": "host-interface and coexistence GPIO, not used",
+        "B6 C6 D7 D8 E7 E8 E9 F8 F9": "coexistence, audio and wake outputs, not used",
+        "B9 C1 C4 C5 C9 D1 D9 E1 F1 G1 H1 H2 J1 J2 K5": "reserved: no connection (data sheet Table 20)",
+        "C8 H7 J8 J9": "reset indicator, Wi-Fi reset and the two wake inputs, optional: not used",
+        "D3 E3": "configuration pins: open selects SDIO and UART (data sheet)",
+        "F3 G3 G4 H3": "RF control for an external front end: not used",
+        "G5 G7 J4 J5": "JTAG, not used",
+        "L9": "antenna feed of the variant with an antenna on the module: no connection on the MAYA-W261",
+    }
+    wl = {"A2": "+1V8_WL", "A6": "+1V8_WL", "A8": "+1V8_WL", "A7": "+3V3", "B7": "+3V3",
+          "A3": "WL_SDIO_D1", "A4": "WL_SDIO_CLK", "A5": "WL_SDIO_D3", "B3": "WL_SDIO_D0", "B4": "WL_SDIO_CMD",
+          "B5": "WL_SDIO_D2", "F7": "WL_WAKE", "G8": "BT_UART_TXD", "G9": "BT_UART_RXD", "H8": "BT_UART_RTS",
+          "H9": "BT_UART_CTS", "J3": "WL_PDN", "J7": "BT_EN", "K1": "RF_ANT_WL", "K9": "RF_ANT_BT"}
+    for pad in "A1 A9 B2 B8 E4 E5 F4 F5 H4 H5 K2 K3 K4 K6 K7 K8 L1 M1 M2 M8 M9".split():
+        wl[pad] = "GND"
+    b.add("U30", "MAYA", 13.2, 7.4, wl, side="bottom", nc=open_pins)
+    b.add("J10", "UFL", 21.3, 2.7, {1: "RF_ANT_WL", 2: "GND"}, side="bottom")
+    b.add("J11", "UFL", 5.0, 2.7, {1: "RF_ANT_BT", 2: "GND"}, rot=180, side="bottom")
+    _wl_buck(b, "U22", 19.0, "+3V3", "453k")
+    _wl_buck(b, "U23", 25.5, "+1V8_WL", "200k")
+    # the module stays in power-down until both of its rails are good, and then follows WL_EN
+    b.row(9.5, 16.0, [("C", "1u", "+1V8_WL", "GND"), ("C", "1u", "+3V3", "GND"), ("C", "1u", "+1V8_WL", "GND"),
+                      ("C", "1u", "+3V3", "GND"), ("C", "1u", "+1V8_WL", "GND")], side="top", size="0402")
+    b.row(9.5, 17.2, [("R", "47k", "WL_SDIO_CMD", "+1V8_WL"), ("R", "47k", "WL_SDIO_D0", "+1V8_WL"),
+                      ("R", "47k", "WL_SDIO_D1", "+1V8_WL"), ("R", "47k", "WL_SDIO_D2", "+1V8_WL"),
+                      ("R", "47k", "WL_SDIO_D3", "+1V8_WL"), ("R", "1k", "WL_EN", "WL_PDN")], side="top")
+
+    # ---- AI accelerator link and fan ----
+    ffc = ["GND", "PCIE_TX_P", "PCIE_TX_N", "GND", "PCIE_REFCLK_P", "PCIE_REFCLK_N", "GND", "PCIE_RX_P", "PCIE_RX_N",
+           "GND", "PCIE_RST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "GND", "VCAM", "VCAM", "VCAM", "GND"]
+    b.add("J12", "FFC18", 16.45, 31.2, pinmap(ffc, MP="GND"), side="bottom")
+    b.row(10.0, 28.0, [("R", "10k", "PCIE_CLKREQ_N", "+1V8_SOM"), ("R", "10k", "PCIE_WAKE_N", "+1V8_SOM"),
+                       ("C", "100n", "+1V8_SOM", "GND")], side="top")
+    b.add("J9", "FAN_HDR", 3.85, 27.05, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")
+    b.add("Q2", "QFAN", 13.5, 2.3, {1: "FAN_PWM", 2: "GND", 3: "FAN_N"})
+    b.row(8.6, 4.4, [("R", "100k", "FAN_PWM", "GND")], side="top")
+
+    b.fiducials("top", [(38.9, 1.0), (1.0, 33.2), (38.9, 33.2)])
+    b.fiducials("bottom", [(2.2, 16.4), (22.6, 26.3), (10.5, 24.8)])
+    b.label = ("UNO-CMP", 6.0, 22.0, "top")
+    b.notes = ["Placement, nets and the supply copper (tools/route.py lays it). Routed copy: routed/uno_compute.kicad_pcb.",
+               "Supply vias in pads are filled and capped (IPC-4761 type VII), as on the capture board."]
     return b

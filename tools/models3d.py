@@ -32,7 +32,7 @@ from model import ROOT
 
 OUT = os.path.join(ROOT, "viewer", "3d")
 BOARDS = {"uno_capture": "capture-board", "uno_adp_hdmi": "camera-adapters", "uno_adp_gmsl": "camera-adapters",
-          "uno_adp_gmsl12": "camera-adapters", "uno_compute": "compute-board"}
+          "uno_adp_gmsl12": "camera-adapters", "uno_compute": "compute-board", "uno_som": "compute-board"}
 # case parts: file suffix -> (name in the viewer, colour)
 SHELL, METAL, FAN = (0.165, 0.176, 0.196), (0.72, 0.74, 0.77), (0.09, 0.10, 0.11)
 CASE_PARTS = [("half_a", "Shell A", SHELL), ("half_b", "Shell B", SHELL), ("lid", "Heat-sink lid", METAL),

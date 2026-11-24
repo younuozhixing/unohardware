@@ -20,15 +20,20 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
     "Bosch": ("Bosch Sensortec", "https://www.bosch-sensortec.com"),
     "ADI": ("Analog Devices", "https://www.analog.com"),
     "ST": ("STMicroelectronics", "https://www.st.com"),
-    "Thundercomm": ("Thundercomm", "https://www.thundercomm.com"),
+    "IMDT": ("IMDT", "https://www.imd-tec.com"),
     "ECS": ("ECS Inc.", "https://ecsxtal.com"),
     "ams": ("ams OSRAM", "https://ams-osram.com"),
     "Abracon": ("Abracon", "https://abracon.com"),
     "Bourns": ("Bourns", "https://www.bourns.com"),
+    "Coilcraft": ("Coilcraft", "https://www.coilcraft.com"),
+    "Vishay": ("Vishay", "https://www.vishay.com"),
+    "onsemi": ("onsemi", "https://www.onsemi.com"),
+    "u-blox": ("u-blox", "https://www.u-blox.com"),
+    "GCT": ("Global Connector Technology", "https://gct.co"),
 }
 NONE = "not selected"
 PASSIVE = {"C": "Capacitor", "R": "Resistor", "FB": "Ferrite bead"}
-NO_PART = ("TP", "PAD2", "FID")            # copper only, nothing to buy
+NO_PART = ("TP", "TP08", "PAD2", "FID")            # copper only, nothing to buy
 # Part classes come from each part's footprint (model.part_class), so a new catalogue entry is
 # categorised right without a second list here to keep in step with it.
 CATEGORY = {"capacitor": "Capacitors", "resistor": "Resistors", "ferrite": "Ferrite beads",
@@ -120,8 +125,12 @@ def write(boards):
     for function, need, who in compute.PLANNED:
         full = VENDORS.get(who, (who, ""))
         vrows.append([full[0], full[1], need, function] + [1 if s == "uno_compute" else 0 for s in slugs]
-                     + ["planned, not in the board file", "blocked on the module pad map (NDA)"])
-    for size in ("0201", "0402", "0603"):
+                     + ["planned, not in the board file", "part not chosen"])
+    for function, need, who in compute.EXTERNAL:
+        full = VENDORS.get(who, (who, ""))
+        vrows.append([full[0], full[1], need, function] + [0 for s in slugs]
+                     + ["outside the boards", "not part of any board in this repository"])
+    for size in ("0201", "0402", "0603", "0805", "1206"):
         for kind in PASSIVE:
             per = [sum(r["qty"] for r in rows if r["board"] == s and r["key"] == kind and r["part"].endswith(size))
                    for s in slugs]
@@ -159,7 +168,7 @@ def write(boards):
            "and size, not by maker. The module, bare boards, assembly, case and cables are not included.",
            ""]
     md += md_table(["Board"] + [names[s] for s in slugs], [["Cost of the parts on the BOM (USD)"] + [f"{total[s]:.2f}" for s in slugs]])
-    systems = [f"{label} ${total['uno_capture'] + total['uno_compute'] + total[card]:.2f}"
+    systems = [f"{label} ${total['uno_capture'] + total['uno_compute'] + total['uno_som'] + total[card]:.2f}"
                for label, card in cost.SYSTEMS]
     md += ["", "One system is one capture board, one compute board and one adapter card: "
            + ", ".join(systems) + ".",
@@ -173,8 +182,8 @@ def write(boards):
                         sum(r["qty"] for r in mine if r["cls"] in PASSIVE_CLASS and not r["dnp"]),
                         sum(1 for r in mine if risk(r))])
     md += md_table(["Board", "Line items", "Placements fitted", "Not fitted", "of which passives", "Lines not ready to order"], summary)
-    md += ["", "One system is one capture board, one compute board and one adapter card. "
-           "The compute board has one placed part; its other parts are planned only (see below).", "",
+    md += ["", "One system is one capture board, one compute board and one adapter card, "
+           "plus the module frame. The module itself is bought from IMDT and is on the frame's BOM as one line.", "",
            "## Placements by category", ""]
     md += md_table(["Category"] + [names[s] for s in slugs],
                    [[c] + [sum(r["qty"] for r in rows if r["board"] == s and category(r["cls"]) == c) for s in slugs]
@@ -199,9 +208,13 @@ def write(boards):
            "## Lines not ready to order", ""]
     md += md_table(["Board", "Part", "Qty", "Reason"],
                    [[names[r["board"]], r["part"], r["qty"], risk(r)] for r in rows if risk(r)])
-    md += ["", "## Planned, not yet in any board file", ""]
-    md += md_table(["Board", "Function", "Requirement", "Vendor"],
-                   [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED])
+    if compute.PLANNED:
+        md += ["", "## Planned, not yet in any board file", ""]
+        md += md_table(["Board", "Function", "Requirement", "Vendor"],
+                       [["Compute board", f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.PLANNED])
+    md += ["", "## Outside the boards", ""]
+    md += md_table(["Function", "Requirement", "Vendor"],
+                   [[f, n, VENDORS.get(w, (w,))[0]] for f, n, w in compute.EXTERNAL])
     md += ["", "## Mechanical and assembly parts, per unit", ""]
     md += md_table(["Qty", "Part", "Note"], [
         [1, "Heat-sink lid, skived aluminium",
@@ -214,7 +227,7 @@ def write(boards):
         [1, "AI case only: door of the accelerator bay", "`case/uno_case_ai_door.stl`, with four M1.6 x 5 screws"],
         [1, "AI case only: carrier board with M.2 M-key socket", "not designed; hangs on the four posts of the bay"],
         [4, f"Screw M3 x {case.FAN_T + 3:g}, pan head", "fan to the tapped bosses in the lid"],
-        [1, f"Thermal pad 39 x 33 x {case.PAD_FREE:g} mm, soft", f"pressed to about {case.PAD:g} mm between module and lid"],
+        [1, f"Thermal pad 37 x 30 x {case.PAD_FREE:g} mm, soft", f"pressed to about {case.PAD:g} mm between module and lid"],
         [2, "Flat cable, 60-way, 0.5 mm pitch", "to the breakout board; length and contact side not fixed"]])
     md += ["", "## Not on any BOM", "",
            "- Bare boards: capture, compute, the HDMI adapter and the 12-camera adapter are 8-layer HDI; the "

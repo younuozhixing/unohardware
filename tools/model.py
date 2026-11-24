@@ -15,7 +15,8 @@ def err(msg):
     errors.append(msg)
 
 
-# One outline for every board in the stack: the 39 x 33 mm compute module plus 0.5 mm all round.
+# One outline for every board in the stack. It was set by the first compute module (39 x 33 mm plus
+# 0.5 mm all round); the module now fitted is 37 x 30 mm and the outline has stayed.
 # There are no mounting holes: the case holds each board by its two short edges, so nothing may
 # sit within EDGE_KEEP of a short edge where the case grips (Board.keep).
 BW, BH = 40.0, 34.0
@@ -35,7 +36,14 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "LDO12": 0.4, "SW5V": 0.8, "FFC60": 2.0, "LED": 0.5, "HDMI_D": 3.2, "RETIMER": 0.8,
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
-          "BUCK12": 1.2, "L3u3": 1.2, "SOM": 4.0}
+          "BUCK12": 1.2, "L3u3": 1.2, "DF40_S15": 1.5,
+          # compute board. Data-sheet maxima: LM656x5 0.7, XGL5020 2.1, SF-2410FP 2.16 + 0.20, SMBJ 2.44,
+          # PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16 (GCT drawing).
+          # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines), the Pico-Lock and
+          # F32Q connectors (2.0 mm, distributor summaries) and the large capacitors (typical maxima).
+          "BUCK65": 0.7, "L2u2": 2.1, "L3u3X": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
+          "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.0, "FAN_HDR": 2.0, "FFC18": 2.0, "QFAN": 1.12,
+          "0805": 1.45, "1206": 1.8}
 
 
 def height(part):
@@ -92,7 +100,9 @@ CATALOG = {
     "DF40_J3": ("Hirose DF40HC(3.0)-80DS-0.4V(51)", "80-pin mezzanine receptacle, 3.0 mm stack",
                 "Connector_Hirose_DF40:Hirose_DF40HC(3.0)-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
     "DF40_S15": ("Hirose DF40C-80DS-0.4V(51)", "80-pin mezzanine receptacle, 1.5 mm stack",
-                 "Connector_Hirose_DF40:Hirose_DF40C-80DS-0.4V_2x40_P0.4mm", "KiCad library (Hirose drawing)"),
+                 "uno:Hirose_DF40C-80DS-0.4V_NoSilk", "KiCad library (Hirose drawing), silkscreen left off"),
+    "DF40_P15": ("Hirose DF40C-80DP-0.4V(51)", "80-pin mezzanine plug, on the module frame",
+                 "uno:Hirose_DF40C-80DP-0.4V_NoSilk", "KiCad library (Hirose drawing), silkscreen left off"),
     "SOM": ("IMDT IM-SOM-8553", "Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; "
             "37 x 30 mm, 504-pad BGA at 0.6 mm pitch", "uno:IMDT_SOM_BGA504",
             "IMDT carrier footprint imdt_cb_504bga-V3 (pad positions, cut-out), layout guide IM-DOC-0281-01 "
@@ -108,8 +118,72 @@ CATALOG = {
     "FFC60": ("Amphenol F32Q-1A7H1-11060", "60-pin 0.5 mm flat-cable connector",
               "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal",
               "KiCad library (Amphenol drawing)"),
+    # ---- compute board: power stage, ports, radio ----
+    "BUCK65": ("TI LM65645SRZTRQ1", "Buck converter, 3 to 65 V in (70 V for 100 ms), 4.5 A, 300 kHz to 2.2 MHz",
+               "uno:Texas_RZT0020A_WQFN-20",
+               "TI data sheet SNVSCH2A (LM656x5-Q1): pin functions Table 5-1, ratings 6.1 and 6.3 (VIN 72 V abs, "
+               "65 V operating; BIAS 3.3 to 30 V), land pattern drawing 4228518/C drawn as "
+               "uno:Texas_RZT0020A_WQFN-20; 0.7 mm high"),
+    "L2u2": ("Coilcraft XGL5020-222MEC", "Inductor 2.2 uH, 5.3 x 5.5 x 2.1 mm, 16.3 mOhm",
+             "Inductor_SMD:L_Coilcraft_XAL5020-XXX",
+             "Coilcraft Doc 1620-1 (XGL5020): Isat 5.4 A at a 20 % drop and 7.6 A at 30 %, Irms 7.8 A for a "
+             "20 C rise, DCR 18.8 mOhm max; its land (1.18 x 4.7 pads, 3.31 apart) is the stock XAL5020 pattern"),
+    "L3u3X": ("Coilcraft XGL5020-332MEC", "Inductor 3.3 uH, 5.3 x 5.5 x 2.1 mm, 23.4 mOhm",
+              "Inductor_SMD:L_Coilcraft_XAL5020-XXX",
+              "Coilcraft Doc 1620-1 (XGL5020): Isat 4.5 A at a 20 % drop and 6.5 A at 30 %, Irms 6.8 A for a "
+              "20 C rise, DCR 27.0 mOhm max; land as the stock XAL5020 pattern"),
+    "FUSE7": ("Bourns SF-2410FP700W-2", "Fuse 7 A fast, 125 V DC, 2410",
+              "uno:Bourns_SF-2410FP",
+              "Bourns SF-2410FP-W data sheet: 7 A, 125 V DC, interrupts 50 A, 9.4 mOhm, I2t 14.34 A2s; land from "
+              "its Recommended Pad Layout (3.00 x 3.15 pads, 8.60 over both)"),
+    "TVS36": ("Vishay SMBJ36A-E3/52", "TVS 36 V stand-off, clamps 58.1 V at 10.3 A, 600 W, unidirectional",
+              "Diode_SMD:D_SMB",
+              "Vishay data sheet 88392 (SMBJ): 36 V stand-off, breakdown 40.0 to 44.2 V, 58.1 V at 10.3 A, body "
+              "2.13 to 2.44 mm high; pad 1 of the stock footprint is the cathode"),
+    "QREV": ("Vishay SiS862ADN-T1-GE3", "N-MOSFET 60 V, 7.2 mOhm at 10 V, for the ideal diode",
+             "Package_SO:Vishay_PowerPAK_1212-8_Single",
+             "Vishay data sheet 76785: 60 V, 7.2 mOhm max at 10 V, gate +/-20 V, 1.12 mm high; source pads 1 to 3, "
+             "gate 4, drain is the one pad the stock footprint calls 5 (land per Vishay AN826)"),
+    "IDEAL": ("TI LM74700QDBVRQ1", "Ideal-diode controller, 3.2 to 65 V, reverse-battery protection",
+              "Package_TO_SOT_SMD:SOT-23-6",
+              "TI data sheet LM74700-Q1: 1 VCAP, 2 GND, 3 EN, 4 CATHODE, 5 GATE, 6 ANODE; ANODE +/-65 V; EN needs "
+              "2.6 V at most to read high, so it is tied to ANODE"),
+    "PDCTL": ("onsemi FUSB302BMPX", "USB Type-C port controller with PD, I2C",
+              "Package_DFN_QFN:WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm",
+              "onsemi data sheet FUSB302B/D: pins page 5, VDD 2.7 to 5.5 V, I2C pull-up 1.71 V to VDD (Table 43), "
+              "0.8 mm high; stock footprint, same numbering, exposed pad 15"),
+    "MAYA": ("u-blox MAYA-W261-00B", "Wi-Fi 6 and Bluetooth 5.x module (NXP IW611), SDIO and UART, two antenna pins",
+             "uno:ublox_MAYA-W2",
+             "u-blox data sheet UBX-22009721 R07: pins Table 20 and Figure 15, land Figure 16 drawn as "
+             "uno:ublox_MAYA-W2, 3V3 3.14 to 3.46 V at 400 mA peak and 1V8 1.71 to 1.89 V at 1 A peak; the land "
+             "is mirror-symmetric, so column 1 on the right rests on both figures being top views, as they are labelled"),
+    "USBC": ("GCT USB4080-03-A", "USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",
+             "uno:GCT_USB4080",
+             "GCT drawing USB4080 rev A4 (14/10/24), fetched from gct.co: pin table and 3.16 mm height on sheet 1, "
+             "land on sheet 2 drawn as uno:GCT_USB4080; 5 A over the four VBUS contacts, 20 000 cycles, shell is "
+             "ground. The shell's 1.05 mm overhang past the board edge is measured off the drawing, not dimensioned"),
+    "BATT": ("Molex 504050-0491", "Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",
+             "Connector_Molex:Molex_Pico-Lock_504050-0491_1x04-1MP_P1.50mm_Horizontal",
+             "Molex Pico-Lock family data sheet: 3.0 A per contact, 150 V, 30 cycles; KiCad library footprint; the "
+             "Molex sales drawing could not be fetched, to confirm: pin-1 side, 2.0 mm mated height and the "
+             "3.0 A rating with two contacts per pole"),
+    "FAN_HDR": ("Molex 504050-0291", "Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",
+                "Connector_Molex:Molex_Pico-Lock_504050-0291_1x02-1MP_P1.50mm_Horizontal",
+                "Molex Pico-Lock family data sheet: 3.0 A per contact; KiCad library footprint; the Molex sales "
+                "drawing could not be fetched, to confirm: pin-1 side, 2.0 mm height and the mating housing 504051-0201"),
+    "FFC18": ("Amphenol F32Q-1A7H1-11018", "18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",
+              "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11018_1x18-1MP_P0.5mm_Horizontal",
+              "KiCad library (Amphenol drawing), as the 60-pin part of the same series on the capture board; the "
+              "order code follows that part's pattern and no Amphenol document was fetched for this board, to "
+              "confirm: the order code, 0.5 A per contact, 2.0 mm height and "
+              "the loss of the pair of contacts at 8 GHz, for which no data was found"),
+    "QFAN": ("Vishay Si2342DS-T1-GE3", "N-MOSFET 8 V, 22 mOhm at 1.8 V gate drive, switches the fan",
+             "Package_TO_SOT_SMD:SOT-23",
+             "Vishay data sheet 63302: 8 V, 0.022 Ohm max at 1.8 V gate drive, threshold 0.35 to 0.8 V; SOT-23 "
+             "with gate 1, source 2, drain 3"),
     "TP": ("test pad 1.0 mm", "Test / solder pad", "TestPoint:TestPoint_Pad_D1.0mm", "no part"),
     "PAD2": ("solder pad 2.0 mm", "Wire solder pad", "TestPoint:TestPoint_Pad_D2.0mm", "no part"),
+    "TP08": ("test pad 0.8 mm", "Test pad", "uno:TestPad_D0.8mm", "no part"),
     "LED": ("ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18", "Status LED, green, 0402",
             "LED_SMD:LED_0402_1005Metric",
             "ams OSRAM data sheet: 530 nm green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"),
@@ -162,6 +236,7 @@ CATALOG = {
 PASSIVE_FP = {
     ("C", "0201"): "Capacitor_SMD:C_0201_0603Metric", ("C", "0402"): "Capacitor_SMD:C_0402_1005Metric",
     ("C", "0603"): "Capacitor_SMD:C_0603_1608Metric", ("R", "0201"): "Resistor_SMD:R_0201_0603Metric",
+    ("C", "0805"): "Capacitor_SMD:C_0805_2012Metric", ("C", "1206"): "Capacitor_SMD:C_1206_3216Metric",
     ("FB", "0402"): "Inductor_SMD:L_0402_1005Metric",
 }
 PITCH = {"0201": 1.55, "0402": 2.0}     # centre spacing that keeps courtyards apart
@@ -172,7 +247,9 @@ FP_CLASS = {"Capacitor_SMD": "capacitor", "Resistor_SMD": "resistor", "Inductor_
             "LED_SMD": "led", "Oscillator": "clock", "Crystal": "clock"}
 # A part whose class its footprint library does not give: the two custom land patterns are in uno:,
 # which says nothing about what sits on them.
-KEY_CLASS = {"FB": "ferrite",           # the same land pattern as an inductor, a different part
+KEY_CLASS = {"USBC": "connector",       # connectors on a uno: land pattern
+             "TP08": "copper",          # a bare pad on a uno: land pattern
+             "FB": "ferrite",           # the same land pattern as an inductor, a different part
              "L3u3": "inductor"}        # the HDMI card's buck inductor, on a uno: land pattern
 PASSIVE_CLASS = ("capacitor", "resistor", "ferrite")
 
@@ -184,7 +261,7 @@ def part_class(key, fp):
     lib = fp.split(":")[0]
     if lib in FP_CLASS:
         return FP_CLASS[lib]
-    if lib.startswith("Connector"):
+    if lib.startswith("Connector") or key.startswith("DF40"):
         return "connector"
     if lib in ("TestPoint", "Fiducial"):
         return "copper"                 # copper only, nothing to buy
@@ -231,13 +308,25 @@ SUPPLY = {
     "DESER": {7: (1.7, 1.9), 21: (1.7, 1.9), 24: (1.7, 3.6), 30: (1.14, 1.26), 55: (0.95, 1.05), 56: (0.95, 1.05)},
     "POC_SW": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
     "POC_SWB": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
+    # compute board: VIN1, VIN2 and BIAS of the 65 V buck; ANODE of the ideal-diode controller; VDD and
+    # VCONN of the port controller; 1V8, VIO_SD, VIO and 3V3 of the radio module
+    "BUCK65": {11: (3.0, 65.0), 17: (3.0, 65.0), 20: (3.3, 30.0)}, "IDEAL": {6: (3.2, 65.0)},
+    "PDCTL": {3: (2.7, 5.5), 4: (2.7, 5.5), 12: (2.7, 5.5), 13: (2.7, 5.5)},
+    "MAYA": {"A2": (1.71, 1.89), "A6": (1.71, 1.89), "A8": (1.71, 1.89), "A7": (3.14, 3.46), "B7": (3.14, 3.46)},
 }
+# Rails whose name does not carry their voltage. The battery rails are a range, and a part on one
+# must stand both ends of it: 18 to 36 V in operation, before and after the fuse and the ideal diode.
+VBAT = (18.0, 36.0)
+RAILS = {"VPH_PWR": 3.8, "VBAT": VBAT, "VBAT_F": VBAT, "VBAT_P": VBAT}
 
 
 def rail_volts(net, vcam):
-    """Voltage of a supply net from its name: +3V3 -> 3.3, +1V8_SD -> 1.8, VCAM -> the board's value."""
+    """Voltage of a supply net from its name: +3V3 -> 3.3, +1V8_SD -> 1.8, VCAM -> the board's value;
+    the module supply and the battery rails from RAILS, the battery as its (lowest, highest) voltage."""
     if net == "VCAM":
         return vcam
+    if net in RAILS:
+        return RAILS[net]
     if net.startswith("+") and "V" in net:
         whole, _, frac = net[1:].split("_")[0].partition("V")
         return float(whole + "." + (frac or "0"))
@@ -282,6 +371,8 @@ class Board:
         self.j2_load = {}         # adapter cards: worst-case amps drawn from each supply rail of J2
         self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
         self.cameras = 4          # adapter cards: cameras the card connects
+        self.pours = []           # supply copper laid before routing: (layer, net, x0, y0, x1, y1)
+        self.vias = []            # supply vias laid before routing: (net, x, y)
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]

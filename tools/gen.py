@@ -26,11 +26,13 @@ import cost
 import capture
 import case
 import compute
+import som
 import kicad
 from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
-POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1")
+POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1",
+              "BUCK65", "L2u2", "L3u3X", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN")
 COLOR_KIND = {"capacitor": "passive", "resistor": "passive", "ferrite": "passive", "led": "passive",
               "connector": "conn", "copper": "conn"}
 
@@ -85,7 +87,10 @@ def check_supplies(b):
             volts = rail_volts(net, b.vcam)
             if volts is None:
                 err(f"{b.slug} {p.ref}: supply pin {pin} is on '{net}', which is not a supply rail")
-            elif not low <= volts <= high:
+            elif isinstance(volts, tuple) and not low <= volts[0] <= volts[1] <= high:
+                err(f"{b.slug} {p.ref}: supply pin {pin} is on {net} ({volts[0]:g} to {volts[1]:g} V), "
+                    f"allowed {low} to {high} V")
+            elif not isinstance(volts, tuple) and not low <= volts <= high:
                 err(f"{b.slug} {p.ref}: supply pin {pin} is on {net} ({volts} V), allowed {low} to {high} V")
 
 
@@ -199,7 +204,7 @@ def viewer_bom(boards):
     vendors.sort(key=lambda v: (v["vendor"] == bommod.NONE, -v["total"]))
     return dict(boards=out, vendors=vendors,
                 planned=[dict(function=f, need=n, vendor=bommod.VENDORS.get(w, (w,))[0])
-                         for f, n, w in compute.PLANNED])
+                         for f, n, w in compute.EXTERNAL])
 
 
 def viewer_sources():
@@ -345,6 +350,8 @@ def write_nets(b):
 def view_height(p):
     """Height to draw a part at, and a note where it is not a body height from the table.
     The mezzanine connectors have none there: they fill the gap between two boards."""
+    if p.key == "SOM":
+        return case.MODULE_H, "the module's top above its frame, from IMDT's 3D model; not measured"
     if height(p) or not p.key.startswith("DF40"):
         return height(p), ""
     stack = re.search(r"\((\d\.\d)\)", p.value)
@@ -363,6 +370,8 @@ def viewer_power(boards):
         return max((b.j2_load.get(rail, 0.0) for b in cards), default=0.0)
 
     rows = [
+        ("VPH_PWR", 3.8, "Compute board: 3.8 V buck from the battery", "J5 and J6 into the module frame",
+         [("J5", som.LINK["J5"].count("VPH_PWR")), ("J6", som.LINK["J6"].count("VPH_PWR"))], som.VPH_A, "fan-out"),
         ("+5V", 5.0, "Compute board: 5 V buck from the battery", "J1 into the capture board",
          [("J1", 8)], capture.LOAD_5V_A, "series"),
         ("VCAM", 12.0, "Compute board: protected 24 V to 12 V buck, 4 A", "J1, through the capture "
@@ -486,8 +495,9 @@ def stack_rows(z, size, boards):
     """Side elevation for the viewer, in mm above the outside of the case floor. The mezzanine and the
     HDMI sockets are measured off the placed parts, so a change of connector cannot leave the drawing
     showing the old one."""
-    cap, hdmi = boards[0], boards[1]
-    cap_top, cmp_top = z["cap"] + PCB["uno_capture"], z["cmp"] + PCB["uno_compute"]
+    cap, hdmi, cmp_, frame = boards[0], boards[1], boards[3], boards[5]
+    cap_top, cmp_top, som_top = z["cap"] + PCB["uno_capture"], z["cmp"] + PCB["uno_compute"], z["som"] + PCB["uno_som"]
+    mx0, _, mx1, _ = case.stack_box(frame, next(p for p in frame.parts if p.key == "SOM"))
 
     def span(board, ref):
         x0, _, x1, _ = case.stack_box(board, next(p for p in board.parts if p.ref == ref))
@@ -500,9 +510,12 @@ def stack_rows(z, size, boards):
         (f"Heat-sink lid: {case.LID:g} mm base, {case.FIN_N} fins of {case.FIN:g} mm", "Heat sink",
          -case.C - case.WALL_END, size["length"], z["top"],
          sink_top - case.FAN_T, "#b7bec6"),
-        ("Qualcomm module (2.8 mm) under a 0.75 mm thermal pad pressed to 0.5 mm", "Q-8750 module", 0.5, 39.0, cmp_top,
-         z["top"] - case.PAD, "#d9ead3"),
-        ("Compute board PCB (1.2 mm)", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
+        (f"Compute module ({case.MODULE_H:g} mm above its frame) under a {case.PAD_FREE:g} mm thermal pad pressed to "
+         f"{case.PAD:g} mm", "QCS8550 module", round(mx0, 2), round(mx1 - mx0, 2), som_top, z["top"] - case.PAD, "#d9ead3"),
+        (f"Module frame PCB ({PCB['uno_som']:g} mm), open under the module", "Module frame", 0.0, BW, z["som"], som_top,
+         "#6fae63"),
+        (f"Mezzanine J5 / P2 and J6 / P3 ({case.GAP_FRAME:g} mm)", "J5", *span(cmp_, "J5"), cmp_top, z["som"], "#f7d9b0"),
+        ("Compute board PCB (1.2 mm): power stage and ports", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
         (f"Mezzanine J1 / P1 ({case.GAP_COMPUTE:g} mm)", "J1", *span(cap, "J1"), cap_top, z["cmp"], "#f7d9b0"),
         ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], cap_top, "#6fae63"),
         (f"Mezzanine J2 / P1 ({case.GAP_ADAPTER:g} mm)", "J2", *span(cap, "J2"), z["adp"] + 1.0, z["cap"], "#f7d9b0"),
@@ -515,7 +528,7 @@ def stack_rows(z, size, boards):
 
 
 def main():
-    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12()]
+    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12(), som.build()]
     kicad.write_library()
     placed, status, open_pins = {}, [], []
     for b in boards:
@@ -543,17 +556,17 @@ def main():
         print(f"{b.slug}: {len(fitted)} parts, {len(b.nets())} nets, {unrouted} unrouted connections, "
               f"KiCad rule violations: {kinds or 'none'}")
     bommod.write(boards)
-    system_cost = cost.write(boards, planned=compute.PLANNED)
+    system_cost = cost.write(boards, planned=compute.EXTERNAL)
     sim_rows = sim.run(placed)
     check_driver(boards[0])
     check_register_map(boards[0])
     write_pdc()
     write_rtl_header()
     table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
-    case.check_heights(boards[0], [boards[1], boards[2], boards[4]], boards[3])
-    case.check_plan(boards[3])
-    size = case.write(boards[0], boards[1], boards[3], others=[boards[2], boards[4]])
-    ai = case.write(boards[0], boards[1], boards[3], others=[boards[2], boards[4]], accel=True, name="uno_case_ai")
+    case.check_heights(boards[0], [boards[1], boards[2], boards[4]], boards[3], boards[5])
+    size = case.write(boards[0], boards[1], boards[3], boards[5], others=[boards[2], boards[4]])
+    ai = case.write(boards[0], boards[1], boards[3], boards[5], others=[boards[2], boards[4]], accel=True,
+                    name="uno_case_ai")
     print(f"case with the AI accelerator card: {ai['length']:g} x {ai['width']:g} x {ai['height']:g} mm, {ai['volume']} cm3")
     cool = size["cooling"]
     print(f"case: {size['length']:g} x {size['width']:g} x {size['height']:g} mm, {size['volume']} cm3, for either adapter card; "
@@ -565,7 +578,7 @@ def main():
     table(os.path.join(ROOT, "capture-board", "connectors.csv"), ["connector", "pin", "signal"],
           [[ref, i, s] for ref, (_, pins) in capture.CONNECTORS.items() for i, s in enumerate(pins, 1)])
 
-    data = dict(boards={k: viewer_board(b) for k, b in zip(("capture", "adp_h", "adp_g", "base", "adp_g12"), boards)},
+    data = dict(boards={k: viewer_board(b) for k, b in zip(("capture", "adp_h", "adp_g", "base", "adp_g12", "som"), boards)},
                 balls=viewer_balls(),
                 stack=stack_rows(size["board_z"], size, boards), case=size,
                 connectors={k: dict(desc=d, pins=p) for k, (d, p) in capture.CONNECTORS.items()},

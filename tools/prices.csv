@@ -39,3 +39,21 @@ capacitor 0201,0.0139,100,DigiKey,2026-11-15,Murata GRM033; reel 15k $0.0049
 capacitor 0402,0.058,100,DigiKey,2026-11-15,Murata GRM155R60J106ME15D 10u; reel 10k $0.027
 capacitor 0603,0.0407,100,DigiKey,2026-11-15,Murata GRM188R60J106ME47D 10u; reel 4k $0.020
 ferrite 0402,0.045,100,DigiKey,2026-11-15,Murata BLM15AG121SN1D; reel 10k $0.0188
+TI LM65645SRZTRQ1,4.68,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $3.12
+TI LM74700QDBVRQ1,2.095,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $1.132
+Coilcraft XGL5020-222MEC,1.50,100,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
+Coilcraft XGL5020-332MEC,1.50,100,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
+Bourns SF-2410FP700W-2,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+Vishay SMBJ36A-E3/52,0.15,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+Vishay SiS862ADN-T1-GE3,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+Vishay Si2342DS-T1-GE3,0.25,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+onsemi FUSB302BMPX,0.70,100,estimate,2026-11-23,PLACEHOLDER: price not found for this order code (onsemi.com lists $0.6976 on the FUSB302B page without naming the code); to be quoted
+u-blox MAYA-W261-00B,12.00,100,estimate,2026-11-23,PLACEHOLDER: price not found; sold on reels of 500; a round figure to be quoted
+GCT USB4080-03-A,1.20,100,estimate,2026-11-23,PLACEHOLDER: price not found (gct.co quotes on request); a round figure to be quoted
+Molex 504050-0491,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+Molex 504050-0291,0.45,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+Amphenol F32Q-1A7H1-11018,0.80,100,estimate,2026-11-23,PLACEHOLDER: price not found; the order code is to confirm; a round figure to be quoted
+Hirose DF40C-80DS-0.4V(51),1.40,100,estimate,2026-11-23,PLACEHOLDER: price not found; set at the mating plug's DigiKey price
+IMDT IM-SOM-8553,0.00,1,estimate,2026-11-23,PLACEHOLDER: price not found; IMDT publishes none and the module is not in any total here
+capacitor 0805,0.10,100,estimate,2026-11-23,PLACEHOLDER: price not found; 22 to 47 uF parts; a round figure to be quoted
+capacitor 1206,0.30,100,estimate,2026-11-23,PLACEHOLDER: price not found; 4.7 uF 100 V X7R; a round figure to be quoted

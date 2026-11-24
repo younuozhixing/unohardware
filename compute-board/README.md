@@ -14,7 +14,7 @@
 | PCIe | one port (Gen3, 2 lanes), in place of two. It goes to the AI accelerator; the capture board moved to SPI to make that possible |
 | NPU | the vendors publish no TOPS figure for this chip, so the design claims only the accelerator's 214 TOPS |
 
-The AI accelerator is an **Axelera Metis M.2 card** (214 TOPS INT8, 3.5 to 9 W, about $290) on that PCIe port. It is a 4-lane device and runs on one lane here. It goes in the second case, `case/uno_case_ai.scad` (90.5 x 37.7 x 65.2 mm), as Axelera's fan-cooled version, fitted through a door underneath. Connectors fill all four sides of the stack, so its PCIe link is a flex with two narrow tails down the corners of one long wall: one lane, about 1 GB/s. The carrier board with the M.2 socket and the flex are not designed.
+The AI accelerator is an **Axelera Metis M.2 card** (214 TOPS INT8, 3.5 to 9 W, about $290) on that PCIe port. It is a 4-lane device and runs on one lane here. It goes in the second case, `case/uno_case_ai.scad` (90.5 x 37.7 x 67.7 mm), as Axelera's fan-cooled version, fitted through a door underneath. Connectors fill all four sides of the stack, so its PCIe link is a flex with two narrow tails down the corners of one long wall: one lane, about 1 GB/s. The carrier board with the M.2 socket and the flex are not designed.
 
 **Not confirmed for the C8750:** that its pads match the C8550's (only the outline is known to match), how many camera inputs it has, its power draw, and a Linux release with working SPI, camera and PCIe. The C8550 (48 TOPS NPU, two PCIe ports, Cortex cores) remains the fallback on the same outline.
 

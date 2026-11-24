@@ -121,8 +121,11 @@ class Obstacles:
                 self.grid.setdefault((cx, cy), []).append(item)
 
     def clear(self, p, q, need):
-        cells = {(int(x // self.CELL), int(y // self.CELL))
-                 for x, y in (p, q, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))}
+        # The neighbouring cells too: copper just across a cell boundary is within reach of the
+        # tooth (need + grow is far below one cell) and was missed, shorting teeth into it.
+        cells = {(int(x // self.CELL) + dx, int(y // self.CELL) + dy)
+                 for x, y in (p, q, ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2))
+                 for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
         seen = set()
         for c in cells:
             for i, (a, b, grow) in enumerate(self.grid.get(c, ())):
@@ -289,7 +292,7 @@ def save(rows, boards):
 
 
 def main():
-    known = ("uno_adp_gmsl", "uno_adp_hdmi", "uno_adp_gmsl12", "uno_compute", "uno_capture")
+    known = ("uno_adp_gmsl", "uno_adp_hdmi", "uno_adp_gmsl12", "uno_compute", "uno_som", "uno_capture")
     names = sys.argv[1:] or [n for n in known if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]
     unknown = [n for n in names if n not in known]
     if unknown:

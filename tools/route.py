@@ -56,9 +56,12 @@ BOARDS = {
     "uno_adp_hdmi": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 30),
     # 20 passes: with 8, 10 or 14 one connection stays boxed in, a different one each time
     "uno_adp_gmsl12": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 20),
-    "uno_compute": ("compute-board", {"In1.Cu": "GND", "In6.Cu": "GND"}, 10),
+    # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
+    "uno_compute": ("compute-board", {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"}, 20),
     # few passes: the router only saves at the end, and each pass on this board takes many minutes
     "uno_capture": ("capture-board", {"In1.Cu": "GND", "In4.Cu": "GND", "In6.Cu": "+3V3"}, 2),
+    # the module frame: its supply on a plane, so every supply pad of the module is one via from it
+    "uno_som": ("compute-board", {"In1.Cu": "GND", "In3.Cu": "VPH_PWR", "In4.Cu": "GND", "In6.Cu": "GND"}, 20),
 }
 
 
@@ -95,6 +98,122 @@ def add_planes(board, planes):
         for x0, y0, x1, y1 in areas:
             _edge_strip(board, x0, y0, x1, y1, tracks)
     _fiducial_keepouts(board)
+    _hole_keepouts(board)
+
+
+SUPPLY_VIA = (0.45, 0.2)          # mm: land and drill of the supply vias a board lists
+
+
+def _supply(slug):
+    """The board description, for the boards that list supply copper (Board.pours, Board.vias)."""
+    if slug != "uno_compute":
+        return None
+    import compute
+    return compute.build()
+
+
+def _pad_box(pad):
+    b = pad.GetBoundingBox()
+    return b.GetLeft(), b.GetTop(), b.GetRight(), b.GetBottom()
+
+
+def supply_copper(board, slug):
+    """Lay the supply copper a board lists, before the router runs: one zone per area, a rule area
+    over it that keeps the router's tracks out (so no signal can cut a path that carries amps),
+    and the vias, locked. A via inside a pad is filled and capped. Returns the pads the areas
+    connect, as (reference, pad object): the router is not asked to reach those.
+
+    Nothing here is trusted: an area that covers another net's pad, or a via that comes out in
+    one, stops the run with the list."""
+    model = _supply(slug)
+    if model is None or not (model.pours or model.vias):
+        return []
+    X = lambda x: pcbnew.FromMM(kicad.OX + x)
+    Y = lambda y: pcbnew.FromMM(kicad.OY + model.h - y)
+    pads = [(fp.GetReference(), pad) for fp in board.GetFootprints() for pad in fp.Pads()
+            if pad.GetNumber() or pad.GetDrillSize().x]
+    wrong, joined = [], []
+    groups = {}                                   # areas of one net on one layer that touch become one zone
+    for layer, net, x0, y0, x1, y1 in model.pours:
+        info, lid = board.FindNet(net), board.GetLayerID(layer)
+        if info is None:
+            raise SystemExit(f"{slug}: supply area on {layer} names {net}, which is not a net of the board")
+        box = (X(x0), Y(y1), X(x1), Y(y0))
+        for ref, pad in pads:
+            l, t, r, btm = _pad_box(pad)
+            if not pad.IsOnLayer(lid) or l >= box[2] or r <= box[0] or t >= box[3] or btm <= box[1]:
+                continue
+            if pad.GetNetname() != net:
+                wrong.append(f"area {net} on {layer} ({x0}, {y0})-({x1}, {y1}) covers {ref}.{pad.GetNumber() or 'hole'} "
+                             f"({pad.GetNetname() or 'no net'})")
+            else:
+                joined.append((ref, pad))
+        mine = groups.setdefault((lid, net), [])
+        touching = [g for g in mine if any(b[0] <= box[2] and box[0] <= b[2] and b[1] <= box[3] and box[1] <= b[3] for b in g)]
+        for g in touching:
+            mine.remove(g)
+        mine.append([box] + [b for g in touching for b in g])
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(False)
+        keep.SetDoNotAllowZoneFills(False)
+        keep.SetDoNotAllowPads(False)
+        keep.SetDoNotAllowFootprints(False)
+        keep.SetLayer(lid)
+        o = keep.Outline()
+        o.NewOutline()
+        for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])):
+            o.Append(x, y)
+        board.Add(keep)
+    for (lid, net), mine in groups.items():
+        for boxes in mine:
+            zone = pcbnew.ZONE(board)
+            zone.SetLayer(lid)
+            zone.SetNet(board.FindNet(net))
+            zone.SetAssignedPriority(1)
+            o = zone.Outline()
+            for box in boxes:
+                o.NewOutline()
+                for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])):
+                    o.Append(x, y)
+            o.Simplify()
+            if o.OutlineCount() != 1:
+                raise SystemExit(f"{slug}: the {net} areas on {board.GetLayerName(lid)} do not merge into one outline")
+            zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+            zone.SetLocalClearance(pcbnew.FromMM(0.1))
+            zone.SetMinThickness(pcbnew.FromMM(0.1))
+            zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
+            board.Add(zone)
+    reach = pcbnew.FromMM(SUPPLY_VIA[0] / 2 + 0.1)
+    rules = rules_for(board)._replace(via_d=SUPPLY_VIA[0], via_drill=SUPPLY_VIA[1])
+    for net, x, y in model.vias:
+        info = board.FindNet(net)
+        if info is None:
+            raise SystemExit(f"{slug}: a supply via names {net}, which is not a net of the board")
+        cx, cy, in_pad = X(x), Y(y), False
+        for ref, pad in pads:
+            l, t, r, btm = _pad_box(pad)
+            if cx < l - reach or cx > r + reach or cy < t - reach or cy > btm + reach:
+                continue
+            if pad.GetNetname() != net:
+                wrong.append(f"via {net} at ({x}, {y}) comes out {ref}.{pad.GetNumber() or 'hole'} ({pad.GetNetname() or 'no net'})")
+            elif l <= cx <= r and t <= cy <= btm:
+                in_pad = True
+        via = _add_via(board, info, pcbnew.ToMM(cx), pcbnew.ToMM(cy), rules)
+        if in_pad:
+            via.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
+            via.SetCappingMode(pcbnew.CAPPING_MODE_CAPPED)
+        via.SetLocked(True)
+    if wrong:
+        raise SystemExit(f"{slug}: the supply copper runs into other nets:\n  " + "\n  ".join(sorted(set(wrong))))
+    return joined
+
+
+def supply_nets(slug):
+    """Nets that have a supply area on an inner layer: a via into the area connects a pad of one."""
+    model = _supply(slug)
+    return {net for layer, net, *_ in model.pours if layer.startswith("In")} if model else set()
 
 
 def _edge_strip(board, x0, y0, x1, y1, tracks):
@@ -132,6 +251,45 @@ def _fiducial_keepouts(board):
         for dx, dy in ((-r, -r), (r, -r), (r, r), (-r, r)):
             o.Append(c.x + dx, c.y + dy)
         board.Add(keep)
+
+
+def _hole_keepouts(board, margin=0.25, own_margin=0.15):
+    """The router does not keep clear of an unplated hole: on the compute board it ran a track 0.1 mm
+    from the USB-C receptacle's peg hole on In6, and on another run GND tracks on the receptacle's own
+    side (B.Cu) inside the 0.125 mm hole clearance. A rule area over each unplated hole keeps tracks and
+    vias out: its drill radius plus `margin` on every other copper layer, plus `own_margin` on the part's
+    own side, where its pads lie closer than `margin` (pads stay allowed, so they still connect)."""
+    for fp in board.GetFootprints():
+        own = pcbnew.B_Cu if fp.IsFlipped() else pcbnew.F_Cu
+        for pad in fp.Pads():
+            if pad.GetAttribute() != pcbnew.PAD_ATTRIB_NPTH or not pad.GetDrillSize().x:
+                continue
+            c = pad.GetPosition()
+            drill = max(pad.GetDrillSize().x, pad.GetDrillSize().y) // 2
+            # The sets are built layer by layer: LSET.AllCuMask() hands out a shared object, and taking
+            # a layer out of that one takes it out of KiCad's own copper mask, after which bottom-layer
+            # zones save without a net.
+            others = pcbnew.LSET()
+            for layer in board.GetEnabledLayers().CuStack():
+                if layer != own:
+                    others.AddLayer(layer)
+            mine = pcbnew.LSET()
+            mine.AddLayer(own)
+            for layers, extra in ((others, margin), (mine, own_margin)):
+                r = drill + pcbnew.FromMM(extra)
+                keep = pcbnew.ZONE(board)
+                keep.SetIsRuleArea(True)
+                keep.SetDoNotAllowTracks(True)
+                keep.SetDoNotAllowVias(True)
+                keep.SetDoNotAllowZoneFills(False)
+                keep.SetDoNotAllowPads(False)
+                keep.SetDoNotAllowFootprints(False)
+                keep.SetLayerSet(layers)
+                o = keep.Outline()
+                o.NewOutline()
+                for dx, dy in ((-r, -r), (r, -r), (r, r), (-r, r)):
+                    o.Append(c.x + dx, c.y + dy)
+                board.Add(keep)
 
 
 # Nets the router boxes in and cannot close: one pad is left isolated because the same net's
@@ -404,12 +562,14 @@ def join_pads(board, path, rules):
     return done
 
 
-def _fanout_fits(p, copper, edges, rules):
+def _fanout_fits(p, copper, edges, rules, areas=None):
     """Like via_fits, but the keep-out is the pad edge itself: a fanout via sits deliberately close to
     its own ball (0.10 mm from a 0.30 mm land), and to the three other balls around the gap."""
     foreign, pads, vias = copper
     x0, y0, x1, y1 = edges
     if not (x0 + EDGE_KEEP <= p[0] <= x1 - EDGE_KEEP and y0 + EDGE_KEEP <= p[1] <= y1 - EDGE_KEEP):
+        return False
+    if areas and _in_keepout(areas, p, "via", rules):          # an opening in the board, a fiducial
         return False
     if any(math.hypot(p[0] - vx, p[1] - vy) < rules.hole_to_hole for vx, vy in vias):
         return False
@@ -424,14 +584,16 @@ def _fanout_fits(p, copper, edges, rules):
 # land serves every ball, and its 0.25 mm land leaves 0.25 mm between two of them on the inner layers:
 # room for one 0.09 mm track at 0.075 mm clearance each side. The via is filled and capped (IPC-4761
 # type VII), so the ball is soldered onto a flat plated surface; that is a fabrication requirement.
-VIA_IN_PAD = {"uno_capture": ["U1"]}
+VIA_IN_PAD = {"uno_capture": ["U1"], "uno_som": ["U1"]}
 VIA_IN_PAD_SIZE = (0.25, 0.15)      # mm: land, drill. A 0.15 mm mechanical drill in a 1.0 mm board
 # The in-pad vias are blind, F.Cu to the layer named here, so the layers below the array stay open
 # for the tracks that cross under it (the capture board's CSI-2 lanes from J1 to J2). F.Cu to In3.Cu
 # reaches the GND plane on In1 and signal layers In2 and In3. The board is built 4 + 4 by sequential
 # lamination: the top four layers are drilled and plated as one sub-laminate. A ball whose net has
 # planes only below the span (+3V3, on In6) keeps a through via, or it would not reach its plane.
-VIA_IN_PAD_SPAN = {"uno_capture": "In3.Cu"}
+# The module frame has its plugs under the module's pads, on the other side: a through via in a pad
+# of the two inner rows would come out in a plug's pad.
+VIA_IN_PAD_SPAN = {"uno_capture": "In3.Cu", "uno_som": "In3.Cu"}
 
 
 def _array_grid(fp):
@@ -516,7 +678,7 @@ def fanout(board, rules, skip=()):
     way (FPGA-TN-02024-5.3 §4.6.1: 0.10 mm neck, 0.20 mm via land, 0.10 mm drill). Balls on the
     outer ring escape outward and are left to the router. Returns the pads served, as "ref.pad"."""
     added, taken = [], []
-    edges = board_edges(board)
+    edges, areas = board_edges(board), keepouts(board)
     for fp in board.GetFootprints():
         grid = _array_grid(fp)
         if grid is None:
@@ -541,8 +703,8 @@ def fanout(board, rules, skip=()):
                 # Two neighbouring balls can want the same gap; a via already there is another net's.
                 if any(math.hypot(spot[0] - q[0], spot[1] - q[1]) < rules.hole_to_hole for q in taken):
                     continue
-                if _fanout_fits(spot, copper, edges, rules) and \
-                        track_fits((cx, cy), spot, layer, copper, rules):
+                if _fanout_fits(spot, copper, edges, rules, areas) and \
+                        track_fits((cx, cy), spot, layer, copper, rules, areas):
                     _add_via(board, info, *spot, rules, tented=True)
                     _add_track(board, info, layer, (cx, cy), spot, rules)
                     taken.append(spot)
@@ -560,7 +722,13 @@ def fanout(board, rules, skip=()):
 # are 0.17 mm apart, so no track passes between them, and the only way out is a via in the strip
 # between the pad and the socket body. Placed first, all five signal pins of each socket get one.
 ESCAPES = {"uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
-           "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")}}
+           "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")},
+           # The ideal diode's gate track is cut off by the VBAT_P area on B.Cu, and P1's low-speed
+           # pins sit between the camera lanes and the supply pins: a via each lets them leave on an inner layer.
+           # The port controller's VBUS sense pin faces the board edge and was boxed in on every run.
+           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "U20": "2"},
+           # The module's outer-ring SDIO data pad between two in-pad-via neighbours was boxed in.
+           "uno_som": {"U1": "33"}}
 
 
 def escape(board, slug, rules):
@@ -673,7 +841,7 @@ def apply_jumpers(board, slug, open_nets, rules):
     return done
 
 
-KEPT = (".kicad_pcb", ".kicad_pro", ".drc.json", "_top.png", "_bottom.png")   # a routed board's files
+KEPT = (".kicad_pcb", ".kicad_pro", ".kicad_dru", ".drc.json", "_top.png", "_bottom.png")   # a routed board's files
 
 
 def route(slug, minutes):
@@ -721,13 +889,19 @@ def _route(slug, minutes):
     escaped = escape(board, slug, rules_for(board))
     if escaped:
         print(f"{slug}: {escaped} escape vias placed before routing")
+    joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
+    if joined:
+        print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(dst, board)
     if pushed:
         print(f"{slug}: fanned out {len(pushed)} fine-pitch pads")
-    for ext in (".kicad_pro",):                      # design rules and net classes travel with the project
-        with open(src[:-10] + ext) as f, open(dst[:-10] + ext, "w") as g:
-            g.write(f.read())
+    for ext in (".kicad_pro", ".kicad_dru"):         # design rules and net classes travel with the project
+        if os.path.exists(src[:-10] + ext):
+            with open(src[:-10] + ext) as f, open(dst[:-10] + ext, "w") as g:
+                g.write(f.read())
+        elif os.path.exists(dst[:-10] + ext):
+            os.remove(dst[:-10] + ext)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(kicad.LIB_TABLE.replace("${KIPRJMOD}/../../lib", "${KIPRJMOD}/../lib"))
     wide = pcbnew.LoadBoard(dst)                     # a copy with the margin, for the router only
@@ -740,6 +914,17 @@ def _route(slug, minutes):
         classes += [nc for _, nc in settings.m_NetSettings.GetNetclasses().items()]
         for nc in classes:
             nc.SetClearance(nc.GetClearance() + margin)
+    # In the router's copy the pads the supply areas connect carry no net, and the outer-layer areas
+    # are gone: the router sees copper to keep clear of, not connections to make. The inner areas
+    # stay, so a via into one still connects a connector pin to its rail.
+    for fp in wide.GetFootprints():
+        for pad in fp.Pads():
+            if (fp.GetReference(), pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) in joined:
+                pad.SetNetCode(0)
+    if joined:
+        outer = (wide.GetLayerID("F.Cu"), wide.GetLayerID("B.Cu"))
+        for zone in [z for z in wide.Zones() if not z.GetIsRuleArea() and z.GetAssignedPriority() and z.GetLayer() in outer]:
+            wide.Remove(zone)
     if not pcbnew.ExportSpecctraDSN(wide, dsn):
         raise SystemExit(f"{slug}: Specctra export failed")
     board = pcbnew.LoadBoard(dst)                    # the real rules, for the import and the check
@@ -764,6 +949,32 @@ def _route(slug, minutes):
     if not pcbnew.ImportSpecctraSES(board, ses):
         return dict(board=slug, routed="session import failed", unrouted="", tracks=0, vias=0, violations="")
     return finish(slug, board, dst, planes)
+
+
+def lay(slug):
+    """The board with its planes and supply copper and nothing routed, in routed/<slug>.lay.kicad_pcb:
+    what the supply copper connects on its own, before any router is involved."""
+    folder, planes, _ = BOARDS[slug]
+    board = pcbnew.LoadBoard(os.path.join(ROOT, folder, "kicad", slug + ".kicad_pcb"))
+    add_planes(board, planes)
+    joined = supply_copper(board, slug)
+    dst = os.path.join(ROOT, "routed", slug + ".lay.kicad_pcb")
+    for ext in (".kicad_pro", ".kicad_dru"):
+        if os.path.exists(os.path.join(ROOT, folder, "kicad", slug + ext)):
+            shutil.copyfile(os.path.join(ROOT, folder, "kicad", slug + ext), dst[:-10] + ext)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    board.BuildConnectivity()
+    pcbnew.SaveBoard(dst, board)
+    # an open link between two pads the copper was meant to join is an area that does not reach
+    mine = {f"{ref}.{pad.GetNumber()}" for ref, pad in joined}
+    errors = rule_errors(dst)
+    stranded = []
+    for u in _unconnected(dst[:-10] + ".drc.json")[0]:
+        found = [re.match(r"Pad (\S+) \[(.+?)\] of (\S+) on", i["description"]) for i in u["items"]]
+        ends = [m.group(3) + "." + m.group(1) for m in found if m]
+        if len(ends) == 2 and all(e in mine for e in ends):
+            stranded.append(" - ".join(ends))
+    return errors, len(joined), sorted(stranded)
 
 
 def rule_errors(path):
@@ -968,7 +1179,7 @@ def finish(slug, board, dst, planes):
         if closed:
             pcbnew.ZONE_FILLER(board).Fill(board.Zones())
             pcbnew.SaveBoard(dst, board)             # open_pads() reads the file
-        stitched = stitch_planes(board, dst, set(planes.values()), rules)
+        stitched = stitch_planes(board, dst, set(planes.values()) | supply_nets(slug), rules)
         # Last, the pads that are on no plane net and still isolated: a short track to the nearest
         # copper of the same net that a track clears the way to.
         joined = join_pads(board, dst, rules)
@@ -1016,6 +1227,11 @@ def save(rows):
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--lay"]:                        # supply copper only: what it connects, and the rule check
+        for slug in args[1:]:
+            errors, joined, stranded = lay(slug)
+            print(f"{slug}: supply copper connects {joined} pads; left out: {stranded or 'none'}; rule check: {errors or 'none'}")
+        return
     if args[:1] == ["--finish"]:                     # close links on boards already routed, without the router
         for slug in args[1:] or [n for n in BOARDS if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]:
             dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")

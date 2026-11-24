@@ -34,6 +34,7 @@ RULES = {8: (0.075, 0.075, 0.25, 0.1, 0.125), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
 # carries uses a 0.20 mm via on a 0.10 mm drill (FPGA-TN-02024-5.3, §4.6.1, the ASG256 example);
 # with 0.25 mm as the floor no via fits between two 0.30 mm lands and the interior balls are stranded.
 VIA_MIN = {8: 0.20, 4: 0.30}
+CUTOUT_KEEP = 0.35                          # mm of board round an opening that carries no track and no via
 
 
 def _pad(fp, name, x, y, w, h, shape, exposed=False):
@@ -174,6 +175,136 @@ def bourns_srp3012ta(board):
     return fp
 
 
+def _box(fp, x0, y0, x1, y1, layers=(pcbnew.F_CrtYd, pcbnew.F_Fab)):
+    """A rectangle that need not be centred on the footprint's origin."""
+    for layer in layers:
+        s = pcbnew.PCB_SHAPE(fp)
+        s.SetShape(pcbnew.SHAPE_T_RECT)
+        s.SetStart(pcbnew.VECTOR2I(MM(x0), MM(y0)))
+        s.SetEnd(pcbnew.VECTOR2I(MM(x1), MM(y1)))
+        s.SetLayer(layer)
+        s.SetWidth(MM(0.05))
+        fp.Add(s)
+
+
+def _paste(fp, x, y, w, h):
+    """A stencil aperture that is not the copper under it (an exposed pad printed in windows)."""
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("")
+    pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+    pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    pad.SetSize(pcbnew.VECTOR2I(MM(w), MM(h)))
+    layers = pcbnew.LSET()
+    layers.AddLayer(pcbnew.F_Paste)
+    pad.SetLayerSet(layers)
+    pad.SetFPRelativePosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+    fp.Add(pad)
+
+
+def _hole(fp, name, x, y, w, h, dw, dh, plated=True):
+    """A through-hole pad with a round or slotted hole; unplated when it only locates the part."""
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber(name)
+    pad.SetShape(pcbnew.PAD_SHAPE_OVAL)
+    pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH if plated else pcbnew.PAD_ATTRIB_NPTH)
+    pad.SetSize(pcbnew.VECTOR2I(MM(w), MM(h)))
+    if abs(dw - dh) > 1e-9:
+        pad.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_OBLONG)
+    pad.SetDrillSize(pcbnew.VECTOR2I(MM(dw), MM(dh)))
+    pad.SetLayerSet(pcbnew.PAD.PTHMask() if plated else pcbnew.PAD.UnplatedHoleMask())
+    pad.SetFPRelativePosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+    fp.Add(pad)
+
+
+def texas_rzt0020a(board):
+    """TI RZT0020A (WQFN-FCRLF, 20 pins, 2.6 x 3.6 mm, 0.7 mm high) land pattern, drawing 4228518/C
+    in the LM656x5-Q1 data sheet SNVSCH2A: sixteen 0.60 x 0.25 side and end pads (side pads centred
+    1.2 mm from the centre line at 0.5 mm pitch; end pads 1.7 mm from it at x = -0.55, -0.05 and
+    +0.50), four L-shaped corner pads (a 0.25 x 0.625 leg at x = 1.05 and a 0.575 x 0.25 leg at
+    y = 1.5), and a 0.95 x 2.1 mm exposed pad whose centre is 0.075 mm left of the package centre.
+    Pin 1 is the top-left corner; the numbers run down the left side (1 to 7), along the bottom
+    (8 to 10), up the right side (11 to 17) and back along the top (18 to 20). The exposed pad is
+    printed in two windows, as TI's stencil example does (85 % coverage)."""
+    fp = pcbnew.FOOTPRINT(board)
+    R = pcbnew.PAD_SHAPE_RECT
+    for i in range(5):                                   # 2-6 down the left side, 12-16 up the right
+        _pad(fp, str(2 + i), -1.2, -1.0 + 0.5 * i, 0.60, 0.25, R)
+        _pad(fp, str(12 + i), 1.2, 1.0 - 0.5 * i, 0.60, 0.25, R)
+    for i, x in enumerate((-0.55, -0.05, 0.50)):         # 8-10 along the bottom, 20-18 along the top
+        _pad(fp, str(8 + i), x, 1.7, 0.25, 0.60, R)
+        _pad(fp, str(20 - i), x, -1.7, 0.25, 0.60, R)
+    for name, sx, sy in (("1", -1, -1), ("7", -1, 1), ("11", 1, 1), ("17", 1, -1)):
+        _pad(fp, name, sx * 1.05, sy * 1.6875, 0.25, 0.625, R)
+        _pad(fp, name, sx * 1.2125, sy * 1.5, 0.575, 0.25, R)
+    _pad(fp, "21", -0.075, 0, 0.95, 2.10, R, exposed=True)
+    for y in (-0.53, 0.53):
+        _paste(fp, -0.075, y, 0.85, 0.95)
+    _outline(fp, 3.3, 4.3)
+    return fp
+
+
+def bourns_sf2410(board):
+    """Bourns SF-2410FP-W fuse land pattern, data sheet "Recommended Pad Layout": two 3.00 x 3.15 mm
+    pads, 8.60 mm over both. Body 6.1 x 2.49 mm, 2.16 mm high."""
+    fp = pcbnew.FOOTPRINT(board)
+    _pad(fp, "1", -2.80, 0, 3.00, 3.15, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "2", 2.80, 0, 3.00, 3.15, pcbnew.PAD_SHAPE_RECT)
+    _outline(fp, 8.9, 3.45)
+    return fp
+
+
+MAYA_ROWS = {"A": 6.6, "B": 5.5, "C": 4.4, "D": 3.3, "E": 2.2, "F": 1.1, "G": 0.0, "H": -1.1, "J": -2.2,
+             "K": -3.3, "L": -4.8, "M": -6.3}
+MAYA_PADS = {"A": "123456789", "B": "123456789", "C": "1245689", "D": "123789", "E": "12345789", "F": "12345789",
+             "G": "12345789", "H": "12345789", "J": "12345789", "K": "123456789", "L": "19", "M": "1289"}
+
+
+def ublox_maya_w2(board):
+    """u-blox MAYA-W2 land pattern, data sheet UBX-22009721 R07 Figure 16 (top view): 86 square
+    0.60 mm pads. Rows A to K are 1.10 mm apart with row G on the centre line and row A 6.60 mm
+    towards the module's lower edge; rows L and M are 4.80 and 6.30 mm the other way. Columns 1 to
+    9 are 1.10 mm apart with column 1 on the right (+4.40); in rows E to J the pads named 4 and 5
+    sit at +0.55 and -0.55. Which pads exist is the pin table (Table 20) and Figure 15. The module
+    is 10.4 x 14.3 mm, its edge 7.35 mm from the centre line on the row-A side."""
+    fp = pcbnew.FOOTPRINT(board)
+    for row, cols in MAYA_PADS.items():
+        for c in cols:
+            x = 4.4 - 1.1 * (int(c) - 1)
+            if row in "EFGHJ" and c in "45":
+                x = 0.55 if c == "4" else -0.55
+            _pad(fp, row + c, x, MAYA_ROWS[row], 0.60, 0.60, pcbnew.PAD_SHAPE_RECT)
+    _box(fp, -5.35, -7.10, 5.35, 7.50)
+    return fp
+
+
+def gct_usb4080(board):
+    """GCT USB4080 (USB 3.2 Gen 2 Type-C receptacle, 24 contacts in two SMT rows, top mount) land
+    pattern, GCT drawing USB4080 rev A4, sheet 2, "Recommended PCB Layout", viewed from the
+    component side. The origin is on the centre line of the rear shell stakes; the board edge is
+    6.20 mm in front of it (+y) and the shell reaches 1.05 mm past the edge. Row A: twelve
+    0.30 x 0.95 pads, A1 at x = -2.625 to A12 at +2.875, ending 0.15 mm behind the origin line;
+    row B: twelve 0.30 x 0.85 pads, B12 at -2.875 to B1 at +2.625, starting 0.30 mm in front of it.
+    Shell: two front slots 0.60 x 1.90 in 1.00 x 2.30 lands, 4.55 mm in front of the origin line
+    and 8.64 mm apart; two rear L-shaped slots (0.60 wide, 1.60 long, with a foot 1.20 wide at the
+    front end, in a land 0.20 mm larger all round), each drawn as two plated slots that overlap,
+    since a pad has one hole: the leg, 0.60 x 1.60, and the foot, 1.20 x 0.60. Where the two holes
+    run into each other there is no ring between them, by design: FOOTPRINT_RULES tells KiCad's
+    rule check so, for these pads only, and the fabricator must be told the pair is one L-shaped
+    plated slot. Two 0.55 mm unplated holes for the locating pegs, 6.80 mm apart."""
+    fp = pcbnew.FOOTPRINT(board)
+    for i in range(12):
+        _pad(fp, f"A{i + 1}", -2.625 + 0.5 * i, -0.623, 0.30, 0.95, pcbnew.PAD_SHAPE_RECT)
+        _pad(fp, f"B{12 - i}", -2.875 + 0.5 * i, 0.725, 0.30, 0.85, pcbnew.PAD_SHAPE_RECT)
+    for s in (-1, 1):
+        _hole(fp, "SH", s * 4.32, 4.55, 1.00, 2.30, 0.60, 1.90)
+        _hole(fp, "SH", s * 4.32, 0.0, 1.00, 2.00, 0.60, 1.60)
+        _hole(fp, "SH", s * 4.02, 0.50, 1.60, 1.00, 1.20, 0.60)
+        _hole(fp, "", s * 3.40, 1.353, 0.55, 0.55, 0.55, 0.55, plated=False)
+    _box(fp, -4.95, -1.25, 4.95, 6.17, layers=(pcbnew.F_CrtYd,))
+    _box(fp, -4.47, -0.65, 4.47, 7.25, layers=(pcbnew.F_Fab,))
+    return fp
+
+
 def imdt_som_bga504(board):
     """IMDT 504-pad module land pattern (IM-SOM-855x, -6490, -7790): three perimeter rows at 0.6 mm
     pitch round a 37 x 30 mm module. IMDT's layout guide IM-DOC-0281-01: 16 mil (0.40 mm) round
@@ -199,11 +330,57 @@ def imdt_som_bga504(board):
     return fp
 
 
-CUSTOM = {"Bourns_SRP3012TA": bourns_srp3012ta, "IMDT_SOM_BGA504": imdt_som_bga504,
+def test_pad_d08(board):
+    """A 0.8 mm round test pad with a 1.2 mm courtyard and no silkscreen: KiCad's smallest test pad
+    keeps 2 mm to itself, and the strip beside the module on its frame is 1.75 mm wide."""
+    fp = pcbnew.FOOTPRINT(board)
+    _pad(fp, "1", 0, 0, 0.8, 0.8, pcbnew.PAD_SHAPE_CIRCLE, exposed=True)
+    _outline(fp, 1.2, 1.2)
+    return fp
+
+
+def _no_silk(lib, name):
+    """KiCad's own footprint without its silkscreen, as a footprint of this project's library: on
+    the module frame's 4.75 mm ring the pin-1 mark of a mezzanine connector runs over the board edge."""
+    def make(board):
+        fp = pcbnew.FootprintLoad(os.path.join(LIBS, lib + ".pretty"), name)
+        for g in [g for g in fp.GraphicalItems() if g.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS)]:
+            fp.Remove(g)
+        return fp
+    return make
+
+
+CUSTOM = {"Texas_RZT0020A_WQFN-20": texas_rzt0020a, "Bourns_SF-2410FP": bourns_sf2410,
+          "ublox_MAYA-W2": ublox_maya_w2, "GCT_USB4080": gct_usb4080,
+          "Bourns_SRP3012TA": bourns_srp3012ta, "IMDT_SOM_BGA504": imdt_som_bga504, "TestPad_D0.8mm": test_pad_d08,
+          "Hirose_DF40C-80DP-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm"),
+          "Hirose_DF40C-80DS-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DS-0.4V_2x40_P0.4mm"),
           "Bosch_BMP581_LGA-10": bosch_bmp581,
           "Lattice_ASG256_9x9mm_P0.5mm": lattice_asg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
           "ST_UFDFPN8_2x3mm": st_ufdfpn8,
           "ADI_MAX96724_TQFN-56": adi_max96724, "ADI_MAX20087_TQFN-20": adi_max20087}
+
+
+# Rules a footprint brings with it, written to <board>.kicad_dru beside every board that carries it
+# (KiCad reads that file with the project). Each is an exception for named pads of one land pattern,
+# with its reason; nothing here changes a rule for the rest of the board.
+FOOTPRINT_RULES = {
+    "uno:GCT_USB4080": '''(rule "USB-C shell stakes: two plated slots drawn overlapping make one L-shaped slot (GCT drawing USB4080)"
+  (condition "A.memberOfFootprint('uno:GCT_USB4080') && A.Pad_Number == 'SH'")
+  (constraint annular_width (min 0mm)))''',
+}
+
+
+def write_rules(path, fpids):
+    """<board>.kicad_dru for the footprints on the board that bring a rule; no file when none does."""
+    dru = path[:-10] + ".kicad_dru"
+    rules = [FOOTPRINT_RULES[f] for f in sorted(set(fpids)) if f in FOOTPRINT_RULES]
+    if rules:
+        with open(dru, "w") as f:
+            f.write("(version 1)\n" + "\n".join(rules) + "\n")
+    elif os.path.exists(dru):
+        os.remove(dru)
+    return rules
 
 
 def write_library():
@@ -308,7 +485,8 @@ def _cutout(board, b, x, y, w, h, r=0.4):
     keep.SetLayerSet(pcbnew.LSET.AllCuMask(b.layers))
     o = keep.Outline()
     o.NewOutline()
-    for px, py in ((x, y), (x1, y), (x1, y1), (x, y1)):
+    m = CUTOUT_KEEP                              # the copper-to-edge rule, with the margin the board's rim gets
+    for px, py in ((x - m, y - m), (x1 + m, y - m), (x1 + m, y1 + m), (x - m, y1 + m)):
         o.Append(P(px, py).x, P(px, py).y)
     board.Add(keep)
 
@@ -454,6 +632,7 @@ def write(b, placed):
     b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
     pcbnew.SaveBoard(path, board)
     _stackup(path, b.layers, b.thickness)
+    write_rules(path, [p.fp for p in b.parts])
     _net_classes(path[:-10] + ".kicad_pro", b.layers)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(LIB_TABLE)
@@ -463,10 +642,13 @@ def write(b, placed):
 # Net classes written into each project so the router groups nets correctly. The impedance classes
 # carry starting widths from the assumed build in model.IMPEDANCE; a fabricator's stack-up replaces them.
 CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*", "PCIE?_RX*", "PCIE?_TX*", "PCIE?_REFCLK*"], ("pair", 85)),
-           ("USB_90R", ["USB0_SS*", "USB0_HS*", "USB0_AUX*"], ("pair", 90)),
+           ("USB_90R", ["USB0_SS*", "USB0_HS*", "USB0_AUX*", "USBC_TX*"], ("pair", 90)),
            ("MIPI_100R", ["CSI*", "CAM?_D?_*", "CAM?_CLK_*", "ADP_SPARE*"], ("pair", 100)),
-           ("GMSL_50R", ["SIO*", "GMSL*"], ("single", 50)),
-           ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM??_PWR", "CAM?_5V"], 0.25)]
+           ("GMSL_50R", ["SIO*", "GMSL*", "RF_ANT*"], ("single", 50)),
+           # 0.25 mm is for the branches: a pull-up, a 0.3 A connector contact, a regulator's sense pin.
+           # The compute board's supply paths of several amps are copper areas and via groups
+           # (compute.py: pour, vias), which tools/route.py lays before the router runs.
+           ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM??_PWR", "CAM?_5V", "VBUS", "VBAT*"], 0.25)]
 
 
 def trace(ohms, layers, pair=False):

@@ -1,0 +1,4 @@
+(version 1)
+(rule "USB-C shell stakes: two plated slots drawn overlapping make one L-shaped slot (GCT drawing USB4080)"
+  (condition "A.memberOfFootprint('uno:GCT_USB4080') && A.Pad_Number == 'SH'")
+  (constraint annular_width (min 0mm)))

@@ -1,6 +1,6 @@
 # UNO hardware
 
-Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 40 x 34 mm stack inside one case of 47.3 x 37.7 x 31.9 mm, for either camera adapter card, with a finned heat-sink lid and a 30 mm fan.
+Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 40 x 34 mm and the module frame under the compute module stack inside one case of 47.3 x 37.7 x 34.4 mm (61 cm³), for either camera adapter card, with a finned heat-sink lid and a 30 mm fan.
 
 ```
 heat-sink lid with a 30 mm fan

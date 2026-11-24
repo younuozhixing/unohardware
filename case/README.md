@@ -1,6 +1,6 @@
 # Case
 
-One enclosure for the three-board stack with either camera adapter card: two dark shells, a skived aluminium heat-sink lid and a 30 mm fan recessed flush into the fins. Outside 47.3 x 37.7 x 31.9 mm, 57 cm³.
+One enclosure for the board stack (adapter card, capture, compute, module frame) with either camera adapter card: two dark shells, a skived aluminium heat-sink lid and a 30 mm fan recessed flush into the fins. Outside 47.3 x 37.7 x 34.4 mm, 61 cm³. The module frame added 2.5 mm to the height: 1.5 mm connector stack, 1.2 mm frame board, 0.5 mm more thermal pad for the module's unmeasured height, less 0.7 mm because the IMDT module is thinner than the old one.
 
 **Modelled only. Nothing has been built, test-fitted or thermally measured.**
 
@@ -27,8 +27,8 @@ Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders th
 
 | Case | Outside | For |
 |---|---|---|
-| `uno_case` | 47.3 x 37.7 x 31.9 mm, 57 cm³ | The stack alone |
-| `uno_case_ai` | 90.5 x 37.7 x 65.2 mm, 222 cm³ | The stack on a plinth that holds Axelera's fan-cooled Metis accelerator card: 214 TOPS |
+| `uno_case` | 47.3 x 37.7 x 34.4 mm, 61 cm³ | The stack alone |
+| `uno_case_ai` | 90.5 x 37.7 x 67.7 mm, 231 cm³ | The stack on a plinth that holds Axelera's fan-cooled Metis accelerator card: 214 TOPS |
 
 The AI case is the same generator with a plinth under the stack; the upper part, lid and fan are identical. Both cases pass the clash check with each adapter card.
 

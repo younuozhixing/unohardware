@@ -28,16 +28,17 @@ import models3d  # noqa: E402
 import numpy as np  # noqa: E402
 import route  # noqa: E402
 import sim  # noqa: E402
+import som  # noqa: E402
 import tune_pairs  # noqa: E402
 
 
 @pytest.fixture(scope="session")
 def design(tmp_path_factory):
-    """All four boards, built into a temporary folder."""
+    """All six boards, built into a temporary folder."""
     root = kicad.ROOT
     kicad.ROOT = out = str(tmp_path_factory.mktemp("boards"))
     placed = {}
-    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12()]
+    boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12(), som.build()]
     start = len(model.errors)
     for b in boards:
         kicad.write(b, placed)
@@ -67,14 +68,15 @@ def test_every_generator_check_passes(design):
             if b.folder == "camera-adapters":
                 gen.check_adapter(b)
         gen.check_driver(design["boards"][0])
-        case.check_heights(design["boards"][0], [design["boards"][i] for i in (1, 2, 4)], design["boards"][3])
+        case.check_heights(design["boards"][0], [design["boards"][i] for i in (1, 2, 4)], design["boards"][3],
+                           design["boards"][5])
     assert new_errors(run) == []
 
 
 def test_all_boards_share_the_outline(design):
-    cap, hdmi, gmsl, cmp_, g12 = design["boards"]
+    cap, hdmi, gmsl, cmp_, g12, frame = design["boards"]
     assert (g12.w, g12.h, g12.keep) == (hdmi.w, hdmi.h, hdmi.keep)
-    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (model.BW, model.BH) == (40.0, 34.0)
+    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (40.0, 34.0)
     assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (40.0, 24.0)
     assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
 
@@ -89,6 +91,18 @@ def test_mezzanine_plugs_take_the_nets_of_their_sockets(design, slug, ref, mate)
     for x, y, net in plug:
         d, want = min((abs(x - sx) + abs(y - sy), snet) for sx, sy, snet in socket)
         assert d < 0.2 and net == want
+
+
+@pytest.mark.parametrize("socket_ref,plug_ref", [("J5", "P2"), ("J6", "P3")])
+def test_frame_plugs_take_the_nets_of_the_compute_sockets(design, socket_ref, plug_ref):
+    """The pad that lands on each compute-board receptacle contact carries the same net (som.UNCROSS included)."""
+    placed = design["placed"]
+    socket = [(x, y, pad.GetNetname()) for num, pad, x, y in placed["uno_compute"][socket_ref] if num.isdigit()]
+    plug = [(x, y, pad.GetNetname()) for num, pad, x, y in placed["uno_som"][plug_ref] if num.isdigit()]
+    assert len(plug) == len(socket) == 80
+    for x, y, net in plug:
+        d, want = min((abs(x - sx) + abs(y - sy), snet) for sx, sy, snet in socket)
+        assert d < 0.2 and net == want, (plug_ref, x, y, net, want)
 
 
 def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
@@ -135,7 +149,7 @@ def test_stack_view_measures_the_connectors_it_draws(design):
     both parts became 80-pin. It now reads the placed parts, so the drawing cannot disagree with the boards."""
     cap_b, hdmi = design["boards"][:2]
 
-    z = {"cap": 10.4, "cmp": 15.4, "adp": 6.4, "top": 19.9}
+    z = {"cap": 10.4, "cmp": 15.4, "adp": 6.4, "som": 18.1, "top": 22.4}
     rows = gen.stack_rows(z, {"length": 47.3}, design["boards"])
     by_name = {r["name"]: r for r in rows}
     for name, board, ref in (("Mezzanine J1", cap_b, "J1"), ("Mezzanine J2", cap_b, "J2"),
@@ -163,31 +177,28 @@ def test_urs_channel_counts(design):
 
 # ---- checks must fail on a broken design ----
 
-def test_tall_usb_c_is_rejected(design):
-    cmp_ = design["boards"][3]
-    good = dict(cmp_.planned_height)
-    cmp_.planned_height = dict(good, **{"USB-C": 3.2})
-    try:
-        errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], cmp_))
-    finally:
-        cmp_.planned_height = good
-    assert any("USB-C" in e and "do not fit" in e for e in errs)
-
-
-def test_planned_area_without_height_is_rejected(design):
-    cmp_ = design["boards"][3]
-    good = dict(cmp_.planned_height)
-    cmp_.planned_height = {k: v for k, v in good.items() if k != "Wi-Fi"}
-    try:
-        errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], cmp_))
-    finally:
-        cmp_.planned_height = good
-    assert any("no height limit" in e for e in errs)
+@pytest.mark.parametrize("key,tall,expect", [
+    ("USBC", 3.5, "do not fit in the 4.0 mm gap"),             # the receptacle meets a capture-board part below it
+    ("MAYA", 3.8, "the gap on its bottom side leaves 3.7 mm"),  # taller than the whole gap to the capture board
+    ("BUCK", 1.3, "the gap on its top side leaves 1.2 mm"),     # a top-side part reaches the module frame
+    ("0402", 0.7, "under the module's opening, limit 0.6 mm"),  # the module's underside parts hang in the opening
+])
+def test_compute_board_part_taller_than_its_gap_is_rejected(design, monkeypatch, key, tall, expect):
+    """Every part of the compute board has a height, and each of the three limits it lives under
+    refuses a part that breaks it; at the heights in the table the board passes."""
+    b = design["boards"]
+    assert all(model.height(p) > 0 for p in b[3].parts if p.key != "FID" and not p.key.startswith("DF40")), \
+        [p.ref for p in b[3].parts if not model.height(p)]
+    assert new_errors(lambda: case.check_heights(b[0], [b[1], b[2], b[4]], b[3], b[5])) == []
+    monkeypatch.setitem(model.HEIGHT, key, tall)
+    errs = new_errors(lambda: case.check_heights(b[0], [b[1], b[2], b[4]], b[3], b[5]))
+    assert any("uno_compute" in e and expect in e for e in errs), errs
 
 
 def test_uncompressed_thermal_pad_is_rejected(design, monkeypatch):
     monkeypatch.setattr(case, "PAD_FREE", 0.5)
-    errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], design["boards"][3]))
+    errs = new_errors(lambda: case.check_heights(design["boards"][0], design["boards"][1:3], design["boards"][3],
+                                                 design["boards"][5]))
     assert any("thermal pad" in e for e in errs)
 
 
@@ -355,17 +366,20 @@ def test_cooling_model_trends():
 
 def test_case_sizes(design, tmp_path, monkeypatch):
     monkeypatch.setattr(case, "ROOT", str(tmp_path))
-    cap, hdmi, gmsl, cmp_, g12 = design["boards"]
+    cap, hdmi, gmsl, cmp_, g12, frame = design["boards"]
     errs = []
     small = ai = None
 
     def run():
         nonlocal small, ai
-        small = case.write(cap, hdmi, cmp_, others=[gmsl, g12])
-        ai = case.write(cap, hdmi, cmp_, others=[gmsl, g12], accel=True, name="uno_case_ai")
+        small = case.write(cap, hdmi, cmp_, frame, others=[gmsl, g12])
+        ai = case.write(cap, hdmi, cmp_, frame, others=[gmsl, g12], accel=True, name="uno_case_ai")
     errs = new_errors(run)
     assert errs == []
-    assert small["length"] < 48 and small["width"] < 38 and small["height"] < 32.5       # the small case stays small
+    assert small["length"] < 48 and small["width"] < 38 and small["height"] < 35        # the small case stays small
+    z = small["board_z"]                                                                  # four levels: card, capture, compute, frame
+    assert abs(z["som"] - z["cmp"] - model.PCB["uno_compute"] - model.GAP_FRAME) < 0.011
+    assert abs(z["top"] - z["som"] - model.PCB["uno_som"] - case.MODULE_H - case.PAD) < 0.011
     assert ai["length"] >= case.ACCEL_CARD[0] + 6                                          # the card fits lengthways
     assert ai["height"] - small["height"] >= case.ACCEL_CLEAR                              # and has its bay
     scad = (tmp_path / "case" / "uno_case_ai.scad").read_text()
@@ -374,8 +388,17 @@ def test_case_sizes(design, tmp_path, monkeypatch):
     assert case.DOOR[0] - 4 >= case.ACCEL_CARD[0] and case.DOOR[1] - 6.4 >= case.ACCEL_COOLER[1]   # card and cooler pass the opening
     assert case.ACCEL_CLEAR >= 1.0 + 1.9 + 0.8 + case.ACCEL_COOLER[2]            # carrier, underside parts, board, cooler
     assert "tails of the PCIe flex" in scad and "exhaust slots beside the cooler" in scad
+    assert "relief where the flex leaves its connector" in scad
+    # the ledges under the compute board and the frame are cut where a part reaches the end wall
+    j7, j9 = (next(p for p in cmp_.parts if p.ref == r) for r in ("J7", "J9"))
+    for line in re.findall(r"lip\(\d, ([\d.]+), ([\d.]+), ZM - LG - LT\);", scad):
+        lo, hi = map(float, line)
+        for p in (j7, j9):
+            assert hi <= p.box[1] or lo >= p.box[1] + p.box[3], (line, p.ref)
+    assert "ZF - LG - LT" in scad
     small_scad = (tmp_path / "case" / "uno_case.scad").read_text()
     assert "module door() {}" in small_scad and "recesses for the feet" in small_scad
+    assert "relief where the flex" not in small_scad
     assert f'text("{case.LOGO}"' in scad and f"rotate({case.VENT_SLANT})" in scad      # name and slanted vents are there
     web = case.VENT_PITCH - (case.VENT_H * 0.4226 + case.VENT_W * 0.9063)               # plastic left between slanted slots
     assert web >= 0.8 and (case.WALL_END - case.SCREW_PILOT) / 2 >= 1.0
@@ -384,14 +407,175 @@ def test_case_sizes(design, tmp_path, monkeypatch):
 def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
     monkeypatch.setattr(case, "ROOT", str(tmp_path))
     monkeypatch.setattr(case, "WALL_END", 3.0)
-    cap, hdmi, gmsl, cmp_ = design["boards"][:4]
-    assert any("beside the lid screws" in e for e in new_errors(lambda: case.write(cap, hdmi, cmp_)))
+    cap, hdmi, gmsl, cmp_, _, frame = design["boards"]
+    assert any("beside the lid screws" in e for e in new_errors(lambda: case.write(cap, hdmi, cmp_, frame)))
 
 
 def test_system_facts_are_consistent():
     s = compute.SYSTEM
     assert s["npu_tops"] is None and s["total_tops"] == s["accel_tops"]      # no invented NPU figure
-    assert "Arm" in s["arch"] and s["cores"] == 8 and "Oryon" in s["cpu"]
+    assert "Arm" in s["arch"] and s["cores"] == 8 and "QCS8550" in s["soc"] and "IM-SOM-8553" in s["module"]
+    assert sum(int(n) for n in s["cpu_layout"].split("+")) == s["cores"]     # 1 prime + 4 gold + 3 silver
+    text = " ".join(str(v) for v in s.values())
+    for stale in ("Thundercomm", "Oryon", "C8750", "Q-8750", "16 GB", "DisplayPort alt"):
+        assert stale not in text, stale
+    assert "cpu_ghz" not in s and "GHz" not in s["cpu"].replace("no clock speed", "")   # none is in IMDT's documents
+    assert "TOPS" not in s["gpu"] and not re.search(r"Adreno \d", s["gpu"])              # nor a GPU model number
+    # the module on the frame's BOM is the one the facts describe, and the catalogue cites IMDT's files
+    assert model.CATALOG["SOM"][0] == "IMDT IM-SOM-8553" and "IM-DOC-0242-08" in model.CATALOG["SOM"][3]
+
+
+# ---- the compute module and its frame ----
+
+def test_every_used_module_pad_carries_the_signal_imdt_names():
+    """som.USED names, for every module pad the design connects, the signal IMDT's pin map gives
+    that pad; the CSV is their pin map. A pad that moved, or a net put on the wrong pad, fails here
+    and in the build."""
+    pads = {pad: signal for pad, _, _, signal, _, _ in model.som_pads()}
+    assert len(pads) == 504
+    for pad, (net, signal) in som.USED.items():
+        assert pads.get(pad) == signal, (pad, net, signal, pads.get(pad))
+    nets = [net for net, _ in som.USED.values() if net not in ("+1V8_SOM", "VPH_PWR")]
+    assert len(nets) == len(set(nets))                                # one pad per signal
+    for pad in ("53", "1", "69"):                                     # pads IMDT says must stay open
+        assert pad not in som.USED
+    wrong = dict(som.USED, **{"160": ("CSI0_CLK_P", "CSI7_A0_CLK_M")})
+    start = len(model.errors)
+    good = som.USED
+    try:
+        som.USED = wrong
+        som.build()
+    finally:
+        som.USED = good
+    assert any("module pad 160" in e for e in model.errors[start:])
+    del model.errors[start:]
+
+
+def test_frame_link_lists_are_complete_and_keep_pairs_together(design):
+    """J5 / P2 and J6 / P3: 80 pins each, every pair on neighbouring pins of one row with a ground
+    on both sides, every signal the frame sends down present exactly once, and enough supply contacts."""
+    placed = design["placed"]
+    cmp_, frame = design["boards"][3], design["boards"][5]
+    for ref, plug in (("J5", "P2"), ("J6", "P3")):
+        pins = som.LINK[ref]
+        assert len(pins) == 80
+        for i, net in enumerate(pins):
+            if net.endswith("_P"):                 # N on the neighbouring pin of the same row (som.UNCROSS: before P)
+                k = min(i, pins.index(net[:-2] + "_N"))
+                assert abs(i - pins.index(net[:-2] + "_N")) == 2, (ref, net)
+                assert pins[k - 2] == "GND" and pins[k + 4] == "GND", (ref, net)
+        a = {num: pad.GetNetname() for num, pad, _, _ in placed["uno_compute"][ref] if num.isdigit()}
+        b = {num: pad.GetNetname() for num, pad, _, _ in placed["uno_som"][plug] if num.isdigit()}
+        assert a == b == {str(i + 1): n for i, n in enumerate(pins)}
+        xy = {pad.GetNetname(): (x, y) for num, pad, x, y in placed["uno_compute"][ref] if num.isdigit()}
+        for net, (x, y) in xy.items():
+            if net.endswith("_P"):
+                nx, ny = xy[net[:-2] + "_N"]
+                assert abs(x - nx) + abs(y - ny) < 0.45, (ref, net)
+    linked = [n for pins in som.LINK.values() for n in pins if n not in ("GND", "VPH_PWR", "+1V8_SOM")]
+    assert len(linked) == len(set(linked))
+    used = {net for net, _ in som.USED.values()}
+    local = {"DBG_UART_TXD", "DBG_UART_RXD", "FORCE_USB_BOOT", "KPD_PWR_N", "PM_RESIN_N", "AUTO_PON", "VPH_PWR", "+1V8_SOM"}
+    assert set(linked) == used - local
+    contacts = sum(p.count("VPH_PWR") for p in som.LINK.values())
+    assert contacts * 0.3 >= som.VPH_A * 1.25
+    assert not new_errors(lambda: [gen.check_nets(b) for b in (cmp_, frame)])
+    # every net the compute board takes from the frame goes somewhere on it
+    for net in linked:
+        assert len(cmp_.nets()[net]) >= 2, net
+
+
+def test_frame_cutout_keeps_copper_out(design):
+    """The opening under the module is a hole in the board: the generated file carries a rule area
+    over it on every copper layer, no pad of the frame is inside it, and the routed frame, when
+    there is one, has no track or via in it."""
+    import pcbnew
+    frame = design["boards"][5]
+    (cx, cy, cw, ch), = frame.cutouts
+    assert (cw, ch) == model.SOM_CUTOUT and abs(cx + cw / 2 - model.BW / 2) < 1e-9
+    m = kicad.CUTOUT_KEEP
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "compute-board", "kicad", "uno_som.kicad_pcb"))
+    X, Y = (lambda x: pcbnew.FromMM(kicad.OX + x)), (lambda y: pcbnew.FromMM(kicad.OY + frame.h - y))
+    areas = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowTracks() and z.GetDoNotAllowVias()]
+    box = next(z.GetBoundingBox() for z in areas)
+    assert abs(box.GetLeft() - X(cx - m)) < 2000 and abs(box.GetRight() - X(cx + cw + m)) < 2000
+    assert abs(box.GetTop() - Y(cy + ch + m)) < 2000 and abs(box.GetBottom() - Y(cy - m)) < 2000
+    assert all(areas[0].IsOnLayer(layer) for layer in board.GetEnabledLayers().CuStack())
+
+    def inside(p, grow=0):
+        return X(cx - m) - grow < p.x < X(cx + cw + m) + grow and Y(cy + ch + m) - grow < p.y < Y(cy - m) + grow
+    pads = [pad for fp in board.GetFootprints() for pad in fp.Pads() if pad.GetNumber()]
+    assert len(pads) > 500 and not [p.GetNumber() for p in pads if inside(p.GetPosition())]
+    routed = os.path.join(model.ROOT, "routed", "uno_som.kicad_pcb")
+    if os.path.exists(routed):
+        rb = pcbnew.LoadBoard(routed)
+        for t in rb.GetTracks():
+            half = t.GetWidth(pcbnew.F_Cu) // 2 if t.Type() == pcbnew.PCB_VIA_T else t.GetWidth() // 2
+            ends = [t.GetPosition()] if t.Type() == pcbnew.PCB_VIA_T else [t.GetStart(), t.GetEnd()]
+            assert not any(inside(e, -half) for e in ends), (t.GetNetname(), pcbnew.ToMM(ends[0].x), pcbnew.ToMM(ends[0].y))
+
+
+def test_compute_board_supply_budget_and_copper(design):
+    """Each rail's worst-case load is inside its converter's rating, the battery contacts and the
+    fuse carry the sum at the lowest battery voltage, every supply via and area names a net of
+    the board, and no IC supply pin sits on a rail outside its data-sheet range."""
+    cmp_ = design["boards"][3]
+    assert compute.PLANNED == [] and not cmp_.drawings
+    for rail, amps in compute.LOADS.items():
+        assert 0 < amps <= compute.BUCK_A, (rail, amps)
+    assert compute.INPUT_A <= min(2 * compute.CONTACT_A, compute.FUSE_A)
+    assert compute.LOADS["VPH_PWR"] == som.VPH_A and compute.LOADS["VCAM"] >= capture.LOAD_VCAM_A
+    nets = cmp_.nets()
+    assert cmp_.pours and cmp_.vias
+    assert {net for _, net, *_ in cmp_.pours} | {net for net, _, _ in cmp_.vias} <= set(nets)
+    for layer, net, x0, y0, x1, y1 in cmp_.pours:
+        assert 0 <= x0 < x1 <= cmp_.w and 0 <= y0 < y1 <= cmp_.h, (layer, net)
+    assert new_errors(lambda: gen.check_supplies(cmp_)) == []
+    assert model.rail_volts("VBAT_P", None) == model.VBAT and model.rail_volts("VPH_PWR", None) == 3.8
+    # a 42 V converter on the 36 V battery rail is refused: its range must cover both ends of the battery's
+    good = model.SUPPLY["BUCK65"]
+    monkeypatch_supply = {**good, 11: (3.0, 36.0 - 0.1)}
+    try:
+        model.SUPPLY["BUCK65"] = monkeypatch_supply
+        errs = new_errors(lambda: gen.check_supplies(cmp_))
+    finally:
+        model.SUPPLY["BUCK65"] = good
+    assert any("VBAT_P (18 to 36 V)" in e for e in errs), errs
+    # the module's pull-up rail feeds nothing but pull-ups and a bypass capacitor
+    assert {p.split(".")[0][0] for p in (f"{r}.{n}" for r, n in nets["+1V8_SOM"])} <= {"J", "R", "C"}
+
+
+def test_new_land_patterns_match_their_drawings():
+    """The four land patterns drawn for the compute board, against the numbers on the drawings they cite."""
+    import pcbnew
+    board = pcbnew.CreateEmptyBoard()
+
+    def pads(make):
+        out = {}
+        fp = make(board)                 # held, or SWIG frees the footprint while its pads are read
+        for p in fp.Pads():
+            if p.GetNumber():
+                at = p.GetFPRelativePosition()
+                out.setdefault(p.GetNumber(), []).append((round(at.x / 1e6, 4), round(at.y / 1e6, 4),
+                                                          round(p.GetSizeX() / 1e6, 3), round(p.GetSizeY() / 1e6, 3)))
+        return out
+    buck = pads(kicad.texas_rzt0020a)
+    assert sorted(buck, key=int) == [str(i) for i in range(1, 22)]
+    assert buck["9"] == [(-0.05, 1.7, 0.25, 0.6)] and buck["19"] == [(-0.05, -1.7, 0.25, 0.6)]      # PGND1, PGND2
+    assert buck["13"] == [(1.2, 0.5, 0.6, 0.25)] and buck["14"] == [(1.2, 0.0, 0.6, 0.25)]          # SW1, SW2
+    assert buck["3"][0][:2] == (-1.2, -0.5) and buck["20"][0][:2] == (-0.55, -1.7)                  # FB, BIAS
+    assert len(buck["11"]) == len(buck["17"]) == 2 and buck["21"] == [(-0.075, 0.0, 0.95, 2.1)]     # corner pads, exposed pad
+    assert all(x > 0 for x, *_ in buck["11"] + buck["17"]) and buck["11"][0][1] > 0 > buck["17"][0][1]
+    maya = pads(kicad.ublox_maya_w2)
+    assert len(maya) == 86 and maya["A1"][0][:2] == (4.4, 6.6) and maya["M9"][0][:2] == (-4.4, -6.3)
+    assert maya["G4"][0][:2] == (0.55, 0.0) and maya["G5"][0][:2] == (-0.55, 0.0) and "C3" not in maya and "L5" not in maya
+    usb = pads(kicad.gct_usb4080)
+    assert len(usb) == 25 and usb["A1"][0] == (-2.625, -0.623, 0.3, 0.95) and usb["B1"][0] == (2.625, 0.725, 0.3, 0.85)
+    assert abs(usb["A12"][0][0] - usb["A1"][0][0] - 5.5) < 1e-9 and len(usb["SH"]) == 6
+    fuse = pads(kicad.bourns_sf2410)
+    assert fuse == {"1": [(-2.8, 0.0, 3.0, 3.15)], "2": [(2.8, 0.0, 3.0, 3.15)]}
+    assert set(kicad.FOOTPRINT_RULES) == {"uno:GCT_USB4080"}            # the one exception, and it names its pads
+    assert "Pad_Number == 'SH'" in kicad.FOOTPRINT_RULES["uno:GCT_USB4080"]
 
 
 # ---- twelve cameras ----
@@ -870,7 +1054,7 @@ def test_signal_groups_fold_numbered_nets():
 
 
 def test_every_camera_port_is_listed_for_the_viewer(design):
-    cap_b, hdmi, gmsl, cmp_b, gmsl12 = design["boards"]
+    cap_b, hdmi, gmsl, cmp_b, gmsl12, frame = design["boards"]
     for card, n in ((gmsl, 4), (gmsl12, 12), (hdmi, 4)):
         # "GMSL2 camera 0", "Camera 0": the number after the word is what identifies a physical port,
         # not the mezzanine plug, whose description mentions the camera supply but carries no port
@@ -879,9 +1063,20 @@ def test_every_camera_port_is_listed_for_the_viewer(design):
     cap = {p["ref"]: p for p in gen.viewer_ports(cap_b)}
     assert set(cap) == {"J1", "J2", "J3", "J4"} and all(p["pinout"] for p in cap.values())
     assert ["CAN0-9_H", 10] in cap["J3"]["signals"]
-    planned = [p for p in gen.viewer_ports(cmp_b) if p.get("planned")]
-    refs = {p["ref"] for p in planned}
-    assert len([r for r in refs if r.startswith("USB-C")]) == 4 and "24 V in" in refs, refs
+    # the compute board's ports are placed parts now: one USB-C, the battery input, the fan header,
+    # two antenna connectors, the accelerator's flat cable and the three mezzanine connectors
+    ports = {p["ref"]: p for p in gen.viewer_ports(cmp_b)}
+    assert not [p for p in ports.values() if p.get("planned")]
+    assert set(ports) == {"P1", "J5", "J6", "J7", "J8", "J9", "J10", "J11", "J12"}
+    assert [p.key for p in cmp_b.parts if p.key == "USBC"] == ["USBC"] and ports["J7"]["pins"] == 23
+    assert ports["J8"]["power"] == ["VBAT"] and ports["J9"]["power"] == ["+5V"] and "VCAM" in ports["J12"]["power"]
+    assert ["PCIE_REFCLK", 2] in ports["J12"]["signals"] or ["PCIE_REFCLK", 1] in ports["J12"]["signals"], ports["J12"]["signals"]
+    assert set(p["ref"] for p in gen.viewer_ports(frame)) == {"P2", "P3"}
+    # each port that leaves the case has its opening on the wall its part stands at
+    z = case.levels(hdmi)
+    walls = {name.split()[-1]: wall for wall, *_, full, name in case.wall_ports(hdmi, cmp_b, z) if full and "J" in name}
+    assert walls["J7"] == "x0" and walls["J8"] == walls["J10"] == walls["J11"] == "y1", walls
+    assert new_errors(lambda: case.check_wall_ports(z, case.wall_ports(hdmi, cmp_b, z))) == []
     # nothing in the design is an Ethernet port: the viewer says so, and that must stay true
     for b in design["boards"]:
         assert not [n for n in b.nets() if re.search(r"ETH|RGMII|MDI|ECAT", str(n).upper())]
@@ -889,10 +1084,11 @@ def test_every_camera_port_is_listed_for_the_viewer(design):
 
 def test_case_reports_its_blocks_for_the_3d_view(design, tmp_path, monkeypatch):
     monkeypatch.setattr(case, "ROOT", str(tmp_path))
-    cap_b, hdmi, gmsl, cmp_b, gmsl12 = design["boards"]
-    size = case.write(cap_b, hdmi, cmp_b, others=[gmsl, gmsl12], accel=True, name="t")
+    cap_b, hdmi, gmsl, cmp_b, gmsl12, frame = design["boards"]
+    size = case.write(cap_b, hdmi, cmp_b, frame, others=[gmsl, gmsl12], accel=True, name="t")
     assert all(len(b) == 9 for b in size["blocks"]) and set(size["cards"]) == {"uno_adp_gmsl", "uno_adp_gmsl12"}
-    assert {b[7] for b in size["blocks"]} == {"uno_adp_hdmi", "uno_capture", "uno_compute", "accel"}
+    assert {b[7] for b in size["blocks"]} == {"uno_adp_hdmi", "uno_capture", "uno_compute", "uno_som", "accel"}
+    assert [b[8] for b in size["blocks"] if b[6] == "module"][0] == "module"      # the compute module, on its frame
     assert sum(1 for b in size["cards"]["uno_adp_gmsl12"] if b[8].startswith("J")) == 12
     assert 'if (part == "fan") fan();' in open(tmp_path / "case" / "t.scad").read()
 
@@ -970,7 +1166,7 @@ def test_cost_list_is_well_formed():
     for part, p in prices.items():
         assert p["usd"] >= 0, part
         assert p["date"], part                                        # an undated price cannot be trusted later
-        assert p["source"] in ("DigiKey", "estimate"), part
+        assert p["source"] in ("DigiKey", "TI.com", "estimate"), part
         if p["source"] == "estimate":
             assert "NOT FOUND" in p["note"].upper() or "PLACEHOLDER" in p["note"].upper(), part
 
@@ -1085,14 +1281,22 @@ def test_placement_only_fab_files_cannot_be_mistaken_for_an_order(tmp_path):
     assert sorted(os.listdir(out)) == names
 
 
-def test_release_gate_refuses_a_board_with_parts_still_to_place():
-    """The compute board routes cleanly, but its module, power stage and USB-C are planned, not
-    placed. A clean rule check on a board with one connector on it is not a release."""
+def test_release_gate_refuses_a_board_with_parts_still_to_place(monkeypatch, tmp_path):
+    """A board whose description still lists a part as planned is not released, however clean its
+    routed file: that part is copper that is missing. The compute board lists none now; with one
+    put back, the same routed board is refused. Run on a copy, since a refusal removes the release."""
     import fab_release
-    _routed("uno_compute")
+    assert compute.PLANNED == []
+    path = _routed("uno_compute")
+    (tmp_path / "routed").mkdir()
+    for ext in (".kicad_pcb", ".kicad_pro", ".kicad_dru"):
+        if os.path.exists(path[:-10] + ext):
+            shutil.copy(path[:-10] + ext, tmp_path / "routed" / ("uno_compute" + ext))
+    monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
+    monkeypatch.setattr(compute, "PLANNED", [("Supervisor", "window watchdog on the module's reset line", "not selected")])
     ok, msg = fab_release.release("uno_compute")
-    assert not ok and "design incomplete" in msg
-    assert not os.path.isdir(os.path.join(model.ROOT, "fab", "release", "uno_compute"))
+    assert not ok and "design incomplete: 1 planned parts" in msg
+    assert not os.path.isdir(tmp_path / "fab" / "release" / "uno_compute")
 
 
 def test_release_gate_dfm_checks_can_fail(monkeypatch):
@@ -1120,8 +1324,9 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     pairs.write_text("board,pair,before_mm,after_mm,state\nuno_compute,X,1,1,not fully routed\n")
     copy = tmp_path / "routed" / "uno_compute.kicad_pcb"
     copy.write_bytes(open(path, "rb").read())
-    for ext in (".kicad_pro",):
-        (tmp_path / "routed" / ("uno_compute" + ext)).write_bytes(open(path[:-10] + ext, "rb").read())
+    for ext in (".kicad_pro", ".kicad_dru"):    # the board's own rules travel with it
+        if os.path.exists(path[:-10] + ext):
+            (tmp_path / "routed" / ("uno_compute" + ext)).write_bytes(open(path[:-10] + ext, "rb").read())
     monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
     ok, reasons = fab_release.board_gates(str(copy))
     assert not ok and any("pair X" in r for r in reasons)
@@ -1228,18 +1433,22 @@ def test_maze_search_changes_layer_through_a_via_the_net_already_has():
     assert len(vias) == 2                                         # the dogbone, and one beyond the wall
 
 
-def test_escape_vias_are_listed_for_pins_that_exist():
-    """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
-    Every listed pin is a CSI-2 output of a deserializer, or a signal pin of a micro-HDMI socket's
-    second row."""
+def test_escape_vias_are_listed_for_pins_that_exist(design):
+    """route.ESCAPES names pins by number; a pin renumbered in a board script must not silently lose its
+    via. On the cards every listed pin is a CSI-2 output of a deserializer, or a signal pin of a
+    micro-HDMI socket's second row; on the compute board it is the ideal diode's gate or a low-speed
+    pin of the plug to the capture board (its nets come from the capture board, so the built board is read)."""
+    built = {b.slug: b for b in design["boards"]}
+    wanted = {"uno_adp_gmsl12": lambda n: n.startswith("CSI"), "uno_adp_hdmi": lambda n: n.startswith("CAM"),
+              "uno_compute": lambda n: n == "REV_GATE" or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
+              "uno_som": lambda n: n.startswith("WL_SDIO_")}
     for slug, parts in route.ESCAPES.items():
-        card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi}[slug]()
-        by_ref = {p.ref: p for p in card.parts}
+        by_ref = {p.ref: p for p in built[slug].parts}
         for ref, pins in parts.items():
             assert ref in by_ref, ref
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
-                assert nets.get(pin, "").startswith("CSI" if slug == "uno_adp_gmsl12" else "CAM"), (ref, pin)
+                assert wanted[slug](nets.get(pin, "")), (slug, ref, pin, nets.get(pin))
 
 
 def test_every_driver_the_capture_driver_names_is_built():

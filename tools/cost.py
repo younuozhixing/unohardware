@@ -42,7 +42,7 @@ def load(path=PRICES):
     return out
 
 
-SIZE = re.compile(r"\b(0201|0402|0603)\b")
+SIZE = re.compile(r"\b(0201|0402|0603|0805|1206)\b")
 GENERIC = {"capacitor": "capacitor", "resistor": "resistor", "ferrite": "ferrite"}
 GENERIC_HOW = {"capacitor": "typical price for a {size} capacitor",
                "resistor": "typical price for a {size} resistor",
@@ -115,7 +115,7 @@ def by_board(costed, boards):
     return out
 
 
-# One system is the capture board, the compute board and one adapter card, in the case.
+# One system is the capture board, the compute board, the module frame and one adapter card, in the case.
 SYSTEMS = (("Camera on HDMI cable", "uno_adp_hdmi"),
            ("Four GMSL2 cameras", "uno_adp_gmsl"),
            ("Twelve GMSL2 cameras", "uno_adp_gmsl12"))
@@ -125,7 +125,7 @@ def systems(per_board):
     """[name, board slugs, priced total] for each way the stack can be built."""
     out = []
     for name, card in SYSTEMS:
-        slugs = ("uno_capture", "uno_compute", card)
+        slugs = ("uno_capture", "uno_compute", "uno_som", card)
         out.append(dict(name=name, boards=list(slugs),
                         total=sum((per_board[s]["total"] for s in slugs), ZERO)))
     return out
