@@ -411,7 +411,7 @@ def _copper(board, net, box, rules=FOUR_LAYER, skip=None):
 
 
 def keepouts(board):
-    """((x0, y0, x1, y1), no_via, no_track) for every rule area on the board, including the ones a
+    """((x0, y0, x1, y1), no_via, no_track, its copper layers) for every rule area on the board, including the ones a
     footprint carries. The search has to respect them: the fiducial clear areas forbid vias and
     tracks, the edge strips keep both off the rim, and a connector's own keepout forbids both inside
     its body. Without this a stitch or join lands inside one and the rule check takes the link out."""
@@ -424,16 +424,22 @@ def keepouts(board):
             continue
         b = z.GetBoundingBox()
         out.append(((b.GetLeft() / 1e6, b.GetTop() / 1e6, b.GetRight() / 1e6, b.GetBottom() / 1e6),
-                    z.GetDoNotAllowVias(), z.GetDoNotAllowTracks()))
+                    z.GetDoNotAllowVias(), z.GetDoNotAllowTracks(), set(z.GetLayerSet().CuStack())))
     return out
 
 
-def _in_keepout(areas, p, mine, rules):
+def _in_keepout(areas, p, mine, rules, layer=None):
     """True if point p, standing for a via or track of half-width `rules`, falls inside a rule area of
-    kind `mine` ('via' or 'track'). The keepout is honoured at the copper's edge, not its centre."""
+    kind `mine` ('via' or 'track'). The keepout is honoured at the copper's edge, not its centre.
+    A track on `layer` meets only the areas on that layer: a supply area's keep-out on In6 does not
+    stop a stub on the top side above it (it did, and 76 of the capture board's ground pads found no
+    place for their via). A via is taken as through and meets them all."""
     half = rules.via_d / 2 if mine == "via" else rules.track_w / 2
-    for (x0, y0, x1, y1), no_via, no_track in areas:
+    for area in areas:
+        (x0, y0, x1, y1), no_via, no_track = area[:3]
         if not (no_via if mine == "via" else no_track):
+            continue
+        if mine == "track" and layer is not None and len(area) > 3 and layer not in area[3]:
             continue
         if x0 - half <= p[0] <= x1 + half and y0 - half <= p[1] <= y1 + half:
             return True
@@ -464,7 +470,7 @@ def track_fits(a, b, layer, copper, rules=FOUR_LAYER, areas=None):
     shapes = copper[0].get(layer, [])
     n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03))
     points = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
-    if areas and any(_in_keepout(areas, p, "track", rules) for p in points):
+    if areas and any(_in_keepout(areas, p, "track", rules, layer) for p in points):
         return False
     return all(_dist(shape, p) >= rules.track_w / 2 + rules.clear for shape in shapes for p in points)
 
@@ -983,17 +989,22 @@ def stitch_planes(board, path, plane_nets, rules):
         reach = REACH + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
         layer = pad.GetLayerSet().CuStack()[0]
         spots, used = [], rules
+        inner = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == net and z.GetLayer() != layer]
         # The class default first, then the rules' own minimum: beside a 0201 decoupling cap the
         # 0.45 mm via of the cards has no room, but a 0.30 mm one (0.2 mm drill, 0.05 mm ring, the
         # fabricator minimum the release gate checks) does.
         for trial in (rules, rules_for(board, smallest=True)):
             copper = _copper(board, net, (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1), trial)
             spots = via_spots(x, y, reach, layer, copper, board_edges(board), trial, keepouts(board))
+            # a supply area covers part of its layer: a via beside a pad elsewhere reaches nothing
+            at = lambda spot: pcbnew.VECTOR2I(pcbnew.FromMM(spot[1][0]), pcbnew.FromMM(spot[1][1]))
+            spots = [spot for spot in spots if any(z.Outline().Contains(at(spot)) for z in inner)]
             if spots:
                 used = trial
                 break
         if not spots:
-            print(f"{os.path.basename(path)[:-10]}: no room for a {net} via beside {ref}.{pin}; left open")
+            if any(z.GetAssignedPriority() == 0 for z in inner):       # a whole plane: the via had no room
+                print(f"{os.path.basename(path)[:-10]}: no room for a {net} via beside {ref}.{pin}; left open")
             continue
         info = board.FindNet(net)
         _add_via(board, info, *spots[0][1], used)
