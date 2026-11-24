@@ -1860,6 +1860,27 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_copper_model_sees_a_long_track_that_only_passes_through():
+    """A straight track far longer than the box asked about, with both ends and its middle outside it,
+    is still copper in the box: a via searched beside a pad must not land on it."""
+    import pcbnew
+    assert route._crosses((0.0, 5.0), (30.0, 5.0), (20.0, 4.0, 22.0, 6.0))
+    assert not route._crosses((0.0, 5.0), (30.0, 5.0), (20.0, 6.0, 22.0, 8.0))
+    assert route._crosses((0.0, 0.0), (10.0, 10.0), (4.0, 4.5, 4.6, 5.0))
+    assert not route._crosses((0.0, 0.0), (10.0, 10.0), (4.0, 5.0, 4.5, 6.0))
+    assert route._crosses((3.0, 0.0), (3.0, 9.0), (2.0, 4.0, 4.0, 5.0)) and not route._crosses((3.0, 0.0), (3.0, 3.0), (2.0, 4.0, 4.0, 5.0))
+    board = _si_board()
+    _si_net(board, "LONG", [(1.0, 10.0), (19.0, 10.0)], 0.1, layers=[pcbnew.B_Cu])
+    _si_net(board, "GND", [(15.5, 10.4), (15.5, 12.0)], 0.2)
+    for t in [t for t in board.GetTracks() if t.GetNetname() == "GND"]:
+        board.Remove(t)
+    foreign = route._copper(board, "GND", (14.0, 9.0, 17.0, 12.0), route.FOUR_LAYER)[0]
+    assert [s for s in foreign.get(pcbnew.B_Cu, []) if s[0] == "s"]                 # ends at x = 1 and 19, middle at 10
+    route.plane_vias(board, {"GND"}, route.FOUR_LAYER)
+    for via in [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "GND"]:
+        assert abs(via.GetPosition().y / 1e6 - 10.0) >= route.FOUR_LAYER.via_d / 2 + 0.05 + route.FOUR_LAYER.clear - 1e-6
+
+
 def test_a_keep_out_stops_a_stub_only_on_its_own_layers():
     """A rule area that forbids tracks forbids them on its layers: the keep-out of a supply area on In6
     does not stop a stub on the top side above it. A via goes through the board and meets it wherever it is."""

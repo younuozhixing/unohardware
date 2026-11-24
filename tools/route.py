@@ -405,9 +405,26 @@ def _copper(board, net, box, rules=FOUR_LAYER, skip=None):
         elif t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() != net:
             s, e = t.GetStart(), t.GetEnd()
             a, b = (s.x / 1e6, s.y / 1e6), (e.x / 1e6, e.y / 1e6)
-            if inside(a[0], a[1], 0.5) or inside(b[0], b[1], 0.5) or inside((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.5):
+            if _crosses(a, b, (x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5)):
                 foreign.setdefault(t.GetLayer(), []).append(("s", a, b, t.GetWidth() / 2e6))
     return foreign, pads, vias
+
+
+def _crosses(a, b, box):
+    """True if the segment from a to b has a point inside box (x0, y0, x1, y1). Its two ends and its
+    middle are not enough to ask: a coupled pair's straight run of 20 mm passed through a 5 mm box
+    with all three outside, and four ground vias were placed on it (capture board, 25 Nov)."""
+    t0, t1 = 0.0, 1.0
+    for d, lo, hi, p in ((b[0] - a[0], box[0], box[2], a[0]), (b[1] - a[1], box[1], box[3], a[1])):
+        if abs(d) < 1e-12:
+            if p < lo or p > hi:
+                return False
+            continue
+        u, v = (lo - p) / d, (hi - p) / d
+        t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+        if t0 > t1:
+            return False
+    return True
 
 
 def keepouts(board):
