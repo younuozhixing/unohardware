@@ -20,12 +20,12 @@ import os
 import numpy as np
 
 import kicad
-from model import IMPEDANCE, ROOT, err
+from model import IMPEDANCE, ROOT, err, er_eff_microstrip, z_microstrip
 
 C0 = 299792458.0
 MU0 = 4e-7 * math.pi
 CU_SIGMA = 5.8e7                 # S/m
-CU_T = 35e-6                     # plated copper, 1 oz effective on the outer layers
+CU_T = 35e-6                     # m: the 35 um copper of model.stackup (model.CU_MM)
 TAN_D = 0.02                     # FR-4 at 1 to 3 GHz
 F_MIN, F_MAX, N = 2e6, 3.5e9, 701
 
@@ -40,27 +40,30 @@ FREQS = np.logspace(math.log10(F_MIN), math.log10(F_MAX), N)
 
 
 def er_eff(w, h, er):
-    return (er + 1) / 2 + (er - 1) / 2 / math.sqrt(1 + 12 * h / w)
+    """Effective Er of a microstrip; w and h in mm (only their ratio enters)."""
+    return er_eff_microstrip(w, h, er)
 
 
 def z0(w, h, er):
-    """Microstrip characteristic impedance, the same IPC-2141 form used to pick the trace widths."""
-    return 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w + CU_T))
+    """Microstrip characteristic impedance with the 35 um copper: model.z_microstrip, the IPC-2141 form
+    used to pick the trace widths. w and h in mm."""
+    return z_microstrip(w, h, er, CU_T * 1e3)
+
+
+def resistance(w, f):
+    """Series resistance in ohm per metre of a track w mm wide at f Hz (scalar or array): DC through
+    the CU_T copper plus the skin resistance of one face. Smooth copper."""
+    w_m = w * 1e-3
+    return 1 / (CU_SIGMA * w_m * CU_T) + np.sqrt(np.pi * np.asarray(f) * MU0 / CU_SIGMA) / w_m
 
 
 def line_parameters(w, h, er):
-    """Per-metre R(f), L, C and G(f) of a microstrip."""
+    """Per-metre R(f), L, C and G(f) of a microstrip; w and h in mm, the board's unit."""
     ee = er_eff(w, h, er)
     zt = z0(w, h, er)
     L = zt * math.sqrt(ee) / C0
     C = math.sqrt(ee) / (zt * C0)
-    r_dc = 1 / (CU_SIGMA * w * CU_T)
-
-    def r_ac(f):
-        rs = np.sqrt(np.pi * f * MU0 / CU_SIGMA)       # surface resistance
-        return (r_dc + rs / w)
-
-    return L, C, r_ac, lambda f: 2 * np.pi * f * C * TAN_D
+    return L, C, lambda f: resistance(w, f), lambda f: 2 * np.pi * f * C * TAN_D
 
 
 def abcd_line(f, w, h, er, length):

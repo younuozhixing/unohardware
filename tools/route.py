@@ -34,7 +34,7 @@ import pcbnew
 import kicad
 import maze
 import tune_pairs
-from model import ROOT
+from model import PLANES, ROOT
 
 JAR = os.environ.get("FREEROUTING_JAR", os.path.expanduser("~/.cache/uno/freerouting-1.9.0.jar"))
 IMAGE = "uno-route"
@@ -48,20 +48,16 @@ ROUTER_MARGIN = {4: 0.0, 8: 0.0}
 # margin is the router's alone; the result is still checked against the board's real rules.
 BOARD_MARGIN = {"uno_adp_gmsl": 0.005}
 
-# board -> (folder, planes as {inner layer: net}, autorouter passes)
+# board -> (folder, planes as {inner layer: net} from model.PLANES, autorouter passes)
 BOARDS = {
-    # two ground planes on the 4-layer card: where a track cuts one, the other still joins the islands
-    "uno_adp_gmsl": ("camera-adapters", {"In1.Cu": "GND", "In2.Cu": "GND"}, 40),
-    # the HDMI and 12-camera cards are 8-layer boards like the capture board: a ground plane under each outer layer
-    "uno_adp_hdmi": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 30),
+    "uno_adp_gmsl": ("camera-adapters", PLANES["uno_adp_gmsl"], 40),
+    "uno_adp_hdmi": ("camera-adapters", PLANES["uno_adp_hdmi"], 30),
     # 20 passes: with 8, 10 or 14 one connection stays boxed in, a different one each time
-    "uno_adp_gmsl12": ("camera-adapters", {"In1.Cu": "GND", "In6.Cu": "GND"}, 20),
-    # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
-    "uno_compute": ("compute-board", {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"}, 20),
+    "uno_adp_gmsl12": ("camera-adapters", PLANES["uno_adp_gmsl12"], 20),
+    "uno_compute": ("compute-board", PLANES["uno_compute"], 20),
     # few passes: the router only saves at the end, and each pass on this board takes many minutes
-    "uno_capture": ("capture-board", {"In1.Cu": "GND", "In4.Cu": "GND", "In6.Cu": "+3V3"}, 2),
-    # the module frame: its supply on a plane, so every supply pad of the module is one via from it
-    "uno_som": ("compute-board", {"In1.Cu": "GND", "In3.Cu": "VPH_PWR", "In4.Cu": "GND", "In6.Cu": "GND"}, 20),
+    "uno_capture": ("capture-board", PLANES["uno_capture"], 2),
+    "uno_som": ("compute-board", PLANES["uno_som"], 20),
 }
 
 

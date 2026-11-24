@@ -606,6 +606,8 @@ def main():
     with open(os.path.join(ROOT, "viewer", "index.html"), "w", encoding="utf-8") as f:
         f.write(template.replace("/*DATA*/", json.dumps(data)))
 
+    for note in sorted(kicad.NARROW):                # not errors: the fabricator's minimum stands, the class gets it
+        print("impedance width at the minimum track:", note)
     if errors:
         print("\nFAILED:")
         for e in errors:

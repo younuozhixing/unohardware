@@ -10,15 +10,14 @@ The tool is read-only: it loads each routed board, measures the copper that is t
 It moves nothing and it is not a release gate. Every number is an estimate from geometry with
 closed-form formulas, not a field solve:
 
-- impedance: the IPC-2141 forms (surface microstrip, embedded microstrip, symmetric and asymmetric
-  stripline, and its edge-coupled corrections), also in Wadell, "Transmission Line Design Handbook",
+- impedance: the IPC-2141 forms in tools/model.py (surface microstrip, embedded microstrip, symmetric
+  and asymmetric stripline, and its edge-coupled corrections), the same copy tools/kicad.py picks the
+  class widths with and tools/sim.py models the channel with; also in Wadell, "Transmission Line Design Handbook",
   1991, sections 3.5 and 3.6. They hold to about 5 to 10 % inside their range (0.1 < w/h < 2,
   t/h < 0.25 for the stripline) and worse outside it; this board's 0.09 mm tracks in 35 um copper
   are at the edge of it. The Hammerstad-Jensen microstrip (Wadell 3.5.1) is computed beside them
   to show how far two respectable formulas disagree on the same track.
-- loss: the conductor and dielectric model of tools/sim.py, applied to each piece of the route, with
-  widths converted to metres (sim.line_parameters takes millimetre widths as metres, which makes its
-  conductor loss a thousand times too small; the audit does not inherit that).
+- loss: the conductor and dielectric model of tools/sim.py, applied to each piece of the route.
 - current: IPC-2221 (the 1954 NBS charts as a formula). It ignores the copper around a neck,
   so it overstates the heating of a short one.
 
@@ -36,7 +35,8 @@ import pcbnew
 import kicad
 import sim
 import tune_pairs
-from model import IMPEDANCE, ROOT, stackup
+from model import (CU_MM, IMPEDANCE, ROOT, Stack, coupling_microstrip, coupling_stripline, stackup, z_embedded,  # noqa: F401
+                   z_microstrip, z_stripline)
 
 # ---- limits, each with the reason for its value ---------------------------------------------------
 Z_WARN = 0.10            # impedance off target: the tolerance a fabricator holds on a controlled-impedance order (sim.Z_TOLERANCE)
@@ -120,40 +120,7 @@ CSV_FIELDS = ["board", "kind", "name", "class", "interface", "target_ohm", "leng
 
 
 # ---- formulas -------------------------------------------------------------------------------------
-def z_microstrip(w, h, er, t=sim.CU_T * 1e3):
-    """Surface microstrip, IPC-2141 (Wadell 3.5.1, eq. 3.5.1.2 form): 87 / sqrt(er + 1.41) ln(5.98 h / (0.8 w + t)).
-    Millimetres in, ohms out. The expression of sim.z0, whose sim.CU_T is in metres and so adds 35 nm,
-    not 35 um, to a width in millimetres. An estimate, good to about 5 % for 0.1 < w/h < 2."""
-    return 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w + t))
-
-
-def z_embedded(w, h, cover, er, t=sim.CU_T * 1e3):
-    """Embedded microstrip, IPC-2141: a track `h` above its plane under `cover` mm of dielectric and no
-    second plane. Z = 60 / sqrt(er') ln(5.98 h / (0.8 w + t)), er' = er (1 - exp(-1.55 (h + t + cover) / h)).
-    Returns (ohms, er'). An estimate."""
-    er_eff = er * (1 - math.exp(-1.55 * (h + t + cover) / h))
-    return 60 / math.sqrt(er_eff) * math.log(5.98 * h / (0.8 * w + t)), er_eff
-
-
-def z_stripline(w, h1, h2, er, t=sim.CU_T * 1e3):
-    """Stripline between two planes h1 and h2 away, IPC-2141 asymmetric form (Wadell 3.6.3):
-    Z = 80 / sqrt(er) ln(1.9 (2 h + t) / (0.8 w + t)) (1 - h / (4 H)), h the nearer plane and H the farther.
-    With h1 == h2 it is the symmetric 60 / sqrt(er) ln(1.9 b / (0.8 w + t)). An estimate, for w/b < 0.35."""
-    near, far = min(h1, h2), max(h1, h2)
-    return 80 / math.sqrt(er) * math.log(1.9 * (2 * near + t) / (0.8 * w + t)) * (1 - near / (4 * far))
-
-
-def coupling_microstrip(s, h):
-    """Odd-mode factor of an edge-coupled microstrip pair, IPC-2141: Zdiff = 2 Z0 (1 - 0.48 exp(-0.96 s / h))."""
-    return 1 - 0.48 * math.exp(-0.96 * s / h)
-
-
-def coupling_stripline(s, b):
-    """Odd-mode factor of an edge-coupled stripline pair, IPC-2141: Zdiff = 2 Z0 (1 - 0.347 exp(-2.9 s / b))."""
-    return 1 - 0.347 * math.exp(-2.9 * s / b)
-
-
-def z_hammerstad(w, h, er, t=sim.CU_T * 1e3):
+def z_hammerstad(w, h, er, t=CU_MM):
     """Microstrip by Hammerstad and Jensen (1980), with their thickness correction (Wadell 3.5.1):
     accurate to 1 % for a thin strip. Used only to show the spread between formulas."""
     u = w / h
@@ -170,12 +137,11 @@ def z_hammerstad(w, h, er, t=sim.CU_T * 1e3):
 def loss_db_per_mm(f, w, z, er_eff):
     """Attenuation of a line at f, the model of sim.line_parameters: series resistance (DC plus skin)
     over 2 Z, and the dielectric's tan(delta). dB per millimetre; an estimate, smooth copper."""
-    w_m = w * 1e-3
-    r = 1 / (sim.CU_SIGMA * w_m * sim.CU_T) + math.sqrt(math.pi * f * sim.MU0 / sim.CU_SIGMA) / w_m
+    r = float(sim.resistance(w, f))
     return 8.686 * (r / (2 * z) + math.pi * f * math.sqrt(er_eff) * sim.TAN_D / C0) * 1e-3
 
 
-def ampacity(width, outer, rise=POWER_DT_WARN, t=sim.CU_T * 1e3):
+def ampacity(width, outer, rise=POWER_DT_WARN, t=CU_MM):
     """Current in amps a track carries for a temperature rise, IPC-2221 6.2: I = k dT^0.44 A^0.725 with
     A in square mils, k 0.048 on an outer layer and 0.024 inside. Conservative for a short neck."""
     area = width * t / 0.0254 ** 2
@@ -206,34 +172,6 @@ def interface(net):
         if any(fnmatch.fnmatchcase(net, p) for p in patterns):
             return label, f, ui, budget, source
     return "", None, None, None, ""
-
-
-class Stack:
-    """The assumed layer stack of model.stackup as distances: copper layer i from the top, its
-    thickness, and the dielectric between any two layers. Every dielectric takes the Er of
-    model.IMPEDANCE; the stack gives the cores none of their own."""
-
-    def __init__(self, layers, thickness):
-        self.layers, self.er = layers, IMPEDANCE[layers][1]
-        self.names, self.top, self.cu = [], [], []
-        z = 0.0
-        for name, _, t in stackup(layers, thickness):
-            if name.endswith(".Cu"):
-                self.names.append(name)
-                self.top.append(z)
-                self.cu.append(t)
-            z += t
-        self.total = z
-
-    def gap(self, i, j):
-        """Dielectric between the facing sides of copper layers i and j (copper between them counted in)."""
-        i, j = min(i, j), max(i, j)
-        return self.top[j] - self.top[i] - self.cu[i]
-
-    def span(self, i, j):
-        """Length of a via barrel from layer i to layer j."""
-        i, j = min(i, j), max(i, j)
-        return self.top[j] + self.cu[j] - self.top[i]
 
 
 def _points(chain):
@@ -395,23 +333,9 @@ class View:
         return out
 
     def line(self, li, w, up, down):
-        """Single-ended impedance and effective Er of a track from the copper it runs against.
+        """Single-ended impedance and effective Er of a track from the copper it runs against (model.Stack.line).
         Returns (ohms, er_eff, kind, h for the microstrip coupling term or b for the stripline one)."""
-        st, er = self.stack, self.stack.er
-        t = st.cu[li]
-        outer = li in (0, self.layers - 1)
-        if up and down and not outer:
-            h1, h2 = st.gap(up[0], li), st.gap(li, down[0])
-            return z_stripline(w, h1, h2, er, t), er, "stripline", h1 + h2 + t
-        ref = up or down
-        if not ref:
-            return None, er, "none", None
-        h = st.gap(ref[0], li)
-        if outer:
-            return z_microstrip(w, h, er, t), sim.er_eff(w, h, er), "microstrip", h
-        cover = st.top[li] if down else st.total - st.top[li] - t      # dielectric on the side with no plane
-        z, er_eff = z_embedded(w, h, cover, er, t)
-        return z, er_eff, "embedded", h
+        return self.stack.line(li, w, up[0] if up else None, down[0] if down else None)
 
 
 def _dist_to_segs(x, y, arr):

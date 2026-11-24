@@ -5,6 +5,7 @@ generated from this.
 Coordinates are millimetres, origin at the board's lower-left corner, y up,
 always seen from the top side (bottom-side parts are seen through the board).
 """
+import math
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -285,6 +286,115 @@ def part_class(key, fp):
 # Assumed build of the outer layers, used for the controlled-impedance widths: (prepreg mm, Er, pair gap mm).
 # A fabricator's stack-up replaces these; the widths are IPC-2141 estimates.
 IMPEDANCE = {8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
+CU_MM = 0.035                     # copper of every layer of stackup(), mm
+
+
+# ---- impedance, IPC-2141 closed forms (also Wadell, "Transmission Line Design Handbook", 1991, 3.5-3.6) ----
+# Millimetres in, ohms out. These are the one copy: tools/kicad.py picks the class widths with them,
+# tools/sim.py models the channel with them and tools/si_audit.py measures the routed copper with them.
+def z_microstrip(w, h, er, t=CU_MM):
+    """Surface microstrip: 87 / sqrt(er + 1.41) ln(5.98 h / (0.8 w + t)). About 5 % for 0.1 < w/h < 2."""
+    return 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w + t))
+
+
+def z_embedded(w, h, cover, er, t=CU_MM):
+    """Embedded microstrip: a track `h` above its plane under `cover` mm of dielectric and no second
+    plane. Z = 60 / sqrt(er') ln(5.98 h / (0.8 w + t)), er' = er (1 - exp(-1.55 (h + t + cover) / h)).
+    Returns (ohms, er')."""
+    er_eff = er * (1 - math.exp(-1.55 * (h + t + cover) / h))
+    return 60 / math.sqrt(er_eff) * math.log(5.98 * h / (0.8 * w + t)), er_eff
+
+
+def z_stripline(w, h1, h2, er, t=CU_MM):
+    """Stripline between two planes h1 and h2 away, asymmetric form (Wadell 3.6.3):
+    Z = 80 / sqrt(er) ln(1.9 (2 h + t) / (0.8 w + t)) (1 - h / (4 H)), h the nearer plane and H the farther.
+    With h1 == h2 it is the symmetric 60 / sqrt(er) ln(1.9 b / (0.8 w + t)). For w/b < 0.35."""
+    near, far = min(h1, h2), max(h1, h2)
+    return 80 / math.sqrt(er) * math.log(1.9 * (2 * near + t) / (0.8 * w + t)) * (1 - near / (4 * far))
+
+
+def coupling_microstrip(s, h):
+    """Odd-mode factor of an edge-coupled microstrip pair: Zdiff = 2 Z0 (1 - 0.48 exp(-0.96 s / h))."""
+    return 1 - 0.48 * math.exp(-0.96 * s / h)
+
+
+def coupling_stripline(s, b):
+    """Odd-mode factor of an edge-coupled stripline pair: Zdiff = 2 Z0 (1 - 0.347 exp(-2.9 s / b))."""
+    return 1 - 0.347 * math.exp(-2.9 * s / b)
+
+
+def er_eff_microstrip(w, h, er):
+    """Effective Er of a microstrip; only w / h enters."""
+    return (er + 1) / 2 + (er - 1) / 2 / math.sqrt(1 + 12 * h / w)
+
+
+class Stack:
+    """The assumed layer stack of stackup() as distances: copper layer i from the top, its
+    thickness, and the dielectric between any two layers. Every dielectric takes the Er of
+    IMPEDANCE; the stack gives the cores none of their own."""
+
+    def __init__(self, layers, thickness):
+        self.layers, self.er = layers, IMPEDANCE[layers][1]
+        self.names, self.top, self.cu = [], [], []
+        z = 0.0
+        for name, _, t in stackup(layers, thickness):
+            if name.endswith(".Cu"):
+                self.names.append(name)
+                self.top.append(z)
+                self.cu.append(t)
+            z += t
+        self.total = z
+
+    def gap(self, i, j):
+        """Dielectric between the facing sides of copper layers i and j (copper between them counted in)."""
+        i, j = min(i, j), max(i, j)
+        return self.top[j] - self.top[i] - self.cu[i]
+
+    def span(self, i, j):
+        """Length of a via barrel from layer i to layer j."""
+        i, j = min(i, j), max(i, j)
+        return self.top[j] + self.cu[j] - self.top[i]
+
+    def line(self, li, w, up, down):
+        """Single-ended impedance of a track w mm wide on copper layer li, with its nearest reference
+        copper on layer `up` above and `down` below (either None). Returns (ohms or None, er_eff, kind,
+        h for the microstrip coupling term or b for the stripline one)."""
+        er, t = self.er, self.cu[li]
+        outer = li in (0, self.layers - 1)
+        if up is not None and down is not None and not outer:
+            h1, h2 = self.gap(up, li), self.gap(li, down)
+            return z_stripline(w, h1, h2, er, t), er, "stripline", h1 + h2 + t
+        ref = up if up is not None else down
+        if ref is None:
+            return None, er, "none", None
+        h = self.gap(ref, li)
+        if outer:
+            return z_microstrip(w, h, er, t), er_eff_microstrip(w, h, er), "microstrip", h
+        cover = self.top[li] if down is not None else self.total - self.top[li] - t   # dielectric on the side with no plane
+        z, ee = z_embedded(w, h, cover, er, t)
+        return z, ee, "embedded", h
+
+    def planes_beside(self, li, planes):
+        """Nearest plane layer above and below copper layer li, from a set of plane layer indices."""
+        up = max((p for p in planes if p < li), default=None)
+        down = min((p for p in planes if p > li), default=None)
+        return up, down
+
+
+# Full-board planes of each board, {inner layer: net}. tools/route.py pours them before routing and
+# keeps tracks off them; tools/kicad.py sizes each layer's impedance widths against them.
+PLANES = {
+    # two ground planes on the 4-layer card: where a track cuts one, the other still joins the islands
+    "uno_adp_gmsl": {"In1.Cu": "GND", "In2.Cu": "GND"},
+    # the HDMI and 12-camera cards are 8-layer boards like the capture board: a ground plane under each outer layer
+    "uno_adp_hdmi": {"In1.Cu": "GND", "In6.Cu": "GND"},
+    "uno_adp_gmsl12": {"In1.Cu": "GND", "In6.Cu": "GND"},
+    # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
+    "uno_compute": {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"},
+    "uno_capture": {"In1.Cu": "GND", "In4.Cu": "GND", "In6.Cu": "+3V3"},
+    # the module frame: its supply on a plane, so every supply pad of the module is one via from it
+    "uno_som": {"In1.Cu": "GND", "In3.Cu": "VPH_PWR", "In4.Cu": "GND", "In6.Cu": "GND"},
+}
 
 
 def stackup(layers, thickness):

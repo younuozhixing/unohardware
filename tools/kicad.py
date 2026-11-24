@@ -1,6 +1,5 @@
 """Write a Board (tools/model.py) as a KiCad project, then check and render it with kicad-cli."""
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -8,7 +7,8 @@ import tempfile
 
 import pcbnew
 
-from model import CORNER, IMPEDANCE, REVISION, ROOT, err, som_pads, stackup
+from model import (CORNER, IMPEDANCE, REVISION, ROOT, Stack, coupling_microstrip, coupling_stripline, err,
+                   som_pads, stackup)
 
 
 def _kicad():
@@ -651,19 +651,80 @@ CLASSES = [("PCIE_85R", ["PCIE_RX*", "PCIE_TX*", "PCIE_REFCLK*", "PCIE?_RX*", "P
            ("POWER", ["+*", "VCAM", "CAM?_PWR", "CAM??_PWR", "CAM?_5V", "VBUS", "VBAT*"], 0.25)]
 
 
-def trace(ohms, layers, pair=False):
-    """Outer-layer track width in mm for a single-ended or differential impedance."""
-    h, er, gap = IMPEDANCE[layers]
-    lo, hi = 0.04, 2.0
+def _solve(z_of, ohms):
+    """The width (mm) at which z_of(width) is `ohms`, by bisection; z falls as the width grows."""
+    lo, hi = 0.01, 2.0
     for _ in range(60):
         w = (lo + hi) / 2
-        z = 87 / math.sqrt(er + 1.41) * math.log(5.98 * h / (0.8 * w))
-        if pair:
-            z *= 2 * (1 - 0.48 * math.exp(-0.96 * gap / h))
-        lo, hi = (w, hi) if z > ohms else (lo, w)
-    if lo < RULES[layers][0]:
-        err(f"{ohms} ohm needs a {lo:.3f} mm track, below the {layers}-layer minimum")
-    return round(lo, 3)
+        lo, hi = (w, hi) if z_of(w) > ohms else (lo, w)
+    return lo
+
+
+def layer_impedance(w, ohms_pair, stack, li, planes):
+    """Impedance of a track w mm wide on copper layer li against the plane layers `planes` (indices),
+    with the class gap when `ohms_pair`: single-ended, or the differential 2 Z0 times the coupling
+    factor. The forms and stack are model's, the ones tools/si_audit.py measures the copper with."""
+    up, down = stack.planes_beside(li, planes)
+    z, _, kind, hb = stack.line(li, w, up, down)
+    if z is None or not ohms_pair:
+        return z
+    gap = IMPEDANCE[stack.layers][2]
+    return 2 * z * (coupling_stripline(gap, hb) if kind == "stripline" else coupling_microstrip(gap, hb))
+
+
+def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
+    """Track width in mm for a single-ended or differential impedance on one copper layer, with the
+    35 um copper of model.stackup: an outer layer is a microstrip over the plane under it, an inner
+    layer a stripline (offset where its two planes are not equally far) or, with a plane on one side
+    only, an embedded microstrip. `planes` are the board's plane layer names (model.PLANES); without
+    them the layer next to each outer layer is taken as the plane. A width under the fabricator's
+    minimum is raised to the minimum, the nearest legal width, and reported. None for a layer with no
+    plane on either side, where no width sets an impedance."""
+    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0}[layers])
+    names = stack.names
+    plane_idx = {names.index(n) for n in planes} if planes else {1, layers - 2}
+    li = names.index(layer)
+    if li in plane_idx or layer_impedance(0.1, pair, stack, li, plane_idx) is None:
+        return None
+    need = _solve(lambda w: layer_impedance(w, pair, stack, li, plane_idx), ohms)
+    w = max(need, RULES[layers][0])
+    if need < RULES[layers][0]:
+        z = layer_impedance(w, pair, stack, li, plane_idx)
+        NARROW.add(f"{layers}-layer {thickness or 1.0:g} mm, {ohms} ohm {'pair' if pair else 'line'} on {layer}: needs "
+                   f"{need:.3f} mm, below the {RULES[layers][0]:g} mm minimum; {w:g} mm gives {z:.0f} ohm")
+    return round(w, 3)
+
+
+# Class widths the stack-up wants below the fabricator's minimum track. The minimum is kept (it is the
+# fabricator's, not ours) and the class gets the minimum, the nearest legal width; gen.py lists these.
+NARROW = set()
+
+
+def class_widths(layers, thickness, planes):
+    """{class name: {signal layer: width}} for the impedance classes, from trace(); no entry for a
+    layer where the class has no reference plane."""
+    names = Stack(layers, thickness).names
+    out = {}
+    for name, _, width in CLASSES:
+        if isinstance(width, tuple):
+            ws = {n: trace(width[1], layers, width[0] == "pair", n, planes, thickness) for n in names if n not in planes}
+            out[name] = {n: w for n, w in ws.items() if w}
+    return out
+
+
+def width_rules(layers, thickness, planes, power=None):
+    """KiCad custom rules (.kicad_dru text) holding the impedance classes' width per layer: a net
+    class holds one width, so the layers where the stack-up needs another get a layer rule. The rule
+    sets the width the router uses (opt) and keeps the fabricator's minimum as the floor, so a neck at
+    a fine-pitch pad stays legal and is reported by tools/si_audit.py rather than by the rule check.
+    `power` is {class or net: width} for the supply rules of tools/route.py."""
+    out = []
+    for cls, by in class_widths(layers, thickness, planes).items():
+        for layer, w in by.items():
+            out.append(f'(rule "{cls} on {layer}: {w:g} mm for its impedance over this stack-up"\n'
+                       f'  (condition "A.NetClass == \'{cls}\' && A.Layer == \'{layer}\'")\n'
+                       f'  (constraint track_width (min {RULES[layers][0]:g}mm) (opt {w:g}mm)))')
+    return out
 
 
 def _net_classes(pro, layers):

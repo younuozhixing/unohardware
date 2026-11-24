@@ -263,7 +263,9 @@ def test_trace_widths_follow_impedance():
     assert kicad.trace(50, 4) > kicad.trace(75, 4)
     assert kicad.trace(85, 8, True) > kicad.trace(100, 8, True)
     assert 49 < sim.z0(kicad.trace(50, 4), *model.IMPEDANCE[4][:2]) < 51      # the width really is 50 ohm
-    assert any("below the 8-layer minimum" in e for e in new_errors(lambda: kicad.trace(150, 8, True)))
+    # a width the fabricator cannot etch is not an error: the class gets the minimum, and it is recorded
+    assert new_errors(lambda: kicad.trace(150, 8, True)) == [] and kicad.trace(150, 8, True) == kicad.RULES[8][0]
+    assert any("150 ohm pair on F.Cu" in n and "below the 0.075 mm minimum" in n for n in kicad.NARROW)
 
 
 # ---- signal-integrity model ----
@@ -339,7 +341,9 @@ def test_asymmetric_channel_is_written_with_its_own_s22():
     s11, s21, s12, s22 = sim.channel_s4(4, model.IMPEDANCE[4][1], 0.02, w, 50.0, sim.POC)
     assert np.abs(s11 - s22).max() > 1e-3                       # the filter is on port 1 only
     assert sim.passivity(s11, s21, s12, s22) <= 1 + 1e-9
-    assert sim.passivity(s11, s21, s21, s11) > 1 + 1e-4          # the old symmetric file was not passive
+    # The symmetric file (S11 written for S22) claims less loss than the network has. Before the conductor
+    # loss was in its right unit the line was all but lossless and that pushed the file past 1 (1.006).
+    assert sim.passivity(s11, s21, s21, s11) > sim.passivity(s11, s21, s12, s22)
 
 
 # ---- cooling and case ----
@@ -1503,24 +1507,35 @@ def _si_pair(board, base, y, gap, width, n_points=None):
 
 
 def test_si_microstrip_formula_is_the_one_sim_uses():
-    """The audit's microstrip is tools/sim.py's z0, and its stripline reduces to the symmetric
-    IPC-2141 form when the two planes are equally far."""
+    """The audit's microstrip is tools/sim.py's z0 (both are model.z_microstrip with the 35 um copper),
+    and its stripline reduces to the symmetric IPC-2141 form when the two planes are equally far."""
     import math
     import si_audit
-    # sim.z0 adds sim.CU_T, which is in metres, to widths in millimetres: it is the same formula with
-    # copper 35 nm thick, i.e. kicad.py's t = 0. The audit passes 0.035 mm.
     for w in (0.09, 0.134, 0.192, 0.3):
         for h, er in ((0.07, 4.2), (0.10, 4.2), (0.2, 3.8)):
-            assert si_audit.z_microstrip(w, h, er, sim.CU_T) == pytest.approx(sim.z0(w, h, er), rel=1e-12)
-            assert si_audit.z_microstrip(w, h, er) < sim.z0(w, h, er)
+            assert si_audit.z_microstrip(w, h, er) == pytest.approx(sim.z0(w, h, er), rel=1e-12)
+            assert si_audit.z_microstrip(w, h, er) < si_audit.z_microstrip(w, h, er, 0.0)    # copper adds width
+    assert sim.CU_T * 1e3 == pytest.approx(model.CU_MM)
     w, h, er, t = 0.1, 0.12, 4.2, 0.035
     b = 2 * h + t
     assert si_audit.z_stripline(w, h, h, er, t) == pytest.approx(60 / math.sqrt(er) * math.log(1.9 * b / (0.8 * w + t)))
     assert si_audit.z_stripline(w, h, 3 * h, er, t) > si_audit.z_stripline(w, h, h, er, t)    # a farther plane, a higher impedance
-    # the two microstrip formulas agree to within 15 % at this board's widths, and the class width is
-    # what kicad.py writes for copper of no thickness
+    # the two microstrip formulas agree to within 15 % at this board's widths
     assert abs(si_audit.z_hammerstad(0.192, 0.10, 4.2) / si_audit.z_microstrip(0.192, 0.10, 4.2) - 1) < 0.15
-    assert si_audit.z_microstrip(kicad.trace(50, 4), 0.10, 4.2, 0.0) == pytest.approx(50, abs=0.5)
+
+
+def test_sim_conductor_loss_is_in_metres():
+    """sim.line_parameters takes millimetre widths: 0.192 mm of 35 um copper is 2.57 ohm/m at DC, and
+    the audit's loss per millimetre is the same model."""
+    import math
+    import si_audit
+    L, C, r, g = sim.line_parameters(0.192, 0.10, 4.2)
+    assert float(r(0.0)) == pytest.approx(1 / (5.8e7 * 0.192e-3 * 35e-6), rel=1e-9)
+    assert float(r(3e9)) > 10 * float(r(0.0))                            # skin effect at 3 GHz
+    z = sim.z0(0.192, 0.10, 4.2)
+    assert math.sqrt(L / C) == pytest.approx(z, rel=1e-9)
+    alpha = si_audit.loss_db_per_mm(3e9, 0.192, z, sim.er_eff(0.192, 0.10, 4.2))
+    assert alpha == pytest.approx(8.686 * (float(r(3e9)) / (2 * z) + float(g(3e9)) * z / 2) * 1e-3, rel=1e-6)
 
 
 def test_si_audit_passes_a_clean_pair_and_flags_a_pair_routed_apart():
@@ -1564,8 +1579,9 @@ def test_si_audit_reports_a_track_over_a_plane_opening():
     board = _si_board()
     _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w)
     rows, findings = _si_audit(board)
-    # only the width: the 50 ohm width with 35 um copper is narrower than the class width kicad.py writes
-    assert [f["code"] for f in findings if f["sev"] != "INFO"] == ["WIDTH"]
+    # nothing: the 50 ohm width by the audit's formulas is the class width kicad.py writes
+    assert [f["code"] for f in findings if f["sev"] != "INFO"] == []
+    assert kicad.trace(50, 4) == pytest.approx(w, abs=0.001)
 
 
 @pytest.mark.parametrize("scale, sign", [(1.2, -1), (0.8, 1)])
