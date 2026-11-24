@@ -580,7 +580,9 @@ def fanout(board, rules, skip=()):
 # The capture board's RS-232 chips have their +3V3 pin in the pad row 0.78 mm from the board edge,
 # between two charge-pump pins whose tracks the router lays along that strip; on 24 Nov they took the
 # only room for U9's plane via, and U9.14 was left open. Its via placed first keeps the spot.
-ESCAPES = {"uno_capture": {"U8": "14", "U9": "14"},
+# The capture board's J3.52 (GND, its plane via) and the CAN1/CAN9 RXD pins of U3/U7 were left open
+# by every route: the router filled the room beside them. A via there gives the path search a start.
+ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7"},
            "uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
            "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")}}
 
@@ -609,6 +611,83 @@ def escape(board, slug, rules):
             _add_track(board, info, layer, (x, y), spots[0][1], rules).SetLocked(True)
             added += 1
     return added
+
+
+RE_ESCAPE_MARGIN = 0.05       # mm beyond the rule's clearance that copper in the way of a late escape is cleared by
+
+
+def _in_way(t, p, stub, layer, rules, margin):
+    """Whether track or via t stands where a through via at p, or a track on `layer` along `stub`,
+    would go: within the clearance the rules ask of the two, plus margin."""
+    keep = max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
+    on_stub = rules.track_w / 2 + rules.clear + margin
+    n = max(2, int(math.hypot(stub[1][0] - stub[0][0], stub[1][1] - stub[0][1]) / 0.03))
+    points = [(stub[0][0] + (stub[1][0] - stub[0][0]) * i / n, stub[0][1] + (stub[1][1] - stub[0][1]) * i / n)
+              for i in range(n + 1)]
+    if t.Type() == pcbnew.PCB_VIA_T:
+        c = t.GetPosition()
+        shape = ("c", c.x / 1e6, c.y / 1e6, t.GetFrontWidth() / 2e6)
+        if math.hypot(p[0] - shape[1], p[1] - shape[2]) < rules.hole_to_hole + margin:
+            return True
+        on = layer in t.GetLayerSet().CuStack()
+    else:
+        s, e = t.GetStart(), t.GetEnd()
+        shape = ("s", (s.x / 1e6, s.y / 1e6), (e.x / 1e6, e.y / 1e6), t.GetWidth() / 2e6)
+        on = t.GetLayer() == layer
+    return _dist(shape, p) < keep or (on and any(_dist(shape, q) < on_stub for q in points))
+
+
+def re_escape(board, slug, rules, pins=None, margin=RE_ESCAPE_MARGIN):
+    """On a board already routed: the escape via of each ESCAPES pin (or of `pins`, {ref: "pin ..."})
+    that has none, at the spot the pre-route board had for it. The router's tracks and vias of other
+    nets that stand there are taken away, the fewest a spot needs, with what of their nets then leads
+    nowhere; the path search (maze_close) joins those nets again. Copper of the pin's own net and
+    anything locked stays. So a pin listed after the board was routed gets its via without a new
+    route of the whole board. Returns [(ref.pin, nets whose copper was taken away)]."""
+    done, edges, areas = [], board_edges(board), keepouts(board)
+    for ref, numbers in (ESCAPES.get(slug, {}) if pins is None else pins).items():
+        fp = board.FindFootprintByReference(ref)
+        for pad in fp.Pads() if fp else []:
+            net = pad.GetNetname()
+            if pad.GetNumber() not in numbers.split() or not net:
+                continue
+            x, y = pad.GetPosition().x / 1e6, pad.GetPosition().y / 1e6
+            reach = 0.8 + max(pad.GetSizeX(), pad.GetSizeY()) / 2e6
+            if any(t.Type() == pcbnew.PCB_VIA_T and t.IsLocked() and t.GetNetname() == net
+                   and math.hypot(t.GetPosition().x / 1e6 - x, t.GetPosition().y / 1e6 - y) <= reach + 0.01
+                   for t in board.GetTracks()):
+                continue                              # placed before routing, or by an earlier run
+            layer = pad.GetLayerSet().CuStack()[0]
+            box = (x - reach - 1, y - reach - 1, x + reach + 1, y + reach + 1)
+            # What the push search may move, and nothing else: no plane, pair, wide net, locked
+            # copper or array fanout. Taking a pair's track would undo its matching.
+            may = _rippable(board, set(BOARDS.get(slug, ("", {}))[1].values()) | _pair_nets(board) | {net})
+            movable = lambda t: t.GetNetname() != net and may(t)
+            spots = via_spots(x, y, reach, layer, _copper(board, net, box, rules, skip=movable), edges, rules, areas)
+            near = [t for t in board.GetTracks() if movable(t) and _in_way(t, (x, y), ((x, y), (x, y)), layer,
+                                                                           rules, reach + 1)]
+            best = None
+            for distance, p in spots:
+                way = [t for t in near if _in_way(t, p, ((x, y), p), layer, rules, margin)]
+                if best is None or len(way) < len(best[1]):
+                    best = (p, way)
+                if not way:
+                    break
+            if best is None:
+                print(f"{slug}: no room for an escape via beside {ref}.{pad.GetNumber()}: copper that may not "
+                      "move (plane, pair, wide or locked) is in the way of every spot")
+                continue
+            p, way = best
+            nets = sorted({t.GetNetname() for t in way})
+            for t in way:
+                board.Remove(t)
+            for t in _stranded(board, set(nets)):
+                board.Remove(t)
+            info = board.FindNet(net)
+            _add_via(board, info, *p, rules).SetLocked(True)
+            _add_track(board, info, layer, (x, y), p, rules).SetLocked(True)
+            done.append((f"{ref}.{pad.GetNumber()}", nets))
+    return done
 
 
 def stitch_planes(board, path, plane_nets, rules):
@@ -1212,7 +1291,10 @@ def main():
     if args[:1] == ["--finish"]:                     # close links on boards already routed, without the router
         for slug in args[1:] or [n for n in BOARDS if os.path.exists(os.path.join(ROOT, "routed", n + ".kicad_pcb"))]:
             dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
-            row = finish(slug, pcbnew.LoadBoard(dst), dst, BOARDS[slug][1])
+            board = pcbnew.LoadBoard(dst)
+            for pin, nets in re_escape(board, slug, rules_for(board)):
+                print(f"{slug}: escape via placed beside {pin}; took away copper of {', '.join(nets) or 'nothing'}")
+            row = finish(slug, board, dst, BOARDS[slug][1])
             save([row])
             print(f"{slug}: {row['routed']}, {row['unrouted']} connections left, rule check: {row['violations']}")
         return

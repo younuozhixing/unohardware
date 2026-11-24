@@ -1506,8 +1506,9 @@ def test_only_signal_copper_outside_the_fanout_may_be_moved():
 def test_escape_vias_are_listed_for_pins_that_exist():
     """route.ESCAPES names pins by number; a pin renumbered in adapters.py must not silently lose its via.
     Every listed pin is a CSI-2 output of a deserializer, a signal pin of a micro-HDMI socket's
-    second row, or a +3V3 pin of an RS-232 transceiver in the capture board's edge row."""
-    expect = {"uno_adp_gmsl12": "CSI", "uno_adp_hdmi": "CAM", "uno_capture": "+3V3"}
+    second row, or on the capture board a +3V3 pin of an RS-232 transceiver in the edge row, a GND
+    pin of J3, or a CAN transceiver's RXD."""
+    expect = {"uno_adp_gmsl12": ("CSI",), "uno_adp_hdmi": ("CAM",), "uno_capture": ("+3V3", "GND", "CAN")}
     for slug, parts in route.ESCAPES.items():
         card = {"uno_adp_gmsl12": adapters.gmsl12, "uno_adp_hdmi": adapters.hdmi,
                 "uno_capture": capture.build}[slug]()
@@ -1517,6 +1518,38 @@ def test_escape_vias_are_listed_for_pins_that_exist():
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
                 assert nets.get(pin, "").startswith(expect[slug]), (ref, pin)
+
+
+def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():
+    """route.re_escape on a routed board: the via goes beside the pin at the spot that needs the
+    fewest other tracks taken away, and only signal copper may go. With a pair's track in the way
+    instead, nothing is taken and no via is placed."""
+    import pcbnew
+    board, rules = _maze_board([])
+    other = board.FindNet("OTHER")
+    # a ring of another net's track round R1.1 at 0.35 mm on F.Cu, the only layer of the pad
+    ring = [(8.0 + 0.35 * dx, 10.0 + 0.35 * dy) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        route._add_track(board, other, pcbnew.F_Cu, a, b, rules)
+    for a, b in zip(ring, ring[1:] + ring[:1]):       # and on B.Cu, so a through via has no free spot
+        route._add_track(board, other, pcbnew.B_Cu, a, b, rules)
+    done = route.re_escape(board, "x", rules, pins={"R1": "1"})
+    assert done and done[0][0] == "R1.1" and done[0][1] == ["OTHER"]
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "SIG"]
+    assert len(vias) == 1 and vias[0].IsLocked()
+    # run again: the pin has its via, so nothing changes
+    assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
+
+    board, rules = _maze_board([])
+    for name in ("CSI0_D0_P", "CSI0_D0_N"):
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    pair = board.FindNet("CSI0_D0_P")
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            route._add_track(board, pair, layer, a, b, rules)
+    before = len(board.GetTracks())
+    assert route.re_escape(board, "x", rules, pins={"R1": "1"}) == []
+    assert len(board.GetTracks()) == before
 
 
 def test_every_driver_the_capture_driver_names_is_built():
