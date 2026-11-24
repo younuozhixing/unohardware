@@ -2300,18 +2300,53 @@ def test_plane_pads_get_their_via_before_the_router():
         assert in_pad == (not [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T])
 
 
+def test_a_plane_via_keeps_out_of_a_fine_pitch_array_when_it_can(monkeypatch):
+    """A ground pad on the other side, under a fine-pitch array: the nearest place for its via is a
+    gap between the array's pads, which the array's own pads need to change layer. route.plane_vias
+    looks PLANE_FAR further and takes a spot outside the array's field; with nothing further to
+    look at, it takes the gap."""
+    import pcbnew
+    for far, outside in ((route.PLANE_FAR, True), (0.0, False)):
+        monkeypatch.setattr(route, "PLANE_FAR", far)
+        board, rules = _maze_board([])
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference("U9")
+        for i in range(4):
+            for k in range(4):
+                pad = pcbnew.PAD(fp)
+                pad.SetNumber(f"{'ABCD'[i]}{k + 1}")
+                pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+                pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+                pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.25), pcbnew.FromMM(0.25)))
+                pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0 + 0.6 * i), pcbnew.FromMM(5.0 + 0.6 * k)))
+                ls = pcbnew.LSET()
+                ls.AddLayer(pcbnew.F_Cu)
+                pad.SetLayerSet(ls)
+                pad.SetNet(board.FindNet("OTHER"))
+                fp.Add(pad)
+        board.Add(fp)
+        assert route._array_grid(fp) is not None
+        _pad(board, "C1", "GND", 5.6, 5.6, (0.2, 0.2), layer=pcbnew.B_Cu)
+        assert route.plane_vias(board, {"In1.Cu": "GND"}, rules) == (["C1.1"], [])
+        via = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0]
+        x, y = via.GetPosition().x / 1e6, via.GetPosition().y / 1e6
+        assert (not (4.7 <= x <= 7.1 and 4.7 <= y <= 7.1)) == outside, (far, x, y)
+
+
 def test_supply_vias_take_the_size_the_board_gives_them(monkeypatch):
     """route.supply_copper lays the areas and vias a board description lists, for any board that
     lists some: a via may name its own land and drill (the frame's 0.25 mm via in a 0.23 mm plug
     pad), one inside a pad is filled and capped, and the pads under an area are the ones the
-    router is not asked to reach. A via that comes out in another net's pad stops the run."""
+    router is not asked to reach. A narrow area is copper to every other net's search (a via of
+    another net in it would cut it), a wide one is not. A via that comes out in another net's pad
+    stops the run."""
     import pcbnew
     board, rules = _maze_board([])
     pin = _pad(board, "P9", "VCC", 5.0, 5.0, (0.23, 0.66))
 
     class Model:
         h = 20.0                                             # board coordinates: x - 100, 120 - y on the sheet
-        pours = [("F.Cu", "VCC", -95.2, 114.5, -94.8, 115.5)]
+        pours = [("F.Cu", "VCC", -95.2, 114.5, -94.8, 115.5), ("F.Cu", "VCC", -90.0, 105.0, -88.0, 107.0)]
         vias = [("VCC", -95.0, 115.0, 0.25, 0.1), ("VCC", -93.0, 115.0)]
 
     monkeypatch.setitem(route._MODELS, "x", Model)
@@ -2321,7 +2356,13 @@ def test_supply_vias_take_the_size_the_board_gives_them(monkeypatch):
     assert [(round(v.GetFrontWidth() / 1e6, 3), round(v.GetDrill() / 1e6, 3)) for v in vias] == [(0.25, 0.1), route.SUPPLY_VIA]
     assert vias[0].GetPosition() == pin.GetPosition() and all(v.IsLocked() and v.GetNetname() == "VCC" for v in vias)
     assert [v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED for v in vias] == [True, False]
-    assert sum(1 for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "VCC") == 1
+    assert sum(1 for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "VCC") == 2
+    strips = route.supply_strips(board)                       # the 0.4 mm one; the 2 mm square is left out
+    assert [(layer, net) for layer, net, _ in strips] == [(pcbnew.F_Cu, "VCC")]
+    assert strips[0][2][2:4] == (pytest.approx(0.4, abs=1e-4), pytest.approx(1.0, abs=1e-4))
+    seen = lambda net: [sh for sh in route._copper(board, net, (0.0, 0.0, 20.0, 20.0), rules)[0].get(pcbnew.F_Cu, [])
+                        if sh[0] == "r" and sh[1] == strips[0][2]]
+    assert len(seen("SIG")) == 1 and seen("VCC") == []
     Model.vias = [("VCC", -92.0, 110.0)]                     # R1.1, of net SIG, is at (8, 10) on the sheet
     with pytest.raises(SystemExit, match="comes out R1.1"):
         route.supply_copper(board, "x")
@@ -2399,7 +2440,8 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
     micro-HDMI socket's second row; on the compute board it is the ideal diode's gate or a low-speed
     pin of the plug to the capture board (its nets come from the capture board, so the built board is read)."""
     built = {b.slug: b for b in design["boards"]}
-    wanted = {"uno_adp_gmsl12": lambda n: n.startswith("CSI"), "uno_adp_hdmi": lambda n: n.startswith("CAM") or n == "GND",
+    wanted = {"uno_adp_gmsl12": lambda n: n.startswith(("CSI", "CAM_I2C0_")) or n.endswith("_FB"),
+              "uno_adp_hdmi": lambda n: n.startswith("CAM"),
               "uno_compute": lambda n: n == "REV_GATE" or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
               "uno_som": lambda n: n.startswith("WL_SDIO_"),
               # the power protector's I2C data pin and its fourth camera's supply pin

@@ -399,6 +399,9 @@ def _copper(board, net, box, rules=FOUR_LAYER, skip=None, own_from=0.0):
             if p.GetNetname() != net:
                 for layer in p.GetLayerSet().CuStack():
                     foreign.setdefault(layer, []).append(rect)
+    for layer, zone_net, rect in supply_strips(board):
+        if zone_net != net and inside(rect[0], rect[1], max(rect[2], rect[3])):
+            foreign.setdefault(layer, []).append(("r", rect))
     for t in board.GetTracks():
         if skip is not None and skip(t):
             continue
@@ -416,6 +419,35 @@ def _copper(board, net, box, rules=FOUR_LAYER, skip=None, own_from=0.0):
             if inside(a[0], a[1], 0.5) or inside(b[0], b[1], 0.5) or inside((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.5):
                 foreign.setdefault(t.GetLayer(), []).append(("s", a, b, t.GetWidth() / 2e6))
     return foreign, pads, vias
+
+
+SUPPLY_NARROW = 1.5           # mm: a supply area narrower than this is copper no other net's via may stand in
+
+
+def supply_strips(board):
+    """[(layer, net, rect)] for the narrow boxes of the supply copper supply_copper() laid: the
+    searches treat them as that net's copper. A zone gives way to a via of another net, and a via
+    in a strip a few tenths wide cuts it through or leaves a neck the audit does not measure (it
+    takes a zone's fill as able to carry anything): on the compute board a +5V plane via stood in
+    the 0.3 mm VBUS strip to two pins of the USB receptacle and left them unconnected (25 Nov). A
+    wide area is left out: a via through it costs it nothing. The boxes are read from the rule areas
+    supply_copper() puts over each (one layer, no tracks, vias allowed) and the zone under them."""
+    zones = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetAssignedPriority() == 1]
+    out = []
+    for keep in board.Zones():
+        if not keep.GetIsRuleArea() or not keep.GetDoNotAllowTracks() or keep.GetDoNotAllowVias() \
+                or len(keep.GetLayerSet().CuStack()) != 1:
+            continue
+        b, layer = keep.GetBoundingBox(), keep.GetLayerSet().CuStack()[0]
+        w, h = b.GetWidth() / 1e6, b.GetHeight() / 1e6
+        if min(w, h) >= SUPPLY_NARROW:
+            continue
+        c = b.GetCenter()
+        owner = next((z for z in zones if z.GetLayer() == layer and z.GetBoundingBox().Contains(c)
+                      and z.Outline().Contains(c)), None)
+        if owner is not None:
+            out.append((layer, owner.GetNetname(), (c.x / 1e6, c.y / 1e6, w, h, 1.0, 0.0)))
+    return out
 
 
 def keepouts(board):
@@ -761,9 +793,13 @@ def fanout(board, rules, skip=()):
 # ring, which gets no dogbone and no in-pad via, and the router left them with no copper at all.
 # Other nets' inner-layer tracks pass under both, so an in-pad via does not fit either.
 ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7", "U1": "R1 T6"},
-           "uno_adp_gmsl12": {ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
-           # Its two ground pins in that row (10, 16) need the same strip: left for later they had no spot (25 Nov).
-           "uno_adp_hdmi": {ref: "6 8 10 12 14 16 18" for ref in ("J10", "J11", "J12", "J13")},
+           # Also on that card: the I2C pins of its power protectors and the feedback pins of its two bucks,
+           # one or two of which the router or the ground vias round them closed in on each run (25 Nov).
+           "uno_adp_gmsl12": {**{ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
+                              **{ref: "13 14" for ref in ("U4", "U5", "U6")}, "U8": "2", "U9": "2"},
+           # (Its two ground pins in that row, 10 and 16, are not listed: with a via each first, four signal
+           # pins of the four sockets found no spot of their own, 25 Nov.)
+           "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")},
            # The ideal diode's gate track is cut off by the VBAT_P area on B.Cu, and P1's low-speed
            # pins sit between the camera lanes and the supply pins: a via each lets them leave on an inner layer.
            # The port controller's VBUS sense pin faces the board edge and was boxed in on every run.
@@ -806,12 +842,21 @@ def escape(board, slug, rules):
 # (25 Nov): it had run other nets' tracks round the pad, and afterwards no via fits beside it.
 PLANE_FIRST = ("uno_adp_gmsl", "uno_adp_gmsl12", "uno_adp_hdmi", "uno_compute", "uno_som")
 PLANE_REACH = 0.8             # mm beyond the pad that its plane via may stand
+# ... and this much further when the nearest spot lies in the field of a fine-pitch array. The gaps
+# between an array's pads are the only places its own pads can change layer: on the frame a plug's
+# ground pin under the module's pad rows took the gap a pair pin beside it needed, and that pin was
+# left open on every run (25 Nov). A spot outside the field is taken if there is one this near.
+PLANE_FAR = 0.8
 # Boards whose build already has filled and capped vias in pads (the frame's module pads, the compute
 # board's supply vias): a plane pad with no spot beside it gets its via in the pad, and a pad of a
 # fine-pitch row (narrower than PLANE_FINE) gets it there first, because the strip beside such a row
 # is the only way out for the row's signal pins. (Left to the router when no via fits in the pad,
 # the frame's inner-row ground pins were boxed in: three connections open instead of one or none.)
 PLANE_IN_PAD = ("uno_som", "uno_compute")
+# Boards on the capture board's build (filled and capped vias are part of it) where a plane pad gets
+# a via in its land only when no spot beside it is free: the HDMI card's sockets have ground pins in
+# the second row whose only strip the signal pins' escape vias take.
+PLANE_IN_PAD_LAST = ("uno_adp_hdmi", "uno_adp_gmsl12")
 PLANE_FINE = 0.3
 # The exposed pad of a package is ground, and a via in it is a thermal via, which the package's maker
 # asks for anyway. A plane pad with no spot of its own (a decoupling capacitor on the other side,
@@ -833,7 +878,7 @@ def _plane_pad_via(board, pad, rules, copper, edges, areas):
     return _pad_via(board, pad, rules, pcbnew.B_Cu, set(board.GetEnabledLayers().CuStack()))
 
 
-def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False):
+def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False, fine_first=True):
     """A via into the plane for every surface pad of a plane net, with a straight stub from the pad,
     before the router runs: the narrowest pads first, since a fine-pitch row has the fewest places.
     A pad with no spot of its own shares the via placed for a neighbour, if a straight track joins
@@ -841,8 +886,10 @@ def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False):
     4-layer card three such stubs closed a capacitor of another net in under the deserializer). Searched
     like an escape via (the nearest spot where the via and its stub clear everything; the class's
     via first, then the board's smallest) and locked, so the router routes round them and has none
-    of these pads left to reach. `skip` holds (reference, pad number, x, y) of pads something else
-    connects. Returns (pads given a way, pads with no spot), each as "ref.pad"."""
+    of these pads left to reach. With `in_pad` a pad may get a filled and capped via in its own land:
+    a fine-pitch pad first of all with `fine_first`, any pad when no spot beside it is free. `skip`
+    holds (reference, pad number, x, y) of pads something else connects.
+    Returns (pads given a way, pads with no spot), each as "ref.pad"."""
     nets, done, none = set(planes.values()), [], []
     edges, areas, small = board_edges(board), keepouts(board), rules_for(board, smallest=True)
     todo = []
@@ -855,6 +902,12 @@ def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False):
                     and (fp.GetReference(), pad.GetNumber(), c.x, c.y) not in skip \
                     and not any(isinstance(i, pcbnew.PCB_TRACK) for i in conn.GetConnectedItems(pad)):
                 todo.append((min(pad.GetSizeX(), pad.GetSizeY()), fp.GetReference(), pad.GetNumber(), c.x, c.y, pad))
+    fields = []                                   # the pad fields of the fine-pitch arrays
+    for fp in board.GetFootprints():
+        grid = _array_grid(fp)
+        if grid:
+            fields.append((grid[1][0] - 0.3, grid[2][0] - 0.3, grid[1][-1] + 0.3, grid[2][-1] + 0.3))
+    crowded = lambda p: any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for x0, y0, x1, y1 in fields)
     placed = {}                                   # net -> [(x, y)] of the vias this pass and the ones before it placed
     for t in board.GetTracks():
         if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() in nets and t.GetViaType() == pcbnew.VIATYPE_THROUGH:
@@ -870,7 +923,7 @@ def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False):
         copper = _copper(board, net, box, rules)
         near = sorted((math.hypot(vx - x, vy - y), (vx, vy)) for vx, vy in placed.get(net, [])
                       if math.hypot(vx - x, vy - y) <= far)
-        fine = in_pad and min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < PLANE_FINE
+        fine = in_pad and fine_first and min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < PLANE_FINE
         spot = None
         for inside in (True, False) if fine else (False, True):
             if inside:
@@ -879,7 +932,13 @@ def plane_vias(board, planes, rules, skip=(), reach=PLANE_REACH, in_pad=False):
             else:
                 sizes = (rules, small) if small.via_d < rules.via_d else (rules,)
                 for trial, own in [(t, 0.0) for t in sizes] + [(t, EXPOSED_PAD) for t in sizes]:
-                    spots = via_spots(x, y, far, layer, _copper(board, net, box, trial, own_from=own), edges, trial, areas)
+                    around = _copper(board, net, box, trial, own_from=own)
+                    spots = via_spots(x, y, far, layer, around, edges, trial, areas)
+                    if spots and crowded(spots[0][1]):
+                        wide = (x - far - PLANE_FAR - 1, y - far - PLANE_FAR - 1, x + far + PLANE_FAR + 1, y + far + PLANE_FAR + 1)
+                        clear = [sp for sp in via_spots(x, y, far + PLANE_FAR, layer, _copper(board, net, wide, trial, own_from=own),
+                                                        edges, trial, areas) if not crowded(sp[1])]
+                        spots = clear or spots
                     if spots:
                         spot = spots[0][1]
                         via = _add_via(board, info, *spot, trial)
@@ -1212,14 +1271,15 @@ def _route(slug, minutes):
     if in_pad or blocked:
         print(f"{slug}: {len(in_pad)} filled and capped vias in the pads no dogbone reaches; "
               f"{len(blocked)} balls blocked by other copper")
-    escaped = escape(board, slug, rules_for(board))
-    if escaped:
-        print(f"{slug}: {escaped} escape vias placed before routing")
     joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
     if joined:
         print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
+    escaped = escape(board, slug, rules_for(board))          # after the supply copper: an escape via keeps out of its strips
+    if escaped:
+        print(f"{slug}: {escaped} escape vias placed before routing")
     if os.environ.get("ROUTE_PLANE_VIAS", "1" if slug in PLANE_FIRST else "0") == "1":
-        given, bare = plane_vias(board, planes, rules_for(board), skip=joined, in_pad=slug in PLANE_IN_PAD)
+        given, bare = plane_vias(board, planes, rules_for(board), skip=joined,
+                                 in_pad=slug in PLANE_IN_PAD + PLANE_IN_PAD_LAST, fine_first=slug in PLANE_IN_PAD)
         print(f"{slug}: {len(given)} pads of the plane nets given their via before routing; "
               f"no spot beside {len(bare)}: {' '.join(bare) or 'none'}")
     if os.environ.get("ROUTE_PAIRS", "1" if slug in PAIR_BOARDS else "0") == "1":

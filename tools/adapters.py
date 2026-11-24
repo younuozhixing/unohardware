@@ -157,13 +157,14 @@ def hdmi():
     # Both supply paths of an amp or more are drawn copper on the underside, with no layer change
     # (Board.pours; tools/route.py lays them before the router runs). Routed, VCAM was a 0.3 mm track
     # on In3 that heated 42 K, and the 5 V a pour the sizing could not always place (25 Nov audit).
-    # VCAM, 0.95 A: from P1's sixteen pins down the free strip beside the plug, along the lower edge
+    # VCAM, 0.95 A: from P1's sixteen pins across to x = 31, clear of the pins of the two sockets on
+    # the top side (their ground pins get vias in their pads), down that strip, along the lower edge
     # and up to the buck's input capacitor and VIN pin from its outer side, so it never crosses the
     # 5 V; a via in the VCAM test pad where the run passes under it; a strip under the converter to
     # its enable pin (no current).
     x0, y0, x1, y1 = _plug_rail(b, "VCAM")
     amps = b.j2_load["VCAM"]
-    for box in ((33.2, 16.8, x0, 17.3), (33.2, 0.6, 33.7, 17.3), (15.775, 0.6, 33.7, 1.0), (15.775, 0.6, 16.25, 6.125),
+    for box in ((31.0, 16.8, x0, 17.3), (31.0, 0.6, 31.4, 17.3), (15.775, 0.6, 31.4, 1.0), (15.775, 0.6, 16.25, 6.125),
                 (15.775, 6.125, 16.675, 7.075), (16.3, 5.0, 16.675, 6.125), (16.3, 4.4, 17.625, 5.0)):
         _strip(b, "B.Cu", "VCAM", amps, *box)
     b.pours += [("B.Cu", "VCAM", 17.625, 4.5, 18.25, 4.9), ("B.Cu", "VCAM", 17.95, 3.6, 18.25, 4.5),
@@ -174,7 +175,14 @@ def hdmi():
     for box in ((23.55, 3.075, 24.65, 5.75), (21.375, 5.2, 24.65, 5.75), (21.375, 5.2, 22.275, 9.6), (10.7, 9.6, 29.1, 10.4)):
         _strip(b, "B.Cu", "+5V_CAM", 4 * 0.52, *box)
     for n in range(4):
-        _strip(b, "B.Cu", "+5V_CAM", 0.52, 10.7 + 6.0 * n, 10.4, 11.075 + 6.0 * n, 11.55)
+        x = 10.7 + 6.0 * n
+        _strip(b, "B.Cu", "+5V_CAM", 0.52, x, 10.4, x + 0.375, 11.55)
+        # on past the switch's other pins to its 100 nF capacitor (no current)
+        b.pours += [("B.Cu", "+5V_CAM", x + 0.375, 11.15, x + 1.0, 11.55), ("B.Cu", "+5V_CAM", x + 0.6, 11.15, x + 1.0, 14.3),
+                    ("B.Cu", "+5V_CAM", x + 1.0, 13.9, x + 1.51, 14.3)]
+    # and down from the bus to the feedback divider's two parts on the rail (no current): the router
+    # does not see an outer layer's areas, so every pad of a drawn rail has to be under one
+    b.pours += [("B.Cu", "+5V_CAM", 19.55, 7.8, 20.01, 9.6), ("B.Cu", "+5V_CAM", 16.45, 7.8, 16.91, 9.6)]
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U5": (0x70, "UNO_ADDR_MUX")}
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
                "VCAM is 12 V from the compute board; U20 makes the 5 V the port switches need."]
@@ -280,23 +288,19 @@ def _gmsl12_supply(b):
     Board.vias; tools/route.py lays them before the router runs). Routed, both were 0.25 mm tracks on
     an inner layer: the camera supply would have fused and the 5 V heated 46 K (25 Nov audit).
 
-    VCAM, 3.53 A for twelve cameras: P1's sixteen pins and the block between its rows on the
-    underside, five vias in that block (clear of L41's pads on the top side), a band on In4 along
-    the row of power protectors that narrows as each takes its third, and two vias up to each
-    protector's three VCAM pins, beside them where neither a top-side coax receptacle nor an
-    inductor is above.
-    +5V, 0.86 A for the two bucks: P1's four pins, two vias, a strip on In5 to two vias at each
-    buck's input capacitor; the router joins capacitor and converter on the underside, where a
-    0.25 mm track carries the current."""
+    VCAM, 3.53 A for twelve cameras, has the In4 plane (model.PLANES): P1's sixteen pins and the
+    block between its rows on the underside, five vias in that block into the plane (clear of L41's
+    pads on the top side), and two vias up to each power protector's three VCAM pins, beside them
+    where neither a top-side coax receptacle nor an inductor is above.
+    +5V, 0.86 A for the two bucks: P1's four pins, two vias, a strip on In5 (between the VCAM plane
+    and a ground plane, so beside no signal layer) to two vias at each buck's input capacitor, and
+    on the underside from the capacitor to the converter's VIN pin."""
     cams, each = b.j2_load["VCAM"], b.j2_load["VCAM"] / 3
-    x0, y0, x1, y1 = _plug_rail(b, "VCAM", span=(16.2, 19.0))
+    _plug_rail(b, "VCAM", span=(16.2, 19.0))
     ys = [16.6 + 0.5 * i for i in range(rail_vias(cams))]
     if ys[-1] + 0.225 > 19.0:
         err(f"uno_adp_gmsl12: {len(ys)} VCAM vias do not fit between P1's rows")
     b.vias += [("VCAM", 35.8, y) for y in ys]
-    _strip(b, "In4.Cu", "VCAM", cams, 21.5, 16.4, 36.6, 19.7)
-    _strip(b, "In4.Cu", "VCAM", 2 * each, 11.0, 17.7, 21.5, 19.7)
-    _strip(b, "In4.Cu", "VCAM", each, 0.55, 18.6, 11.0, 19.7)
     for (vx, vys), bars in ((((21.9, (18.9, 19.45))), [(21.6, 18.75, 23.175, 19.7), (22.575, 19.7, 23.175, 20.05)]),
                             ((11.4, (17.95, 18.5)), [(11.1, 17.7, 11.95, 19.7), (11.95, 18.75, 12.775, 20.05)]),
                             ((0.95, (18.9, 19.45)), [(0.6, 18.75, 2.275, 20.05)])):
@@ -308,10 +312,14 @@ def _gmsl12_supply(b):
     _plug_rail(b, "+5V", span=(14.485, 15.35))
     b.vias += [("+5V", x, 15.05) for x in (35.75, 36.3)]
     _strip(b, "In5.Cu", "+5V", amps, 0.9, 14.8, 36.6, 15.4)
-    for x in (12.475, 1.975):                              # C56 and C52, the bucks' input capacitors
+    for x, share in ((12.475, 0.34), (1.975, 0.52)):       # C56 and C52, the input capacitors of the 1.8 V and the 1.0 V buck
         # 15.14: the one height between a filter resistor's pad and an inductor's on the top side
         b.vias += [("+5V", x, 15.14), ("+5V", x - 0.725, 15.14)]
         b.pours.append(("B.Cu", "+5V", x - 0.975, 14.425, x + 0.45, 15.375))
+        # from the capacitor under the converter, between its two rows of pins, to its VIN pin: the
+        # router does not see an outer layer's areas, so the pin has to be under one
+        for box in ((x - 0.45, 14.425, x + 0.875, 14.8), (x + 0.475, 12.325, x + 0.875, 14.8), (x + 0.475, 12.325, x + 1.8, 12.575)):
+            _strip(b, "B.Cu", "+5V", share, *box)
     if rail_vias(amps) > 2:
         err(f"uno_adp_gmsl12: {amps} A of +5V needs {rail_vias(amps)} vias at each layer change; two are drawn")
 
