@@ -682,7 +682,7 @@ def _outer_ring(pad, xs, ys):
 # Boards on which every interior ball of a plane net gets the blind via in its land before the
 # dogbones are placed. On the frame the gaps between the module's pads are also the only places the
 # plugs' inner-row pins under them can change layer, two pair pins to every 1.2 mm, and a dogbone
-# for a ground ball took one of them: one pair pin was left open on every run (25 Nov). A blind
+# for a ground ball took one of them: one pair pin was left open on three runs in a row (25 Nov). A blind
 # via in the ball reaches its plane (GND on In1, VPH_PWR on In3) and leaves the gap free. Not on
 # the capture board: under its 0.5 mm array the in-pad vias close the inner layers (see _route).
 PLANE_BALLS_IN_PAD = ("uno_som",)
@@ -819,7 +819,7 @@ def fanout(board, rules, skip=()):
 # Other nets' inner-layer tracks pass under both, so an in-pad via does not fit either.
 ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7", "U1": "R1 T6"},
            # Also on that card: the I2C pins of its power protectors and the feedback pins of its two bucks,
-           # one or two of which the router or the ground vias round them closed in on each run (25 Nov).
+           # one of each closed in by the router or the ground vias round it on a run of 25 Nov.
            "uno_adp_gmsl12": {**{ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
                               **{ref: "13 14" for ref in ("U4", "U5", "U6")}, "U8": "2", "U9": "2"},
            # (Its two ground pins in that row, 10 and 16, are not listed: with a via each first, four signal
@@ -830,7 +830,7 @@ ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": 
            # The port controller's VBUS sense pin faces the board edge and was boxed in on every run.
            # J5's pin 63 (a camera lane) lies over the 3.8 V inductor's output pad on the other side, where no
            # through via of another net can stand: its via goes below the pad, 3.5 mm down a stub (ESCAPE_FAR).
-           # Left to the router the pin was open on every run of 25 Nov.
+           # Left to the router the pin was open on two of the runs of 25 Nov.
            "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "U20": "2", "J5": "63"},
            # The protector's I2C data pin faces the deserializer across 1.2 mm; the router closed that channel (25 Nov).
            # So did the track to its fourth camera's supply pin, on the side that faces the coax filters.
@@ -838,7 +838,7 @@ ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": 
            # The module's outer-ring SDIO data pad between two in-pad-via neighbours was boxed in.
            # The camera pairs' pins of plug P2 are its inner row, under the module's pad rows: each gets its
            # via in a gap between the module's pads first. Left to the router, one of them was open on
-           # every one of nine runs on 25 Nov, a different one each time.
+           # five of the runs of 25 Nov, a different one each time.
            "uno_som": {"U1": "33", "P2": " ".join(str(n) for i in range(12) for n in (6 * i + 3, 6 * i + 5))}}
 
 
@@ -895,7 +895,7 @@ PLANE_REACH = 0.8             # mm beyond the pad that its plane via may stand
 # ... and this much further when the nearest spot lies in the field of a fine-pitch array. The gaps
 # between an array's pads are the only places its own pads can change layer: on the frame a plug's
 # ground pin under the module's pad rows took the gap a pair pin beside it needed, and that pin was
-# left open on every run (25 Nov). A spot outside the field is taken if there is one this near.
+# left open on three runs in a row (25 Nov). A spot outside the field is taken if there is one this near.
 PLANE_FAR = 0.8
 # Boards whose build already has filled and capped vias in pads (the frame's module pads, the compute
 # board's supply vias): a plane pad with no spot beside it gets its via in the pad, and a pad of a
@@ -1864,7 +1864,7 @@ def maze_close(slug, board, dst, planes, kinds, move_pairs=False):
     nothing new and fewer connections are open than before; otherwise the board is put back as it was.
     `move_pairs` lets a side of a differential pair be one of the nets moved: straight after the
     autorouter no pair is matched yet (the tuner runs later), and round the frame's plugs every net
-    in a boxed-in pin's way is a pair, so with pairs held one pin stayed open on every run (25 Nov).
+    in a boxed-in pin's way is a pair, so with pairs held one pin stayed open on five runs (25 Nov).
     A pair routed coupled beforehand is locked and stays. Returns the board, what is left open and
     the rule errors."""
     plane_layers = {board.GetLayerID(name) for name in planes}

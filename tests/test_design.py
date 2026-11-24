@@ -1097,10 +1097,65 @@ def test_fanout_puts_a_via_in_the_gap_beside_an_interior_ball():
 
 
 def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
-    # a foreign track 0.25 mm above the short side: no tooth fits above it, and none below (the partner)
+    # a foreign track 0.25 mm above the short side and the partner 0.3 mm below: at a 0.1 mm clearance
+    # no tooth of any height fits on either side
     board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
-    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) == 0
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 100_000) == 0
     assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
+    # at 0.09 mm the lowest tooth (LOWER) fits towards the partner and no higher one does: the length
+    # goes in as low teeth, each still a clearance from both neighbours
+    board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
+    added = tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000)
+    assert 0 < added <= 2_000_000
+    ys = [y for t in tune_pairs.net_tracks(board)["D_P"] for y in (t.GetStart().y, t.GetEnd().y)]
+    assert min(ys) == 10_000_000 and max(ys) == 10_000_000 + tune_pairs.LOWER[-1]
+    assert 300_000 - tune_pairs.LOWER[-1] - 100_000 >= 90_000    # tooth to partner, edge to edge
+
+
+def test_pair_tuner_uses_smaller_teeth_where_the_full_size_ones_do_not_fit(tmp_path):
+    """A pair whose short side is 1 mm long: one full-size tooth fits (0.3 mm pitch, 0.15 mm kept at
+    each end), which is not the 0.8 mm that is missing. Teeth of half the pitch and height go on
+    the same run afterwards (tune_pairs.FINE), and their gain is the same shape's, halved."""
+    import pcbnew
+    assert tune_pairs.tooth_gain(150_000, 150_000) == pytest.approx(tune_pairs.tooth_gain(300_000) / 2)
+    assert tune_pairs.tooth_gain(tune_pairs.tooth_amp(40_000, 150_000), 150_000) == pytest.approx(40_000, abs=1)
+    board = pcbnew.BOARD()
+    nets = {name: pcbnew.NETINFO_ITEM(board, name) for name in ("D_P", "D_N")}
+    for info in nets.values():
+        board.Add(info)
+    for net, a, b in (("D_P", (10, 10), (11, 10)), ("D_N", (10, 12), (11, 12)), ("D_N", (11, 12), (11, 12.8))):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        t.SetWidth(pcbnew.FromMM(0.1))
+        t.SetLayer(pcbnew.F_Cu)
+        t.SetNet(nets[net])
+        board.Add(t)
+    full = tune_pairs.add_detour(board, "D_P", 800_000, 90_000)
+    assert full == pytest.approx(2 * tune_pairs.tooth_gain(300_000), abs=2)       # two full teeth on 1 mm, and no more
+    assert tune_pairs.add_detour(board, "D_P", 800_000 - full, 90_000) == 0         # the pieces left are too short for another
+    fine = tune_pairs.add_detour(board, "D_P", 800_000 - full, 90_000, scale=tune_pairs.FINE)
+    assert fine == pytest.approx(800_000 - full, abs=1000) and tune_pairs.skews(board)["D"] < 2000
+
+
+def test_pair_tuner_keeps_its_teeth_out_of_a_track_keep_out(tmp_path):
+    """A rule area that keeps tracks off the layer, 0.2 mm above the short side (the strip round an
+    opening in the board): no tooth may reach into it, and the partner is on the other side, so
+    nothing is added. With the area on another layer the teeth go in as usual."""
+    import pcbnew
+    for layer, added in ((pcbnew.F_Cu, False), (pcbnew.B_Cu, True)):
+        board = _pair_board(tmp_path)
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(False)
+        keep.SetLayer(layer)
+        o = keep.Outline()
+        o.NewOutline()
+        for x, y in ((5.0, 5.0), (25.0, 5.0), (25.0, 9.8), (5.0, 9.8)):
+            o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        board.Add(keep)
+        assert (tune_pairs.add_detour(board, "D_P", 2_000_000, 100_000) > 0) == added
 
 
 def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):

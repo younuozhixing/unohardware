@@ -71,23 +71,23 @@ uno_compute,USB0_SS_TX0,0.461,0.000,tuned
 uno_compute,USB0_SS_TX1,0.874,0.000,tuned
 uno_compute,USBC_TX1,0.731,0.000,tuned
 uno_compute,USBC_TX2,0.000,0.000,matched as routed
-uno_som,CSI0_CLK,0.746,0.000,tuned
-uno_som,CSI0_D0,0.335,0.000,tuned
-uno_som,CSI0_D1,0.182,0.000,tuned
-uno_som,CSI1_CLK,0.354,0.000,tuned
-uno_som,CSI1_D0,0.175,0.134,tuned
-uno_som,CSI1_D1,0.258,0.000,tuned
-uno_som,CSI2_CLK,6.990,6.990,no room for the missing length; reroute the pair
-uno_som,CSI2_D0,0.309,0.064,tuned
-uno_som,CSI2_D1,0.194,0.194,no room for the missing length; reroute the pair
-uno_som,CSI3_CLK,0.926,0.000,tuned
-uno_som,CSI3_D0,0.548,0.000,tuned
-uno_som,CSI3_D1,0.219,0.118,tuned
-uno_som,PCIE_REFCLK,1.075,0.134,tuned
-uno_som,PCIE_RX,0.274,0.000,tuned
-uno_som,PCIE_TX,0.010,0.010,matched as routed
-uno_som,USB0_HS,0.162,0.000,tuned
-uno_som,USB0_SS_RX0,0.042,0.042,matched as routed
-uno_som,USB0_SS_RX1,0.018,0.018,matched as routed
-uno_som,USB0_SS_TX0,0.190,0.000,tuned
-uno_som,USB0_SS_TX1,0.209,0.080,tuned
+uno_som,CSI0_CLK,0.354,0.000,tuned
+uno_som,CSI0_D0,1.806,0.000,tuned
+uno_som,CSI0_D1,1.744,0.000,tuned
+uno_som,CSI1_CLK,0.192,0.000,tuned
+uno_som,CSI1_D0,0.157,0.000,tuned
+uno_som,CSI1_D1,0.204,0.000,tuned
+uno_som,CSI2_CLK,0.176,0.000,tuned
+uno_som,CSI2_D0,0.153,0.000,tuned
+uno_som,CSI2_D1,0.420,0.000,tuned
+uno_som,CSI3_CLK,0.517,0.000,tuned
+uno_som,CSI3_D0,0.816,0.000,tuned
+uno_som,CSI3_D1,0.562,0.000,tuned
+uno_som,PCIE_REFCLK,0.508,0.000,tuned
+uno_som,PCIE_RX,0.383,0.000,tuned
+uno_som,PCIE_TX,0.757,0.000,tuned
+uno_som,USB0_HS,0.190,0.000,tuned
+uno_som,USB0_SS_RX0,0.213,0.010,tuned
+uno_som,USB0_SS_RX1,1.388,0.039,tuned
+uno_som,USB0_SS_TX0,0.320,0.116,tuned
+uno_som,USB0_SS_TX1,0.172,0.000,tuned

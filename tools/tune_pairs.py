@@ -31,6 +31,8 @@ from model import ROOT
 SKEW_MAX = 150_000          # nanometres: 0.15 mm, about 1 % of a unit interval at 1.35 Gbps
 PITCH = 300_000             # nm: one full zig-zag tooth
 AMP_MAX = 300_000           # nm: a serpentine never strays further than this from the original line
+LOWER = (210_000, 150_000, 105_000)   # nm: the heights tried where a full tooth does not fit
+FINE = 2                    # teeth of 1 / FINE the pitch and height are tried where the full-size ones leave a pair unmatched
 MARGIN = 150_000            # nm: keep teeth this far from the ends of a segment
 TEMP = ".pair-test.kicad_pcb"
 
@@ -114,6 +116,19 @@ class Obstacles:
                 half = (long - short) / 2
                 d = (half, 0) if w >= h else (0, half)
                 self._add((c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), short / 2 * 1.2)
+        # The rim of every rule area that keeps tracks off this layer (the strip round an opening in
+        # the board, the board's edge, a supply area): a tooth that crosses it is "items not
+        # allowed" to the rule check, and on the frame every layout of one pair's teeth did (25 Nov).
+        zones = list(board.Zones())
+        for fp in board.GetFootprints():
+            zones += list(fp.Zones())
+        for z in zones:
+            if z.GetIsRuleArea() and z.GetDoNotAllowTracks() and z.IsOnLayer(layer):
+                b = z.GetBoundingBox()
+                corners = [(b.GetLeft(), b.GetTop()), (b.GetRight(), b.GetTop()),
+                           (b.GetRight(), b.GetBottom()), (b.GetLeft(), b.GetBottom())]
+                for p, q in zip(corners, corners[1:] + corners[:1]):
+                    self._add(p, q, 0)
 
     def _add(self, a, b, grow):
         # Filed under every cell its copper comes within NEAR of, not only the cells its centre line
@@ -141,14 +156,14 @@ class Obstacles:
         return True
 
 
-def tooth_gain(amp):
+def tooth_gain(amp, pitch=PITCH):
     """Length one triangular tooth of that height adds over the straight it replaces."""
-    return 2 * math.hypot(PITCH / 2, amp) - PITCH
+    return 2 * math.hypot(pitch / 2, amp) - pitch
 
 
-def tooth_amp(gain):
+def tooth_amp(gain, pitch=PITCH):
     """Height of the tooth that adds exactly `gain`."""
-    return math.sqrt(((gain + PITCH) / 2) ** 2 - (PITCH / 2) ** 2)
+    return math.sqrt(((gain + pitch) / 2) ** 2 - (pitch / 2) ** 2)
 
 
 def plane_layers(board, net):
@@ -163,12 +178,13 @@ def plane_layers(board, net):
 STYLES = ((1, False), (-1, False), (1, True), (-1, True))
 
 
-def add_detour(board, net, extra, clearance, first=1, off_planes=False):
+def add_detour(board, net, extra, clearance, first=1, off_planes=False, scale=1):
     """Add `extra` nm to `net` as triangular teeth on its straight segments, longest first, each
     tooth on whichever side is clear of other copper, side `first` tried first; with `off_planes`,
-    never on a layer where another net has a zone. Returns the length added."""
+    never on a layer where another net has a zone. `scale` divides the teeth's pitch and height:
+    smaller teeth fit a shorter segment and a narrower gap. Returns the length added."""
+    pitch, top_amp, lower = PITCH // scale, AMP_MAX // scale, [h // scale for h in LOWER]
     added = 0
-    full = tooth_gain(AMP_MAX)
     skip = plane_layers(board, net) if off_planes else set()
     segs = sorted((t for t in net_tracks(board)[net] if t.GetLayer() not in skip), key=lambda t: -t.GetLength())
     for t in segs:
@@ -176,31 +192,38 @@ def add_detour(board, net, extra, clearance, first=1, off_planes=False):
             break
         a, b = xy(t.GetStart()), xy(t.GetEnd())
         seg = math.hypot(b[0] - a[0], b[1] - a[1])
-        slots = int((seg - 2 * MARGIN) // PITCH)
+        slots = int((seg - 2 * MARGIN // scale) // pitch)
         if slots < 1:
             continue
         layer, width = t.GetLayer(), t.GetWidth()
         obs = Obstacles(board, layer, net)
         need = clearance + width / 2
         ux, uy = (b[0] - a[0]) / seg, (b[1] - a[1]) / seg
-        start = (seg - slots * PITCH) / 2
+        start = (seg - slots * pitch) / 2
         pts = [a]
         for i in range(slots):
             left = extra - added
             if left < 1000:
                 break
-            amp = AMP_MAX if left >= full else tooth_amp(left)
-            s0 = start + i * PITCH
+            s0 = start + i * pitch
             p0 = (a[0] + ux * s0, a[1] + uy * s0)
-            p1 = (a[0] + ux * (s0 + PITCH), a[1] + uy * (s0 + PITCH))
-            for side in (first, -first):
-                apex = (a[0] + ux * (s0 + PITCH / 2) - uy * amp * side,
-                        a[1] + uy * (s0 + PITCH / 2) + ux * amp * side)
-                if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
+            p1 = (a[0] + ux * (s0 + pitch), a[1] + uy * (s0 + pitch))
+            # the full tooth, or as high a one as the copper beside the track leaves room for: between
+            # two plugs 0.4 mm apart a tooth of a third of the height was all that fitted (25 Nov)
+            top = top_amp if left >= tooth_gain(top_amp, pitch) else tooth_amp(left, pitch)
+            for amp in [top] + [h for h in lower if h < top]:
+                fits = None
+                for side in (first, -first):
+                    apex = (a[0] + ux * (s0 + pitch / 2) - uy * amp * side,
+                            a[1] + uy * (s0 + pitch / 2) + ux * amp * side)
+                    if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
+                        fits = apex
+                        break
+                if fits:
                     if pts[-1] != p0:
                         pts.append(p0)
-                    pts += [apex, p1]
-                    added += tooth_gain(amp)
+                    pts += [fits, p1]
+                    added += tooth_gain(amp, pitch)
                     break
         if len(pts) == 1:
             continue
@@ -339,19 +362,21 @@ def reroute(path, slug, base, baseline, open_before):
 
 
 def _teeth(path, base, first, off_planes):
-    """Teeth on the shorter side of pair `base` of the board file, up to four passes; saved in place."""
+    """Teeth on the shorter side of pair `base` of the board file, up to four passes of full-size
+    teeth and then four of teeth 1 / FINE the size for what is still missing; saved in place."""
     clear = pcbnew.LoadBoard(path).GetDesignSettings().GetSmallestClearanceValue()
-    for _ in range(4):                            # teeth that did not fit get another try elsewhere
-        board = pcbnew.LoadBoard(path)
-        need = skews(board)[base]
-        if need <= SKEW_MAX:
-            break
-        by = net_tracks(board)
-        short = base + ("_P" if length(by[base + "_P"]) < length(by[base + "_N"]) else "_N")
-        if add_detour(board, short, need, clear, first, off_planes) <= 0:
-            break
-        pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
-        pcbnew.SaveBoard(path, board)
+    for scale in (1, FINE):
+        for _ in range(4):                        # teeth that did not fit get another try elsewhere
+            board = pcbnew.LoadBoard(path)
+            need = skews(board)[base]
+            if need <= SKEW_MAX:
+                return
+            by = net_tracks(board)
+            short = base + ("_P" if length(by[base + "_P"]) < length(by[base + "_N"]) else "_N")
+            if add_detour(board, short, need, clear, first, off_planes, scale) <= 0:
+                break
+            pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
+            pcbnew.SaveBoard(path, board)
 
 
 def tune(slug):
