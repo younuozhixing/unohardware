@@ -496,7 +496,7 @@ class Board:
         self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
         self.cameras = 4          # adapter cards: cameras the card connects
         self.pours = []           # supply copper laid before routing: (layer, net, x0, y0, x1, y1)
-        self.vias = []            # supply vias laid before routing: (net, x, y)
+        self.vias = []            # supply vias laid before routing: (net, x, y) or (net, x, y, land, drill)
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]

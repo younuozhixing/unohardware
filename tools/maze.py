@@ -554,7 +554,9 @@ def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach
     layers = [layer for layer in every if layer not in plane_layers]
     if a[2] not in layers or b[2] not in layers:
         return None
-    wide = {layer: 2 * _width(width, layer) + gap for layer in layers}
+    # At a 45 degree corner of the centre line the outer side stands 1 / cos(22.5 deg) of its offset away
+    # (split_pair mitres it): 0.011 mm more on the 4-layer card, which was the whole of MARGIN (25 Nov).
+    wide = {layer: 2 * _width(width, layer) + gap + 0.0824 * (_width(width, layer) + gap) for layer in layers}
     rim = helpers.EDGE_TRACK + max(wide.values()) / 2
     x0, y0 = max(edges[0] + rim, min(a[0], b[0]) - reach), max(edges[1] + rim, min(a[1], b[1]) - reach)
     x1, y1 = min(edges[2] - rim, max(a[0], b[0]) + reach), min(edges[3] - rim, max(a[1], b[1]) + reach)

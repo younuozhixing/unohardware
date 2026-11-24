@@ -73,10 +73,14 @@ USED = {
 
 # The two plugs to the compute board, as pin lists (pin 1 first). Both boards read these.
 # J5 is under the camera and PCIe pads, J6 under the USB pads; each pair has a ground on both sides.
+# The lanes of each camera port are in the order the module's pads have them along that edge (lane 1,
+# lane 0, clock). In the other order every port's three pairs had to cross one another inside the
+# 4 mm ring, and on each route one pair of the CSI2 port came out 1.5 to 7 mm longer on one side
+# than the other with no room to tune it (25 Nov: CSI2_CLK and CSI2_D1, then CSI2_D0, then CSI2_CLK).
 LINK = {
     "J5": rows(
-        pairs(["CSI2_CLK", "CSI2_D0", "CSI2_D1", "CSI1_CLK", "CSI1_D0", "CSI1_D1",
-               "CSI0_CLK", "CSI0_D0", "CSI0_D1", "CSI3_CLK", "CSI3_D0", "CSI3_D1"]) + ["VPH_PWR"] * 3,
+        pairs(["CSI2_D1", "CSI2_D0", "CSI2_CLK", "CSI1_D1", "CSI1_D0", "CSI1_CLK",
+               "CSI0_D1", "CSI0_D0", "CSI0_CLK", "CSI3_D1", "CSI3_D0", "CSI3_CLK"]) + ["VPH_PWR"] * 3,
         pairs(["PCIE_TX", "PCIE_REFCLK", "PCIE_RX"])
         + ["PCIE_RST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "GND", "SPI_SCLK", "GND", "SPI_MOSI", "SPI_MISO", "SPI_CS_N",
            "HOST_IRQ_N", "PPS_IN", "PPS_OUT", "CFG_PROGRAMN", "CFG_DONE", "CAPT_PWR_EN", "CAPT_PGOOD"]
@@ -124,6 +128,53 @@ def why_open(pad, signal):
     return "module signal not used on this carrier"
 
 
+PLUG_ROW, PLUG_PITCH, PLUG_PAD = 1.355, 0.4, (0.23, 0.66)     # DF40C-80DP land pattern: row offset, pitch, pad
+FRAME_VIA = (0.25, 0.1)          # the frame's own via: land and drill
+
+
+def _pin_xy(ref, n):
+    """Board position of pin n of a plug: even pins in the row towards larger y, pin 1 and 2 at the left end."""
+    cx, cy = LINK_XY[ref]
+    return cx - 7.8 + PLUG_PITCH * ((n - 1) // 2), cy + (PLUG_ROW if n % 2 == 0 else -PLUG_ROW)
+
+
+def _supply(b):
+    """The module's supply as drawn copper (Board.pours, Board.vias; tools/route.py lays it before the
+    router runs). Left to the router, the 24 VPH_PWR contacts of the two plugs were chained by 0.09 mm
+    tracks and reached the plane through three places that carried 2.2 A together (25 Nov audit).
+    Each run of VPH_PWR pins is one area over its pads, so every contact is in parallel.
+    P2's nine are in the outer row, 1.1 mm from the board edge, with nothing above them on the top
+    side: each gets a via in its own pad into the VPH_PWR plane, staggered so the drills keep their
+    distance. Its three in the inner row have the module's pads above them, so a strip beside the
+    last pin joins them to the outer row. P3's twelve face the opening with the module's pad rows
+    above them: two tabs reach into the strip between the plug's rows, where a via clears both."""
+    w, h = PLUG_PAD[0] / 2, PLUG_PAD[1] / 2
+    runs = {}
+    for ref, pins in LINK.items():
+        for row in (0, 1):
+            mine = [n for n in range(1, 81) if n % 2 == row and pins[n - 1] == "VPH_PWR"]
+            if mine and mine != list(range(mine[0], mine[-1] + 1, 2)):
+                err(f"uno_som: the VPH_PWR pins of {ref} are not one run in each row; the supply areas are out of date")
+            runs[ref, row] = mine
+            if mine:
+                (x0, y), (x1, _) = _pin_xy(ref, mine[0]), _pin_xy(ref, mine[-1])
+                b.pours.append(("B.Cu", "VPH_PWR", x0 - w, y - h, x1 + w, y + h))
+    even, odd = runs["J5", 0], runs["J5", 1]              # P2 mates J5
+    for i, n in enumerate(even):
+        x, y = _pin_xy("J5", n)
+        b.vias.append(("VPH_PWR", x, round(y + (0.15 if i % 2 else -0.15), 3)) + FRAME_VIA)
+    if odd:
+        x, y = _pin_xy("J5", odd[-1])
+        if odd[-1] + 1 != even[-1]:
+            err("uno_som: P2's last VPH_PWR pins do not face each other; the strip between them is out of date")
+        b.pours.append(("B.Cu", "VPH_PWR", x - w, y + h, x + w, y + 2 * PLUG_ROW - h))
+    even = runs["J6", 0]                                    # P3 mates J6
+    for k in (len(even) // 4, 3 * len(even) // 4 - 1):      # between two pins, a quarter of the run from each end
+        (x0, y), (x1, _) = _pin_xy("J6", even[k - 1]), _pin_xy("J6", even[k])
+        b.pours.append(("B.Cu", "VPH_PWR", x0 - w, y - h - 1.425, x1 + w, y - h))
+        b.vias.append(("VPH_PWR", round((x0 + x1) / 2, 3), round(y - h - 1.125, 3)))
+
+
 def build():
     b = Board("uno_som", "compute-board", "Module frame", BW, BH, layers=8, thickness=1.2, flipped=True)
     b.keep = [("bottom", 2.0, 32.0)]                 # rests on a ledge of the case, like the compute board
@@ -157,6 +208,7 @@ def build():
     # Test pads on the top side, in the strip the module leaves along one long edge
     for i, net in enumerate(("DBG_UART_TXD", "DBG_UART_RXD", "GND", "FORCE_USB_BOOT", "+1V8_SOM", "KPD_PWR_N", "PM_RESIN_N")):
         b.add(f"TP{i + 1}", "TP08", 4.0 + 1.5 * i, 0.85, {1: net})
+    _supply(b)
     b.fiducials("top", [(1.0, 33.2), (39.0, 33.2), (39.0, 0.8)])
     b.fiducials("bottom", [(2.0, 16.0), (38.0, 9.0), (38.0, 25.0)])
     b.label = ("UNO-SOM", 20.0, 1.3, "top")

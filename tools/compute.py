@@ -95,7 +95,7 @@ VIA = (0.45, 0.2)                   # mm: land and drill of the supply vias; fil
 
 def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, -1.2, -0.6, 0.0, 0.6, 1.2, 1.8),
           dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(3.195, -1.9),
-          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95))):
+          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95)), vias_x=(6.505,)):
     """One LM65645 buck on the underside, drawn for s = 1 with the inductor to the right of the
     converter and turned half a turn for s = -1. From the centre of the converter: its two input
     capacitors above and below it (VIN at the corner pins, PGND at the middle of each end, as the
@@ -132,7 +132,7 @@ def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, 
     b.pours += [("B.Cu", sw) + R(0.90, -0.125, 3.785, 0.625)]
     b.vias += [(sw,) + P(*sw_via)]
     # output: vias in the inductor's far pad into the rail's plane, and two capacitors beyond it
-    b.vias += [(rail,) + P(6.505, y) for y in vias_l]
+    b.vias += [(rail,) + P(x, y) for x in vias_x for y in vias_l]
     for sy in (1, -1):
         x, y = P(8.92, sy * 2.0)
         nets = (rail, "GND") if (sy > 0) == (s > 0) else ("GND", rail)      # pad 1 is the lower pad when turned 90
@@ -197,7 +197,8 @@ def build():
                 ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7), ("In3.Cu", "VBAT_P", 18.3, 23.65, 21.4, 25.95)]
     b.vias += [("VBAT", x, 7.9) for x in (25.2, 25.9, 26.6, 27.3, 28.0, 28.7)]
     b.vias += [("VBAT_F", 23.6, y) for y in (14.6,)]                     # where the controller's ANODE and EN are reached
-    b.vias += [("VBAT_P", x, y) for x in (22.5, 23.6) for y in (17.2, 18.0)]
+    # eight in the diode's drain pad: at 5.35 A the four that were there were the narrowest place of the path (70 K, 25 Nov audit)
+    b.vias += [("VBAT_P", x, y) for x in (22.2, 22.77, 23.33, 23.9) for y in (17.2, 18.0)]
     b.vias += [("VBAT_P", 19.55, y) for y in (24.1, 24.8, 25.5)] + [("GND", 15.25, y) for y in (24.1, 24.8, 25.5)]
 
     # ---- the three rails ----
@@ -206,10 +207,24 @@ def build():
           vias_l=(-1.8, -1.2, -0.6, 0.0))
     _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
           vias_l=(0.0, 0.6, 1.2, 1.8), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
-          sw_via=(3.195, 1.9), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)))
+          sw_via=(3.195, 1.9), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
+          vias_x=(6.255, 6.755))        # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
     # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
     b.pours += [("In2.Cu", "VPH_PWR", 24.0, 3.3, 33.2, 6.0), ("In2.Cu", "VPH_PWR", 29.0, 6.0, 33.2, 33.6),
                 ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, 23.2), ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, 29.0)]
+
+    # The far ends of those two paths, which the router used to make with a 0.09 mm track or a single via
+    # (25 Nov audit: both far beyond 200 K). Camera supply: P1's sixteen pins and the block between its
+    # rows on the underside, eight vias in the block into the In5 area above it; the accelerator's
+    # three pins of J12 with a via in each pad. Module supply: the twelve VPH_PWR pins of each of J5
+    # and J6 under one area on the top side, and a row of vias beside each into the In2 area.
+    b.pours += [("B.Cu", "VCAM", 15.185, 18.315, 18.215, 21.685), ("B.Cu", "VCAM", 19.05, 27.75, 20.35, 28.85)]
+    b.vias += [("VCAM", x, y) for x in (15.6, 16.3, 17.0, 17.7) for y in (19.5, 20.5)]
+    b.vias += [("VCAM", x, 28.3, 0.25, 0.1) for x in (19.2, 19.7, 20.2)]
+    b.pours += [("F.Cu", "VPH_PWR", 24.7, 3.64, 29.3, 5.2),
+                ("F.Cu", "VPH_PWR", 29.5, 31.7, 32.9, 33.44), ("F.Cu", "VPH_PWR", 31.9, 29.66, 32.9, 31.7)]
+    b.vias += [("VPH_PWR", x, 4.85) for x in (25.0, 25.8, 26.6, 27.4, 28.2, 29.0)]
+    b.vias += [("VPH_PWR", x, 32.2) for x in (29.8, 30.5, 31.2, 31.9, 32.6)]
 
     # ---- USB Type-C: receptacle, port controller, VBUS switch, ESD ----
     usb = {"A1": "GND", "A2": "USBC_TX1_P", "A3": "USBC_TX1_N", "A4": "VBUS", "A5": "USBC_CC1", "A6": "USB0_HS_P",
@@ -244,6 +259,15 @@ def build():
     b.row(5.0, 12.4, [("R", "15k 1%", "USBC_ILIM", "GND"), ("R", "100k", "VBUS_EN", "GND")], side="top")
     b.two("C", "1u", "+5V", "GND", 7.2, 11.5, size="0402", side="top")
     b.two("C", "10u 10V", "VBUS", "GND", 2.71, 3.95, size="0603", side="top")
+    # VBUS, 1.5 A, from the switch on the top side to the receptacle's four pins on the underside: an
+    # area round the switch to two vias in the free strip beside it, and on the underside an area from
+    # them to each pair of pins. Routed, it went through one small via (far beyond 200 K, 25 Nov audit).
+    b.pours += [("F.Cu", "VBUS", 0.925, 13.0, 1.3, 13.95), ("F.Cu", "VBUS", 0.925, 13.55, 4.0, 13.95),
+                ("F.Cu", "VBUS", 3.5, 11.3, 4.0, 13.95),
+                ("B.Cu", "VBUS", 3.5, 8.775, 4.0, 12.6),
+                ("B.Cu", "VBUS", 3.5, 11.275, 6.2, 11.575), ("B.Cu", "VBUS", 6.05, 11.525, 7.298, 11.825),
+                ("B.Cu", "VBUS", 3.5, 8.775, 6.2, 9.075), ("B.Cu", "VBUS", 6.05, 9.025, 7.298, 9.325)]
+    b.vias += [("VBUS", 3.75, y) for y in (11.6, 12.3)]
 
     # ---- Wi-Fi 6 / Bluetooth: module, its two rails, antenna connectors ----
     open_pins = {
