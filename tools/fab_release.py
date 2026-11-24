@@ -17,6 +17,8 @@ Gates, in the order they are checked:
   pairs       every differential pair is length-matched, or its waiver is written down
   dfm         the checks a bare rule check does not make: annular ring, drill range, solder-mask
               sliver, paste on pads too small to take any, and copper too close to the edge
+  si          tools/si_audit.py finds no FAIL on the routed copper: impedance, return path, trace
+              loss and supply copper. Its WARNs are counted in the result and stop nothing
 
 The DFM numbers are the *capability assumed of the fabricator*; they are constants at the top of
 this file so that changing supplier means changing them, not reading through the code. A release
@@ -149,6 +151,20 @@ def dfm(board):
     return bad
 
 
+def si_gate(board, slug):
+    """What tools/si_audit.py finds on the routed board, with its own limits: ({code: FAILs}, WARNs).
+    A FAIL is a link likely broken, a severed return path or copper that overheats, and stops the
+    release; a WARN is margin for an engineer to judge and is only counted."""
+    import si_audit
+    import tune_pairs
+    _, findings = si_audit.audit_board(board, slug, tune_pairs.previous())
+    fails = {}
+    for f in findings:
+        if f["sev"] == "FAIL":
+            fails[f["code"]] = fails.get(f["code"], 0) + 1
+    return fails, sum(f["sev"] == "WARN" for f in findings)
+
+
 def bom_blockers(slug):
     """BOM lines of this board that cannot be ordered or placed as they stand: no manufacturer
     part chosen, or a land pattern still to confirm. A bare board can be fabricated without them;
@@ -188,19 +204,24 @@ def release(slug):
         for what, _ in bad:
             kinds[what] = kinds.get(what, 0) + 1
         reasons.append("DFM: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
-    if not ok or bad:
+    fails, warns = si_gate(board, slug)
+    if fails:
+        reasons.append(f"signal and power integrity (make si, si_report.md): {sum(fails.values())} FAIL: "
+                       + ", ".join(f"{k} {n}" for k, n in sorted(fails.items())))
+    if not ok or bad or fails:
         stale = os.path.join(ROOT, "fab", "release", slug)
         if os.path.isdir(stale):                 # a board that stopped passing loses its release
             shutil.rmtree(stale)
         return False, f"{slug}: not released\n    " + "\n    ".join(reasons)
     layers = board.GetCopperLayerCount()
     out = kicad.fab_release(slug, routed, layers)
-    _write_readme(out, slug, layers, board, blockers)
+    _write_readme(out, slug, layers, board, blockers, warns)
     note = f"; assembly blocked by {len(blockers)} BOM lines" if blockers else "; BOM complete"
+    note += f"; {warns} audit warnings (si_report.md)"
     return True, f"{slug}: bare board released to {os.path.relpath(out, ROOT)}/{note}"
 
 
-def _write_readme(out, slug, layers, board, blockers):
+def _write_readme(out, slug, layers, board, blockers, warns=0):
     ds = board.GetDesignSettings()
     if blockers:
         bom_text = ("**Assembly is blocked.** The bare board can be ordered; these lines must be settled "
@@ -215,8 +236,9 @@ def _write_readme(out, slug, layers, board, blockers):
         f.write(f"""# {slug}: fabrication release
 
 Built from `routed/{slug}.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
-no unconnected nets, no rule-check error, every differential pair matched or waived, and the
-DFM checks below. The exact command that wrote this directory is `make release`.
+no unconnected nets, no rule-check error, every differential pair matched or waived, the
+DFM checks below, and no FAIL in the signal- and power-integrity audit (`make si`). The exact
+command that wrote this directory is `make release`.
 
 ## What the board was checked against
 
@@ -260,10 +282,11 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 The release proves the bare board *can* be built to these rules. It does not choose a fabricator,
 a surface finish, a solder-mask colour or an assembly house. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
-and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`) is in
-si_report.md; on 24 Nov it found 186 FAIL / 1218 WARN across the six boards, none of them fixed in
-this release. It is an estimate from geometry, not a field solve, and no layout engineer has
-reviewed the boards; nothing has been built or measured.
+and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
+si_report.md) is a release gate: this board has no FAIL in it and {warns} WARN, each a loss of
+margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
+geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
+or measured.
 """)
 
 

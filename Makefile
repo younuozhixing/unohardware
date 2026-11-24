@@ -14,7 +14,7 @@ route:         ## autoroute the generated boards into routed/ (needs the uno-rou
 tune:          ## match the differential pairs of the routed boards; results in routed/pairs.csv
 	$(KIPY) -B tools/tune_pairs.py
 
-release:       ## gate the routed boards for fabrication; writes fab/release/<board>/ or refuses
+release:       ## gate the routed boards for fabrication (routing, rule check, pairs, DFM, no FAIL in make si); writes fab/release/<board>/ or refuses
 	$(KIPY) -B tools/fab_release.py
 
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
@@ -40,7 +40,7 @@ cosim:         ## run the unmodified Linux driver against the FPGA logic in the 
 gmsl-test:     ## run the unmodified camera-card drivers (deserializer, power protector) against models of their chips
 	cosim/gmsl/run.sh
 
-si:            ## audit impedance, coupling, return path, vias and supply copper of the routed boards; writes si_report.md and routed/si.csv (read-only, not a release gate)
+si:            ## audit impedance, coupling, return path, vias and supply copper of the routed boards; writes si_report.md and routed/si.csv (read-only; make release refuses a board with a FAIL)
 	$(KIPY) -B tools/si_audit.py
 
 lint:          ## Python style and unused code

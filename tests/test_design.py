@@ -1407,6 +1407,39 @@ def test_release_gate_names_every_reason(monkeypatch, tmp_path):
 
 # ---- the signal-integrity audit (tools/si_audit.py) on boards small enough to know the answer ----
 
+def test_release_gate_refuses_a_board_with_an_audit_fail(monkeypatch, tmp_path):
+    """A FAIL of the signal- and power-integrity audit stops a release; WARNs are counted and stop
+    nothing. First the gate itself on a board with a known answer, then release() on a copy of a
+    routed board with the audit's verdict put in its place."""
+    import fab_release
+    w = _si_width(50, False)
+    board = _si_board(hole=(8.0, 2.0, 11.0, 18.0))
+    _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w)
+    assert fab_release.si_gate(board, "test")[0]["REF_VOID"] == 1              # the opening under the track
+    board = _si_board()
+    _si_net(board, "GMSL0_COAX", [(2.0, 10.0), (18.0, 10.0)], w * 1.15)        # 15 % wide: a WARN, no FAIL
+    fails, warns = fab_release.si_gate(board, "test")
+    assert fails == {} and warns >= 1
+    path = _routed("uno_compute")
+    (tmp_path / "routed").mkdir()
+    for ext in (".kicad_pcb", ".kicad_pro", ".kicad_dru"):
+        if os.path.exists(path[:-10] + ext):
+            shutil.copy(path[:-10] + ext, tmp_path / "routed" / ("uno_compute" + ext))
+    monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
+    for name, passes in (("board_gates", lambda path: (True, [])), ("dfm", lambda board: []), ("bom_blockers", lambda slug: [])):
+        monkeypatch.setattr(fab_release, name, passes)              # every other gate passes: the audit alone decides
+    monkeypatch.setattr(fab_release, "si_gate", lambda board, slug: ({"Z": 2, "RAIL": 1}, 40))
+    ok, msg = fab_release.release("uno_compute")
+    assert not ok and msg.endswith("signal and power integrity (make si, si_report.md): 3 FAIL: RAIL 1, Z 2")
+    assert not os.path.isdir(tmp_path / "fab" / "release" / "uno_compute")
+    wrote = []
+    monkeypatch.setattr(fab_release, "si_gate", lambda board, slug: ({}, 40))
+    monkeypatch.setattr(fab_release.kicad, "fab_release", lambda slug, routed, layers: wrote.append(slug) or str(tmp_path))
+    ok, msg = fab_release.release("uno_compute")
+    assert ok and wrote == ["uno_compute"] and "40 audit warnings" in msg       # warnings are counted and stop nothing
+    assert "no FAIL in it and 40 WARN" in (tmp_path / "README.md").read_text()
+
+
 def _si_board(hole=None):
     """A 20 x 20 mm four-layer board of the GMSL card's build (1.0 mm) with a ground plane over the
     whole of In1 and In2, filled. `hole` (x0, y0, x1, y1) cuts an opening out of the In1 plane."""
