@@ -116,6 +116,36 @@ def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
     assert not set(dogbones) & set(done)
 
 
+def test_the_frames_plane_balls_get_a_blind_via_in_their_land_first(design):
+    """On the module frame every interior pad of the module that is on a plane net gets the blind
+    via in its land before the dogbones are placed (route.PLANE_BALLS_IN_PAD), so the gaps between
+    the module's pads are left for signals: the plugs' inner-row pins under them have nowhere else
+    to change layer. Each such via is blind over the board's span, which reaches the pad's plane,
+    and every other netted interior pad still gets a dogbone or an in-pad via."""
+    import pcbnew
+    slug = "uno_som"
+    assert slug in route.PLANE_BALLS_IN_PAD and "uno_capture" not in route.PLANE_BALLS_IN_PAD
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "compute-board", "kicad", slug + ".kicad_pcb"))
+    planes = route.BOARDS[slug][1]
+    route.add_planes(board, planes)
+    assert route._deep_nets(board, slug, planes) == set()         # GND on In1 and VPH_PWR on In3 are both inside the span
+    assert route._deep_nets(board, "uno_capture", route.BOARDS["uno_capture"][1]) == {"+3V3"}
+    first, blocked = route.via_in_pad(board, slug, nets=set(planes.values()))
+    assert blocked == [] and len(first) > 40
+    u1 = board.FindFootprintByReference("U1")
+    nets = {f"U1.{p.GetNumber()}": p.GetNetname() for p in u1.Pads()}
+    assert {nets[ref] for ref in first} == {"GND", "VPH_PWR"}
+    span = [board.GetLayerID(n) for n in ("F.Cu", "In1.Cu", "In2.Cu", "In3.Cu")]
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == len(first) and all(v.GetViaType() == pcbnew.VIATYPE_BLIND and list(v.GetLayerSet().CuStack()) == span
+                                           and v.IsLocked() and v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED for v in vias)
+    dogbones = route.fanout(board, route.rules_for(board, smallest=True), skip=set(first))
+    rest, blocked = route.via_in_pad(board, slug, skip=set(dogbones) | set(first))
+    assert blocked == [] and not set(dogbones) & set(first) and not set(rest) & set(first)
+    assert all(nets[ref] not in ("GND", "VPH_PWR") for ref in dogbones + rest)
+    assert len(dogbones) < len(first)                              # the gaps are mostly free now
+
+
 def test_fpga_balls_are_used_once():
     balls = [r[0] for r in capture.fpga_rows()]
     assert len(balls) == len(set(balls))
@@ -2232,6 +2262,32 @@ def test_only_signal_copper_outside_the_fanout_may_be_moved():
     assert may(route._add_track(board, board.FindNet("LONE_P"), pcbnew.F_Cu, (1.0, 3.0), (2.0, 3.0), rules))
     track.SetLocked(True)
     assert not may(track)
+    # a fine-pitch array: a ball's own via beside it and the stub to it stay; another net's via in
+    # the same gap, or this net's track on another layer under the array, is routing like any other
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U9")
+    for i in range(4):
+        for k in range(4):
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber(f"{'ABCD'[i]}{k + 1}")
+            pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+            pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+            pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.25), pcbnew.FromMM(0.25)))
+            pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0 + 0.6 * i), pcbnew.FromMM(5.0 + 0.6 * k)))
+            ls = pcbnew.LSET()
+            ls.AddLayer(pcbnew.F_Cu)
+            pad.SetLayerSet(ls)
+            pad.SetNet(other if (i, k) == (1, 1) else board.FindNet("LONE_P"))
+            fp.Add(pad)
+    board.Add(fp)
+    may = route._rippable(board, {"GND"})
+    lone = board.FindNet("LONE_P")
+    assert not may(route._add_via(board, other, 5.9, 5.9, rules))                               # B2's dogbone via
+    assert not may(route._add_track(board, other, pcbnew.F_Cu, (5.6, 5.6), (5.9, 5.9), rules))   # and its stub
+    assert may(route._add_track(board, other, pcbnew.B_Cu, (5.6, 5.6), (5.9, 5.9), rules))       # the same on the other side
+    assert may(route._add_via(board, other, 6.5, 6.5, rules))                                    # a gap away from its ball
+    assert not may(route._add_via(board, lone, 6.5, 6.5, rules))                                 # which is another ball's fanout
+    assert may(route._add_via(board, other, 9.0, 9.0, rules))
 
 
 def _pad(board, ref, net, x, y, size, layer=None):

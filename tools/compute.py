@@ -260,13 +260,16 @@ def build():
     b.two("C", "1u", "+5V", "GND", 7.2, 11.5, size="0402", side="top")
     b.two("C", "10u 10V", "VBUS", "GND", 2.71, 3.95, size="0603", side="top")
     # VBUS, 1.5 A, from the switch on the top side to the receptacle's four pins on the underside: an
-    # area round the switch to two vias in the free strip beside it, and on the underside an area from
-    # them to each pair of pins. Routed, it went through one small via (far beyond 200 K, 25 Nov audit).
+    # area round the switch to two vias in the free strip beside it; on the underside from them to
+    # pins B4 and A9, and on between the receptacle's two rows of pads to B9 and A4. Routed, it went
+    # through one small via (far beyond 200 K, 25 Nov audit). Not a strip to each pair of pins from
+    # the left: the two closed pins B5 to B8 in between them, under capacitors that leave no via a place.
     b.pours += [("F.Cu", "VBUS", 0.925, 13.0, 1.3, 13.95), ("F.Cu", "VBUS", 0.925, 13.55, 4.0, 13.95),
                 ("F.Cu", "VBUS", 3.5, 11.3, 4.0, 13.95),
-                ("B.Cu", "VBUS", 3.5, 8.775, 4.0, 12.6),
-                ("B.Cu", "VBUS", 3.5, 11.275, 6.2, 11.575), ("B.Cu", "VBUS", 6.05, 11.525, 7.298, 11.825),
-                ("B.Cu", "VBUS", 3.5, 8.775, 6.2, 9.075), ("B.Cu", "VBUS", 6.05, 9.025, 7.298, 9.325)]
+                ("B.Cu", "VBUS", 3.5, 11.275, 4.0, 12.6),
+                ("B.Cu", "VBUS", 3.5, 11.275, 6.3, 11.575), ("B.Cu", "VBUS", 5.95, 11.525, 7.298, 11.825),
+                ("B.Cu", "VBUS", 5.95, 9.075, 6.3, 11.575),
+                ("B.Cu", "VBUS", 5.05, 8.775, 6.3, 9.075), ("B.Cu", "VBUS", 5.95, 9.025, 7.298, 9.325)]
     b.vias += [("VBUS", 3.75, y) for y in (11.6, 12.3)]
 
     # ---- Wi-Fi 6 / Bluetooth: module, its two rails, antenna connectors ----

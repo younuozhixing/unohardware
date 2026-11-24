@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-25T03:05:14",
+    "date": "2026-11-25T05:41:55",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -30,122 +30,6 @@
     "kicad_version": "10.0.8",
     "schematic_parity": [],
     "source": "uno_adp_gmsl12.kicad_pcb",
-    "unconnected_items": [
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 2 [GND] of R19 on B.Cu",
-                    "pos": {
-                        "x": 103.82,
-                        "y": 107.8
-                    },
-                    "uuid": "b91b14c2-be57-4bb3-a6a3-99f64b259bae"
-                },
-                {
-                    "description": "Track [GND] on B.Cu, length 1.3000 mm",
-                    "pos": {
-                        "x": 103.525,
-                        "y": 109.1
-                    },
-                    "uuid": "66e98ddc-969c-4bcc-a246-4af5039eeab1"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [GND] on B.Cu, length 0.3478 mm",
-                    "pos": {
-                        "x": 123.37,
-                        "y": 111.175
-                    },
-                    "uuid": "d6ec1eca-74b7-4883-8268-21c42fb8f92c"
-                },
-                {
-                    "description": "Pad 2 [GND] of C89 on F.Cu",
-                    "pos": {
-                        "x": 125.12,
-                        "y": 110.3
-                    },
-                    "uuid": "be057b6f-2b09-4345-8ea0-56e6472af874"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 2 [GND] of C71 on F.Cu",
-                    "pos": {
-                        "x": 125.12,
-                        "y": 113.7
-                    },
-                    "uuid": "fba8b069-92b3-4837-840a-9b497a08dfbc"
-                },
-                {
-                    "description": "Track [GND] on F.Cu, length 0.4500 mm",
-                    "pos": {
-                        "x": 125.82,
-                        "y": 112.85
-                    },
-                    "uuid": "08831df0-f51b-402b-8242-45b7d2da45c5"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [GND] on B.Cu, length 0.1000 mm",
-                    "pos": {
-                        "x": 137.355,
-                        "y": 113.8
-                    },
-                    "uuid": "3ccddfda-9c01-42df-8d20-5118d8527850"
-                },
-                {
-                    "description": "Pad 2 [GND] of C77 on F.Cu",
-                    "pos": {
-                        "x": 137.52,
-                        "y": 113.7
-                    },
-                    "uuid": "86fa490f-acf7-4b00-8f18-65cbc240f415"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 1 [+1V2] of C5 on B.Cu",
-                    "pos": {
-                        "x": 107.38,
-                        "y": 111.5
-                    },
-                    "uuid": "2da7595a-8059-4191-be55-9ad73822acc2"
-                },
-                {
-                    "description": "Track [+1V2] on B.Cu, length 0.6017 mm",
-                    "pos": {
-                        "x": 110.4,
-                        "y": 114.8
-                    },
-                    "uuid": "a53099e1-7fe2-49fb-b160-450e7b0a6c02"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        }
-    ],
+    "unconnected_items": [],
     "violations": []
 }
