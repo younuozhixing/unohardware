@@ -1860,6 +1860,32 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_release_readme_states_the_planes_and_the_via_build(tmp_path):
+    """The release's README gives each copper layer the role the board gives it (model.PLANES), not a
+    generic eight-layer list, and says what the vias ask of the fabricator: blind spans, filled vias."""
+    import pcbnew
+    import fab_release
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(8)
+    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.0))
+    net = pcbnew.NETINFO_ITEM(board, "A")
+    board.Add(net)
+    assert fab_release.build_notes(board) == ""
+    route._add_via(board, net, 5.0, 5.0, route.FOUR_LAYER)
+    assert fab_release.build_notes(board) == ""                              # an open through via asks nothing
+    blind = route._add_via(board, net, 6.0, 5.0, route.FOUR_LAYER._replace(via_d=0.25, via_drill=0.15))
+    blind.SetViaType(pcbnew.VIATYPE_BLIND)
+    blind.SetLayerPair(pcbnew.F_Cu, board.GetLayerID("In3.Cu"))
+    blind.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
+    notes = fab_release.build_notes(board)
+    assert "1 blind vias F.Cu to In3.Cu" in notes and "smallest drill 0.15 mm" in notes and "1 vias sit in a component pad" in notes
+    fab_release._write_readme(str(tmp_path), "uno_capture", 8, board, [])
+    text = open(tmp_path / "README.md").read()
+    for layer, plane in (("In1.Cu", True), ("In4.Cu", True), ("In6.Cu", False), ("F.Cu", False)):
+        assert f"| {layer} | {'ground plane' if plane else 'signal'}, 0.5 oz |" in text, layer
+    assert "## Build" in text and "sequential lamination" in text
+
+
 def test_plane_net_pads_get_their_via_before_the_autorouter():
     """route.plane_vias gives a ground pad that nothing is joined to a via beside it and a stub, once:
     asked again it finds the pad served. A pad of another net is left alone. The capture board asks for it."""

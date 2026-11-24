@@ -35,7 +35,7 @@ import sys
 import pcbnew
 
 import kicad
-from model import ROOT, stackup
+from model import PLANES, ROOT, stackup
 
 # ---- assumed fabricator capability -------------------------------------------------------------
 # A 0.5 mm-pitch BGA needs HDI, so these are HDI numbers, not the looser ones a 2-layer board
@@ -221,6 +221,29 @@ def release(slug):
     return True, f"{slug}: bare board released to {os.path.relpath(out, ROOT)}/{note}"
 
 
+def build_notes(board):
+    """What the vias on the board ask of the fabricator beyond a plain through-hole build, as a
+    README section: blind spans (each a lamination cycle) and filled and capped vias. Empty when
+    every via is an open through via."""
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    blind = [v for v in vias if v.GetViaType() == pcbnew.VIATYPE_BLIND]
+    filled = [v for v in vias if v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED]
+    if not blind and not filled:
+        return ""
+    spans = {}
+    for v in blind:
+        key = f"{board.GetLayerName(v.TopLayer())} to {board.GetLayerName(v.BottomLayer())}"
+        spans[key] = spans.get(key, 0) + 1
+    drill = min(mm(v.GetDrillValue()) for v in vias)
+    lines = [f"- {len(vias)} vias, smallest drill {drill:g} mm; {len(vias) - len(blind)} go through the board."]
+    lines += [f"- {n} blind vias {span}: those layers are drilled and plated as a sub-laminate before the last lamination "
+              f"(sequential lamination, one extra cycle per span)." for span, n in sorted(spans.items())]
+    if filled:
+        lines.append(f"- {len(filled)} vias sit in a component pad and are filled and capped (IPC-4761 type VII), "
+                     f"so the pad is flat for soldering.")
+    return "\n## Build\n\n" + "\n".join(lines) + "\n"
+
+
 def _write_readme(out, slug, layers, board, blockers, warns=0):
     ds = board.GetDesignSettings()
     if blockers:
@@ -229,9 +252,13 @@ def _write_readme(out, slug, layers, board, blockers, warns=0):
                     + "\n".join(f"| {p} | {q} | {why} |" for p, q, why in blockers))
     else:
         bom_text = "Every line has a manufacturer part number and a checked land pattern."
-    stack = []
+    stack, planes = [], PLANES.get(slug, {})
     for name, role, t in stackup(layers, mm(ds.GetBoardThickness())):
+        if name.endswith(".Cu") and planes:           # the board's own plane assignment, not the generic one
+            net = planes.get(name)
+            role = ("signal" if net is None else "ground plane" if net == "GND" else f"{net} plane") + ", 0.5 oz"
         stack.append(f"| {name} | {role} | {t:g} |")
+    build = build_notes(board)
     with open(os.path.join(out, "README.md"), "w") as f:
         f.write(f"""# {slug}: fabrication release
 
@@ -260,7 +287,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | Layer | Role | Thickness (mm) |
 |---|---|---|
 {chr(10).join(stack)}
-
+{build}
 ## Files
 
 | File | What it is |
