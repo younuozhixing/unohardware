@@ -294,9 +294,12 @@ CSI_KEEP = (3.0, J1_XY[1] - 2.95, 10.9, J1_XY[1] + 2.95)
 # 24 Nov, VCAM went through one via, +5V through one 0.25 mm neck and +5V_SENS through one via.
 # Every contact of a rail on J1 and J2 lies in one area on its own side of the board, so the
 # contacts share the current, and a group of 0.45 / 0.2 mm vias takes it to the rail's area on
-# In6.Cu. Widths are for at most 20 K at the budget by IPC-2221 (tools/si_audit.py, ampacity;
-# tools/route.py, RAIL_DT), on In6 as an inner layer: 3.0 mm for VCAM's 3.53 A, 1.0 mm for +5V's
-# 1.45 A; a 0.2 mm via carries 0.57 A at 10 K.
+# In6.Cu. By IPC-2221 (tools/si_audit.py, ampacity) an inner layer needs 3.0 mm for VCAM's 3.53 A
+# and 1.0 mm for +5V's 1.45 A at a 20 K rise (tools/route.py, RAIL_DT); a 0.2 mm via carries 0.57 A
+# at 10 K. The areas are drawn wider than that, 5.2 and 1.8 mm, because other nets' vias pass
+# through them and each takes 0.45 mm of the width with its clearance hole: at 3.4 mm the routed
+# VCAM band was left 2.5 mm at its narrowest (26 K), which the audit does not see, since it reads a
+# zone as copper enough. tests/test_design.py measures the routed board's narrowest cross-sections.
 #   VCAM      J1 pins (bottom) - 10 vias - In6: east under the FPGA's lower edge (its dogbone vias
 #             start 0.3 mm above the band), north beside J2 - 12 vias - J2 pins (top).
 #   +5V       J1 pins - 4 vias - In6: south of the VCAM band to the converters and under J2 to the
@@ -340,9 +343,9 @@ def _grid(x0, x1, y0, y1, pitch=SUPPLY_VIA_PITCH):
 U34_XY = (34.8, 18.0)                    # sensor supply switch, bottom side
 SENS_BAR = (J4_PAD_Y + 0.75, J4_PAD_Y + 1.69)      # the bar under J4's body: clear of the pad ends by 0.2 mm
 SENS_RISER = (32.6, 33.1)                # x of the bottom-side strip from the switch up to J4
-VCAM_BAND = (9.8, 13.2)                  # y of the VCAM area on In6 from J1 eastward (3.4 mm)
-VCAM_RISER = (30.4, 33.9)                # x of its run north to J2 (3.5 mm)
-P5V_BAND = (7.7, 9.5)                    # y of the +5V area on In6, south of the VCAM band (1.8 mm)
+VCAM_BAND = (8.0, 13.2)                  # y of the VCAM area on In6 from J1 eastward (5.2 mm)
+VCAM_RISER = (29.0, 33.9)                # x of its run north to J2 (4.9 mm)
+P5V_BAND = (6.0, 7.8)                    # y of the +5V area on In6, south of the VCAM band (1.8 mm)
 
 
 def supply_copper():
