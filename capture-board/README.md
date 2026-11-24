@@ -68,7 +68,7 @@ Protection and start-up behaviour:
 - **J1:** camera ports 0 and 3 in one row, 1 and 2 in the other, then SPI, interrupt, PPS and 5 V. JTAG is on the board's test pads; `SPI_MISO` uses the one spare 1.8 V pad. Sixteen VCAM pins and four returns run the length of both rows: camera power comes in from the compute board and goes straight out to the adapter card, so every camera takes its power from the same connector it plugs into.
 - **Now unused on the FPGA:** the SerDes and the whole 1.2 V camera bank. A much smaller FPGA would do the job; the part was kept to avoid a re-layout.
 - **This departs from URS F-07** (PCIe Endpoint). See the traceability table in the top-level README.
-- **To confirm:** the module's camera-input pins (in the NDA pad map) and how many cameras its image pipeline runs at once.
+- **To confirm:** how many cameras the module's image pipeline runs at once. Its camera-input pads are taken from IMDT's pin map (`tools/som.py`).
 
 ## Power
 

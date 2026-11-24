@@ -4,7 +4,9 @@ Hardware for the intelligent wheelchair acquisition system, derived from `采集
 
 ```
 heat-sink lid with a 30 mm fan
-compute board   40 x 34 mm     Qualcomm Q-8750 module (8 Oryon cores), 24 V power stage, 12 V camera buck, Wi-Fi, 4 x USB-C
+module frame    40 x 34 mm     IMDT IM-SOM-8553 module (Qualcomm QCS8550, 8 Kryo cores, 8 GB + 128 GB)
+   |  module signals, 3.8 V                    2 x 80-pin mezzanine, 1.5 mm
+compute board   40 x 34 mm     24 V power stage, 12 V camera buck, Wi-Fi 6 / Bluetooth, 1 x USB-C, PCIe flex to the AI accelerator
    |  4 camera ports, SPI, 5 V, 12 V cameras   80-pin mezzanine, 4.0 mm
 capture board   40 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
    |  4 x CSI-2, 12 V cameras                  80-pin mezzanine, 3.0 mm
@@ -13,7 +15,7 @@ camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 
 ## Status
 
-Every board has a KiCad 10 project with real footprints and nets. **All three camera adapters (GMSL2 for 4 and 12 cameras, HDMI) pass the release gate.** The generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes; the capture board's still leaves connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
+Every board has a KiCad 10 project with real footprints and nets. **All three camera adapters (GMSL2 for 4 and 12 cameras, HDMI), the compute board and the module frame pass the release gate as bare boards**; the compute board's assembly is blocked by three connector BOM lines whose drawings could not be fetched. The generated boards are placed but not routed, and the autorouted copies in `routed/` are first passes; the capture board's still leaves connections open. `status.csv` holds the placement numbers; `routed/status.csv` the routed ones:
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
@@ -21,13 +23,14 @@ Every board has a KiCad 10 project with real footprints and nets. **All three ca
 | HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **0 — released** (8 layers; 23 Nov) |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 — released** |
 | 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 — released** (8 layers; 22 Nov) |
-| Compute | `compute-board/kicad/uno_compute` | 1 | 38 | 46 | 0, but blocked on the module pad map (NDA) |
+| Compute | `compute-board/kicad/uno_compute` | 109 | 114 | 514 | **0 — released** as a bare board (8 layers; 24 Nov); assembly blocked by 3 BOM lines |
+| Module frame | `compute-board/kicad/uno_som` | 19 | 81 | 285 | **0 — released** (8 layers; 24 Nov) |
 
 KiCad's rule check reports no violations on any placed board, and none on any routed copy either. There is no schematic: the nets are defined in `tools/` and listed in each board's `*_nets.csv`.
 
 The capture board is the one camera-path board still short: 20 connections open of 1031, rule check clean, 12 of 13 pairs matched. Every interior ball of the FPGA's 0.5 mm array has an escape: 153 a dogbone via, and the 8 no dogbone reaches a blind, filled via in the pad (`tools/route.py`). The steps from 118 open on 22 Nov: an 8-pass autoroute (36), then the path search of `tools/maze.py` with two faults fixed. It judged all its paths as one batch, so two bad ones cost forty good ones; and it treated a net's own fanout via as an obstacle, so every FPGA ball was a dead end. Five of the 24 open pads are FPGA balls; the rest are boxed in around the connectors and need a layout engineer's pass or a placement change. The HDMI card went to eight layers and is routed and released (see `camera-adapters/README.md`).
 
-The compute board is being moved from the Thundercomm C8750, whose pad map is under NDA, to the IMDT IM-SOM-8553 (Qualcomm QCS8550, 37 x 30 mm), whose pad map and carrier footprint are public. The pad table (`tools/imdt_som504.csv`) and the land pattern (`lib/uno.pretty/IMDT_SOM_BGA504`) are in; the board itself is not redrawn yet, so everything else in this repository still describes the C8750.
+The compute module is the IMDT IM-SOM-8553 (Qualcomm QCS8550, 8 GB + 128 GB, 37 x 30 mm), whose pin map and carrier footprint are public. It is soldered to its own frame board, `uno_som`, because it has parts on its underside; the frame plugs into the compute board 1.5 mm below, which carries the power stage (three bucks from the battery behind a fuse, an ideal diode and a TVS), one USB Type-C port, the Wi-Fi 6 / Bluetooth module and the flat-cable connector to the AI accelerator. Both boards are routed with every pair inside 0.15 mm. Open: the three unconfirmed connectors, IMDT's word on one supply-sense pad, a module height taken from a 3D model, and the accelerator's carrier and flex, which are not designed. Details are in `compute-board/README.md`. Module figures are IMDT's; nothing is measured.
 
 The boards have no mounting holes. Removing the two screw strips shortened every board from 47.5 to 40 mm (16% less area); the case holds each board by its short edges instead.
 
@@ -37,7 +40,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 
 | Path | Content |
 |---|---|
-| `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py` describe the boards; `gen.py` generates everything else |
+| `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py`, `som.py` describe the boards; `gen.py` generates everything else |
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
 | `<board>/*_bom.csv`, `*_nets.csv`, `*_pos.csv` | Generated bill of materials, netlist and pick-and-place file |
 | `audit.md`, `status.csv`, `open_pins.csv` | Audit report, per-board counts, pads left open with reasons |
@@ -47,14 +50,14 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses), the ten CAN channels as SocketCAN interfaces, the GMSL2 deserializer and the camera power protector. Compiled and run against models and the FPGA logic, never on hardware; see `src/README.md` |
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, renders. Modelled only; see `case/README.md` |
 | `fab/<board>/` | Exports from the **placement-only** boards: a rehearsal of the fabrication pipeline, with every file named `NOT-FOR-FABRICATION` and a `FAB-NOTICE.txt`, because most of their nets are unconnected |
-| `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here. **`uno_adp_gmsl` is the one board released so far**; the other four do not yet pass |
+| `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here. The three adapter cards, `uno_compute` and `uno_som` are released; `uno_capture` does not yet pass |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`), and their differential pairs length-matched where the router finished them, with `pairs.csv` (`make tune`). First pass only; see below |
 | `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and every event source — UART, classic CAN, ultrasonic trigger and echo, IMU over SPI, GPIO and frame start — with a self-checking testbench (`make rtl`, 63 checks) and unit testbenches for the CAN receiver and the sensor SPI master (`make rtl-units`). Simulated only |
 | `daemon/` | `uno-daemon`: reads the event records and publishes each on its own `unomsg` topic, so consumers subscribe to a sensor rather than parse the wire format. Built and tested against a sibling `unomsg-rs` checkout; see `daemon/README.md` |
 | `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 81 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
+| `tests/` | 102 tests: the design passes every check, each check fails on a deliberately broken copy, and the tools refuse bad input |
 | `lib/uno.pretty` | The two land patterns not in KiCad's libraries (FPGA, CAN transceiver) |
 | `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
