@@ -37,9 +37,9 @@ module lips() for (e = [0, 1]) {
     lip(1, 15.65, 18.35, ZA + TA + LG);
     // capture board: between its two flat-cable connectors, less any opening that passes its level
     lip(0, 7.70, 26.30, ZC - LG - LT);
-    lip(0, 7.70, 26.30, ZC + TC + LG);
+    lip(0, 15.40, 26.30, ZC + TC + LG);
     lip(1, 7.70, 26.30, ZC - LG - LT);
-    lip(1, 7.70, 26.30, ZC + TC + LG);
+    lip(1, 15.40, 26.30, ZC + TC + LG);
     // compute board: a ledge underneath, less any opening that passes its level; the lid holds it down
     lip(0, 2.20, 5.00, ZM - LG - LT);
     lip(0, 15.60, 22.20, ZM - LG - LT);

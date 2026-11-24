@@ -319,9 +319,11 @@ def write(capture, adapter, compute, som, others=(), accel=False, name="uno_case
         if not vents[wall]:
             err(f"case: no room for a side vent on the {wall} wall")
     cap_keep = (BH - capture.keep[0][2] + 0.2, BH - capture.keep[0][1] - 0.2)
-    cap_lips = "\n".join(
-        f"    lip({e}, {a:.2f}, {b:.2f}, ZC - LG - LT);\n    lip({e}, {a:.2f}, {b:.2f}, ZC + TC + LG);"
-        for e in (0, 1) for a, b in lip_segments(cap_keep, z["cap"] - LIP_GAP - LIP_T, ports))
+    cap_lips = "\n".join(                       # the ledge under the board and the one over it, each cut on its own level
+        f"    lip({e}, {a:.2f}, {b:.2f}, {level});"
+        for e in (0, 1)
+        for level, z0 in (("ZC - LG - LT", z["cap"] - LIP_GAP - LIP_T), ("ZC + TC + LG", z["cap"] + PCB["uno_capture"] + LIP_GAP))
+        for a, b in lip_segments(cap_keep, z0, ports))
     # The compute board's ledge and the frame's, in the strips of its short edges the board keeps free
     # underneath and on top (Board.keep). The board is flipped, so its y is the Y of the case.
 

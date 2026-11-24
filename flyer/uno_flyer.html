@@ -63,18 +63,18 @@ footer::before { content: ''; position: absolute; left: 0; right: 0; top: 0; hei
     <div class="rule"></div>
     <h1>UNO<b>box</b></h1>
     <p class="tag">Pure-vision self-driving<br>for the factory floor.<br><em>Cameras in. Driving out.</em></p>
-    <p class="lede">Up to twelve cameras, an 8-core Qualcomm Oryon computer and a sensor FPGA, stacked
-      into a 57 cm³ box. Mount it on an AGV, forklift or tugger, plug in the cameras and the
+    <p class="lede">Up to twelve cameras, an 8-core Qualcomm computer and a sensor FPGA, stacked
+      into a 61 cm³ box. Mount it on an AGV, forklift or tugger, plug in the cameras and the
       24 V battery, and drive on vision alone, with no LiDAR.</p>
   </div>
   <img class="product" src="assets/hero.png" alt="UNO box">
 </section>
 <div class="stats">
-  <div><b>57 cm³</b><span>47 × 38 × 32 mm</span></div>
+  <div><b>61 cm³</b><span>47 × 38 × 34 mm</span></div>
   <div><b>12</b><span>GMSL2 cameras</span></div>
-  <div><b>8 cores</b><span>Oryon, 4.32 GHz</span></div>
+  <div><b>8 cores</b><span>Qualcomm QCS8550</span></div>
   <div><b>214 TOPS</b><span>with AI module</span></div>
-  <div><b>13 W</b><span>typical</span></div>
+  <div><b>14 W</b><span>typical</span></div>
 </div>
 <section class="body">
   <div class="col">
@@ -84,7 +84,7 @@ footer::before { content: ''; position: absolute; left: 0; right: 0; top: 0; hei
       vehicle. Camera frame starts, CAN, IMU and ultrasonic events are all stamped by one FPGA clock,
       so perception fuses them on a single timeline.</p></div>
     <div class="feature"><h3>Tiny and elegant</h3>
-      <p>Three 40 × 34 mm boards stack in a two-tone case with a skived aluminium heat-sink lid and a
+      <p>Three 40 × 34 mm boards and a module frame stack in a two-tone case with a skived aluminium heat-sink lid and a
       flush 30 mm fan at 23.6 dB(A). No screw strips, no big modules: about the size of an AA cell
       lying on a bank card.</p></div>
     <div class="feature"><h3>Plug and play</h3>
@@ -93,18 +93,18 @@ footer::before { content: ''; position: absolute; left: 0; right: 0; top: 0; hei
       subscribes to <i>camera 3</i> or <i>CAN 7</i> instead of parsing a wire format.</p></div>
     <div class="scale"><img src="assets/size.png" alt="Size next to an AA cell">
       <p>Shown on a bank card (85.6 × 54 mm) beside an AA cell. The AI version adds a 214 TOPS
-      accelerator bay underneath: 90.5 × 37.7 × 65.2 mm.</p></div>
+      accelerator bay underneath: 90.5 × 37.7 × 67.7 mm.</p></div>
   </div>
   <div class="col">
     <h2>Specifications</h2>
     <table>
-      <tr><td>Compute</td><td>Qualcomm Dragonwing Q-8750 (3 nm), 8 Oryon cores up to 4.32 GHz, Adreno 830 GPU, 16 GB RAM, 128 GB storage</td></tr>
+      <tr><td>Compute</td><td>Qualcomm QCS8550 on an IMDT IM-SOM-8553 module: 8 Kryo cores, Adreno GPU, 8 GB RAM, 128 GB storage</td></tr>
       <tr><td>AI option</td><td>Axelera Metis, 214 TOPS INT8, fitted through a door underneath</td></tr>
       <tr><td>Cameras</td><td>Swap-in card: 4 × GMSL2, 12 × GMSL2 (over 1 m coax, power over coax) or 4 × HDMI</td></tr>
       <tr><td>Vehicle I/O</td><td>10 × CAN-FD, 8 × UART, 12 × ultrasonic, 2 × IMU, GPIO; hardware time-stamped</td></tr>
-      <tr><td>Host ports</td><td>4 × USB-C, Wi-Fi</td></tr>
-      <tr><td>Power</td><td>24 V battery (18–36 V); 13 W typical, 21 W peak</td></tr>
-      <tr><td>Size</td><td>47.3 × 37.7 × 31.9 mm, 57 cm³</td></tr>
+      <tr><td>Host ports</td><td>1 × USB-C (USB 3.2 Gen 2), Wi-Fi 6, Bluetooth</td></tr>
+      <tr><td>Power</td><td>24 V battery (18–36 V); 14 W typical, 24 W peak (estimates)</td></tr>
+      <tr><td>Size</td><td>47.3 × 37.7 × 34.4 mm, 61 cm³</td></tr>
       <tr><td>Cooling</td><td>Aluminium fin lid, 30 mm fan, slanted side vents</td></tr>
       <tr><td>Software</td><td>Linux, SocketCAN for every CAN channel, per-sensor topics; GPU and NPU run networks side by side</td></tr>
     </table>
