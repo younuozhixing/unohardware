@@ -102,6 +102,9 @@ SUPPLY_VIA = (0.45, 0.2)          # mm: land and drill of the supply vias a boar
 
 def _supply(slug):
     """The board description, for the boards that list supply copper (Board.pours, Board.vias)."""
+    if slug == "uno_capture":
+        import capture
+        return capture.build()
     if slug != "uno_compute":
         return None
     import compute
@@ -1102,20 +1105,24 @@ def _route(slug, minutes):
     joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
     if joined:
         print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
+    # Design rules and net classes travel with the project, and before the pairs: their search is
+    # judged by the rule check of the routed copy, which reads the project beside it.
+    for ext in (".kicad_pro", ".kicad_dru"):
+        if os.path.exists(src[:-10] + ext):
+            with open(src[:-10] + ext) as f, open(dst[:-10] + ext, "w") as g:
+                g.write(f.read())
+        elif os.path.exists(dst[:-10] + ext):
+            os.remove(dst[:-10] + ext)
     if os.environ.get("ROUTE_PAIRS", "1" if slug in PAIR_BOARDS else "0") == "1":
-        _WIDTHS[board.GetFileName()] = class_widths(board, slug)
+        for name in (board.GetFileName(), dst):       # saving the board gives it the routed copy's name
+            _WIDTHS[name] = class_widths(board, slug)
+            _PAIR_LAYERS[name] = pair_layers(board, planes)
         coupled, single = couple_pairs(board, slug, dst, planes, lock=True)
         print(f"{slug}: {len(coupled)} pairs routed coupled and locked before the autorouter; {len(single)} left to it")
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(dst, board)
     if pushed:
         print(f"{slug}: fanned out {len(pushed)} fine-pitch pads")
-    for ext in (".kicad_pro", ".kicad_dru"):         # design rules and net classes travel with the project
-        if os.path.exists(src[:-10] + ext):
-            with open(src[:-10] + ext) as f, open(dst[:-10] + ext, "w") as g:
-                g.write(f.read())
-        elif os.path.exists(dst[:-10] + ext):
-            os.remove(dst[:-10] + ext)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(kicad.LIB_TABLE.replace("${KIPRJMOD}/../../lib", "${KIPRJMOD}/../lib"))
     wide = pcbnew.LoadBoard(dst)                     # a copy with the margin, for the router only
@@ -1143,7 +1150,9 @@ def _route(slug, minutes):
         raise SystemExit(f"{slug}: Specctra export failed")
     thickness = pcbnew.ToMM(wide.GetDesignSettings().GetBoardThickness())
     with open(dsn) as f:
-        text = dsn_rules(f.read(), planes, kicad.class_widths(wide.GetCopperLayerCount(), thickness, planes))
+        keep = [wide.GetLayerName(layer) for layer in wide.GetEnabledLayers().CuStack() if layer in pair_layers(wide, planes)]
+        text = dsn_rules(f.read(), planes, kicad.class_widths(wide.GetCopperLayerCount(), thickness, planes),
+                         {cls: keep for cls, _, width in kicad.CLASSES if isinstance(width, tuple) and width[0] == "pair"})
     with open(dsn, "w") as f:
         f.write(text)
     board = pcbnew.LoadBoard(dst)                    # the real rules, for the import and the check
@@ -1178,12 +1187,14 @@ def class_widths(board, slug):
     return {cls: {board.GetLayerID(layer): w for layer, w in widths.items()} for cls, widths in by.items()}
 
 
-def dsn_rules(text, planes, widths):
+def dsn_rules(text, planes, widths, keep=None):
     """The Specctra file KiCad exported, with what its export leaves out. Each plane layer becomes a
     power layer, which the autorouter runs vias through and no track on: declared a signal layer it
     carried 143 tracks on the capture board's In4 and cut the plane to 44 % under the FPGA. And each
     impedance class gets its width per layer (`widths`: {class: {layer name: mm}}) as layer rules,
-    since a KiCad net class exports one width. Lengths are in the file's unit, micrometres."""
+    since a KiCad net class exports one width. Lengths are in the file's unit, micrometres.
+    `keep` ({class: [layer names]}) confines a class to those layers (use_layer): a pair class to the
+    layers beside a ground plane, where the board has signal layers that are not."""
     for layer in planes:
         head = f"(layer {layer}\n      (type signal)"
         if head not in text:
@@ -1196,6 +1207,11 @@ def dsn_rules(text, planes, widths):
         extra = "".join(f"\n      (layer_rule {layer}\n        (rule (width {w * 1000:g}))\n      )"
                         for layer, w in by.items() if abs(w * 1000 - float(found.group(1))) > 0.5)
         text = text[:found.end()] + extra + text[found.end():]
+    signal = set(re.findall(r"\(layer (\S+)\s*\(type signal\)", text))
+    for cls, layers in (keep or {}).items():
+        found = re.search(r"\(class %s\s[^()]*\(circuit\s*" % re.escape(cls), text)
+        if found and set(layers) < signal:            # nothing to say when the class may use every signal layer
+            text = text[:found.end()] + "(use_layer %s)\n        " % " ".join(layers) + text[found.end():]
     return text
 
 
@@ -1251,6 +1267,7 @@ def refresh_minimums(board):
 
 PLANE_STUB = 1.5            # mm round a connection's two ends where a last-resort stub may use a plane layer
 _WIDTHS = {}                # board file -> class_widths(), set by finish() for the searches after the router
+_PAIR_LAYERS = {}           # board file -> pair_layers(), set with it
 RIP_DEPTH = 3               # a net moved out of the way may move one more, and that one a third
 RETRIES = 6                 # attempts to free one connection, each leaving one more net where it is
 ROUNDS = 3                  # passes over what is left: one link closed can open the way for another
@@ -1292,7 +1309,7 @@ def _ball_via(board, net, end):
     return None
 
 
-def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
+def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None, breakout=False):
     """Search a path for one open connection, from either end. Returns (path, width, stuck, rules)
     where stuck is an end of a connection no path was found for, and rules carries the via the path
     was found with: the class default first, then the board's minimum, as the stitch search does.
@@ -1309,6 +1326,11 @@ def _maze_link(board, net, pair, rules, plane_layers, rip=None, ripped=None):
         width = min(widths) if widths else rules.track_w
     small = rules_for(board, smallest=True)
     blind = _blind_span(board)
+    if not breakout and net in _pair_nets(board, coax=False) and _PAIR_LAYERS.get(board.GetFileName()):
+        # A pair's net stays off the signal layers with no ground plane beside them, as if they were
+        # planes: only the last-resort stub round an end may use one. Not so the breakout of a coupled
+        # pair (`breakout`), which is that stub: a pad on such a layer has no other way to its via.
+        plane_layers = set(plane_layers) | (set(board.GetEnabledLayers().CuStack()) - _PAIR_LAYERS[board.GetFileName()])
     # Near the two ends first, then the whole board: four of the capture board's last thirteen had a
     # clear path that left the 3 mm corridor between their ends. A path that moves other nets is
     # searched on the whole board at once, because the cheapest one moves the fewest.
@@ -1613,6 +1635,7 @@ def finish(slug, board, dst, planes):
     if the rule check is no worse for them, and return the board's row for routed/status.csv."""
     refresh_minimums(board)
     _WIDTHS[dst] = class_widths(board, slug)
+    _PAIR_LAYERS[dst] = pair_layers(board, planes)
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     board.BuildConnectivity()
     pcbnew.SaveBoard(dst, board)
@@ -1895,7 +1918,34 @@ def _twin_via(board, info, tag, view, edges, areas, rules, added):
 # Freerouting 1.9.0 has no pair mode and routes the two sides as two nets. Before, because on a
 # routed board no corridor is left for two tracks side by side (tried on the 4-layer card on 25 Nov:
 # none of its three pairs found one). One board so far.
-PAIR_BOARDS = ("uno_adp_gmsl",)
+PAIR_BOARDS = ("uno_adp_gmsl", "uno_capture")
+PAIR_OFF_PLANE = 6          # a step of a coupled pair on a layer with no ground plane beside it costs this many
+# and on a layer with ground on one side only this many, where the board has a layer between two
+# ground planes: that one is a stripline, shielded both ways, and the outer layers are the parts'
+PAIR_ONE_SIDE = 3
+# Boards whose pairs are searched shortest first, not by name. The capture board's twelve camera
+# pairs leave J1 side by side for J2: the one with the furthest to go taken first runs along the pin
+# row and over the places where the others would change layer; the shortest first, each next one
+# passes outside the vias of the last.
+PAIR_SHORT_FIRST = ("uno_capture",)
+PAIR_ROW = 0.45             # mm: two pads of a pair closer than this are pins of a fine-pitch row, left straight out (maze.PAIR_ASIDE)
+PAIR_NODES = 6_000_000      # cells one pair's search may expand: the capture board is 3.2 million cells over its six layers
+# Copper kept clear of a coupled pair along its run, where a board asks for more than the rule's
+# clearance: at 0.075 mm the capture board's twelve camera pairs would lie closer to each other than
+# the two sides of one pair do (0.1 mm).
+PAIR_SPACE = {"uno_capture": 0.2}
+
+
+def pair_layers(board, planes):
+    """The copper layers a differential pair should run on: the signal layers with a ground plane on
+    a neighbouring layer, as layer ids. Every signal layer when none has one."""
+    stack = list(board.GetEnabledLayers().CuStack())
+    ground = {board.GetLayerID(name) for name, net in planes.items() if net == "GND"}
+    closed = {board.GetLayerID(name) for name in planes}
+    signal = [layer for layer in stack if layer not in closed]
+    good = {layer for layer in signal
+            if any(0 <= i < len(stack) and stack[i] in ground for i in (stack.index(layer) - 1, stack.index(layer) + 1))}
+    return good or set(signal)
 
 
 def couple_pairs(board, slug, dst, planes, lock=False):
@@ -1909,9 +1959,24 @@ def couple_pairs(board, slug, dst, planes, lock=False):
     widths, rules = class_widths(board, slug), rules_for(board)
     gap = IMPEDANCE[board.GetCopperLayerCount()][2]
     plane_layers = {board.GetLayerID(name) for name in planes}
+    good = pair_layers(board, planes)
+    stack = list(board.GetEnabledLayers().CuStack())
+    ground = {board.GetLayerID(name) for name, net in planes.items() if net == "GND"}
+    inside = {layer for layer in good if ground & set(stack[:stack.index(layer)]) and ground & set(stack[stack.index(layer):])}
+    dear = {layer: PAIR_OFF_PLANE for layer in stack if layer not in good}
+    if inside:
+        dear.update({layer: PAIR_ONE_SIDE for layer in good - inside})
+    span = _blind_span(board)
+    space = max(maze.MARGIN, PAIR_SPACE.get(slug, 0.0) - rules.clear)
     errors, opened = _save_checked(board, dst)
     done, left = [], []
-    for base in sorted({n[:-2] for n in _pair_nets(board)}):
+
+    def far(base):                                    # mm between the two ends of the pair's P side
+        at = [p.GetPosition() for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == base + "_P" and p.GetNumber()]
+        return round((at[0] - at[-1]).EuclideanNorm() / 1e6, 1) if at else 0.0
+
+    order = (lambda base: (far(base), base)) if slug in PAIR_SHORT_FIRST else None
+    for base in sorted({n[:-2] for n in _pair_nets(board)}, key=order):
         if tune_pairs.single_ended(board, base):
             continue                                  # a coax input and its termination, not a pair
         nets = (base + "_P", base + "_N")
@@ -1923,45 +1988,58 @@ def couple_pairs(board, slug, dst, planes, lock=False):
         if mate[0] is mate[1]:
             left.append((base, "its two ends are not two pairs of pads"))
             continue
-        ends = []
+        ends, straight = [], []
         for p, q in zip(pads[0], mate):
             on = [la for la in p.GetLayerSet().CuStack() if la in q.GetLayerSet().CuStack() and la not in plane_layers]
             ends.append(((p.GetPosition().x + q.GetPosition().x) / 2e6, (p.GetPosition().y + q.GetPosition().y) / 2e6,
                          on[0] if on else None))
+            dx, dy = (q.GetPosition().x - p.GetPosition().x) / 1e6, (q.GetPosition().y - p.GetPosition().y) / 1e6
+            apart = math.hypot(dx, dy)
+            straight.append((dx / apart, dy / apart) if 0 < apart < PAIR_ROW else None)
         had = _tracks(board)
         removed = [t for t in board.GetTracks() if t.GetNetname() in nets]
         for t in removed:
             board.Remove(t)
-        path = maze.find_pair(board, nets, ends[0], ends[1], width, gap, rules, plane_layers, sys.modules[__name__]) \
+        path = maze.find_pair(board, nets, ends[0], ends[1], width, gap, rules, plane_layers, sys.modules[__name__],
+                              margin=space, layer_cost=dear, blind=span, nodes=PAIR_NODES, straight=straight) \
             if None not in (ends[0][2], ends[1][2]) else None
         why = "no room for the two sides together between its breakouts"
         sides = maze.split_pair(path, width, gap, maze.pair_pitch(rules)) if path else None
         if path and not sides:
             why = "its two ends are too close together for a run side by side"
         if sides:
-            # the side of the centre line the P pad of the first end lies on takes the left tracks
-            (ax, ay, _), (bx, by, _) = path[0], path[1]
-            px, py = pads[0][0].GetPosition().x / 1e6 - ends[0][0], pads[0][0].GetPosition().y / 1e6 - ends[0][1]
-            p_left = -(by - ay) * px + (bx - ax) * py > 0
+            # P takes the left tracks or the right ones, whichever leaves the four pads nearer the ends of their sides
+            def reach(left):
+                return sum(math.hypot(pad.GetPosition().x / 1e6 - tip[0], pad.GetPosition().y / 1e6 - tip[1])
+                           for n in (0, 1) for pad, tip in zip(pads[0] if n == 0 else mate, sides[0 if (n == 0) == left else 1][2]))
+            p_left = reach(True) <= reach(False)
             for n, net in enumerate(nets):
                 tracks, vias, _ = sides[0 if (n == 0) == p_left else 1]
                 info = board.FindNet(net)
                 for layer, a, b, w in tracks:
                     if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6:
                         _add_track(board, info, layer, a, b, rules._replace(track_w=w))
-                for x, y in vias:
-                    _add_via(board, info, x, y, rules)
+                for (x, y), change in zip(vias, maze.pair_changes(path)):
+                    via = _add_via(board, info, x, y, rules)
+                    if span and set(change) <= set(span):     # inside the sub-laminate: it stops at its last layer
+                        via.SetViaType(pcbnew.VIATYPE_BLIND)
+                        via.SetLayerPair(span[0], span[-1])
             for n, net in enumerate(nets):
                 tips = sides[0 if (n == 0) == p_left else 1][2]
                 for pad, tip in zip(pads[0] if n == 0 else mate, tips):
                     c = pad.GetPosition()
                     link = _maze_link(board, net, [(c.x / 1e6, c.y / 1e6, list(pad.GetLayerSet().CuStack())),
-                                                   (tip[0], tip[1], [tip[2]])], rules, plane_layers)
+                                                   (tip[0], tip[1], [tip[2]])], rules, plane_layers, breakout=True)
                     if link[0]:
                         maze.draw(board, net, link[0], link[1], link[3], sys.modules[__name__], _blind_span(board))
             after, now = _save_checked(board, dst)
+            # A side's pad must be joined to the end of the coupled run beside it, on the pad's own
+            # layer. A link that needed a via of its own went somewhere else: on the capture board one
+            # side reached its far pad on another layer and left its half of the pair a dead stub.
+            own = [sum(1 for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == net
+                       and t.m_Uuid.AsString() not in had) for net in nets]
             if sum(after.values()) <= sum(errors.values()) and len(now) <= len(opened) \
-                    and all(_gap(board, net) is None for net in nets):
+                    and all(_gap(board, net) is None for net in nets) and own == [len(sides[0][1])] * 2:
                 errors, opened = after, now
                 done.append(base)
                 for t in board.GetTracks():
@@ -1971,6 +2049,8 @@ def couple_pairs(board, slug, dst, planes, lock=False):
                 print(f"{slug}: {base} routed as a coupled pair", flush=True)
                 continue
             why = f"the coupled route broke a rule or left a connection open ({after or 'no rule'}, {len(now)} open against {len(opened)})"
+            if own != [len(sides[0][1])] * 2:
+                why = "a side did not reach its pad from the end of the coupled run"
         _undo(board, dst, had, removed)
         left.append((base, why))
         print(f"{slug}: {base} stays as the autorouter left it: {why}", flush=True)

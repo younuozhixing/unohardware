@@ -72,8 +72,11 @@ for n, (clk, d0, d1) in CSI.items():
     pair(clk, f"CSI{n}_CLK", "MIPI_DPHY")
     pair(d0, f"CSI{n}_D0", "MIPI_DPHY")
     pair(d1, f"CSI{n}_D1", "MIPI_DPHY")
-pair("PB26", "ADP_SPARE0", "SLVS/LVCMOS12H", "spare to J2")
-pair("PB28", "ADP_SPARE1", "SLVS/LVCMOS12H", "spare to J2")
+# On the two pad pairs at the edge of the array that faces J2 (balls R14/T14 and T13/R13): from
+# PB26 and PB28, three and four rows in, the pairs ran 3 mm under the array, where the ground planes
+# are mostly via clearance holes.
+pair("PB30", "ADP_SPARE0", "SLVS/LVCMOS12H", "spare to J2")
+pair("PB36", "ADP_SPARE1", "SLVS/LVCMOS12H", "spare to J2")
 
 # Banks 3 and 4 (1.8 V): CAN, on-board IMU, ultrasonic echo, board management.
 nets18 = [f"CAN{i}_{s}" for i in range(10) for s in ("TXD", "RXD")] + ["CAN_STB_A", "CAN_STB_B"]
@@ -280,6 +283,115 @@ if sens_pins * 0.3 < SENS_RAIL_A * 1.25:
 J1_XY = (11.1, 14.0)                     # bottom side
 J2_XY = (36.3, BH / 2)                   # top side, rotated 90 degrees
 J1_BOX = (J1_XY[0] - 9.9, J1_XY[1] - 2.4, J1_XY[0] + 9.9, J1_XY[1] + 2.4)   # its courtyard (x0, y0, x1, y1)
+# Round J1's camera pins both sides of the board stay free of other parts' pads, so each pair can
+# change layer right beside its two pins: (x0, y0, x1, y1), from 1.4 mm below the lower row to 1.4 mm
+# above the upper one.
+CSI_KEEP = (3.0, J1_XY[1] - 2.95, 10.9, J1_XY[1] + 2.95)
+
+# ---- Supply copper ----------------------------------------------------------
+# The three rails with a current budget are drawn, not left to the autorouter (tools/route.py lays
+# the areas and vias before it runs and keeps its tracks out of them): routed as 0.25 mm tracks on
+# 24 Nov, VCAM went through one via, +5V through one 0.25 mm neck and +5V_SENS through one via.
+# Every contact of a rail on J1 and J2 lies in one area on its own side of the board, so the
+# contacts share the current, and a group of 0.45 / 0.2 mm vias takes it to the rail's area on
+# In6.Cu. Widths are for at most 20 K at the budget by IPC-2221 (tools/si_audit.py, ampacity;
+# tools/route.py, RAIL_DT), on In6 as an inner layer: 3.0 mm for VCAM's 3.53 A, 1.0 mm for +5V's
+# 1.45 A; a 0.2 mm via carries 0.57 A at 10 K.
+#   VCAM      J1 pins (bottom) - 10 vias - In6: east under the FPGA's lower edge (its dogbone vias
+#             start 0.3 mm above the band), north beside J2 - 12 vias - J2 pins (top).
+#   +5V       J1 pins - 4 vias - In6: south of the VCAM band to the converters and under J2 to the
+#             sensor switch (2 vias) and J2's own +5V pins (2 vias). Every other load is a branch
+#             the autorouter draws to it.
+#   +5V_SENS  outer layers only: from the switch along the bottom side to three vias, and a bar
+#             under J4's body on the top side that joins J4's twelve supply pins from behind.
+#             J3's four pins feed the external IMU alone and are left to the autorouter.
+DF40_PITCH, DF40_ROW, DF40_PAD = 0.4, 1.54, (0.2, 0.7)   # Hirose DF40 80-pin: pin pitch, row offset, pad
+FFC_PAD = (0.3, 1.1)                                     # F32Q: pad; J4's pads are at BH - 5.69
+J4_PAD_Y = BH - 5.69
+SUPPLY_VIA_PITCH = 0.7                   # mm: 0.45 mm lands 0.25 mm apart, room for one track between two
+
+
+def df40_pads(ref, net):
+    """The pads of `net` on J1 or J2 as boxes (x0, y0, x1, y1) in board coordinates."""
+    out = []
+    for n, name in enumerate(CONNECTORS[ref][1], 1):
+        if name != net:
+            continue
+        along, across = -7.8 + DF40_PITCH * ((n - 1) // 2), DF40_ROW if n % 2 else -DF40_ROW
+        if ref == "J1":
+            x, y, (w, h) = J1_XY[0] + along, J1_XY[1] + across, DF40_PAD
+        else:
+            x, y, (h, w) = J2_XY[0] + across, J2_XY[1] + along, DF40_PAD
+        out.append((round(x - w / 2, 3), round(y - h / 2, 3), round(x + w / 2, 3), round(y + h / 2, 3)))
+    return out
+
+
+def _span(boxes):
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def _grid(x0, x1, y0, y1, pitch=SUPPLY_VIA_PITCH):
+    """Via centres on a grid of `pitch` centred in the box."""
+    nx, ny = int((x1 - x0) / pitch) + 1, int((y1 - y0) / pitch) + 1
+    ox, oy = (x0 + x1 - (nx - 1) * pitch) / 2, (y0 + y1 - (ny - 1) * pitch) / 2
+    return [(round(ox + i * pitch, 3), round(oy + k * pitch, 3)) for i in range(nx) for k in range(ny)]
+
+
+U34_XY = (34.8, 18.0)                    # sensor supply switch, bottom side
+SENS_BAR = (J4_PAD_Y + 0.75, J4_PAD_Y + 1.69)      # the bar under J4's body: clear of the pad ends by 0.2 mm
+SENS_RISER = (32.6, 33.1)                # x of the bottom-side strip from the switch up to J4
+VCAM_BAND = (9.8, 13.2)                  # y of the VCAM area on In6 from J1 eastward (3.4 mm)
+VCAM_RISER = (30.4, 33.9)                # x of its run north to J2 (3.5 mm)
+P5V_BAND = (7.7, 9.5)                    # y of the +5V area on In6, south of the VCAM band (1.8 mm)
+
+
+def supply_copper():
+    """(areas, vias) of the drawn supply copper: [(layer, net, x0, y0, x1, y1)] and [(net, x, y)]."""
+    pours, vias = [], []
+    # VCAM at J1: its sixteen pins, the gap between the two rows and a strip below the lower row
+    j1 = _span(df40_pads("J1", "VCAM"))
+    patch = (j1[0], j1[1] - 0.9, j1[2], j1[3])
+    pours += [("B.Cu", "VCAM") + patch]
+    left = (patch[0] + 0.25, j1[1] + DF40_PAD[1] + 0.3, 16.75, j1[3] - DF40_PAD[1] - 0.3)   # 16.75: clear of the FPGA's outer balls on F.Cu
+    spots = _grid(*left[::2], *left[1::2], pitch=0.8) + _grid(patch[0] + 0.3, patch[2] - 0.2, j1[1] - 0.55, j1[1] - 0.55, pitch=0.8)
+    vias += [("VCAM", x, y) for x, y in spots]
+    pours += [("In6.Cu", "VCAM", patch[0], VCAM_BAND[0], 16.85, j1[3] - DF40_PAD[1]),
+              ("In6.Cu", "VCAM", patch[0], VCAM_BAND[0], VCAM_RISER[1], VCAM_BAND[1])]
+    # VCAM at J2: the pins, twelve vias between the two rows, and the area under them on In6
+    j2 = _span(df40_pads("J2", "VCAM"))
+    pours += [("F.Cu", "VCAM") + j2,
+              ("In6.Cu", "VCAM", VCAM_RISER[0], VCAM_BAND[1], VCAM_RISER[1], j2[3] + 0.1),
+              ("In6.Cu", "VCAM", VCAM_RISER[1], j2[1] - 0.1, j2[2] - DF40_PAD[1], j2[3] + 0.1)]
+    vias += [("VCAM", x, y) for x, y in _grid(j2[0] + DF40_PAD[1] + 0.45, j2[2] - DF40_PAD[1] - 0.45, j2[1] + 0.3, j2[3] - 0.5)]
+    # +5V at J1: the two rows' pins are offset, so three boxes; four vias in the gap between the rows
+    low = _span([b for b in df40_pads("J1", "+5V") if b[1] < J1_XY[1]])
+    high = _span([b for b in df40_pads("J1", "+5V") if b[1] > J1_XY[1]])
+    gap = (low[0], low[3] + 0.19, high[2], high[1] - 0.19)
+    pours += [("B.Cu", "+5V", low[0], low[1], low[2], gap[1]), ("B.Cu", "+5V") + gap,
+              ("B.Cu", "+5V", high[0], gap[3], high[2], high[3])]
+    vias += [("+5V", x, y) for x, y in _grid(gap[0] + 0.45, gap[2] - 0.85, gap[1] + 0.4, gap[3] - 0.4, pitch=0.8)][:4]
+    e5 = (34.3, J2_XY[0] + DF40_ROW + DF40_PAD[1] / 2 + 0.2)          # under J2, both rows
+    pours += [("In6.Cu", "+5V", gap[0], P5V_BAND[0], gap[2] - 0.4, gap[3]),
+              ("In6.Cu", "+5V", gap[0], P5V_BAND[0], e5[1], P5V_BAND[1])]
+    # +5V at the sensor switch (pin 6 and its capacitor) and at J2's four pins
+    p6 = (U34_XY[0] + 0.7, U34_XY[1] - 0.85, U34_XY[0] + 2.1, U34_XY[1] - 0.39)
+    pours += [("B.Cu", "+5V", p6[0], p6[1] - 0.85, p6[2], p6[3])]
+    vias += [("+5V", p6[0] + 0.35, p6[1] - 0.5), ("+5V", p6[0] + 1.05, p6[1] - 0.5)]
+    j2v = _span(df40_pads("J2", "+5V"))
+    pours += [("F.Cu", "+5V") + j2v, ("In6.Cu", "+5V", e5[0], P5V_BAND[1], e5[1], j2v[3] + 0.2)]
+    mid = (j2v[1] + j2v[3]) / 2
+    vias += [("+5V", J2_XY[0] - 0.4, mid), ("+5V", J2_XY[0] + 0.4, mid)]
+    # +5V_SENS: switch pin 1 and its capacitor, the strip north on the bottom side, three vias, the bar under J4
+    pours += [("B.Cu", "+5V_SENS", SENS_RISER[0], U34_XY[1] - 0.85, U34_XY[0] - 0.7, U34_XY[1] - 0.45),
+              ("B.Cu", "+5V_SENS", SENS_RISER[0], U34_XY[1] - 0.85, SENS_RISER[1], SENS_BAR[1] - 0.2),
+              ("B.Cu", "+5V_SENS", SENS_RISER[0] - 0.4, SENS_BAR[0] + 0.2, SENS_RISER[1] + 1.1, SENS_BAR[1] - 0.2)]
+    centre = (SENS_BAR[0] + SENS_BAR[1]) / 2
+    vias += [("+5V_SENS", SENS_RISER[0] - 0.1 + SUPPLY_VIA_PITCH * i, round(centre, 3)) for i in range(3)]
+    xs = [BW / 2 + 14.75 - 0.5 * i for i, name in enumerate(j4_pins()) if name == "+5V_SENS"]
+    pours += [("F.Cu", "+5V_SENS", min(xs) - FFC_PAD[0] / 2, SENS_BAR[0], max(xs) + FFC_PAD[0] / 2, SENS_BAR[1])]
+    pours += [("F.Cu", "+5V_SENS", x - FFC_PAD[0] / 2, J4_PAD_Y, x + FFC_PAD[0] / 2, SENS_BAR[0]) for x in xs]
+    return [(layer, net) + tuple(round(v, 3) for v in box) for layer, net, *box in pours], vias
+
 
 # ---- FPGA decoupling under the array ----------------------------------------
 # The FPGA's interior balls each take a via in the ball's own land (tools/route.py, VIA_IN_PAD), so
@@ -350,19 +462,23 @@ def build():
                                       5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_D3", 8: "+3V3", 9: "GND"})
     b.add("Y1", "TCXO", 13.0, 10.9, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
           nc={1: "enable / no-connect pad of the oscillator; confirm when the part is chosen"})
-    b.add("U20", "IMU", 5.2, 15.6, {1: "IMU0_MISO", 4: "IMU0_INT1", 5: "+1V8", 6: "GND", 7: "GND",
+    # The three sensors stood on the top side right over J1's camera pins (the IMU at y = 15.6, the
+    # barometer at 11.2), so the twelve pairs had nowhere beside their pins to change layer and ran
+    # round the end of the connector. They now leave a strip clear of top-side parts on both sides of
+    # J1's two rows from x = 3 to 11 (CSI_KEEP; tests/test_design.py holds it).
+    b.add("U20", "IMU", 5.0, 18.3, {1: "IMU0_MISO", 4: "IMU0_INT1", 5: "+1V8", 6: "GND", 7: "GND",
                                     8: "+1V8", 9: "IMU0_CLKIN", 12: "IMU0_CS_N", 13: "IMU0_SCLK",
                                     14: "IMU0_MOSI"},
           nc={"2 3 10 11": "reserved; may be left open (TDK signal table)"})
-    b.add("U21", "MAG", 5.2, 20.6, {"A1": "MAG_INT", "A2": "IMU0_AUX_SDA", "A3": "IMU0_AUX_SCL",
+    b.add("U21", "MAG", 5.1, 21.7, {"A1": "MAG_INT", "A2": "IMU0_AUX_SDA", "A3": "IMU0_AUX_SCL",
                                     "B1": "GND", "B2": "GND", "B3": "+1V8", "C1": "+1V8",
                                     "C2": "MAG_CRST", "C3": "GND"})
-    b.add("U22", "BARO", 5.2, 11.2, {1: "+1V8", 2: "IMU0_AUX_SCL", 3: "GND", 4: "IMU0_AUX_SDA", 5: "GND",
-                                     6: "+1V8", 7: "BARO_INT", 8: "GND", 9: "GND", 10: "+1V8"})
-    b.row(7.8, 13.4, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+1V8", "GND"),
+    b.add("U22", "BARO", 5.2, 9.2, {1: "+1V8", 2: "IMU0_AUX_SCL", 3: "GND", 4: "IMU0_AUX_SDA", 5: "GND",
+                                    6: "+1V8", 7: "BARO_INT", 8: "GND", 9: "GND", 10: "+1V8"})
+    b.row(2.4, 17.2, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+1V8", "GND"),
                       ("R", "2.2k", "IMU0_AUX_SCL", "+1V8"), ("R", "2.2k", "IMU0_AUX_SDA", "+1V8")],
           side="top", per_row=1, dy=0.9)
-    b.two("C", "2.2u", "MAG_CRST", "GND", 9.8, 12.15, size="0603", side="top")   # low-ESR X7R: 400 mA pulses
+    b.two("C", "2.2u", "MAG_CRST", "GND", 2.2, 22.3, size="0603", rot=90, side="top")   # low-ESR X7R: 400 mA pulses
     b.row(9.2, 8.3, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+3V3", "GND"), ("C", "100n", "+3V3", "GND"),
                      ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN", "+3V3"),
                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3"),
@@ -455,13 +571,18 @@ def build():
     b.buck("U32", 27.0, 13.8, "+3V3", "453k", "CAPT_PWR_EN", "CAPT_PGOOD")
     b.add("U33", "LDO12", 34.2, 15.0, {1: "+1V2", 2: "GND", 3: "+1V8", 4: "+1V8", 5: "GND"}, side="bottom")
     b.row(36.2, 14.6, [("C", "1u", "+1V8", "GND"), ("C", "1u", "+1V2", "GND")], size="0402", per_row=1, dy=1.05)
-    b.add("U34", "SW5V", 34.6, 18.0, {1: "+5V_SENS", 2: "SENS_ILIM", 3: "SENS_FAULT_N", 4: "SENS_EN",
-                                      5: "GND", 6: "+5V", 7: "GND"}, side="bottom")
-    b.row(36.9, 17.3, [("C", "10u", "+5V_SENS", "GND"), ("C", "1u", "+5V", "GND")], size="0402", per_row=1, dy=1.05)
-    b.row(27.5, 19.9, [("R", "24.9k", "SENS_ILIM", "GND"), ("R", "10k", "SENS_FAULT_N", "+1V8"),
+    b.add("U34", "SW5V", *U34_XY, {1: "+5V_SENS", 2: "SENS_ILIM", 3: "SENS_FAULT_N", 4: "SENS_EN",
+                                   5: "GND", 6: "+5V", 7: "GND"}, side="bottom")
+    # Each capacitor beside the pin it serves, inside that pin's supply area (supply_copper): the output
+    # capacitor left of pin 1, upright, its supply pad next to the pin; the input capacitor right of pin 6.
+    b.two("C", "10u", "+5V_SENS", "GND", SENS_RISER[0] + 0.2, U34_XY[1] - 0.95, size="0402", rot=270)
+    b.two("C", "1u", "+5V", "GND", U34_XY[0] + 2.3, U34_XY[1] - 0.7, size="0402")
+    # These two rows start 1.9 and 2 mm further left than they did: the +5V_SENS strip runs north at
+    # x = 32.6 to 33.1 on this side, where the last part of each row stood.
+    b.row(25.6, 19.9, [("R", "24.9k", "SENS_ILIM", "GND"), ("R", "10k", "SENS_FAULT_N", "+1V8"),
                        ("R", "100k", "SENS_EN", "GND"), ("R", "100k", "CAPT_PWR_EN", "GND"),
                        ("R", "10k", "CAPT_PGOOD", "+1V8")])
-    b.row(27.8, 21.0, [("FB", "120R", "+1V0", "+1V0_SD"), ("C", "4.7u", "+1V0_SD", "GND"),
+    b.row(25.8, 21.0, [("FB", "120R", "+1V0", "+1V0_SD"), ("C", "4.7u", "+1V0_SD", "GND"),
                        ("FB", "120R", "+1V8", "+1V8_SD"), ("C", "4.7u", "+1V8_SD", "GND")], size="0402")
     b.row(27.8, 22.6, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
 
@@ -512,6 +633,7 @@ def build():
 
     b.fiducials("top", [(2.5, 8.6), (32.0, 16.5), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
+    b.pours, b.vias = supply_copper()
     b.label = ("UNO-CAP", 26.6, 20.9, "top")
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate.",

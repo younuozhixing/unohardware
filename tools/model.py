@@ -391,7 +391,11 @@ PLANES = {
     "uno_adp_gmsl12": {"In1.Cu": "GND", "In6.Cu": "GND"},
     # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
     "uno_compute": {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"},
-    "uno_capture": {"In1.Cu": "GND", "In4.Cu": "GND", "In6.Cu": "+3V3"},
+    # Two ground planes and six routing layers: with In6 a +3V3 plane as well, five layers did not carry
+    # this board (433 connections open after the autorouter, 25 Nov). F, In2, In3 and In5 each lie next to
+    # a ground plane and take the pairs; In6 and B.Cu have none beside them and take the slow field lines
+    # and the supply areas (capture.py: pours). +3V3 is an ordinary net.
+    "uno_capture": {"In1.Cu": "GND", "In4.Cu": "GND"},
     # the module frame: its supply on a plane, so every supply pad of the module is one via from it
     "uno_som": {"In1.Cu": "GND", "In3.Cu": "VPH_PWR", "In4.Cu": "GND", "In6.Cu": "GND"},
 }

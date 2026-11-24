@@ -144,8 +144,8 @@ ldc_set_location -site {R8} [get_ports {us_echo[8]}]
 ldc_set_port -iobuf {IO_TYPE=LVCMOS18H} [get_ports {us_echo[8]}]
 ldc_set_location -site {T8} [get_ports {us_echo[9]}]
 ldc_set_port -iobuf {IO_TYPE=LVCMOS18H} [get_ports {us_echo[9]}]
-# K14 ADP_SPARE0_P: no port in uno_top.v yet (SLVS/LVCMOS12H)
-# M14 ADP_SPARE1_P: no port in uno_top.v yet (SLVS/LVCMOS12H)
+# R14 ADP_SPARE0_P: no port in uno_top.v yet (SLVS/LVCMOS12H)
+# T13 ADP_SPARE1_P: no port in uno_top.v yet (SLVS/LVCMOS12H)
 ldc_set_location -site {J8} [get_ports {cam_fsync}]
 ldc_set_port -iobuf {IO_TYPE=LVCMOS33} [get_ports {cam_fsync}]
 ldc_set_location -site {J16} [get_ports {i2c0_scl}]

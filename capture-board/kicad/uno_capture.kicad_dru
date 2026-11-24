@@ -8,12 +8,9 @@
 (rule "PCIE_85R on In3.Cu: 0.101 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'PCIE_85R' && A.Layer == 'In3.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.101mm)))
-(rule "PCIE_85R on In5.Cu: 0.079 mm for its impedance over this stack-up"
+(rule "PCIE_85R on In5.Cu: 0.095 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'PCIE_85R' && A.Layer == 'In5.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.079mm)))
-(rule "PCIE_85R on B.Cu: 0.096 mm for its impedance over this stack-up"
-  (condition "A.NetClass == 'PCIE_85R' && A.Layer == 'B.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.096mm)))
+  (constraint track_width (min 0.075mm) (opt 0.095mm)))
 (rule "USB_90R on F.Cu: 0.086 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'USB_90R' && A.Layer == 'F.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.086mm)))
@@ -23,12 +20,9 @@
 (rule "USB_90R on In3.Cu: 0.089 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'USB_90R' && A.Layer == 'In3.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.089mm)))
-(rule "USB_90R on In5.Cu: 0.075 mm for its impedance over this stack-up"
+(rule "USB_90R on In5.Cu: 0.081 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'USB_90R' && A.Layer == 'In5.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.075mm)))
-(rule "USB_90R on B.Cu: 0.086 mm for its impedance over this stack-up"
-  (condition "A.NetClass == 'USB_90R' && A.Layer == 'B.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.086mm)))
+  (constraint track_width (min 0.075mm) (opt 0.081mm)))
 (rule "MIPI_100R on F.Cu: 0.075 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'MIPI_100R' && A.Layer == 'F.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.075mm)))
@@ -41,9 +35,6 @@
 (rule "MIPI_100R on In5.Cu: 0.075 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'MIPI_100R' && A.Layer == 'In5.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.075mm)))
-(rule "MIPI_100R on B.Cu: 0.075 mm for its impedance over this stack-up"
-  (condition "A.NetClass == 'MIPI_100R' && A.Layer == 'B.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.075mm)))
 (rule "GMSL_50R on F.Cu: 0.09 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'GMSL_50R' && A.Layer == 'F.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.09mm)))
@@ -53,9 +44,6 @@
 (rule "GMSL_50R on In3.Cu: 0.107 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'GMSL_50R' && A.Layer == 'In3.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.107mm)))
-(rule "GMSL_50R on In5.Cu: 0.075 mm for its impedance over this stack-up"
+(rule "GMSL_50R on In5.Cu: 0.114 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'GMSL_50R' && A.Layer == 'In5.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.075mm)))
-(rule "GMSL_50R on B.Cu: 0.09 mm for its impedance over this stack-up"
-  (condition "A.NetClass == 'GMSL_50R' && A.Layer == 'B.Cu'")
-  (constraint track_width (min 0.075mm) (opt 0.09mm)))
+  (constraint track_width (min 0.075mm) (opt 0.114mm)))

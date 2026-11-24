@@ -681,12 +681,17 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
     only, an embedded microstrip. `planes` are the board's plane layer names (model.PLANES); without
     them the layer next to each outer layer is taken as the plane. A width under the fabricator's
     minimum is raised to the minimum, the nearest legal width, and reported. None for a layer with no
-    plane on either side, where no width sets an impedance."""
+    plane on either side, or with its one plane beyond a signal layer, where no width sets an impedance."""
     stack = Stack(layers, thickness or {4: 1.0, 8: 1.0}[layers])
     names = stack.names
     plane_idx = {names.index(n) for n in planes} if planes else {1, layers - 2}
     li = names.index(layer)
     if li in plane_idx or layer_impedance(0.1, pair, stack, li, plane_idx) is None:
+        return None
+    up, down = stack.planes_beside(li, plane_idx)
+    if None in (up, down) and abs((down if up is None else up) - li) > 1:
+        # Its only plane is on one side and not on the neighbouring layer (the capture board's In6 and
+        # B.Cu, below In4): what is routed on the layers between sets the impedance, not a width.
         return None
     need = _solve(lambda w: layer_impedance(w, pair, stack, li, plane_idx), ohms)
     w = max(need, RULES[layers][0])

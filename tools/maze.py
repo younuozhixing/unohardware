@@ -539,16 +539,25 @@ def draw(board, net, path, width, rules, helpers, blind=()):
 
 PAIR_OUT = (0.5, 1.6)       # mm from the middle of a pair's two pads to where its coupled run may begin: the breakout
 PAIR_VIA = 60               # a pair's layer change costs this many grid steps: two vias, and a break in the coupling
+PAIR_ASIDE = 0.15           # mm to either side of straight out that a breakout between fine-pitch pins may end
 
 
-def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach=4.0, margin=MARGIN, nodes=NODES, stats=None):
+def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach=4.0, margin=MARGIN, nodes=NODES, stats=None,
+              layer_cost=None, blind=(), straight=(None, None)):
     """The centre line of a differential pair routed as one: a path for a single track as wide as the
     two sides and the gap between them, from the breakout of one end to the breakout of the other.
     `nets` are the two sides, a and b the middle of their two pads at each end as (x, y, layer id),
     `width` a side's width (one number or {layer: mm}) and `gap` the copper between the sides. The
     path starts and ends PAIR_OUT from a and b on their layers, runs on signal layers only, and
     changes layer only where two vias fit side by side. [(x, y, layer)] or None. split_pair() makes
-    the two tracks of it; the pads are joined to their ends by the ordinary search."""
+    the two tracks of it; the pads are joined to their ends by the ordinary search.
+    `layer_cost` ({layer id: factor of 1 or more}) makes a step on a layer cost that many: a layer
+    with no ground plane beside it is then left as soon as two vias fit. `blind` is the span of the
+    board's blind vias, as layer ids: a change between two layers of the span needs room on those
+    layers only (pair_changes() gives the layers of each change, for the caller to draw it so).
+    `straight` gives, for end a and end b, the unit vector from one of its two pads to the other, or
+    None: the coupled run then begins straight out from between the two pads, within PAIR_ASIDE, and
+    not under the neighbouring pins of the same row, whose own breakouts need that room."""
     edges = helpers.board_edges(board)
     every = list(board.GetEnabledLayers().CuStack())
     layers = [layer for layer in every if layer not in plane_layers]
@@ -573,29 +582,41 @@ def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach
             _mark(grid, x0, y0, shape, wide[layer] / 2 + rules.clear + margin)
         _keepouts(grid, x0, y0, _on(areas, layer), "track", math.hypot(wide[layer] / 2, GRID * 0.7072) + margin)
         hard.append(grid)
-    no_via = np.zeros((nx, ny), dtype=bool)                # for the pair of vias, either way round its middle
+    # For the pair of vias, either way round its middle: what a blind pair meets (the layers of the
+    # span, and every other drill) and what only a through pair meets as well.
+    span = {layer for layer in every if layer in blind}
+    no_blind, rest = np.zeros((nx, ny), dtype=bool), np.zeros((nx, ny), dtype=bool)
     keep = pitch / 2 + max(rules.via_d / 2 + rules.clear, rules.via_drill / 2 + rules.hole_clear) + margin
     for layer in every:
         for shape in foreign[layer]:
-            _mark(no_via, x0, y0, shape, keep)
+            _mark(no_blind if layer in span else rest, x0, y0, shape, keep)
     for vx, vy in one[2]:
-        _mark(no_via, x0, y0, ("c", vx, vy, 0.0), pitch / 2 + rules.hole_to_hole + margin)
-    for shape in one[1]:
-        _mark(no_via, x0, y0, shape, pitch / 2 + rules.via_d / 2 + helpers.PAD_KEEP)
-    _keepouts(no_via, x0, y0, [ar[:3] for ar in areas], "via", pitch / 2 + rules.via_d / 2)
+        _mark(no_blind, x0, y0, ("c", vx, vy, 0.0), pitch / 2 + rules.hole_to_hole + margin)
+    for f in board.GetFootprints():                        # no via in a pad, whatever its net
+        for p in f.Pads():
+            c, big = p.GetPosition(), max(p.GetSizeX(), p.GetSizeY()) / 1e6
+            if p.GetNumber() and box[0] - big <= c.x / 1e6 <= box[2] + big and box[1] - big <= c.y / 1e6 <= box[3] + big:
+                _mark(no_blind if span & set(p.GetLayerSet().CuStack()) else rest, x0, y0, helpers._pad_shape(p),
+                      pitch / 2 + rules.via_d / 2 + helpers.PAD_KEEP)
+    _keepouts(no_blind, x0, y0, [ar[:3] for ar in areas if ar[3] & span], "via", pitch / 2 + rules.via_d / 2)
+    _keepouts(rest, x0, y0, [ar[:3] for ar in areas if not ar[3] & span], "via", pitch / 2 + rules.via_d / 2)
     xs, ys = x0 + GRID * np.arange(nx), y0 + GRID * np.arange(ny)
     away = helpers.EDGE_KEEP + pitch / 2
-    no_via[(xs < edges[0] + away) | (xs > edges[2] - away), :] = True
-    no_via[:, (ys < edges[1] + away) | (ys > edges[3] - away)] = True
+    no_blind[(xs < edges[0] + away) | (xs > edges[2] - away), :] = True
+    no_blind[:, (ys < edges[1] + away) | (ys > edges[3] - away)] = True
+    no_via = no_blind | rest
 
-    def ring(end):
+    def ring(end, along):
         d = np.hypot(xs[:, None] - end[0], ys[None, :] - end[1])
         li = layers.index(end[2])
-        return li, np.argwhere((d >= PAIR_OUT[0]) & (d <= PAIR_OUT[1]) & ~hard[li])
+        ok = (d >= PAIR_OUT[0]) & (d <= PAIR_OUT[1]) & ~hard[li]
+        if along is not None:
+            ok &= np.abs((xs[:, None] - end[0]) * along[0] + (ys[None, :] - end[1]) * along[1]) <= PAIR_ASIDE
+        return li, np.argwhere(ok)
 
     size = nx * ny
-    la, cells = ring(a)
-    lb, goal = ring(b)
+    la, cells = ring(a, straight[0])
+    lb, goal = ring(b, straight[1])
     last = {(lb * nx + int(i)) * ny + int(j) for i, j in goal}
     if stats is not None:
         stats.update(starts=len(cells), goals=len(last), vias=int((~no_via).sum()))
@@ -607,7 +628,9 @@ def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach
         di, dj = abs(i - bi), abs(j - bj)
         return max(0.0, max(di, dj) + 0.4142 * min(di, dj) - slack)
 
-    walls, vias = [g.tobytes() for g in hard], no_via.tobytes()
+    walls, vias, blinds = [g.tobytes() for g in hard], no_via.tobytes(), no_blind.tobytes()
+    inner = [layer in span for layer in layers]
+    dear = [max(1.0, (layer_cost or {}).get(layer, 1.0)) for layer in layers]
     best, came, heap, seen, end = {}, {}, [], 0, None
     for i, j in cells:
         node = (la * nx + int(i)) * ny + int(j)
@@ -629,10 +652,13 @@ def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach
         li, k = divmod(node, size)
         i, j = divmod(k, ny)
         wall = walls[li]
-        hops = [(i + di, j + dj, cost + c, li * size + k + dk) for di, dj, c, dk in steps
+        hops = [(i + di, j + dj, cost + c * dear[li], li * size + k + dk) for di, dj, c, dk in steps
                 if 0 <= i + di < nx and 0 <= j + dj < ny and not wall[k + dk]]
         if not vias[k]:
             hops += [(i, j, cost + PAIR_VIA, lo * size + k) for lo in range(len(layers)) if lo != li and not walls[lo][k]]
+        elif inner[li] and not blinds[k]:
+            hops += [(i, j, cost + PAIR_VIA, lo * size + k) for lo in range(len(layers))
+                     if lo != li and inner[lo] and not walls[lo][k]]
         for p, q, total, nxt in hops:
             if total < best.get(nxt, 1e18):
                 best[nxt] = total
@@ -672,12 +698,11 @@ def _offset(pts, d):
     return out, dirs
 
 
-def split_pair(path, width, gap, pitch):
-    """The two sides of a pair from its centre line (find_pair): for the side to the left of the
-    direction of travel and then the one to the right, the tracks as (layer, p, q, width), the vias
-    as (x, y) and the two ends as (x, y, layer). Where the centre line changes layer each side gets
-    its own via, `pitch` apart across the line, and a short piece out to it on both layers. None for a
-    centre line with no run in it."""
+def _pair_lines(path):
+    """A centre line as [(layer, [points])], one entry per layer it runs on, straight runs as one
+    segment each, and the layers it starts and ends on. A layer it only touches in one point has no
+    run: between two runs it is left out, and at either end it is a layer change right where the
+    centre line begins or stops (its breakout ring reached on another layer than the pads')."""
     runs = []
     for x, y, layer in path:
         if runs and runs[-1][0] == layer:
@@ -686,33 +711,61 @@ def split_pair(path, width, gap, pitch):
         else:
             runs.append((layer, [(x, y)]))
     lines = []
-    for layer, pts in runs:                              # straight runs become one segment each
+    for layer, pts in runs:
         keep = [pts[0]]
         for p, q in zip(pts[1:], pts[2:] + [None]):
             o = keep[-1]
             if q is None or abs((p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])) > 1e-7:
                 keep.append(p)
         lines.append((layer, keep))
-    lines = [(layer, pts) for layer, pts in lines if len(pts) > 1]
+    return [(layer, pts) for layer, pts in lines if len(pts) > 1], runs[0][0], runs[-1][0]
+
+
+def pair_changes(path):
+    """The layers each via of split_pair() joins, in the order of its vias: [(from layer, to layer)]."""
+    lines, head, tail = _pair_lines(path)
+    on = [layer for layer, _ in lines]
+    on = ([head] if on and head != on[0] else []) + on + ([tail] if on and tail != on[-1] else [])
+    return list(zip(on, on[1:]))
+
+
+def split_pair(path, width, gap, pitch):
+    """The two sides of a pair from its centre line (find_pair): for the side to the left of the
+    direction of travel and then the one to the right, the tracks as (layer, p, q, width), the vias
+    as (x, y) and the two ends as (x, y, layer). Where the centre line changes layer each side gets
+    its own via, `pitch` apart across the line, and a short piece out to it on both layers; where it
+    changes layer at its very first or last point, the vias are that end of the two sides. None for a
+    centre line with no run in it."""
+    lines, head, tail = _pair_lines(path)
     if not lines:
         return None                                      # the two breakouts meet: nothing to run side by side
     sides = []
     for sign in (1, -1):
         tracks, vias, at = [], [], None
+
+        def beside(c, d):                                # this side's via where the centre line changes layer at c, heading d
+            return (c[0] - d[1] * sign * pitch / 2, c[1] + d[0] * sign * pitch / 2)
+
         for n, (layer, pts) in enumerate(lines):
             w = _width(width, layer)
             off, dirs = _offset(pts, sign * (w + gap) / 2)
+            if n == 0:
+                first = off[0] + (layer,)
+                if head != layer:                        # the line begins with a layer change
+                    at = beside(pts[0], dirs[0])
+                    vias.append(at)
+                    first = at + (head,)
             if at is not None:                           # from this side's via onto the new layer
                 tracks.append((layer, at, off[0], w))
             tracks += [(layer, p, q, w) for p, q in zip(off, off[1:])]
-            if n < len(lines) - 1:
-                d, c = dirs[-1], pts[-1]
-                at = (c[0] - d[1] * sign * pitch / 2, c[1] + d[0] * sign * pitch / 2)
+            last = off[-1] + (layer,)
+            if n < len(lines) - 1 or tail != layer:
+                at = beside(pts[-1], dirs[-1])
                 tracks.append((layer, off[-1], at, w))
                 vias.append(at)
-            if n == 0:
-                first = off[0] + (layer,)
-        sides.append((tracks, vias, (first, off[-1] + (layer,))))
+                if n == len(lines) - 1:                  # the line stops with a layer change
+                    last = at + (tail,)
+        sides.append((tracks, vias, (first, last)))
     return sides
 
 

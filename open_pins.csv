@@ -26,15 +26,19 @@ uno_capture,U1,Lattice LFCPNX-100-9ASG256I,E10,SerDes not used: the link to the 
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,J12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K14,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L11,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L12,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L14,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M11,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M14,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N15,unused user I/O
@@ -47,14 +51,10 @@ uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R11,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R14,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R15,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R16,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T11,unused user I/O
 uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T14,unused user I/O
 uno_capture,Y1,ECS-TXO-2016-33-250-TR,1,enable / no-connect pad of the oscillator; confirm when the part is chosen
 uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
 uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)

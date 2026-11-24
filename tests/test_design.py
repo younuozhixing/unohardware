@@ -112,7 +112,7 @@ def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
     dogbones = route.fanout(board, route.rules_for(board, smallest=True))
     done, blocked = route.via_in_pad(board, "uno_capture", skip=set(dogbones))
     assert blocked == []
-    assert len(dogbones) + len(done) == 161             # every netted interior ball, one way or the other
+    assert len(dogbones) + len(done) == 159             # every netted interior ball, one way or the other
     assert not set(dogbones) & set(done)
 
 
@@ -1732,9 +1732,12 @@ def test_class_widths_follow_the_layer_and_its_planes():
             assert z == pytest.approx(target, rel=0.02) or w == kicad.RULES[8][0], (cls, layer, w, z)
         assert widths[cls]["In3.Cu"] > widths[cls]["In2.Cu"]                 # further from its planes, so wider
     assert stack.line(3, 0.2, 1, 6)[2] == "stripline" and stack.line(0, 0.2, None, 1)[2] == "microstrip"
-    # the capture board's In5 lies between two planes a core apart: the narrowest of its layers
+    # the capture board has two ground planes: In5 runs against In4 alone, and In6 and B.Cu have that
+    # plane beyond a signal layer, so no width of theirs sets an impedance and they get none
     capture_w = kicad.class_widths(8, 1.0, model.PLANES["uno_capture"])["GMSL_50R"]
-    assert capture_w["In5.Cu"] < capture_w["In2.Cu"] and "In4.Cu" not in capture_w
+    assert set(capture_w) == {"F.Cu", "In2.Cu", "In3.Cu", "In5.Cu"}
+    assert kicad.trace(100, 8, True, "B.Cu", model.PLANES["uno_capture"], 1.0) is None
+    assert kicad.trace(100, 8, True, "In3.Cu", planes, 1.0)                      # between two planes, though next to neither
     rules = "\n".join(kicad.width_rules(8, 1.0, planes))
     assert "A.NetClass == 'MIPI_100R' && A.Layer == 'In3.Cu'" in rules
     assert f"(constraint track_width (min 0.075mm) (opt {widths['MIPI_100R']['In3.Cu']:g}mm))" in rules
@@ -1786,6 +1789,15 @@ def test_pair_is_split_from_its_centre_line():
     off, _ = maze._offset([(0.0, 0.0), (5.0, 0.0), (10.0, 5.0)], 0.2)           # a 45 degree corner keeps the distance
     assert route._seg_pt((0.0, 0.0), (5.0, 0.0), off[1]) == pytest.approx(0.2, abs=1e-9)
     assert route._seg_pt((5.0, 0.0), (10.0, 5.0), off[1]) == pytest.approx(0.2, abs=1e-9)
+    # a centre line that changes layer at its last point, or its first: the two vias are that end of
+    # the two sides, on the layer it changes to (the capture board's pairs reach J2's breakout so)
+    path = [(0.0, 0.0, F), (5.0, 0.0, F), (5.0, 0.0, B)]
+    (lt, lv, ltips), (rt, rv, rtips) = maze.split_pair(path, 0.1, 0.15, 0.56)
+    assert lv == [(5.0, 0.28)] and rv == [(5.0, -0.28)] and ltips[1] == (5.0, 0.28, B) and rtips[1] == (5.0, -0.28, B)
+    assert lt[-1] == (F, (5.0, 0.125), (5.0, 0.28), 0.1) and ltips[0] == (0.0, 0.125, F)
+    assert maze.pair_changes(path) == [(F, B)] and maze.pair_changes([(0.0, 0.0, B)] + path) == [(B, F), (F, B)]
+    (lt, lv, ltips), _ = maze.split_pair([(0.0, 0.0, B)] + path, 0.1, 0.15, 0.56)
+    assert lv == [(0.0, 0.28), (5.0, 0.28)] and ltips[0] == (0.0, 0.28, B) and lt[0] == (F, (0.0, 0.28), (0.0, 0.125), 0.1)
 
 
 def test_pair_is_routed_coupled_between_its_breakouts(tmp_path):
@@ -1813,6 +1825,109 @@ def test_pair_is_routed_coupled_between_its_breakouts(tmp_path):
     row = [r for r in rows if r["name"] == "CSI9"][0]
     assert float(row["coupled_pct"]) >= 80 and abs(float(row["z_dev_pct"])) < 10, row
     assert not [f for f in findings if f["sev"] == "FAIL"], findings
+
+
+def test_pairs_keep_to_the_layers_beside_a_ground_plane():
+    """The capture board has six routing layers and two ground planes: a pair runs on the four layers
+    next to a plane. The pair search prices the other two, the autorouter is told the list, and a
+    board whose signal layers all lie beside ground is told nothing."""
+    import pcbnew
+    import maze
+    eight = pcbnew.BOARD()
+    eight.SetCopperLayerCount(8)
+    ids = lambda board, *names: {board.GetLayerID(n) for n in names}
+    assert route.pair_layers(eight, model.PLANES["uno_capture"]) == ids(eight, "F.Cu", "In2.Cu", "In3.Cu", "In5.Cu")
+    assert route.pair_layers(eight, {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"}) == ids(eight, "F.Cu", "In2.Cu", "In5.Cu", "B.Cu")
+    assert len(route.pair_layers(eight, {})) == 8                       # no plane at all: nothing to prefer
+    board = _si_board()
+    assert route.pair_layers(board, model.PLANES["uno_adp_gmsl"]) == {pcbnew.F_Cu, pcbnew.B_Cu}
+    assert "uno_capture" in route.PAIR_BOARDS and route.PAIR_SPACE["uno_capture"] > model.IMPEDANCE[8][2]
+    # the search: 14 mm on a layer that costs six times as much is left for the other layer and two via pairs
+    rules = route.FOUR_LAYER
+    ends = ((3.0, 10.0, pcbnew.F_Cu), (17.0, 10.0, pcbnew.F_Cu))
+    plain = maze.find_pair(board, ("A_P", "A_N"), ends[0], ends[1], 0.09, 0.15, rules, {pcbnew.In1_Cu, pcbnew.In2_Cu}, route)
+    dear = maze.find_pair(board, ("A_P", "A_N"), ends[0], ends[1], 0.09, 0.15, rules, {pcbnew.In1_Cu, pcbnew.In2_Cu}, route,
+                          layer_cost={pcbnew.F_Cu: route.PAIR_OFF_PLANE})
+    assert {p[2] for p in plain} == {pcbnew.F_Cu}
+    on_b = [p for p in dear if p[2] == pcbnew.B_Cu]
+    assert dear[0][2] == dear[-1][2] == pcbnew.F_Cu and max(p[0] for p in on_b) - min(p[0] for p in on_b) > 8.0
+    # the autorouter's file
+    dsn = ("(layer F.Cu\n      (type signal)\n)(layer In1.Cu\n      (type signal)\n)(layer In3.Cu\n      (type signal)\n)"
+           "(class MIPI_100R A_P A_N\n (circuit (use_via v))\n (rule\n (width 75)\n (clearance 75)\n )\n )")
+    out = route.dsn_rules(dsn, {"In1.Cu": "GND"}, {}, {"MIPI_100R": ["F.Cu"], "USB_90R": ["F.Cu"]})
+    assert "(circuit (use_layer F.Cu)\n        (use_via v))" in out
+    assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {}, {"MIPI_100R": ["F.Cu", "In3.Cu"]})
+    assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
+
+
+def test_capture_supply_copper_carries_its_budget(design):
+    """The capture board's three budgeted rails are drawn: every contact of VCAM and +5V on J1 and J2
+    and every +5V_SENS contact of J4 lies in an area, each area on In6 is wide enough for its rail at
+    route.RAIL_DT, each via group carries the budget at the audit's 10 K, and laid on the generated
+    board the copper reaches from source to load by the audit's own network with nothing else routed."""
+    import collections
+    import pcbnew
+    import si_audit
+    cap = design["boards"][0]
+    assert {net for _, net, *_ in cap.pours} == {net for net, _, _ in cap.vias} == {"VCAM", "+5V", "+5V_SENS"}
+    for layer, net, x0, y0, x1, y1 in cap.pours:
+        assert 0.3 <= x0 < x1 <= cap.w - 0.3 and 0.3 <= y0 < y1 <= cap.h - 0.3, (layer, net)
+    need = lambda amps: si_audit.rail_need(amps, route.RAIL_DT)
+    wide = lambda span: span[1] - span[0]
+    assert si_audit.ampacity(wide(capture.VCAM_BAND), False) >= need(capture.LOAD_VCAM_A)
+    assert si_audit.ampacity(wide(capture.VCAM_RISER), False) >= need(capture.LOAD_VCAM_A)
+    assert si_audit.ampacity(wide(capture.P5V_BAND), False) >= need(capture.LOAD_5V_A)
+    assert si_audit.ampacity(wide(capture.SENS_RISER), True) >= capture.SENS_RAIL_A           # an outer layer: 10 K
+    assert si_audit.ampacity(wide(capture.SENS_BAR), True) >= capture.SENS_RAIL_A
+    per_via = si_audit.via_ampacity(route.SUPPLY_VIA[1])
+    west = collections.Counter(net for net, x, y in cap.vias if x < 20)
+    east = collections.Counter(net for net, x, y in cap.vias if x > 30 and y < 25)
+    assert min(west["VCAM"], east["VCAM"]) * per_via >= capture.LOAD_VCAM_A
+    assert west["+5V"] * per_via >= capture.LOAD_5V_A
+    assert sum(net == "+5V_SENS" for net, _, _ in cap.vias) * per_via >= capture.SENS_RAIL_A
+    # the boxes computed for the DF40 pads are the pads KiCad places
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    for ref in ("J1", "J2"):
+        boxes = sorted(capture.df40_pads(ref, "VCAM"))
+        pads = sorted((p.GetBoundingBox().GetLeft() / 1e6 - kicad.OX, kicad.OY + cap.h - p.GetBoundingBox().GetBottom() / 1e6,
+                       p.GetBoundingBox().GetRight() / 1e6 - kicad.OX, kicad.OY + cap.h - p.GetBoundingBox().GetTop() / 1e6)
+                      for p in board.FindFootprintByReference(ref).Pads() if p.GetNetname() == "VCAM")
+        assert len(boxes) == len(pads) == capture.VCAM_PINS
+        for want, got in zip(boxes, pads):
+            assert want == pytest.approx(got, abs=0.01), (ref, want, got)
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    joined = collections.Counter((ref, pad.GetNetname()) for ref, pad in route.supply_copper(board, "uno_capture"))
+    assert joined[("J1", "VCAM")] == joined[("J2", "VCAM")] == capture.VCAM_PINS
+    assert joined[("J1", "+5V")] == 8 and joined[("J2", "+5V")] == 4 and joined[("U34", "+5V")] == 1
+    assert joined[("J4", "+5V_SENS")] == capture.CONNECTORS["J4"][1].count("+5V_SENS") and joined[("U34", "+5V_SENS")] == 1
+    assert {net for _, net in joined} == {"VCAM", "+5V", "+5V_SENS"}        # and no pad of another net under an area
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    view = si_audit.View(board, "uno_capture")
+    for net, (amps, sources, loads, _) in si_audit.rails("uno_capture").items():
+        if net in ("VCAM", "+5V", "+5V_SENS"):
+            assert si_audit.rail_flow(view, net, sources, loads)["capacity"] >= amps, net
+
+
+def test_capture_camera_pins_keep_room_to_change_layer(design):
+    """Round J1's camera pins no other part has a pad on either side of the board (capture.CSI_KEEP):
+    a sensor over them (the IMU and the barometer stood there) leaves the pairs no place for their
+    vias. And the pairs' vias at J2, where the 1.8 V converter is under the pins, are blind."""
+    import pcbnew
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    x0, y0, x1, y1 = capture.CSI_KEEP
+    box = (kicad.OX + x0, kicad.OY + capture.BH - y1, kicad.OX + x1, kicad.OY + capture.BH - y0)
+    inside = []
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            b = pad.GetBoundingBox()
+            if fp.GetReference() != "J1" and b.GetRight() / 1e6 > box[0] and b.GetLeft() / 1e6 < box[2] \
+                    and b.GetBottom() / 1e6 > box[1] and b.GetTop() / 1e6 < box[3]:
+                inside.append(fp.GetReference())
+    assert sorted(set(inside)) == []
+    pins = [n for n, name in enumerate(capture.CONNECTORS["J1"][1], 1) if name.startswith("CSI")]
+    xs = [capture.J1_XY[0] - 7.8 + capture.DF40_PITCH * ((n - 1) // 2) for n in pins]
+    assert len(pins) == 24 and x0 < min(xs) - 0.5 and max(xs) + 0.5 < x1
+    assert route.VIA_IN_PAD_SPAN["uno_capture"] == "In3.Cu"
 
 
 def _maze_board(wall_layers):
