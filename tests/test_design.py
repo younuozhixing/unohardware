@@ -1947,6 +1947,50 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_the_router_is_not_given_vias_of_a_net_it_is_not_told_of(monkeypatch):
+    """A net whose every pad a supply area connects has no pad in the router's copy; KiCad's export then
+    writes its vias and not the net, and Freerouting stalls. Such vias become keep-outs in the copy,
+    a file that still names an undeclared net is refused, and a router that sits idle is stopped."""
+    import time
+    import pcbnew
+    board = _si_board()
+    _si_net(board, "VCAM", [(5.0, 5.0), (15.0, 5.0)], 0.2)
+    _si_net(board, "SIG", [(5.0, 15.0), (15.0, 15.0)], 0.2)
+    for name, y in (("VCAM", 5.0), ("SIG", 15.0)):
+        route._add_via(board, board.FindNet(name), 10.0, y, route.FOUR_LAYER)
+    before = len([z for z in board.Zones() if z.GetIsRuleArea()])
+    assert route._orphan_vias(board) == []                             # every net still has a pad
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetNetname() == "VCAM":
+                pad.SetNetCode(0)
+    assert route._orphan_vias(board) == ["VCAM"]
+    assert {t.GetNetname() for t in board.GetTracks()} == {"SIG"}
+    keep = [z for z in board.Zones() if z.GetIsRuleArea()]
+    assert len(keep) - before == 1 and keep[-1].GetDoNotAllowVias() and keep[-1].GetDoNotAllowTracks()
+    box = keep[-1].GetBoundingBox()
+    assert box.GetWidth() / 1e6 >= route.FOUR_LAYER.via_d and box.Contains(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(5.0)))
+    assert len(keep[-1].GetLayerSet().CuStack()) == 4
+    dsn = ("(structure (plane GND (polygon In1.Cu 0 0 0)))(network (net A\n (pins R1-1))\n (class c A VCAM))"
+           "(wiring (via v 1 2 (net %s)(type fix)))")
+    assert route.dsn_orphans(dsn % "VCAM") == ["VCAM"] and route.dsn_orphans(dsn % "A") == [] and route.dsn_orphans(dsn % "GND") == []
+    # the stall guard: an idle container is killed after STALL_S, a busy one is left to finish
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd[:2])
+        if cmd[:2] == ["docker", "run"]:
+            time.sleep(0.4)
+        return route.subprocess.CompletedProcess(cmd, 0, "0.10%\n", "")
+    monkeypatch.setattr(route.subprocess, "run", run)
+    monkeypatch.setattr(route, "STALL_POLL", 0.05)
+    monkeypatch.setattr(route, "STALL_S", 0.1)
+    log, stalled = route.run_router(["docker", "run", "x"], "x")
+    assert stalled and ["docker", "kill"] in calls and log.returncode == 0
+    monkeypatch.setattr(route, "STALL_S", 60)
+    assert route.run_router(["docker", "run", "x"], "x")[1] is False
+
+
 def test_copper_model_sees_a_long_track_that_only_passes_through():
     """A straight track far longer than the box asked about, with both ends and its middle outside it,
     is still copper in the box: a via searched beside a pad must not land on it."""
