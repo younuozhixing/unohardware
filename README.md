@@ -68,6 +68,7 @@ Regenerate after any change (needs KiCad 10 installed in `/Applications`):
 make boards    # KiCad projects, BOMs, netlists, placement files, fabrication files, viewer
 make case      # STL files and renders of the case (needs the local uno-scad container image)
 make drivers   # Linux modules, against the kernel headers in KDIR
+sh tools/images.sh   # once: build the local uno-route, uno-scad and uno-rtl container images
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
 make si        # audit impedance, coupling, return path, vias and supply copper of the routed boards: si_report.md
