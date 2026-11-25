@@ -1371,12 +1371,30 @@ def counts(findings, board=None):
     return tuple(sum(f["sev"] == s and (board is None or f["board"] == board) for f in findings) for s in SEVERITIES)
 
 
-# Hand-written reading of the 25 Nov run. The numbers above it are regenerated on every run; this text
+# Hand-written reading of the 25 and 26 Nov runs. The numbers above it are regenerated on every run; this text
 # is not, so it says which run it read.
-READING = """## Reading the results (25 Nov, second run)
+READING = """## Reading the results (26 Nov)
 
-This section was written by reading the run, not generated; re-read it if the routing changes. The run
-before it (earlier on 25 Nov) had 81 FAIL and 902 WARN, the one of 24 Nov 186 and 1218.
+This section was written by reading the run, not generated; re-read it if the routing changes.
+
+**What changed on 26 Nov.**
+
+- **The audit rates supply areas and rail branches.** A drawn area is cut between the copper that feeds
+   it and the copper that leads on, and its narrowest cross-section is rated as a track of that width;
+   a rail that divides between connectors or switches is rated branch by branch, at the board's budget
+   per part where it declares one and otherwise by its share of the contacts (the finding says which).
+   No limit changed. On the five released boards this found no FAIL. It raised the compute board's VBUS
+   from 19 to 27 K (0.28 mm of area between the receptacle's pin rows) and VCAM from 18 to 25 K (3.5 mm
+   of the In5 area), and gave WARNs to VBAT_F (18 K), VBAT and VPH_PWR (11 K), the HDMI card's +5V_CAM
+   (23 K, a 0.49 mm strip), the 12-camera card's +5V (12 K) and the frame's P3 branch (12 K). VBUS is
+   3 K under the limit and its neck depends on the routing: a trial route read 32 K.
+- **The HDMI card's CSI pairs are laid coupled before the autorouter**, as on the capture board: 6 of
+   12 found a corridor, and 4 of the card's 24 pairs now run coupled over 80 % (none before). The same
+   method was tried on the frame, the 12-camera card and the compute board and released none of them
+   in two full routes each (audit.md, 26 Nov); they are as routed on 25 Nov.
+
+**The rest of this section is the reading of 25 Nov**, which still holds for those three boards. Where it
+says no zone neck is measured and a rail with two sources is one network, that is no longer so.
 
 **Five boards have no FAIL now and pass `make release`**: the three camera cards, the compute board and
 the module frame, with 777 WARN between them. All 49 FAIL left are the capture board's, which was not

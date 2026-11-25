@@ -2000,6 +2000,11 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     board = _si_board()
     assert route.pair_layers(board, model.PLANES["uno_adp_gmsl"]) == {pcbnew.F_Cu, pcbnew.B_Cu}
     assert "uno_capture" in route.PAIR_BOARDS and route.PAIR_SPACE["uno_capture"] > model.IMPEDANCE[8][2]
+    # the HDMI card's pairs are laid coupled too, before its plane vias, in name order; the boards that
+    # did not release that way are left to the autorouter at a lone line's width
+    assert "uno_adp_hdmi" in route.PAIR_BOARDS and "uno_adp_hdmi" in route.PAIRS_BEFORE_PLANE_VIAS
+    assert "uno_adp_hdmi" not in route.PAIR_SHORT_FIRST
+    assert not {"uno_som", "uno_adp_gmsl12", "uno_compute"} & set(route.PAIR_BOARDS)
     # the search: 14 mm on a layer that costs six times as much is left for the other layer and two via pairs
     rules = route.FOUR_LAYER
     ends = ((3.0, 10.0, pcbnew.F_Cu), (17.0, 10.0, pcbnew.F_Cu))

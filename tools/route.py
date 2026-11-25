@@ -2305,7 +2305,8 @@ def _twin_via(board, info, tag, view, edges, areas, rules, added):
 # none of its three pairs found one). Tried on all four 8-layer boards on 25 Nov and kept on the HDMI
 # card only: on the frame the pairs are 2.5 to 10 mm long, 60 % of it within 1.5 mm of a pad, and no
 # pair laid coupled read over 71 %; on the 12-camera card five locked pairs left the autorouter one to
-# four connections short on both full routes. The HDMI card's are searched by name, not shortest
+# four connections short on both full routes; on the compute board ten or eleven locked pairs left USBC_TX1
+# 2.4 mm unmatched with no room to tune (first route) or I2C_SDA open (second). The HDMI card's are searched by name, not shortest
 # first: shortest first, CSI3_CLK fell back and was then closed in by its two locked neighbours.
 PAIR_BOARDS = ("uno_adp_gmsl", "uno_capture", "uno_adp_hdmi")
 PAIR_OFF_PLANE = 6          # a step of a coupled pair on a layer with no ground plane beside it costs this many
