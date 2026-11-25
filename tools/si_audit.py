@@ -1388,6 +1388,10 @@ This section was written by reading the run, not generated; re-read it if the ro
    of the In5 area), and gave WARNs to VBAT_F (18 K), VBAT and VPH_PWR (11 K), the HDMI card's +5V_CAM
    (23 K, a 0.49 mm strip), the 12-camera card's +5V (12 K) and the frame's P3 branch (12 K). VBUS is
    3 K under the limit and its neck depends on the routing: a trial route read 32 K.
+- **Later on 26 Nov the compute board was routed again with wider supply copper** (tools/compute.py):
+   VBUS reaches the receptacle at two pins through three vias and reads 9 K (0.57 mm, the two pins' own
+   pads, which no routing narrows), VCAM 18 K (4.3 mm of In5) and VBAT_F 12 K (2.7 mm). The numbers
+   given for those three rails above and below are the earlier ones. The board has 255 WARN (271).
 - **The HDMI card's CSI pairs are laid coupled before the autorouter**, as on the capture board: 6 of
    12 found a corridor, and 4 of the card's 24 pairs now run coupled over 80 % (none before). The same
    method was tried on the frame, the 12-camera card and the compute board and released none of them
@@ -1397,7 +1401,8 @@ This section was written by reading the run, not generated; re-read it if the ro
 says no zone neck is measured and a rail with two sources is one network, that is no longer so.
 
 **Five boards have no FAIL now and pass `make release`**: the three camera cards, the compute board and
-the module frame, with 777 WARN between them. All 49 FAIL left are the capture board's, which was not
+the module frame, with 761 WARN between them (777 before the compute board's route of
+26 Nov). All 49 FAIL left are the capture board's, which was not
 routed again and is as it was on 24 Nov.
 
 **What was changed in the generator and the router since the first run of 25 Nov.**
