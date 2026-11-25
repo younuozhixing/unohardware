@@ -955,6 +955,10 @@ PLANE_FIRST = ("uno_adp_gmsl", "uno_adp_gmsl12", "uno_adp_hdmi", "uno_compute", 
 # ... after its pairs, not before, on the board whose pairs are laid first as coupled runs across the
 # whole board: its twelve camera pairs take their corridors from J1 to J2 before 280 ground vias stand in them.
 PAIRS_BEFORE_PLANE_VIAS = ("uno_capture",)
+# Supply nets drawn as a strip on an outer layer whose pads on the other side get a via into the strip
+# where one lands in it, like a plane pad: the capture board's 5 V runs along the top side over the
+# converters on the bottom side.
+STRIP_VIAS = {"uno_capture": ("+5V",)}
 PLANE_REACH = 0.8             # mm beyond the pad that its plane via may stand
 # ... and this much further when the nearest spot lies in the field of a fine-pitch array. The gaps
 # between an array's pads are the only places its own pads can change layer: on the frame a plug's
@@ -1407,7 +1411,7 @@ def _route(slug, minutes):
 
     def plane_first():
         # the plane nets, and the nets spread over a routing layer as a flood: a via reaches those where the flood is
-        nets = dict(planes, **{"flood " + net: net for net in flood_nets(slug)})
+        nets = dict(planes, **{"flood " + net: net for net in flood_nets(slug) | set(STRIP_VIAS.get(slug, ()))})
         given, bare = plane_vias(board, nets, rules_for(board), skip=joined,
                                  in_pad=slug in PLANE_IN_PAD + PLANE_IN_PAD_LAST, fine_first=slug in PLANE_IN_PAD,
                                  lands=lambda net, spot: net in planes.values() or reaches_plane(board, net, spot[0], spot[1]))
@@ -1460,6 +1464,15 @@ def _route(slug, minutes):
         outer = (wide.GetLayerID("F.Cu"), wide.GetLayerID("B.Cu"))
         for zone in [z for z in wide.Zones() if not z.GetIsRuleArea() and z.GetAssignedPriority() and z.GetLayer() in outer]:
             wide.Remove(zone)
+        if slug in STRIP_VIAS:
+            # ... and with the area gone the router would stand its vias in the strip. Its copy keeps
+            # them out of the narrow supply boxes on the outer layers; the vias those need are there already.
+            for keep in wide.Zones():
+                b = keep.GetBoundingBox()
+                if keep.GetIsRuleArea() and keep.GetDoNotAllowTracks() and not keep.GetDoNotAllowVias() \
+                        and keep.GetLayerSet().CuStack() and set(keep.GetLayerSet().CuStack()) <= set(outer) \
+                        and min(b.GetWidth(), b.GetHeight()) / 1e6 < SUPPLY_NARROW:
+                    keep.SetDoNotAllowVias(True)
     if not pcbnew.ExportSpecctraDSN(wide, dsn):
         raise SystemExit(f"{slug}: Specctra export failed")
     thickness = pcbnew.ToMM(wide.GetDesignSettings().GetBoardThickness())
@@ -2026,7 +2039,7 @@ def finish(slug, board, dst, planes, fresh=False):
         if closed:
             pcbnew.ZONE_FILLER(board).Fill(board.Zones())
             pcbnew.SaveBoard(dst, board)             # open_pads() reads the file
-        stitched = stitch_planes(board, dst, set(planes.values()) | supply_nets(slug), rules)
+        stitched = stitch_planes(board, dst, set(planes.values()) | supply_nets(slug) | set(STRIP_VIAS.get(slug, ())), rules)
         # Last, the pads that are on no plane net and still isolated: a short track to the nearest
         # copper of the same net that a track clears the way to.
         joined = join_pads(board, dst, rules)

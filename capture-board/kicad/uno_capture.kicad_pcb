@@ -198,7 +198,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "01044aa1-4b93-409f-ae42-eadf59dece97")
-		(at 132 125)
+		(at 126.85 118.4)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP3"
@@ -1315,7 +1315,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "3c78432b-7e48-48a9-af26-04f9d6075eca")
-		(at 132 122.8)
+		(at 128.949999 116.2)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP6"
@@ -3506,7 +3506,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "578aa77d-3849-4ca9-8b52-1a35e131eba1")
-		(at 129.8 122.8)
+		(at 126.85 116.2)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP5"
@@ -6975,7 +6975,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "74e62888-adbe-4e40-8b19-7114dcaeebec")
-		(at 127.6 122.8)
+		(at 128.949999 118.4)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP4"
@@ -7359,7 +7359,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "830fd814-c59d-4a81-b1c6-3a72823e4c11")
-		(at 129.8 125)
+		(at 128.949999 120.6)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP2"
@@ -7459,7 +7459,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "868742c2-c6e9-4bed-9f30-a5d3f96830ba")
-		(at 132 117.5)
+		(at 128.9 114.1)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID2"
@@ -8989,7 +8989,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "b590a35c-b68b-4d19-bb5a-9f2a51ae34b0")
-		(at 127.6 120.6)
+		(at 126.85 114)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP7"
@@ -12214,7 +12214,7 @@
 	(footprint "TestPoint:TestPoint_Pad_D1.0mm"
 		(layer "F.Cu")
 		(uuid "d127a365-e729-48cb-a6ac-045df45c9727")
-		(at 127.6 125)
+		(at 126.85 120.6)
 		(descr "SMD pad as test Point, diameter 1.0mm")
 		(tags "test point SMD pad")
 		(property "Reference" "TP1"
@@ -54314,7 +54314,7 @@
 		(uuid "fc02386a-2a54-44b4-b0c8-e57982439f04")
 	)
 	(gr_text "UNO-CAP A"
-		(at 126.6 113.1 0)
+		(at 126.6 111.7 0)
 		(layer "F.SilkS")
 		(uuid "75f5cec0-13c6-4441-bfc6-6c8bd7383038")
 		(effects
