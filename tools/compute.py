@@ -191,8 +191,10 @@ def build():
     b.add("D1", "TVS36", 17.4, 24.8, {1: "VBAT_P", 2: "GND"}, rot=180, side="bottom")
     b.two("C", "100n 25V", "REV_VCAP", "VBAT_F", 22.3, 24.2, size="0402", side="top")
     b.two("C", "22n 100V", "VBAT_F", "GND", 23.2, 23.75, size="0603", side="bottom")
+    # VBAT_F: 1.1 mm wider than the three source pins of the diode, on the side away from its gate pin, so
+    # the current also enters the end pin's flank (2.1 mm across the pins alone was 18 K, 26 Nov audit)
     b.pours += [("B.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4), ("In3.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4),
-                ("B.Cu", "VBAT_F", 22.5, 11.1, 24.625, 16.07),
+                ("B.Cu", "VBAT_F", 22.5, 11.1, 25.7, 16.07),
                 ("B.Cu", "VBAT_P", 21.94, 16.7, 24.16, 18.42),
                 ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7), ("In3.Cu", "VBAT_P", 18.3, 23.65, 21.4, 25.95)]
     b.vias += [("VBAT", x, 7.9) for x in (25.2, 25.9, 26.6, 27.3, 28.0, 28.7)]
@@ -203,15 +205,18 @@ def build():
 
     # ---- the three rails ----
     _cell(b, 2, "+5V", 35.82, 12.35, -1, "L2u2", "15.8k", None, grp=(4.4, 0.6), cout="22u 10V")
-    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L3u3X", "10.2k", "7.15k", grp=(2.3, 1.7), cout="22u 25V",
-          vias_l=(-1.8, -1.2, -0.6, 0.0))
+    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L3u3X", "10.2k", "7.15k", grp=(2.3, 1.7), cout="22u 25V")
     _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
           vias_l=(0.0, 0.6, 1.2, 1.8), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
           sw_via=(3.195, 1.9), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
           vias_x=(6.255, 6.755))        # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
     # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
+    # The camera supply's area is 1.4 and 1.6 mm taller where it passes under its own converter: the three
+    # ground vias of the exposed pad stand in a column across it there and left 3.5 mm of its 5.2 (25 K at
+    # 4.46 A, 26 Nov audit). The taller part takes in the input capacitors' vias, which are 2.7 mm from that column.
     b.pours += [("In2.Cu", "VPH_PWR", 24.0, 3.3, 33.2, 6.0), ("In2.Cu", "VPH_PWR", 29.0, 6.0, 33.2, 33.6),
-                ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, 23.2), ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, 29.0)]
+                ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, 23.2), ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, 29.0),
+                ("In5.Cu", "VCAM", 26.0, 16.6, 33.4, 24.8)]
 
     # The far ends of those two paths, which the router used to make with a 0.09 mm track or a single via
     # (25 Nov audit: both far beyond 200 K). Camera supply: P1's sixteen pins and the block between its
@@ -237,7 +242,7 @@ def build():
                                      7: "I2C_SDA", 8: "GND", 9: "GND", 10: "USBC_CC1", 11: "USBC_CC1", 12: "+5V",
                                      13: "+5V", 14: "USBC_CC2", 15: "GND"},
           rot=180)   # VBUS sense (pin 2) faces the receptacle; at 0 degrees it faced the board edge, boxed in
-    b.add("U21", "SW5V", 2.0, 12.55, {1: "VBUS", 2: "USBC_ILIM", 4: "VBUS_EN", 5: "GND", 6: "+5V", 7: "GND"},
+    b.add("U21", "SW5V", 2.0, 12.45, {1: "VBUS", 2: "USBC_ILIM", 4: "VBUS_EN", 5: "GND", 6: "+5V", 7: "GND"},
           nc={3: "open-drain fault flag: no module pin is assigned to read it"})
     open_ = {"6 7 9 10": "no internal connection; pads only for straight-through routing"}
     b.add("D2", "ESD4", 9.8, 10.2, {1: "USB0_HS_P", 2: "USB0_HS_N", 4: "USBC_CC1", 5: "USBC_CC2", 3: "GND", 8: "GND"}, nc=open_)
@@ -264,13 +269,28 @@ def build():
     # pins B4 and A9, and on between the receptacle's two rows of pads to B9 and A4. Routed, it went
     # through one small via (far beyond 200 K, 25 Nov audit). Not a strip to each pair of pins from
     # the left: the two closed pins B5 to B8 in between them, under capacitors that leave no via a place.
-    b.pours += [("F.Cu", "VBUS", 0.925, 13.0, 1.3, 13.95), ("F.Cu", "VBUS", 0.925, 13.55, 4.0, 13.95),
-                ("F.Cu", "VBUS", 3.5, 11.3, 4.0, 13.95),
-                ("B.Cu", "VBUS", 3.5, 11.275, 4.0, 12.6),
-                ("B.Cu", "VBUS", 3.5, 11.275, 6.3, 11.575), ("B.Cu", "VBUS", 5.95, 11.525, 7.298, 11.825),
+    #
+    # Rated by its narrowest cross-section (26 Nov audit) that path was 27 K: 0.3 mm of strip ahead of
+    # pin B4, two vias, and 0.375 mm where the area left the switch's pin, each under 1.5 A at 10 K; and
+    # a track laid along the strip took its clearance out of the strip (a trial route read 0.26 mm, 32 K).
+    # So the path now reaches the receptacle twice, and no width on it is left to the router:
+    #  - top side: copper beside the switch's pin as well as beyond its end, and the bar between the
+    #    switch and the receptacle's shield tab as tall as those two leave (0.52 mm);
+    #  - a third via 2.4 mm up the strip beside the port controller, whose VBUS pin the area now takes
+    #    in, and under it a second strip, to pin B9 from the left. Pins B5 to B8 still leave on the
+    #    underside between the two strips; the link between the vias is on the top side;
+    #  - each strip is 0.5 mm wide up to the pads either side of its pin, so a track along it takes
+    #    its clearance from copper that is spare; what is left is the pin's own 0.3 mm pad, twice.
+    b.pours += [("F.Cu", "VBUS", 0.925, 12.9, 1.3, 14.02), ("F.Cu", "VBUS", 0.4, 12.75, 0.925, 14.02),
+                ("F.Cu", "VBUS", 0.4, 13.4, 4.2, 14.02),
+                ("F.Cu", "VBUS", 3.5, 11.3, 4.2, 14.02),
+                ("F.Cu", "VBUS", 3.85, 9.075, 4.25, 11.3), ("F.Cu", "VBUS", 3.025, 9.075, 4.275, 9.325),
+                ("B.Cu", "VBUS", 3.5, 11.175, 4.0, 12.6), ("B.Cu", "VBUS", 3.5, 11.175, 4.95, 11.675),
+                ("B.Cu", "VBUS", 4.95, 11.275, 6.3, 11.575), ("B.Cu", "VBUS", 5.95, 11.525, 7.298, 11.825),
                 ("B.Cu", "VBUS", 5.95, 9.075, 6.3, 11.575),
-                ("B.Cu", "VBUS", 5.05, 8.775, 6.3, 9.075), ("B.Cu", "VBUS", 5.95, 9.025, 7.298, 9.325)]
-    b.vias += [("VBUS", 3.75, y) for y in (11.6, 12.3)]
+                ("B.Cu", "VBUS", 3.8, 8.675, 4.95, 9.175), ("B.Cu", "VBUS", 3.8, 8.675, 4.3, 9.425),
+                ("B.Cu", "VBUS", 4.95, 8.775, 6.3, 9.075), ("B.Cu", "VBUS", 5.95, 9.025, 7.298, 9.325)]
+    b.vias += [("VBUS", 3.75, y) for y in (11.6, 12.3)] + [("VBUS", 4.05, 9.2)]
 
     # ---- Wi-Fi 6 / Bluetooth: module, its two rails, antenna connectors ----
     open_pins = {

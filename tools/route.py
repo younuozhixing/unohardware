@@ -888,11 +888,11 @@ ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": 
            "uno_adp_hdmi": {ref: "6 8 12 14 18" for ref in ("J10", "J11", "J12", "J13")},
            # The ideal diode's gate track is cut off by the VBAT_P area on B.Cu, and P1's low-speed
            # pins sit between the camera lanes and the supply pins: a via each lets them leave on an inner layer.
-           # The port controller's VBUS sense pin faces the board edge and was boxed in on every run.
+           # (The port controller's VBUS sense pin, U20.2, was listed here; compute.py's VBUS area takes it in now.)
            # J5's pin 63 (a camera lane) lies over the 3.8 V inductor's output pad on the other side, where no
            # through via of another net can stand: its via goes below the pad, 3.5 mm down a stub (ESCAPE_FAR).
            # Left to the router the pin was open on two of the runs of 25 Nov.
-           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "U20": "2", "J5": "63"},
+           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "J5": "63"},
            # The protector's I2C data pin faces the deserializer across 1.2 mm; the router closed that channel (25 Nov).
            # So did the track to its fourth camera's supply pin, on the side that faces the coax filters.
            "uno_adp_gmsl": {"U2": "13 19"},
