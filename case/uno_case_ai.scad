@@ -565,7 +565,7 @@ module boards() {
     color("#b08d57") translate([30.84, 23.92, 49.90]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([0.00, 5.32, 45.54]) cube([7.47, 9.95, 3.16]);
     color("#3a3a3a") translate([0.22, 7.33, 49.90]) cube([3.75, 3.75, 0.80]);
-    color("#3a3a3a") translate([0.64, 11.28, 49.90]) cube([2.71, 2.55, 0.80]);
+    color("#3a3a3a") translate([0.64, 11.17, 49.90]) cube([2.71, 2.55, 0.80]);
     color("#3a3a3a") translate([8.86, 8.67, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 11.78, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 5.57, 49.90]) cube([1.87, 3.05, 0.60]);
@@ -1068,7 +1068,7 @@ module boards_uno_adp_gmsl() {
     color("#b08d57") translate([30.84, 23.92, 49.90]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([0.00, 5.32, 45.54]) cube([7.47, 9.95, 3.16]);
     color("#3a3a3a") translate([0.22, 7.33, 49.90]) cube([3.75, 3.75, 0.80]);
-    color("#3a3a3a") translate([0.64, 11.28, 49.90]) cube([2.71, 2.55, 0.80]);
+    color("#3a3a3a") translate([0.64, 11.17, 49.90]) cube([2.71, 2.55, 0.80]);
     color("#3a3a3a") translate([8.86, 8.67, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 11.78, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 5.57, 49.90]) cube([1.87, 3.05, 0.60]);
@@ -1661,7 +1661,7 @@ module boards_uno_adp_gmsl12() {
     color("#b08d57") translate([30.84, 23.92, 49.90]) cube([1.45, 0.75, 0.33]);
     color("#c9c2ae") translate([0.00, 5.32, 45.54]) cube([7.47, 9.95, 3.16]);
     color("#3a3a3a") translate([0.22, 7.33, 49.90]) cube([3.75, 3.75, 0.80]);
-    color("#3a3a3a") translate([0.64, 11.28, 49.90]) cube([2.71, 2.55, 0.80]);
+    color("#3a3a3a") translate([0.64, 11.17, 49.90]) cube([2.71, 2.55, 0.80]);
     color("#3a3a3a") translate([8.86, 8.67, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 11.78, 49.90]) cube([1.87, 3.05, 0.60]);
     color("#3a3a3a") translate([8.86, 5.57, 49.90]) cube([1.87, 3.05, 0.60]);

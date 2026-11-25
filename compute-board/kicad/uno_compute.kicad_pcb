@@ -6645,7 +6645,7 @@
 	(footprint "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
 		(layer "F.Cu")
 		(uuid "6f8326fa-1b39-44ef-93f8-cc60353ea7aa")
-		(at 102 121.45)
+		(at 102 121.55)
 		(descr "WSON, 6 Pin (http://www.ti.com/lit/ds/symlink/tps61040.pdf#page=35)")
 		(tags "WSON NoLead")
 		(property "Reference" "U21"
