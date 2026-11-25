@@ -954,7 +954,8 @@ def escape(board, slug, rules):
 PLANE_FIRST = ("uno_adp_gmsl", "uno_adp_gmsl12", "uno_adp_hdmi", "uno_compute", "uno_som", "uno_capture")
 # ... after its pairs, not before, on the board whose pairs are laid first as coupled runs across the
 # whole board: its twelve camera pairs take their corridors from J1 to J2 before 280 ground vias stand in them.
-PAIRS_BEFORE_PLANE_VIAS = ("uno_capture",)
+# The HDMI card too: its twelve CSI pairs run from the retimers to P1 (25 Nov, 6 laid coupled, card released).
+PAIRS_BEFORE_PLANE_VIAS = ("uno_capture", "uno_adp_hdmi")
 PLANE_REACH = 0.8             # mm beyond the pad that its plane via may stand
 # ... and this much further when the nearest spot lies in the field of a fine-pitch array. The gaps
 # between an array's pads are the only places its own pads can change layer: on the frame a plug's
@@ -2301,8 +2302,12 @@ def _twin_via(board, info, tag, view, edges, areas, rules, added):
 # Boards whose differential pairs are routed as coupled pairs before the autorouter runs, and locked:
 # Freerouting 1.9.0 has no pair mode and routes the two sides as two nets. Before, because on a
 # routed board no corridor is left for two tracks side by side (tried on the 4-layer card on 25 Nov:
-# none of its three pairs found one). One board so far.
-PAIR_BOARDS = ("uno_adp_gmsl", "uno_capture")
+# none of its three pairs found one). Tried on all four 8-layer boards on 25 Nov and kept on the HDMI
+# card only: on the frame the pairs are 2.5 to 10 mm long, 60 % of it within 1.5 mm of a pad, and no
+# pair laid coupled read over 71 %; on the 12-camera card five locked pairs left the autorouter one to
+# four connections short on both full routes. The HDMI card's are searched by name, not shortest
+# first: shortest first, CSI3_CLK fell back and was then closed in by its two locked neighbours.
+PAIR_BOARDS = ("uno_adp_gmsl", "uno_capture", "uno_adp_hdmi")
 PAIR_OFF_PLANE = 6          # a step of a coupled pair on a layer with no ground plane beside it costs this many
 # and on a layer with ground on one side only this many, where the board has a layer between two
 # ground planes: that one is a stripline, shielded both ways, and the outer layers are the parts'
