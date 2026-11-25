@@ -147,7 +147,7 @@ def _supply(b):
     side: each gets a via in its own pad into the VPH_PWR plane, staggered so the drills keep their
     distance. Its three in the inner row have the module's pads above them, so a strip beside the
     last pin joins them to the outer row. P3's twelve face the opening with the module's pad rows
-    above them: two tabs reach into the strip between the plug's rows, where a via clears both."""
+    above them: three tabs reach into the strip between the plug's rows, where a via clears both."""
     w, h = PLUG_PAD[0] / 2, PLUG_PAD[1] / 2
     runs = {}
     for ref, pins in LINK.items():
@@ -169,7 +169,11 @@ def _supply(b):
             err("uno_som: P2's last VPH_PWR pins do not face each other; the strip between them is out of date")
         b.pours.append(("B.Cu", "VPH_PWR", x - w, y + h, x + w, y + 2 * PLUG_ROW - h))
     even = runs["J6", 0]                                    # P3 mates J6
-    for k in (len(even) // 4, 3 * len(even) // 4 - 1):      # between two pins, a quarter of the run from each end
+    # A tab between two pins at every fourth pin: three vias. Each plug carries about half of the 3.7 A
+    # (the contacts' resistance decides the split, not the vias'), and two vias at 1.85 A are 30 K by the
+    # audit's rating of a barrel; three are 12 K. The audit lets P2's nine vias take the difference
+    # and read 7 K with two.
+    for k in range(2, len(even), 4):
         (x0, y), (x1, _) = _pin_xy("J6", even[k - 1]), _pin_xy("J6", even[k])
         b.pours.append(("B.Cu", "VPH_PWR", x0 - w, y - h - 1.425, x1 + w, y - h))
         b.vias.append(("VPH_PWR", round((x0 + x1) / 2, 3), round(y - h - 1.125, 3)))

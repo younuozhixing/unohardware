@@ -1096,55 +1096,84 @@ def counts(findings, board=None):
 
 # Hand-written reading of the 25 Nov run. The numbers above it are regenerated on every run; this text
 # is not, so it says which run it read.
-READING = """## Reading the results (25 Nov run)
+READING = """## Reading the results (25 Nov, second run)
 
 This section was written by reading the run, not generated; re-read it if the routing changes. The run
-before it (24 Nov, all six boards as the autorouter left them) had 186 FAIL and 1218 WARN.
+before it (earlier on 25 Nov) had 81 FAIL and 902 WARN, the one of 24 Nov 186 and 1218.
 
-**What was changed in the generator and the router, and what it did.**
+**Five boards have no FAIL now and pass `make release`**: the three camera cards, the compute board and
+the module frame, with 777 WARN between them. All 49 FAIL left are the capture board's, which was not
+routed again and is as it was on 24 Nov.
 
-1. **Plane layers carry no signal track** on the five boards routed again (`tools/route.py` declares them
-   power layers to the autorouter, `tools/maze.py` runs no track on them): every void FAIL (36 on those
-   five) and every split FAIL (23) is gone, and the tracks-in-a-plane findings with them. The price is
-   routing room: each of the five is left with open connections (1 to 6), so none is released.
-2. **Class widths are per layer, with the copper's thickness**, by the formulas of this audit (table
-   below); the autorouter and the search route each class at its layer's width. Width findings fell from
-   79 to 18 on the five boards.
-3. **Pairs on the 4-layer GMSL2 card are routed as pairs** before the autorouter and locked: its three
-   pairs read 100 to 102 ohm (118 to 134 before) and run side by side over 73 to 91 % of their length
-   (8 to 60 % before). Two of the three are still under the 80 % this audit asks for: what is left
-   is the breakout at the two ends. The 8-layer boards' pairs are still two separate nets.
-4. **Supply copper** is sized after routing from each rail's current: a track widened, a via doubled, or the
-   rail poured with a minimum width the current needs. One rail FAIL of the ten on these boards went (the
-   HDMI card's +5V_CAM, poured); the other nine still fail. Four of them run cooler than before (the
-   frame's VPH_PWR 32 K where it was 182 K), none below 30 K.
+**What was changed in the generator and the router since the first run of 25 Nov.**
+
+1. **Supply paths of an amp or more are drawn copper**, declared in each board's description like the
+   compute board's input stage (`Board.pours`, `Board.vias`; `tools/adapters.py`, `tools/som.py`,
+   `tools/compute.py`) and laid before the router runs: an area over every pin of a connector that
+   carries the rail, so all its 0.3 A contacts are in parallel, an area or a plane from there to the
+   load, and as many vias at each layer change as the current needs. The 12-camera card's In4 is now a
+   VCAM plane. All 9 rail FAILs are gone (VCAM beyond 200 K to 16 K on the 12-camera card; the compute
+   board's four rails from 70 K and beyond 200 K to 6 to 19 K; the frame's VPH_PWR 32 K to 6 K).
+2. **Every pad of a plane net gets its via before the router runs** (`route.plane_vias`), in the pad
+   itself where the pad is a fine-pitch connector pin on a board built with filled vias, or in the
+   exposed pad of the package above it. No ground pad is left open any more.
+3. **Each stretch of a pair gets the width its distance to the partner asks for** (`route.size_pairs`).
+   The autorouter has no pair mode and runs the two sides apart as often as together; on the 8-layer
+   boards it is now given each pair class at the width of one side on its own (two lines of half the
+   target), and the stretches that do run together are narrowed afterwards. All 23 impedance FAILs are
+   gone: the 75 pairs of those boards read -3 to +13 % from target (they read up to +29 %); one pair,
+   on the frame, is past +10 % and has a WARN.
+4. Smaller things that closed the last connections and pairs: escape vias that may stand off their pin,
+   a search that may move a pair's side straight after the autorouter (but not a long way round), the
+   module's plane pads on blind in-pad vias on the frame, each camera port's lanes in the module's pad
+   order on the frame link, and a tuner that fits lower and half-size teeth and keeps out of rule areas.
+
+**What the WARNs of those five boards say, and it is not little.**
+
+- **The pairs of the 8-layer boards are not coupled.** None of their 75 pairs runs side by side over the
+   80 % this audit asks for (0 to 75 %), and every one carries UNCOUPLED; on the 4-layer card one of
+   three does. Their impedance is on target because each side is a line of half the target on its
+   own, not because the two sides share a field: such a pair rejects noise common to both sides less
+   well than a coupled one, and each side needs its own return path. The coupled-pair search
+   (`maze.find_pair`) was improved (a mitred corner no longer breaks the clearance, a second try with
+   more margin) and tried again on the frame: 6 of 20 pairs coupled, 11 connections open and 5 pairs
+   unmatched, so it was not kept. It stays on for the 4-layer card only, where 2 of 3 pairs found a
+   corridor.
+- **WIDTH** (91, was 32): a stretch at a single line's width is not the class width. That is item 3.
+- **RAIL** (8 on the five boards): rails between 10 and 30 K at their budget, each limited by a group of
+   vias or a branch track: the compute board's VBAT_P 14 K, VCAM 18 K and VBUS 19 K; the 12-camera card's VCAM 16 K
+   and +1V8 14 K; three of the HDMI card's camera 5 V branches at 15 to 26 K.
+- **REF_VOID** (319 WARN, was 249): more vias through the planes near pads, most of them the plane
+   vias of item 2. **REF_POWER** (22, was 10): on the 12-camera card In3 and In5 now run against the
+   VCAM plane on one side.
+- VIA_ALONE (263, was 240) and STITCH (91, was 112): the two sides of a pair change layer apart, and
+   a track that changes reference plane has no return via beside it.
+
+**What this audit does not see, and a reader should.**
+
+- **A zone's necks are not measured**: a drawn supply area is read as able to carry anything, so the
+   rails above are rated by their vias and tracks only. The areas were sized with this audit's own
+   IPC-2221 function for a 20 K rise where the generator checks them (`adapters._strip`); by the same
+   function the compute board's VBUS has a 0.3 mm strip 1.5 mm long that would run 25 K at 1.5 A, and
+   the HDMI card's +5V_CAM a 0.55 mm strip at 20 K. Both are under the 30 K limit and neither is
+   printed below.
+- **A rail with two sources is rated as one network**: the frame's VPH_PWR reaches the module through
+   both plugs, and the maximum flow lets the plug with more vias carry more. The contacts decide the
+   split, about half each: plug P3 therefore has three vias for its half (12 K by this audit's
+   rating of a barrel; with the two it had first, 30 K, which the 7 K printed then did not show).
+- Voids inside 1.5 mm of a pad are the anti-pads and fanout of a fine-pitch part; they are capped at WARN.
+- The per-via rating (a barrel at 20 um plating, IPC-2221 internal) is conservative, and IPC-2221 ignores
+   the copper beside a short neck.
+- The released boards have filled and capped vias that they did not have before, in supply pads,
+   fine-pitch connector pins and exposed pads: 195 on the compute board (71 before), 108 on the frame
+   (16), and 7, 18 and 7 on the three cards, which had none. Each release README counts them; the
+   drill files do not say which they are.
 
 **What still fails, and why.**
 
-- **The capture board is as it was on 24 Nov** (49 FAIL): routed again with its three plane layers closed
-  to tracks, the autorouter left 433 connections open and the search had 126 still open when it was
-  stopped after 80 minutes. Five signal layers do not carry this board; its routed copy was put back.
-- **Impedance of uncoupled pairs** (23 FAIL on the HDMI, 12-camera and compute boards): the class width
-  assumes the two sides run together. Apart, an inner-layer pair reads 20 to 30 % high. The pair search was
-  tried on the HDMI, compute and frame boards and routed 8, 11 and 2 pairs coupled, but those runs left
-  14, 23 and 7 connections open against 6, 5 and 1 without it, so they were not kept.
-- **Supply copper** (9 FAIL on the five boards): where a rail leaves a fine-pitch pin, or changes layer
-  in a crowded place, there is no room beside it for a wider track or a second via, and no room for a pour
-  as wide as the current needs. These rails need an area drawn for them in the board's description, as
-  the compute board's input stage has; its four failing rails need more vias in those lists.
-- **Open connections**: ground pads boxed in by other nets' tracks with no room for a via beside them,
-  and a few signals. A last-resort stub on a plane layer within 1.5 mm of a pad is allowed and closed none.
-
-**Partly artefacts of the method.**
-
-- Voids inside 1.5 mm of a pad are the anti-pads and fanout of a fine-pitch part; they are capped at WARN.
-- A rail's pour is read as a plane by the track checks: two HDMI-card nets that cross the +5V_CAM pour
-  on the bottom layer are reported as routed through a plane layer, and their impedance there is not
-  estimated.
-- STITCH rose on the 4-layer card and the frame: tracks that used to run in a plane layer now change
-  layer through it. The 1 mm stitching radius is a rule of thumb.
-- The per-via rating (a barrel at 20 um plating, IPC-2221 internal) is conservative, and IPC-2221 ignores
-  the copper beside a short neck.
+- **The capture board is as it was on 24 Nov** (49 FAIL: 24 voids, 14 splits, 8 impedances, 3 rails):
+   routed with its three plane layers closed to tracks the autorouter left 433 connections open. Five
+   signal layers do not carry this board; it is being worked on separately.
 """
 
 
