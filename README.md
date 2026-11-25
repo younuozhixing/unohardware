@@ -19,7 +19,7 @@ Every board has a KiCad 10 project with real footprints and nets. **Five boards 
 
 | Board | KiCad project | Parts | Nets | Connections to route | Routed: open |
 |---|---|---|---|---|---|
-| Capture | `capture-board/kicad/uno_capture` | 280 | 275 | 1031 | 0 open; **held**: 49 audit FAILs (routing of 24 Nov). Re-routed on the new stack (2 ground planes, 6 routing layers, drawn power, coupled camera pairs): 0 audit FAILs, rule check clean, 14/14 pairs matched, **38 open**, so not kept in `routed/` (25 Nov) |
+| Capture | `capture-board/kicad/uno_capture` | 280 | 275 | 1031 | 0 open; **held**: 49 audit FAILs (routing of 24 Nov). Re-routed on the new stack (2 ground planes, 6 routing layers, power drawn on the outer layers, coupled camera pairs): 0 audit FAILs, rule check clean, 14/14 pairs matched, but **34 to 46 open** on four complete routes, so none is kept in `routed/` (26 Nov) |
 | HDMI adapter | `camera-adapters/kicad/uno_adp_hdmi` | 76 | 94 | 353 | **0 open — released** (8 layers; 25 Nov): rule check clean, 24 of 24 pairs matched, no audit FAIL, 196 WARN; pairs not coupled, each side at a single line's width |
 | GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl` | 77 | 80 | 222 | **0 open — released** (25 Nov): rule check clean, 3 of 3 pairs matched, no audit FAIL, 36 WARN; 2 of its 3 pairs routed coupled |
 | 12-camera GMSL2 adapter | `camera-adapters/kicad/uno_adp_gmsl12` | 197 | 145 | 511 | **0 open — released** (8 layers; 25 Nov): rule check clean, 9 of 9 pairs matched, no audit FAIL, 139 WARN; In4 is now a VCAM plane |
