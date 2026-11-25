@@ -956,6 +956,10 @@ PLANE_FIRST = ("uno_adp_gmsl", "uno_adp_gmsl12", "uno_adp_hdmi", "uno_compute", 
 # whole board: its twelve camera pairs take their corridors from J1 to J2 before 280 ground vias stand in them.
 # The HDMI card too: its twelve CSI pairs run from the retimers to P1 (25 Nov, 6 laid coupled, card released).
 PAIRS_BEFORE_PLANE_VIAS = ("uno_capture", "uno_adp_hdmi")
+# Supply nets drawn as a strip on an outer layer whose pads on the other side get a via into the strip
+# where one lands in it, like a plane pad: the capture board's 5 V runs along the top side over the
+# converters on the bottom side.
+STRIP_VIAS = {"uno_capture": ("+5V",)}
 PLANE_REACH = 0.8             # mm beyond the pad that its plane via may stand
 # ... and this much further when the nearest spot lies in the field of a fine-pitch array. The gaps
 # between an array's pads are the only places its own pads can change layer: on the frame a plug's
@@ -1408,7 +1412,7 @@ def _route(slug, minutes):
 
     def plane_first():
         # the plane nets, and the nets spread over a routing layer as a flood: a via reaches those where the flood is
-        nets = dict(planes, **{"flood " + net: net for net in flood_nets(slug)})
+        nets = dict(planes, **{"flood " + net: net for net in flood_nets(slug) | set(STRIP_VIAS.get(slug, ()))})
         given, bare = plane_vias(board, nets, rules_for(board), skip=joined,
                                  in_pad=slug in PLANE_IN_PAD + PLANE_IN_PAD_LAST, fine_first=slug in PLANE_IN_PAD,
                                  lands=lambda net, spot: net in planes.values() or reaches_plane(board, net, spot[0], spot[1]))
@@ -1461,6 +1465,17 @@ def _route(slug, minutes):
         outer = (wide.GetLayerID("F.Cu"), wide.GetLayerID("B.Cu"))
         for zone in [z for z in wide.Zones() if not z.GetIsRuleArea() and z.GetAssignedPriority() and z.GetLayer() in outer]:
             wide.Remove(zone)
+        if slug in STRIP_VIAS:
+            # ... and with the area gone the router would stand its vias in the strip. Its copy keeps
+            # them out of the narrow supply boxes on the outer layers; the vias those need are there already.
+            for keep in wide.Zones():
+                b = keep.GetBoundingBox()
+                if keep.GetIsRuleArea() and keep.GetDoNotAllowTracks() and not keep.GetDoNotAllowVias() \
+                        and keep.GetLayerSet().CuStack() and set(keep.GetLayerSet().CuStack()) <= set(outer) \
+                        and min(b.GetWidth(), b.GetHeight()) / 1e6 < SUPPLY_NARROW:
+                    keep.SetDoNotAllowVias(True)
+    for net in _orphan_vias(wide):
+        print(f"{slug}: {net} has no pad left for the router, so its vias go to it as keep-outs", flush=True)
     if not pcbnew.ExportSpecctraDSN(wide, dsn):
         raise SystemExit(f"{slug}: Specctra export failed")
     thickness = pcbnew.ToMM(wide.GetDesignSettings().GetBoardThickness())
@@ -1469,12 +1484,17 @@ def _route(slug, minutes):
         widths = (router_widths if slug in LONE_ROUTED else kicad.class_widths)(wide.GetCopperLayerCount(), thickness, planes)
         text = dsn_rules(f.read(), planes, widths,
                          {cls: keep for cls, _, width in kicad.CLASSES if isinstance(width, tuple) and width[0] == "pair"})
+    lost = dsn_orphans(text)
+    if lost:
+        raise SystemExit(f"{slug}: the autorouter's file has wiring of nets it does not declare ({', '.join(lost)}); "
+                         "Freerouting stalls on such a file, so it is not started")
     with open(dsn, "w") as f:
         f.write(text)
     board = pcbnew.LoadBoard(dst)                    # the real rules, for the import and the check
     if os.path.exists(ses):
         os.remove(ses)
-    cmd = ["docker", "run", "--rm", "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
+    name = f"uno-route-{slug}-{os.getpid()}"
+    cmd = ["docker", "run", "--rm", "--name", name, "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
            "timeout", str(minutes * 60), "xvfb-run", "-a", "java", "-jar", "/jar/" + os.path.basename(JAR),
            "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", os.environ.get("ROUTE_PASSES", str(passes))]
     # The optimisation pass is off by default: across the whole set it gained 0.1% and sometimes
@@ -1482,17 +1502,96 @@ def _route(slug, minutes):
     # closed can only be opened by reworking the existing tracks.
     if os.environ.get("ROUTE_OPTIMIZE") != "1":
         cmd += ["-mt", "0"]
-    log = subprocess.run(cmd, capture_output=True, text=True)
+    log, stalled = run_router(cmd, name)
     with open(dst[:-10] + ".route.log", "w") as f:
         f.write(log.stdout[-20000:] + log.stderr[-20000:])
     if not os.path.exists(ses):
         why = f"timed out after {minutes} min" if log.returncode == 124 else f"exit code {log.returncode}"
+        if stalled:
+            why = f"stalled: under {STALL_CPU:g} % of a processor for {STALL_S // 60} minutes, stopped"
         print(f"{slug}: the router wrote no session ({why}; log in routed/{slug}.route.log); "
               f"previous routed board kept")
         return dict(board=slug, routed="no session written", unrouted="", tracks=0, vias=0, violations="")
     if not pcbnew.ImportSpecctraSES(board, ses):
         return dict(board=slug, routed="session import failed", unrouted="", tracks=0, vias=0, violations="")
     return finish(slug, board, dst, planes, fresh=True)
+
+
+STALL_S, STALL_CPU, STALL_POLL = 300, 2.0, 30      # a router this idle for this long is not routing: seconds, % of one processor
+
+
+def run_router(cmd, name):
+    """Run the autorouter's container and watch it: Freerouting that has stopped working sits there
+    until its time is up (on 25 Nov two runs sat for 1 h 49 min with 17 s of processor time, on a
+    file with vias of a net it was not told of). A container under STALL_CPU for STALL_S is stopped.
+    Returns (the finished process with its output, whether it was stopped as stalled)."""
+    import threading
+    done, stalled = {}, [False]
+
+    def work():
+        done["log"] = subprocess.run(cmd, capture_output=True, text=True)
+
+    t = threading.Thread(target=work)
+    t.start()
+    idle = 0
+    while t.is_alive():
+        t.join(STALL_POLL)
+        if not t.is_alive():
+            break
+        seen = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.CPUPerc}}", name], capture_output=True, text=True)
+        try:
+            busy = float(seen.stdout.strip().rstrip("%"))
+        except ValueError:
+            continue                                  # not started yet, or just gone
+        idle = idle + STALL_POLL if busy < STALL_CPU else 0
+        if idle >= STALL_S:
+            stalled[0] = True
+            subprocess.run(["docker", "kill", name], capture_output=True)
+    return done["log"], stalled[0]
+
+
+def _orphan_vias(wide):
+    """In the router's copy, a net whose every pad a supply area connects has no pad left with its
+    name, and KiCad's export then leaves the net out of the file's network while still writing its
+    vias: Freerouting 1.9.0 reads those and stalls. Such vias are taken out of the copy and a rule
+    area the size of each, clearance included, on every copper layer stands in for it, so the router
+    still keeps off the place. Returns the nets."""
+    named = {p.GetNetname() for fp in wide.GetFootprints() for p in fp.Pads() if p.GetNetname()}
+    named |= {z.GetNetname() for z in wide.Zones() if not z.GetIsRuleArea()}   # a zone left in the copy is exported as its plane
+    clear = wide.GetDesignSettings().m_NetSettings.GetDefaultNetclass().GetClearance()
+    nets = set()
+    for via in [t for t in wide.GetTracks() if t.GetNetname() and t.GetNetname() not in named]:
+        nets.add(via.GetNetname())
+        if via.Type() == pcbnew.PCB_VIA_T:
+            c, r = via.GetPosition(), via.GetWidth(via.TopLayer()) // 2 + clear
+            keep = pcbnew.ZONE(wide)
+            keep.SetIsRuleArea(True)
+            keep.SetDoNotAllowTracks(True)
+            keep.SetDoNotAllowVias(True)
+            keep.SetDoNotAllowZoneFills(False)
+            keep.SetDoNotAllowPads(False)
+            keep.SetDoNotAllowFootprints(False)
+            layers = pcbnew.LSET()
+            for layer in via.GetLayerSet().CuStack():
+                layers.AddLayer(layer)
+            keep.SetLayerSet(layers)
+            o = keep.Outline()
+            o.NewOutline()
+            for dx, dy in ((-r, -r), (r, -r), (r, r), (-r, r)):
+                o.Append(c.x + dx, c.y + dy)
+            wide.Add(keep)
+        wide.Remove(via)
+    return sorted(nets)
+
+
+def dsn_orphans(text):
+    """Nets that the wiring section of a Specctra file names and neither its network section nor a
+    plane of its structure section declares."""
+    if "(wiring" not in text or "(network" not in text:
+        return []
+    network, wiring = text[text.index("(network"):text.index("(wiring")], text[text.index("(wiring"):]
+    declared = set(re.findall(r'\(net "?([^\s")]+)"?\s', network)) | set(re.findall(r'\(plane "?([^\s")]+)"?\s', text))
+    return sorted(set(re.findall(r'\(net "?([^\s")]+)"?\)', wiring)) - declared)
 
 
 def class_widths(board, slug):
@@ -2027,7 +2126,7 @@ def finish(slug, board, dst, planes, fresh=False):
         if closed:
             pcbnew.ZONE_FILLER(board).Fill(board.Zones())
             pcbnew.SaveBoard(dst, board)             # open_pads() reads the file
-        stitched = stitch_planes(board, dst, set(planes.values()) | supply_nets(slug), rules)
+        stitched = stitch_planes(board, dst, set(planes.values()) | supply_nets(slug) | set(STRIP_VIAS.get(slug, ())), rules)
         # Last, the pads that are on no plane net and still isolated: a short track to the nearest
         # copper of the same net that a track clears the way to.
         joined = join_pads(board, dst, rules)

@@ -2023,6 +2023,50 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_the_router_is_not_given_vias_of_a_net_it_is_not_told_of(monkeypatch):
+    """A net whose every pad a supply area connects has no pad in the router's copy; KiCad's export then
+    writes its vias and not the net, and Freerouting stalls. Such vias become keep-outs in the copy,
+    a file that still names an undeclared net is refused, and a router that sits idle is stopped."""
+    import time
+    import pcbnew
+    board = _si_board()
+    _si_net(board, "VCAM", [(5.0, 5.0), (15.0, 5.0)], 0.2)
+    _si_net(board, "SIG", [(5.0, 15.0), (15.0, 15.0)], 0.2)
+    for name, y in (("VCAM", 5.0), ("SIG", 15.0)):
+        route._add_via(board, board.FindNet(name), 10.0, y, route.FOUR_LAYER)
+    before = len([z for z in board.Zones() if z.GetIsRuleArea()])
+    assert route._orphan_vias(board) == []                             # every net still has a pad
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetNetname() == "VCAM":
+                pad.SetNetCode(0)
+    assert route._orphan_vias(board) == ["VCAM"]
+    assert {t.GetNetname() for t in board.GetTracks()} == {"SIG"}
+    keep = [z for z in board.Zones() if z.GetIsRuleArea()]
+    assert len(keep) - before == 1 and keep[-1].GetDoNotAllowVias() and keep[-1].GetDoNotAllowTracks()
+    box = keep[-1].GetBoundingBox()
+    assert box.GetWidth() / 1e6 >= route.FOUR_LAYER.via_d and box.Contains(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(5.0)))
+    assert len(keep[-1].GetLayerSet().CuStack()) == 4
+    dsn = ("(structure (plane GND (polygon In1.Cu 0 0 0)))(network (net A\n (pins R1-1))\n (class c A VCAM))"
+           "(wiring (via v 1 2 (net %s)(type fix)))")
+    assert route.dsn_orphans(dsn % "VCAM") == ["VCAM"] and route.dsn_orphans(dsn % "A") == [] and route.dsn_orphans(dsn % "GND") == []
+    # the stall guard: an idle container is killed after STALL_S, a busy one is left to finish
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd[:2])
+        if cmd[:2] == ["docker", "run"]:
+            time.sleep(0.4)
+        return route.subprocess.CompletedProcess(cmd, 0, "0.10%\n", "")
+    monkeypatch.setattr(route.subprocess, "run", run)
+    monkeypatch.setattr(route, "STALL_POLL", 0.05)
+    monkeypatch.setattr(route, "STALL_S", 0.1)
+    log, stalled = route.run_router(["docker", "run", "x"], "x")
+    assert stalled and ["docker", "kill"] in calls and log.returncode == 0
+    monkeypatch.setattr(route, "STALL_S", 60)
+    assert route.run_router(["docker", "run", "x"], "x")[1] is False
+
+
 def test_copper_model_sees_a_long_track_that_only_passes_through():
     """A straight track far longer than the box asked about, with both ends and its middle outside it,
     is still copper in the box: a via searched beside a pad must not land on it."""
@@ -2060,29 +2104,33 @@ def test_release_readme_gives_each_layer_the_role_the_board_gives_it(tmp_path):
 
 def test_capture_supply_copper_carries_its_budget(design):
     """The capture board's three budgeted rails are drawn: every contact of VCAM and +5V on J1 and J2
-    and every +5V_SENS contact of J4 lies in an area, each area on In6 is wide enough for its rail at
-    route.RAIL_DT, each via group carries the budget at the audit's 10 K, and laid on the generated
-    board the copper reaches from source to load by the audit's own network with nothing else routed."""
+    and every +5V_SENS contact of J4 lies in an area, each band on an outer layer is wide enough for its
+    rail at the audit's 10 K and drawn as strips no other net's via may stand in, each via group carries
+    the budget at 10 K, and laid on the generated board the copper reaches from source to load by the
+    audit's own network with nothing else routed. No rail lies on In6, which they closed to tracks."""
     import collections
     import pcbnew
     import si_audit
     cap = design["boards"][0]
-    assert {net for _, net, *_ in cap.pours} == {net for net, _, _ in cap.vias} == {"VCAM", "+5V", "+5V_SENS"}
+    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS"}
+    assert {layer for layer, *_ in cap.pours} == {"F.Cu", "B.Cu"}
     for layer, net, x0, y0, x1, y1 in cap.pours:
         assert 0.3 <= x0 < x1 <= cap.w - 0.3 and 0.3 <= y0 < y1 <= cap.h - 0.3, (layer, net)
-    need = lambda amps: si_audit.rail_need(amps, route.RAIL_DT)
     wide = lambda span: span[1] - span[0]
-    assert si_audit.ampacity(wide(capture.VCAM_BAND), False) >= need(capture.LOAD_VCAM_A)
-    assert si_audit.ampacity(wide(capture.VCAM_RISER), False) >= need(capture.LOAD_VCAM_A)
-    assert si_audit.ampacity(wide(capture.P5V_BAND), False) >= need(capture.LOAD_5V_A)
+    assert si_audit.ampacity(wide(capture.VCAM_BAND), True) >= capture.LOAD_VCAM_A
+    assert si_audit.ampacity(wide(capture.VCAM_RISER), True) >= capture.LOAD_VCAM_A
+    assert si_audit.ampacity(wide(capture.P5V_BAND), True) >= capture.LOAD_5V_A and wide(capture.P5V_BAND) < route.SUPPLY_NARROW
+    for layer, net, x0, y0, x1, y1 in cap.pours:                 # every box of the two bands is one a via is kept out of
+        if net == "VCAM" and layer == "F.Cu" and x1 <= capture.VCAM_RISER[1] + 0.01:      # not the 3 mm box on J2's pins
+            assert min(x1 - x0, y1 - y0) <= capture.STRIP_MAX < route.SUPPLY_NARROW, (x0, y0, x1, y1)
     assert si_audit.ampacity(wide(capture.SENS_RISER), True) >= capture.SENS_RAIL_A           # an outer layer: 10 K
     assert si_audit.ampacity(wide(capture.SENS_BAR), True) >= capture.SENS_RAIL_A
     per_via = si_audit.via_ampacity(route.SUPPLY_VIA[1])
-    west = collections.Counter(net for net, x, y in cap.vias if x < 20)
-    east = collections.Counter(net for net, x, y in cap.vias if x > 30 and y < 25)
-    assert min(west["VCAM"], east["VCAM"]) * per_via >= capture.LOAD_VCAM_A
-    assert west["+5V"] * per_via >= capture.LOAD_5V_A
-    assert sum(net == "+5V_SENS" for net, _, _ in cap.vias) * per_via >= capture.SENS_RAIL_A
+    count = collections.Counter(net for net, *_ in cap.vias)
+    assert all(tuple(size) == capture.VCAM_VIA for net, _, _, *size in cap.vias if net == "VCAM")
+    assert count["VCAM"] * si_audit.via_ampacity(capture.VCAM_VIA[1]) >= capture.LOAD_VCAM_A      # J2's pins are on the band's side
+    assert count["+5V"] * per_via >= capture.LOAD_5V_A
+    assert count["+5V_SENS"] * per_via >= capture.SENS_RAIL_A
     # the boxes computed for the DF40 pads are the pads KiCad places
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     for ref in ("J1", "J2"):
@@ -2108,8 +2156,8 @@ def test_capture_supply_copper_carries_its_budget(design):
 
 def test_capture_1v8_floods_what_in6_has_left(design):
     """+1V8 is spread over In6 as a flood: a zone with no keep-out, under the drawn areas in priority,
-    with a hole round J1's camera pins. A via lands in it where the flood is and not inside the VCAM
-    area on top of it or in the hole; plane_vias then serves a +1V8 pad like a ground pad."""
+    with a hole round J1's camera pins. A via lands in it where the flood is and not in the hole;
+    plane_vias then serves a +1V8 pad like a ground pad. The VCAM band is on the top side, over it."""
     import pcbnew
     cap = design["boards"][0]
     assert {(layer, net) for layer, net, *_ in cap.floods} == {("In6.Cu", "+1V8")}
@@ -2125,8 +2173,9 @@ def test_capture_1v8_floods_what_in6_has_left(design):
     at = lambda x, y: (kicad.OX + x, kicad.OY + cap.h - y)
     band_y = sum(capture.VCAM_BAND) / 2
     assert route.reaches_plane(board, "+1V8", *at(5.0, 30.0))
-    assert not route.reaches_plane(board, "+1V8", *at(25.0, band_y))            # the VCAM area lies on top
+    assert route.reaches_plane(board, "+1V8", *at(25.0, band_y))                # under the VCAM band, which is on F.Cu
     assert route.reaches_plane(board, "VCAM", *at(25.0, band_y)) and not route.reaches_plane(board, "VCAM", *at(5.0, 30.0))
+    assert route.reaches_plane(board, "+5V", *at(25.0, sum(capture.P5V_BAND) / 2)) and "+5V" in route.STRIP_VIAS["uno_capture"]
     assert not route.reaches_plane(board, "+1V8", *at(7.0, capture.J1_XY[1]))   # the hole at J1's camera pins
     assert route.reaches_plane(board, "GND", *at(7.0, capture.J1_XY[1]))
     assert route.flood_nets("uno_capture") == {"+1V8"} and "+1V8" in route.supply_nets("uno_capture")
