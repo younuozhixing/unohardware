@@ -231,7 +231,7 @@ module boards() {
     color("#b08d57") translate([16.22, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([17.78, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([19.33, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
-    color("#3a3a3a") translate([28.24, 9.90, 9.90]) cube([1.91, 0.99, 0.50]);
+    color("#3a3a3a") translate([31.54, 8.51, 9.90]) cube([1.91, 0.99, 0.50]);
     color("#b08d57") translate([26.78, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([28.32, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([29.88, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
@@ -732,7 +732,7 @@ module boards_uno_adp_gmsl() {
     color("#b08d57") translate([16.22, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([17.78, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([19.33, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
-    color("#3a3a3a") translate([28.24, 9.90, 9.90]) cube([1.91, 0.99, 0.50]);
+    color("#3a3a3a") translate([31.54, 8.51, 9.90]) cube([1.91, 0.99, 0.50]);
     color("#b08d57") translate([26.78, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([28.32, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([29.88, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
@@ -1323,7 +1323,7 @@ module boards_uno_adp_gmsl12() {
     color("#b08d57") translate([16.22, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([17.78, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([19.33, 25.33, 10.07]) cube([1.45, 0.75, 0.33]);
-    color("#3a3a3a") translate([28.24, 9.90, 9.90]) cube([1.91, 0.99, 0.50]);
+    color("#3a3a3a") translate([31.54, 8.51, 9.90]) cube([1.91, 0.99, 0.50]);
     color("#b08d57") translate([26.78, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([28.32, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);
     color("#b08d57") translate([29.88, 8.62, 10.07]) cube([1.45, 0.75, 0.33]);

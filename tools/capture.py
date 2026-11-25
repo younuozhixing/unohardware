@@ -352,7 +352,9 @@ SENS_BAR = (J4_PAD_Y + 0.75, J4_PAD_Y + 1.69)      # the bar under J4's body: cl
 SENS_RISER = (32.6, 33.1)                # x of the bottom-side strip from the switch up to J4
 STRIP_MAX = 1.4                          # mm: a supply box no wider than this takes no other net's via (route.SUPPLY_NARROW is 1.5)
 VCAM_BAND = (9.6, 11.4)                  # y of the VCAM band on the top side from J1 eastward (1.8 mm)
-VCAM_RISER = (30.2, 32.0)                # x of its run north to J2 (1.8 mm); 2.4 mm of the top side stay free beside J2's pins
+# x of its run north to J2 (1.8 mm). With the +5V strip beside it, 2.85 mm of the top side stay free west of J2's
+# pins: at 1.65 mm the pair that reaches J2 on In5 had no place for its two through vias and was not coupled (25 Nov).
+VCAM_RISER = (29.0, 30.8)
 VCAM_VIA, VCAM_VIAS = (0.5, 0.25), 6     # land and drill of the vias at J1, and how many fit below its lower pin row
 P5V_WIDE = 0.55                          # mm: the +5V strip on the top side
 P5V_BAND = (VCAM_BAND[0] - 0.2 - P5V_WIDE, VCAM_BAND[0] - 0.2)      # its y, under the VCAM band
@@ -518,9 +520,10 @@ def build():
                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3"),
                      ("R", "4.7k", "JTAG_EN", "+3V3")], side="top")       # JTAG_EN high: JTAG port enabled
     for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPI_MISO")):
-        # two columns between the FPGA and the VCAM band's run north (they stood where that band now lies)
-        b.add(f"TP{i + 1}", "TP", 26.85 + (i % 2) * 2.1, 13.4 + (i // 2) * 2.2, {1: net})
-    b.add("D20", "LED", 29.2, 23.6, {1: "GND", 2: "LED_A"})
+        # one column between the FPGA and the VCAM band's run north, and the last above the FPGA
+        # (they stood where that band now lies)
+        b.add(f"TP{i + 1}", "TP", *((26.85, 13.25 + i * 2.06) if i < 6 else (24.6, 23.0)), {1: net})
+    b.add("D20", "LED", 32.5, 25.0, {1: "GND", 2: "LED_A"})      # right of its resistor row, clear of the VCAM band
     b.row(27.5, 25.0, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
                        ("R", "2.2k", "CAM_I2C0_SDA", "+3V3")], side="top")
     b.row(27.5, 25.9, [("R", "2.2k", "CAM_I2C1_SCL", "+3V3"), ("R", "2.2k", "CAM_I2C1_SDA", "+3V3"),
@@ -666,11 +669,11 @@ def build():
             if series:              # 33 ohm series resistors of the direct lines, under their ESD array
                 b.row(c - 0.775, 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
-    b.fiducials("top", [(2.5, 8.6), (28.9, 19.9), (2.5, 25.5)])
+    b.fiducials("top", [(2.5, 8.6), (22.2, 23.0), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
     b.pours, b.vias = supply_copper()
     b.floods = supply_floods()
-    b.label = ("UNO-CAP", 26.6, 22.3, "top")
+    b.label = ("UNO-CAP", 31.6, 26.9, "top")
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate.",
                "No mounting holes: the case grips both short edges between the flat-cable connectors."]
