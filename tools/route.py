@@ -1508,6 +1508,21 @@ def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
         if path:
             maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
             after, now = _save_checked(board, dst)
+            # A track across a flood (a supply spread over a routing layer) can cut it in two: the link
+            # is closed and the flood's net is open instead. Such a path gets one more search with the
+            # flood's layers closed to it.
+            wet = flood_nets(slug) - {net} if len(now) >= len(open_now) else set()
+            floods = {z.GetLayer() for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() in wet} - set(plane_layers) \
+                if wet else set()
+            if floods and floods & {p[2] for p in path}:
+                open_now = _undo(board, dst, had, [])
+                path, width, end, used = _maze_link(board, net, pair, rules, set(plane_layers) | floods)
+                if not path:
+                    if end:
+                        stuck.append((net, ids, end))
+                    continue
+                maze.draw(board, net, path, width, used, sys.modules[__name__], _blind_span(board))
+                after, now = _save_checked(board, dst)
             # A via through a plane can cut the neck an island of that plane hung by: the link is
             # closed and a pad of the plane's net is open instead. That pad gets a path of its own
             # before the two are judged together.
