@@ -1754,6 +1754,77 @@ def test_si_audit_rates_supply_copper_by_its_current():
     assert "widen the 0.25 mm neck" in rail[0]["fix"]
 
 
+def _si_dumbbell(board, net, neck, layer=None):
+    """Two 5 x 6 mm areas of `net` on F.Cu joined by a strip `neck` mm wide and 6 mm long, a pad of J1
+    in the left one and of U1 in the right one, filled."""
+    import pcbnew
+    _si_net(board, net, [(4.0, 10.0), (16.0, 10.0)], 0.25, refs=("J1", "U1"))
+    for t in list(board.GetTracks()):
+        board.Remove(t)
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(layer or pcbnew.F_Cu)
+    zone.SetNet(board.FindNet(net))
+    o = zone.Outline()
+    o.NewOutline()
+    h = neck / 2
+    for x, y in ((2, 7), (7, 7), (7, 10 - h), (13, 10 - h), (13, 7), (18, 7), (18, 13), (13, 13), (13, 10 + h), (7, 10 + h),
+                 (7, 13), (2, 13)):
+        o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    zone.SetMinThickness(pcbnew.FromMM(0.1))
+    zone.SetLocalClearance(pcbnew.FromMM(0.1))
+    board.Add(zone)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+
+
+def test_si_audit_rates_the_neck_of_a_supply_area():
+    """A drawn area is not wide enough by definition: two areas joined by a 0.3 mm strip carry what a
+    0.3 mm track does. The cross-section is measured to within 5 %, 2 A through it fails with the
+    strip named as the fix, and 0.5 A passes; the network the router sizes with still reads the area
+    as whole copper."""
+    import math
+    import si_audit
+    table = lambda amps: {"+5V": (amps, ["J"], ["U"], "test")}
+    for amps, sev in ((0.5, "INFO"), (2.0, "FAIL")):
+        board = _si_board()
+        _si_dumbbell(board, "+5V", 0.3)
+        view = si_audit.View(board, "test")
+        flow = si_audit.rail_flow(view, "+5V", ["J"], ["U"], necks=True)
+        assert [round(z[0], 2) for z in flow["zones"]] == [pytest.approx(0.3, rel=0.05)]
+        assert flow["capacity"] == pytest.approx(si_audit.ampacity(flow["zones"][0][0], True))
+        assert 7.0 <= flow["zones"][0][2] <= 13.0 and abs(flow["zones"][0][3] - 10.0) < 0.3      # on the strip
+        assert math.isinf(si_audit.rail_flow(view, "+5V", ["J"], ["U"])["capacity"])
+        rows, findings = si_audit.audit_board(board, "test", (), rail_table=table(amps))
+        rail = [f for f in findings if f["code"] == "RAIL"]
+        assert len(rail) == 1 and rail[0]["sev"] == sev, findings
+    assert "F area" in rail[0]["fix"] and "cross-section" in rail[0]["text"]
+    assert {r["name"]: r["zone_neck_mm"] for r in rows if r["kind"] == "power"}["+5V"] in ("0.29", "0.30", "0.31")
+
+
+def test_si_audit_rates_each_branch_of_a_rail_for_its_share():
+    """U1 feeds two connectors, J5 over a 1.0 mm track and J6 over a 0.15 mm one. Together they carry
+    2 A, so the rail passes; but J6 has as many contacts as J5 and takes half, 1 A, which the 0.15 mm
+    track does not carry: that branch fails and says it assumed the split by contacts. With the
+    board's own budget of 0.2 A for J6 the branch passes and says the budget was used."""
+    import si_audit
+    board = _si_board()
+    _si_net(board, "+5V", [(10.0, 10.0), (18.0, 10.0)], 1.0, refs=("U1", "J5"))
+    _si_net(board, "+5V", [(10.0, 10.0), (2.0, 10.0)], 0.15, refs=("U1", "J6"))
+    view = si_audit.View(board, "test")
+    assert [(s, r, round(a, 2)) for s, r, a, _ in si_audit.rail_branches(view, "+5V", ["U"], ["J"])] == \
+        [("load", "J5", 0.5), ("load", "J6", 0.5)]
+    rows, findings = si_audit.audit_rail(view, "+5V", 2.0, ["U"], ["J"], "test")
+    sev = {f["name"]: (f["code"], f["sev"]) for f in findings}
+    assert sev["+5V"] == ("RAIL", "INFO")
+    assert sev["+5V via J5"] == ("RAIL_BRANCH", "INFO") and sev["+5V via J6"] == ("RAIL_BRANCH", "FAIL")
+    j6 = next(f for f in findings if f["name"] == "+5V via J6")
+    assert "by contact conductance" in j6["text"] and "0.15 mm" in j6["fix"]
+    assert [r["name"] for r in rows] == ["+5V", "+5V via J5", "+5V via J6"]
+    _, findings = si_audit.audit_rail(view, "+5V", 2.0, ["U"], ["J"], "test", split={"J5": 1.8, "J6": 0.2})
+    j6 = next(f for f in findings if f["name"] == "+5V via J6")
+    assert j6["sev"] == "INFO" and "declared budget" in j6["text"]
+
+
 def test_supply_copper_is_sized_for_its_current(tmp_path):
     """tools/route.py sizes a rail with the audit's own network and limits: a 0.25 mm track asked for
     2 A is widened until it heats by no more than route.RAIL_DT, and a single via asked for 1 A gets

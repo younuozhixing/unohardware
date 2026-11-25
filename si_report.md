@@ -15,13 +15,13 @@ engineer's judgement; **INFO** is a number for the record.
 
 | Board | Layers | Pairs | Single-ended nets | Supply rails | Nets with a FAIL | FAIL | WARN | INFO |
 |---|---|---|---|---|---|---|---|---|
-| uno_capture | 8 | 14 | 0 | 5 | 15 of 19 | 49 | 220 | 42 |
-| uno_compute | 8 | 22 | 2 | 7 | 0 of 31 | 0 | 267 | 68 |
-| uno_som | 8 | 20 | 0 | 1 | 0 of 21 | 0 | 139 | 57 |
+| uno_capture | 8 | 14 | 0 | 7 | 16 of 21 | 50 | 220 | 43 |
+| uno_compute | 8 | 22 | 2 | 11 | 0 of 35 | 0 | 271 | 68 |
+| uno_som | 8 | 20 | 0 | 3 | 0 of 23 | 0 | 140 | 58 |
 | uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 36 | 38 |
-| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 139 | 142 |
-| uno_adp_hdmi | 8 | 24 | 0 | 8 | 0 of 32 | 0 | 196 | 62 |
-| **all** | | | | | | **49** | **997** | **409** |
+| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 140 | 141 |
+| uno_adp_hdmi | 8 | 24 | 0 | 12 | 0 of 36 | 0 | 197 | 65 |
+| **all** | | | | | | **50** | **1004** | **413** |
 
 Findings by kind, all boards:
 
@@ -30,7 +30,8 @@ Findings by kind, all boards:
 | REF_VOID | 24 | 319 | run over an opening in the reference plane |
 | SPLIT | 14 | 0 | crosses between islands of reference copper |
 | Z | 8 | 4 | average impedance off target |
-| RAIL | 3 | 9 | supply copper undersized |
+| RAIL | 3 | 14 | supply copper undersized |
+| RAIL_BRANCH | 1 | 2 | one branch of a rail undersized for its share |
 | IN_PLANE | 0 | 13 | routed through a plane layer |
 | REF_FAR | 0 | 11 | no plane on a neighbouring layer |
 | REF_POWER | 0 | 22 | referenced to a supply plane only |
@@ -143,7 +144,8 @@ routed again and is as it was on 24 Nov.
 | Length skew of a pair | WARN above 0.15 mm | the tolerance tools/tune_pairs.py tunes to |
 | Delay skew of a pair | WARN above 5% of the unit interval | equal lengths on layers of different speed, or an extra via, are not equal delays |
 | Insertion loss of the traces | FAIL above the interface's budget, where the repository has one | GMSL2: ADI's PCB mask at 3 GHz (tools/sim.py, Equation 9). No budget is in the repository for the other interfaces |
-| Supply copper | WARN above 10 K rise at the rail's budgeted current, FAIL above 30 K | IPC-2221; a via carries what its barrel does at 20 um plating |
+| Supply copper | WARN above 10 K rise at the rail's budgeted current, FAIL above 30 K | IPC-2221; a via carries what its barrel does at 20 um plating, and a drawn area what a track of its narrowest cross-section between the rail's source and its loads does |
+| Supply copper, one branch | the same limits, at the share of the current that branch carries | the board's budget per part where it declares one; otherwise each connector or source part's share of the contacts |
 
 ## The class widths themselves
 
@@ -160,23 +162,19 @@ side has no row: no width sets an impedance there.
 | uno_capture | PCIE_85R | 85 | F | microstrip | 0.096 | 85 (+0%) | 96 (+13%) |  |
 | uno_capture | PCIE_85R | 85 | In2 | stripline | 0.101 | 85 (-0%) | - |  |
 | uno_capture | PCIE_85R | 85 | In3 | stripline | 0.101 | 85 (-0%) | - |  |
-| uno_capture | PCIE_85R | 85 | In5 | stripline | 0.079 | 85 (-0%) | - |  |
-| uno_capture | PCIE_85R | 85 | B | microstrip | 0.096 | 85 (+0%) | 96 (+13%) |  |
+| uno_capture | PCIE_85R | 85 | In5 | embedded | 0.095 | 85 (-0%) | - |  |
 | uno_capture | USB_90R | 90 | F | microstrip | 0.086 | 90 (-0%) | 101 (+12%) |  |
 | uno_capture | USB_90R | 90 | In2 | stripline | 0.089 | 90 (-0%) | - |  |
 | uno_capture | USB_90R | 90 | In3 | stripline | 0.089 | 90 (-0%) | - |  |
-| uno_capture | USB_90R | 90 | In5 | stripline | 0.075 | 87 (-4%) | - | yes |
-| uno_capture | USB_90R | 90 | B | microstrip | 0.086 | 90 (-0%) | 101 (+12%) |  |
+| uno_capture | USB_90R | 90 | In5 | embedded | 0.081 | 90 (-0%) | - |  |
 | uno_capture | MIPI_100R | 100 | F | microstrip | 0.075 | 96 (-4%) | 107 (+7%) | yes |
 | uno_capture | MIPI_100R | 100 | In2 | stripline | 0.075 | 96 (-4%) | - | yes |
 | uno_capture | MIPI_100R | 100 | In3 | stripline | 0.075 | 96 (-4%) | - | yes |
-| uno_capture | MIPI_100R | 100 | In5 | stripline | 0.075 | 87 (-13%) | - | yes |
-| uno_capture | MIPI_100R | 100 | B | microstrip | 0.075 | 96 (-4%) | 107 (+7%) | yes |
+| uno_capture | MIPI_100R | 100 | In5 | embedded | 0.075 | 92 (-8%) | - | yes |
 | uno_capture | GMSL_50R | 50 | F | microstrip | 0.09 | 50 (+0%) | 56 (+13%) |  |
 | uno_capture | GMSL_50R | 50 | In2 | stripline | 0.107 | 50 (-0%) | - |  |
 | uno_capture | GMSL_50R | 50 | In3 | stripline | 0.107 | 50 (-0%) | - |  |
-| uno_capture | GMSL_50R | 50 | In5 | stripline | 0.075 | 49 (-2%) | - | yes |
-| uno_capture | GMSL_50R | 50 | B | microstrip | 0.09 | 50 (+0%) | 56 (+13%) |  |
+| uno_capture | GMSL_50R | 50 | In5 | embedded | 0.114 | 50 (+0%) | - |  |
 | uno_compute | PCIE_85R | 85 | F | microstrip | 0.096 | 85 (+0%) | 96 (+13%) |  |
 | uno_compute | PCIE_85R | 85 | In2 | stripline | 0.133 | 85 (+0%) | - |  |
 | uno_compute | PCIE_85R | 85 | In3 | stripline | 0.133 | 85 (+0%) | - |  |
@@ -289,15 +287,17 @@ is outside what the disagreement can explain.
 | CSI3_D0 | MIPI_100R | 30.12 | F 4 In3 12 In6 13 B 1 | 0.09 | 128.6 (+28.6%) | 2% | 25.37 | 23.14 | 0.00 | 26.02 | 2/2 | 4 | 3 | 0.000 / 6.7 | 0.24 | 6/19 |
 | CSI3_D1 | MIPI_100R | 35.14 | F 3 In3 16 In4 15 B 1 | 0.09 | 134.2 (+34.2%) | 0% | 31.22 | 24.04 | 0.00 | 30.30 | 2/2 | 4 | 1 | 0.000 / 3.9 | 0.30 | 6/22 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.34 | 14 | 0.09 | 29 | 0/1 |
-| +3V3 | 0.08 | 0.34 | 0 | 0.09 | 54 | 0/0 |
-| +5V | 1.45 | 0.88 | 31 | 0.25 | 19 | 1/0 |
-| +5V_SENS | 1 | 0.34 | 113 | 0.25 | 8 | 1/0 |
-| VCAM | 3.53 | 0.34 | >200 | 0.25 | 4 | 1/0 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| +1V8 | 0.4 | 0.34 | 14 | 0.09 | - | 29 | 0/1 |
+| +3V3 | 0.08 | 0.34 | 0 | 0.09 | 0.89 | 54 | 0/0 |
+| +5V | 1.45 | 0.88 | 31 | 0.25 | - | 19 | 1/0 |
+| +5V_SENS | 1 | 0.34 | 113 | 0.25 | - | 8 | 1/0 |
+| +5V_SENS via J3 | 0.25 | 0.34 | 5 | 0.25 | - | 8 | 0/0 |
+| +5V_SENS via J4 | 0.75 | 0.34 | 59 | 0.25 | - | 8 | 1/0 |
+| VCAM | 3.53 | 0.34 | >200 | 0.25 | - | 4 | 1/0 |
 
-### uno_capture: FAIL (49)
+### uno_capture: FAIL (50)
 
 **REF_VOID** (24): run over an opening in the reference plane
 
@@ -347,6 +347,10 @@ is outside what the disagreement can explain.
 - +5V: 1.45 A (capture.LOAD_5V_A) from J1 to every other pad; the copper between them carries 0.88 A at 10 K, so about 31 K at the budget. Narrowest: 0.25 mm on B near (114.08, 122.44). *Fix: widen the 0.25 mm neck near (114.08, 122.44) to about 0.50 mm, or add copper in parallel.*
 - +5V_SENS: 1 A (capture.SENS_RAIL_A) from U34 to J3/J4; the copper between them carries 0.34 A at 10 K, so about 113 K at the budget. Narrowest: 1 via near (135.41, 117.10). *Fix: use 3 vias where there is 1.*
 - VCAM: 3.53 A (capture.LOAD_VCAM_A) from J1 to J2; the copper between them carries 0.34 A at 10 K, so far beyond 200 K (the formula has left its range: the copper would fuse) at the budget. Narrowest: 1 via near (115.10, 119.20). *Fix: use 11 vias where there is 1.*
+
+**RAIL_BRANCH** (1): one branch of a rail undersized for its share
+
+- +5V_SENS: 0.75 A to J4, one of 2 parts it goes to (75% of 1 A, by contact conductance: 12 of 16 contacts); the copper between them carries 0.34 A at 10 K, so about 59 K at the budget. Narrowest: 1 via near (135.41, 117.10). *Fix: use 3 vias where there is 1.*
 
 
 ### uno_capture: WARN (220)
@@ -512,17 +516,21 @@ is outside what the disagreement can explain.
 | RF_ANT_BT | GMSL_50R | 2.85 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/0 |
 | RF_ANT_WL | GMSL_50R | 2.75 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/0 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| +5V | 3.8 | plane | 0 | 0.09 | 28 | 0/0 |
-| VBAT | 5.35 | plane | 0 | - | 6 | 0/0 |
-| VBAT_F | 5.35 | plane | 0 | 0.25 | 2 | 0/0 |
-| VBAT_P | 5.35 | 4.55 | 14 | 0.25 | 25 | 0/1 |
-| VBUS | 1.5 | 1.14 | 19 | 0.09 | 3 | 0/1 |
-| VCAM | 4.46 | 3.41 | 18 | 0.25 | 18 | 0/1 |
-| VPH_PWR | 3.7 | 4.55 | 6 | 0.09 | 22 | 0/0 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| +5V | 3.8 | plane | 0 | 0.09 | 11.98 | 28 | 0/0 |
+| VBAT | 5.35 | 5.16 | 11 | - | 2.89 | 6 | 0/1 |
+| VBAT_F | 5.35 | 4.11 | 18 | 0.25 | 2.11 | 2 | 0/1 |
+| VBAT_P | 5.35 | 4.55 | 14 | 0.25 | 0.56 | 25 | 0/1 |
+| VBUS | 1.5 | 0.96 | 27 | 0.09 | 0.29 | 3 | 0/1 |
+| VCAM | 4.46 | 2.98 | 25 | 0.25 | 3.53 | 18 | 0/1 |
+| VCAM via P1 | 3.53 | 2.98 | 15 | 0.25 | 3.53 | 18 | 0/1 |
+| VCAM via J12 | 0.93 | 1.03 | 8 | 0.25 | 1.49 | 18 | 0/0 |
+| VPH_PWR | 3.7 | 3.53 | 11 | 0.09 | 4.37 | 22 | 0/1 |
+| VPH_PWR via J5 | 1.85 | 2.80 | 4 | 0.09 | 3.24 | 22 | 0/0 |
+| VPH_PWR via J6 | 1.85 | 1.99 | 8 | 0.09 | 2.02 | 22 | 0/0 |
 
-### uno_compute: WARN (267)
+### uno_compute: WARN (271)
 
 **REF_VOID** (91): run over an opening in the reference plane
 
@@ -634,6 +642,15 @@ is outside what the disagreement can explain.
 - USB0_HS: 16.7 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 - USB0_SS_RX0: 15.5 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 
+**RAIL** (6): supply copper undersized
+
+- VBAT: 5.35 A (compute.INPUT_A) from J8 to F1; the copper between them carries 5.16 A at 10 K, so about 11 K at the budget. Narrowest: a 2.88 mm cross-section of the B area near (128.46, 127.04). *Fix: widen the 2.885 mm B area near (128.46, 127.04) to about 3.04 mm, or add copper in parallel.*
+- VBAT_F: 5.35 A (compute.INPUT_A) from F1 to Q1; the copper between them carries 4.11 A at 10 K, so about 18 K at the budget. Narrowest: a 2.11 mm cross-section of the B area near (123.56, 119.91). *Fix: widen the 2.11 mm B area near (123.56, 119.91) to about 3.04 mm, or add copper in parallel.*
+- VBAT_P: 5.35 A (compute.INPUT_A) from Q1 to U2/U3/U4; the copper between them carries 4.55 A at 10 K, so about 14 K at the budget. Narrowest: 8 vias near (122.20, 116.00), (122.20, 116.80), (122.77, 116.00), (122.77, 116.80). *Fix: use 10 vias where there are 8.*
+- VBUS: 1.5 A (compute.USB_A) from U21 to J7; the copper between them carries 0.96 A at 10 K, so about 27 K at the budget. Narrowest: a 0.28 mm cross-section of the B area near (104.01, 122.56). *Fix: widen the 0.285 mm B area near (104.01, 122.56) to about 0.52 mm, or add copper in parallel.*
+- VCAM: 4.46 A (compute.LOADS) from L3 to P1/J12; the copper between them carries 2.98 A at 10 K, so about 25 K at the budget. Narrowest: a 3.53 mm cross-section of the In5 area near (128.23, 114.33). *Fix: widen the 3.527 mm In5 area near (128.23, 114.33) to about 6.15 mm, or add copper in parallel.*
+- VPH_PWR: 3.7 A (compute.LOADS) from L4 to J5/J6; the copper between them carries 3.53 A at 10 K, so about 11 K at the budget. Narrowest: a 4.45 mm cross-section of the In2 area near (129.78, 106.38). *Fix: widen the 4.453 mm In2 area near (129.78, 106.38) to about 4.75 mm, or add copper in parallel.*
+
 **VIA_COUNT** (5): P and N have different via counts
 
 - CSI3_CLK: 1 vias on P, 2 on N. *Fix: give both sides of CSI3_CLK the same layer changes.*
@@ -648,15 +665,13 @@ is outside what the disagreement can explain.
 - USB0_SS_TX0: P and N differ by 11.1 ps (11.1% of the unit interval) although their lengths differ by 0.000 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
 - USBC_TX2: P and N differ by 17.4 ps (17.4% of the unit interval) although their lengths differ by 0.000 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
 
-**RAIL** (3): supply copper undersized
-
-- VBAT_P: 5.35 A (compute.INPUT_A) from Q1 to U2/U3/U4; the copper between them carries 4.55 A at 10 K, so about 14 K at the budget. Narrowest: 8 vias near (122.20, 116.00), (122.20, 116.80), (122.77, 116.00), (122.77, 116.80). *Fix: use 10 vias where there are 8.*
-- VBUS: 1.5 A (compute.USB_A) from U21 to J7; the copper between them carries 1.14 A at 10 K, so about 19 K at the budget. Narrowest: 2 vias near (103.75, 121.70), (103.75, 122.40). *Fix: use 3 vias where there are 2.*
-- VCAM: 4.46 A (compute.LOADS) from L3 to P1/J12; the copper between them carries 3.41 A at 10 K, so about 18 K at the budget. Narrowest: 6 vias near (135.35, 113.30), (135.35, 113.90), (135.35, 114.50), (135.35, 115.10). *Fix: use 8 vias where there are 6.*
-
 **Z_PARTS** (1): average inside, parts outside
 
 - CSI3_CLK: differential impedance averages 105 ohm (+5%), but 27% of its length is outside +/-10% of 100 ohm. *Fix: widen the tracks or bring the pair closer.*
+
+**RAIL_BRANCH** (1): one branch of a rail undersized for its share
+
+- VCAM: 3.53 A to P1, one of 2 parts it goes to (its declared budget); the copper between them carries 2.98 A at 10 K, so about 15 K at the budget. Narrowest: a 3.53 mm cross-section of the In5 area near (128.23, 114.33). *Fix: widen the 3.527 mm In5 area near (128.23, 114.33) to about 4.45 mm, or add copper in parallel.*
 
 
 ## uno_som
@@ -684,11 +699,13 @@ is outside what the disagreement can explain.
 | USB0_SS_TX0 | USB_90R | 2.46 | F 2 B 1 | 0.094/0.099/0.11 | 89.0 (-1.1%) | 21% | 0.00 | 0.29 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.000 / 0.3 | 0.08 | 0/3 |
 | USB0_SS_TX1 | USB_90R | 2.52 | F 1 B 1 | 0.11 | 89.8 (-0.3%) | 0% | 0.00 | 0.36 | 0.00 | 0.00 | 1/1 | 2 | 0 | 0.077 / 0.2 | 0.08 | 0/5 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| VPH_PWR | 3.7 | 4.81 | 6 | 0.09 | 41 | 0/0 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| VPH_PWR | 3.7 | 4.81 | 6 | 0.09 | 7.35 | 41 | 0/0 |
+| VPH_PWR via P2 | 1.85 | 2.78 | 4 | 0.09 | 3.20 | 41 | 0/0 |
+| VPH_PWR via P3 | 1.85 | 1.71 | 12 | 0.09 | 1.87 | 41 | 0/1 |
 
-### uno_som: WARN (139)
+### uno_som: WARN (140)
 
 **VIA_ALONE** (53): a via without its partner's
 
@@ -780,6 +797,10 @@ is outside what the disagreement can explain.
 
 - USB0_SS_RX0: differential impedance averages 97 ohm (+8%), but 46% of its length is outside +/-10% of 90 ohm. *Fix: widen the tracks or bring the pair closer.*
 
+**RAIL_BRANCH** (1): one branch of a rail undersized for its share
+
+- VPH_PWR: 1.85 A through P3, one of 2 parts it comes in by (50% of 3.7 A, by contact conductance: 12 of 24 contacts); the copper between them carries 1.71 A at 10 K, so about 12 K at the budget. Narrowest: 3 vias near (125.40, 131.65), (127.00, 131.65), (128.60, 131.65). *Fix: use 4 vias where there are 3.*
+
 
 ## uno_adp_gmsl
 
@@ -805,16 +826,16 @@ is outside what the disagreement can explain.
 | SIO3_P | GMSL_50R | 6.83 | F 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.13 | 0/0 |
 | SIO3_T | GMSL_50R | 4.38 | F 4 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.08 | 0/0 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.57 | 4 | 0.25 | 4 | 0/0 |
-| +3V3 | 0.05 | 0.88 | 0 | 0.25 | 8 | 0/0 |
-| +5V | 0.17 | 0.57 | 1 | 0.25 | 3 | 0/0 |
-| CAM0_PWR | 0.295 | 0.57 | 2 | 0.25 | 2 | 0/0 |
-| CAM1_PWR | 0.295 | 0.57 | 2 | 0.25 | 2 | 0/0 |
-| CAM2_PWR | 0.295 | 0.57 | 2 | 0.25 | 2 | 0/0 |
-| CAM3_PWR | 0.295 | 0.42 | 5 | 0.09 | 3 | 0/0 |
-| VCAM | 1.18 | 1.71 | 4 | 0.25 | 4 | 0/0 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| +1V8 | 0.4 | 0.57 | 4 | 0.25 | - | 4 | 0/0 |
+| +3V3 | 0.05 | 0.88 | 0 | 0.25 | - | 8 | 0/0 |
+| +5V | 0.17 | 0.57 | 1 | 0.25 | - | 3 | 0/0 |
+| CAM0_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
+| CAM1_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
+| CAM2_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
+| CAM3_PWR | 0.295 | 0.42 | 5 | 0.09 | - | 3 | 0/0 |
+| VCAM | 1.18 | 1.38 | 7 | 0.25 | 0.47 | 4 | 0/0 |
 
 ### uno_adp_gmsl: WARN (36)
 
@@ -935,26 +956,26 @@ is outside what the disagreement can explain.
 | SIO9_P | GMSL_50R | 5.60 | F 2 B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 1/- | - | 0 | - | 0.13 | 0/0 |
 | SIO9_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.34 | 14 | 0.25 | 5 | 0/1 |
-| +3V3 | 0.08 | 1.22 | 0 | 0.2302 | 15 | 0/0 |
-| +5V | 0.86 | 1.14 | 5 | - | 6 | 0/0 |
-| CAM0_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM10_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM11_PWR | 0.294 | 0.34 | 7 | 0.25 | 3 | 0/0 |
-| CAM1_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM2_PWR | 0.294 | 0.34 | 7 | 0.25 | 4 | 0/0 |
-| CAM3_PWR | 0.294 | 0.34 | 7 | 0.25 | 4 | 0/0 |
-| CAM4_PWR | 0.294 | 0.34 | 7 | 0.25 | 3 | 0/0 |
-| CAM5_PWR | 0.294 | 0.34 | 7 | 0.25 | 4 | 0/0 |
-| CAM6_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM7_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM8_PWR | 0.294 | 0.34 | 7 | 0.25 | 2 | 0/0 |
-| CAM9_PWR | 0.294 | 0.34 | 7 | 0.25 | 1 | 0/0 |
-| VCAM | 3.53 | 2.85 | 16 | 0.09 | 15 | 0/1 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| +1V8 | 0.4 | 0.34 | 14 | 0.25 | - | 5 | 0/1 |
+| +3V3 | 0.08 | 1.22 | 0 | 0.2302 | - | 15 | 0/0 |
+| +5V | 0.86 | 0.79 | 12 | - | 0.21 | 6 | 0/1 |
+| CAM0_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM10_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM11_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 3 | 0/0 |
+| CAM1_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM2_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 4 | 0/0 |
+| CAM3_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 4 | 0/0 |
+| CAM4_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 3 | 0/0 |
+| CAM5_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 4 | 0/0 |
+| CAM6_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM7_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM8_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 2 | 0/0 |
+| CAM9_PWR | 0.294 | 0.34 | 7 | 0.25 | - | 1 | 0/0 |
+| VCAM | 3.53 | 2.85 | 16 | 0.09 | 0.84 | 15 | 0/1 |
 
-### uno_adp_gmsl12: WARN (139)
+### uno_adp_gmsl12: WARN (140)
 
 **REF_VOID** (57): run over an opening in the reference plane
 
@@ -1050,15 +1071,16 @@ is outside what the disagreement can explain.
 - CSI1_D0: 5.9 mm in one stretch is uncoupled, from near (131.00, 115.82) on In3. *Fix: bring the two sides together from (131.00, 115.82) on.*
 - CSI1_D1: 16.2 mm in one stretch is uncoupled, from near (135.75, 113.48) on B. *Fix: bring the two sides together from (135.75, 113.48) on.*
 
+**RAIL** (3): supply copper undersized
+
+- +1V8: 0.4 A (adapters.py j2_load, to the ICs on the rail) from P1 to U; the copper between them carries 0.34 A at 10 K, so about 14 K at the budget. Narrowest: 1 via near (135.75, 108.20). *Fix: use 2 vias where there is 1.*
+- +5V: 0.86 A (adapters.py j2_load, to the ICs on the rail) from P1 to U; the copper between them carries 0.79 A at 10 K, so about 12 K at the budget. Narrowest: a 0.56 mm cross-section of the In5 area near (120.64, 108.89). *Fix: widen the 0.56 mm In5 area near (120.64, 108.89) to about 0.63 mm, or add copper in parallel.*
+- VCAM: 3.53 A (adapters.py j2_load, to the ICs on the rail) from P1 to U; the copper between them carries 2.85 A at 10 K, so about 16 K at the budget. Narrowest: 5 vias near (135.80, 105.40), (135.80, 105.90), (135.80, 106.40), (135.80, 106.90). *Fix: use 7 vias where there are 5.*
+
 **VIA_COUNT** (2): P and N have different via counts
 
 - CSI2_CLK: 1 vias on P, 2 on N. *Fix: give both sides of CSI2_CLK the same layer changes.*
 - CSI2_D0: 2 vias on P, 1 on N. *Fix: give both sides of CSI2_D0 the same layer changes.*
-
-**RAIL** (2): supply copper undersized
-
-- +1V8: 0.4 A (adapters.py j2_load, to the ICs on the rail) from P1 to U; the copper between them carries 0.34 A at 10 K, so about 14 K at the budget. Narrowest: 1 via near (135.75, 108.20). *Fix: use 2 vias where there is 1.*
-- VCAM: 3.53 A (adapters.py j2_load, to the ICs on the rail) from P1 to U; the copper between them carries 2.85 A at 10 K, so about 16 K at the budget. Narrowest: 5 vias near (135.80, 105.40), (135.80, 105.90), (135.80, 106.40), (135.80, 106.90). *Fix: use 7 vias where there are 5.*
 
 
 ## uno_adp_hdmi
@@ -1090,18 +1112,22 @@ is outside what the disagreement can explain.
 | CSI3_D0 | MIPI_100R | 17.56 | F 1 In2 6 In4 7 B 4 | 0.09/0.121/0.251 | 99.9 (-0.1%) | 0% | 14.24 | 0.80 | 13.21 | 0.00 | 2/2 | 4 | 0 | 0.000 / 1.3 | 0.13 | 0/11 |
 | CSI3_D1 | MIPI_100R | 14.68 | F 1 In4 12 B 2 | 0.083/0.09/0.207/0.231/0.235/0.237/0.239/0.242/0.243/0.251 | 99.4 (-0.6%) | 0% | 11.52 | 0.00 | 22.74 | 0.00 | 2/2 | 2 | 0 | 0.000 / 0.6 | 0.09 | 0/6 |
 
-| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Vias | F/W |
-|---|---|---|---|---|---|---|
-| +1V8 | 0.34 | 0.34 | 10 | 0.25 | 7 | 0/0 |
-| +3V3 | 0.05 | 0.34 | 0 | 0.25 | 6 | 0/0 |
-| +5V_CAM | 2.08 | plane | 0 | - | 0 | 0/0 |
-| CAM0_5V | 0.52 | 0.69 | 5 | 0.2 | 2 | 0/0 |
-| CAM1_5V | 0.52 | 0.44 | 15 | 0.2 | 4 | 0/1 |
-| CAM2_5V | 0.52 | 0.44 | 15 | 0.2 | 4 | 0/1 |
-| CAM3_5V | 0.52 | 0.34 | 26 | 0.25 | 1 | 0/1 |
-| VCAM | 0.95 | plane | 0 | 0.25 | 1 | 0/0 |
+| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
+|---|---|---|---|---|---|---|---|
+| +1V8 | 0.34 | 0.34 | 10 | 0.25 | - | 7 | 0/0 |
+| +3V3 | 0.05 | 0.34 | 0 | 0.25 | - | 6 | 0/0 |
+| +5V_CAM | 2.08 | 1.44 | 23 | - | 0.49 | 0 | 0/1 |
+| +5V_CAM via U10 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
+| +5V_CAM via U11 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
+| +5V_CAM via U12 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
+| +5V_CAM via U13 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
+| CAM0_5V | 0.52 | 0.69 | 5 | 0.2 | - | 2 | 0/0 |
+| CAM1_5V | 0.52 | 0.44 | 15 | 0.2 | - | 4 | 0/1 |
+| CAM2_5V | 0.52 | 0.44 | 15 | 0.2 | - | 4 | 0/1 |
+| CAM3_5V | 0.52 | 0.34 | 26 | 0.25 | - | 1 | 0/1 |
+| VCAM | 0.95 | 1.05 | 8 | 0.25 | 0.32 | 1 | 0/0 |
 
-### uno_adp_hdmi: WARN (196)
+### uno_adp_hdmi: WARN (197)
 
 **VIA_ALONE** (76): a via without its partner's
 
@@ -1206,8 +1232,9 @@ is outside what the disagreement can explain.
 - CSI1_D0: 3 vias on P, 2 on N. *Fix: give both sides of CSI1_D0 the same layer changes.*
 - CSI2_D1: 2 vias on P, 1 on N. *Fix: give both sides of CSI2_D1 the same layer changes.*
 
-**RAIL** (3): supply copper undersized
+**RAIL** (4): supply copper undersized
 
+- +5V_CAM: 2.08 A (adapters.py: four ports at 0.52 A) from L20 to U10/U11/U12/U13; the copper between them carries 1.44 A at 10 K, so about 23 K at the budget. Narrowest: a 0.49 mm cross-section of the B area near (122.83, 118.53). *Fix: widen the 0.495 mm B area near (122.83, 118.53) to about 0.83 mm, or add copper in parallel.*
 - CAM1_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U11 to J11; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In2 near (114.62, 108.75). *Fix: widen the 0.25 mm neck near (114.62, 108.75) to about 0.32 mm, or add copper in parallel.*
 - CAM2_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U12 to J12; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In2 near (122.79, 114.77). *Fix: widen the 0.25 mm neck near (122.79, 114.77) to about 0.32 mm, or add copper in parallel.*
 - CAM3_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U13 to J13; the copper between them carries 0.34 A at 10 K, so about 26 K at the budget. Narrowest: 1 via near (130.62, 107.18). *Fix: use 2 vias where there is 1.*
@@ -1228,8 +1255,11 @@ is outside what the disagreement can explain.
 - **Crosstalk.** Nothing measures the distance from one pair to the next, on the same layer or the one above.
 - **A track inside a plane layer** gets no impedance: it is a coplanar line between the plane's edges.
 - **Reference copper is zone copper only.** A wide track or a pad under a trace is not counted as a reference.
-- **Plane necks.** A supply zone is taken as able to carry any current; only tracks and vias are rated. IPC-2221
-  ignores the copper beside a short neck, so it overstates that neck's temperature.
+- **Plane necks** are measured as the narrowest cross-section of the fill between the copper that brings the rail
+  into an area and the copper that takes it on, on a 25 um raster (within about 3 % from 0.3 mm up, 15 % narrow at
+  0.1 mm), and rated as a track of that width. That is a minimum cut: current spreading round a hole, or crowding at
+  a corner, is not modelled. IPC-2221 ignores the copper beside a short neck, so it overstates that neck's temperature.
+- **Branch currents** are split by declared budgets or by contact count, not solved from the copper's resistance.
 - **Loss** is smooth copper and tan(delta) 0.02, traces only: no roughness, no vias, no connectors.
 - **Delay skew** uses each layer's effective Er from the same formulas; glass-weave skew is not modelled.
 - **Nothing has been built or measured.**

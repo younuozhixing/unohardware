@@ -96,7 +96,10 @@ LIMITS = [
     ("Insertion loss of the traces", "FAIL above the interface's budget, where the repository has one",
      "GMSL2: ADI's PCB mask at 3 GHz (tools/sim.py, Equation 9). No budget is in the repository for the other interfaces"),
     ("Supply copper", f"WARN above {POWER_DT_WARN:g} K rise at the rail's budgeted current, FAIL above {POWER_DT_FAIL:g} K",
-     f"IPC-2221; a via carries what its barrel does at {VIA_PLATING * 1000:g} um plating"),
+     f"IPC-2221; a via carries what its barrel does at {VIA_PLATING * 1000:g} um plating, and a drawn area what a track of its "
+     "narrowest cross-section between the rail's source and its loads does"),
+    ("Supply copper, one branch", "the same limits, at the share of the current that branch carries",
+     "the board's budget per part where it declares one; otherwise each connector or source part's share of the contacts"),
 ]
 
 # net name patterns -> (interface, Nyquist frequency in Hz, unit interval in ps or None, loss budget in dB or None, its source)
@@ -116,7 +119,7 @@ CSV_FIELDS = ["board", "kind", "name", "class", "interface", "target_ohm", "leng
               "z_ohm", "z_dev_pct", "z_out_pct", "z_uncoupled_ohm", "coupled_pct", "uncoupled_run_mm", "gap_min_mm", "gap_max_mm",
               "void_mm", "void_run_mm", "splits", "far_mm", "power_ref_mm", "in_plane_mm", "vias_p", "vias_n", "vias_unpaired",
               "vias_unstitched", "stub_mm", "skew_mm", "skew_ps", "loss_db", "budget_db", "amps", "capacity_a", "rise_k",
-              "neck_mm", "fail", "warn", "info", "findings"]
+              "neck_mm", "zone_neck_mm", "fail", "warn", "info", "findings"]
 
 
 # ---- formulas -------------------------------------------------------------------------------------
@@ -804,6 +807,18 @@ def rails(slug):
     return {}
 
 
+def rail_splits(slug):
+    """The current each branch of a rail carries where the repository budgets it per part: {net: {part
+    reference: amps}}. Every other rail with parts in parallel is split by rail_branches' assumption."""
+    import capture
+    import compute
+    if slug == "uno_compute":
+        return {"VCAM": {"P1": capture.LOAD_VCAM_A, "J12": compute.ACCEL_A}}
+    if slug == "uno_adp_hdmi":
+        return {"+5V_CAM": {f"U1{i}": 0.52 for i in range(4)}}
+    return {}
+
+
 class Flow:
     """Maximum flow (Dinic) on a small undirected graph with capacities in amps."""
 
@@ -895,20 +910,166 @@ def _split(segs):
     return out
 
 
-def rail_flow(view, net, sources, loads):
+NECK_CELLS = 250000      # most cells of one zone's cross-section search; a larger zone is searched on coarser cells
+
+
+def _terminal_mask(view, region, origin, shape):
+    """Pixels (of the plane raster, in a window at `origin` of `shape`) covered by a terminal of a zone:
+    ("disc", x, y, r) for a via land or a track end, ("pad", pad) for a pad."""
+    m = np.zeros(shape, dtype=bool)
+    if region[0] == "disc":
+        _, x, y, r = region
+        x0, y0, x1, y1 = x - r, y - r, x + r, y + r
+    else:
+        box = region[1].GetBoundingBox()
+        x0, y0, x1, y1 = box.GetLeft() / 1e6, box.GetTop() / 1e6, box.GetRight() / 1e6, box.GetBottom() / 1e6
+    c0, c1 = max(0, int((x0 - origin[0]) / PX)), min(shape[1], int((x1 - origin[0]) / PX) + 1)
+    r0, r1 = max(0, int((y0 - origin[1]) / PX)), min(shape[0], int((y1 - origin[1]) / PX) + 1)
+    for r in range(r0, r1):
+        yc = origin[1] + (r + 0.5) * PX
+        for c in range(c0, c1):
+            xc = origin[0] + (c + 0.5) * PX
+            if region[0] == "disc":
+                m[r, c] = (xc - region[1]) ** 2 + (yc - region[2]) ** 2 <= region[3] ** 2
+            else:
+                m[r, c] = region[1].HitTest(pcbnew.VECTOR2I(int(xc * 1e6), int(yc * 1e6)))
+    if not m.any():                                    # smaller than a pixel: the pixel under its centre
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        r, c = int((cy - origin[1]) / PX), int((cx - origin[0]) / PX)
+        if 0 <= r < shape[0] and 0 <= c < shape[1]:
+            m[r, c] = True
+    return m
+
+
+def _cross_section(copper, a, b, cell):
+    """Narrowest total width of `copper` (fraction of each cell that is copper) that separates the
+    cells of mask a from those of mask b: a minimum cut of the 8-connected grid, the weights of each
+    direction those that make the cut of a straight line its length at 0 and 45 degrees (Boykov and
+    Kolmogorov, 2003). Returns (width in mm, (row, col) of a cell on the cut)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import breadth_first_order, maximum_flow
+    rows, cols = copper.shape
+    idx = np.arange(rows * cols).reshape(rows, cols)
+    unit = 1e-4                                         # mm per unit of capacity
+    us, vs, ws = [], [], []
+    for (dr, dc), w in (((0, 1), math.sqrt(2) - 1), ((1, 0), math.sqrt(2) - 1),
+                        ((1, 1), 1 - math.sqrt(0.5)), ((1, -1), 1 - math.sqrt(0.5))):
+        ra, rb = slice(0, rows - dr), slice(dr, rows)
+        ca, cb = (slice(0, cols - dc), slice(dc, cols)) if dc >= 0 else (slice(1, cols), slice(0, cols - 1))
+        f = np.minimum(copper[ra, ca], copper[rb, cb])
+        keep = f > 0
+        us.append(idx[ra, ca][keep])
+        vs.append(idx[rb, cb][keep])
+        ws.append(np.maximum(1, np.round(f[keep] * w * cell / unit)).astype(np.int32))
+    s, t = rows * cols, rows * cols + 1
+    big = np.int32(2 ** 28)
+    sa, tb = idx[a & (copper > 0)], idx[b & ~a & (copper > 0)]
+    u = np.concatenate(us + [np.full(sa.size, s), tb])
+    v = np.concatenate(vs + [sa, np.full(tb.size, t)])
+    w = np.concatenate(ws + [np.full(sa.size + tb.size, big, dtype=np.int32)])
+    # both directions of every grid edge; the terminal edges one way
+    grid = sum(len(x) for x in us)
+    uu = np.concatenate([u, v[:grid]])
+    vv = np.concatenate([v, u[:grid]])
+    cap = coo_matrix((np.concatenate([w, w[:grid]]), (uu, vv)), shape=(t + 1, t + 1)).tocsr()
+    cap.sum_duplicates()
+    res = maximum_flow(cap, s, t, method="dinic")
+    left = cap - res.flow
+    left.data[left.data < 0] = 0
+    left.eliminate_zeros()
+    seen = np.zeros(t + 1, dtype=bool)
+    seen[breadth_first_order(left, s, directed=True, return_predecessors=False)] = True
+    cu = copper > 0
+    near = seen[:-2].reshape(rows, cols) & cu
+    far = np.pad(cu & ~near, 1)
+    edge = near & (far[:-2, 1:-1] | far[2:, 1:-1] | far[1:-1, :-2] | far[1:-1, 2:])     # the source side's cells on the cut
+    pts = np.argwhere(edge) if edge.any() else np.argwhere(a)
+    mid = pts[np.argmin(np.abs(pts - np.median(pts, axis=0)).sum(axis=1))]
+    return res.flow_value * unit, (int(mid[0]), int(mid[1]))
+
+
+def zone_neck(view, island, side_a, side_b):
+    """The narrowest cross-section of one island of zone fill between two sets of the copper that
+    joins it (side_a, side_b: lists of terminal regions, _terminal_mask). The fill and the terminals
+    are rastered at PX; the cut is searched on cells of PX, or coarser where the zone is large, with
+    the share of each cell that is copper as its weight, so a strip narrower than a cell keeps its
+    width. Returns (width mm, x, y of the neck), or None if the two sides do not both touch the fill."""
+    cache = view.__dict__.setdefault("_necks", {})
+    key = (island, tuple(sorted(map(repr, side_a))), tuple(sorted(map(repr, side_b))))
+    if key in cache:
+        return cache[key]
+    li = view.planes.island[island][1]
+    full = view.planes.fill[li] == island
+    rr, cc = np.nonzero(full)
+    if not rr.size:
+        cache[key] = None
+        return None
+    pad = 8
+    r0, r1 = max(0, rr.min() - pad), min(full.shape[0], rr.max() + pad + 1)
+    c0, c1 = max(0, cc.min() - pad), min(full.shape[1], cc.max() + pad + 1)
+    origin = (view.planes.origin[0] + c0 * PX, view.planes.origin[1] + r0 * PX)
+    shape = (r1 - r0, c1 - c0)
+    copper = full[r0:r1, c0:c1].copy()
+    masks = []
+    for side in (side_a, side_b):
+        m = np.zeros(shape, dtype=bool)
+        for region in side:
+            m |= _terminal_mask(view, region, origin, shape)
+        masks.append(m & copper)
+    if not masks[0].any() or not masks[1].any():
+        cache[key] = None
+        return None
+    k = max(1, int(math.ceil(math.sqrt(shape[0] * shape[1] / NECK_CELLS))))
+    rows, cols = -(-shape[0] // k), -(-shape[1] // k)
+
+    def blocks(m, how):
+        g = np.zeros((rows * k, cols * k), dtype=float)
+        g[:shape[0], :shape[1]] = m
+        g = g.reshape(rows, k, cols, k)
+        return g.mean(axis=(1, 3)) if how == "mean" else g.max(axis=(1, 3)) > 0
+    width, (r, c) = _cross_section(blocks(copper, "mean"), blocks(masks[0], "any"), blocks(masks[1], "any"), k * PX)
+    out = (width, origin[0] + (c + 0.5) * k * PX, origin[1] + (r + 0.5) * k * PX)
+    cache[key] = out
+    return out
+
+
+def _part_of(ref, parts, exact=False):
+    """A reference designator is one of `parts`: the reference itself, or a prefix and a number."""
+    return any(ref == p or (not exact and ref.startswith(p) and ref[len(p):].isdigit()) for p in parts)
+
+
+def rail_flow(view, net, sources, loads, necks=False, exact=False, exclude=()):
     """The copper of one supply net between its source pads and its load pads, as a network whose
     edges carry what IPC-2221 allows them at POWER_DT_WARN: tracks by width and layer, vias by their
-    barrel. A zone's fill is taken as able to carry anything (its necks are not measured). The
-    maximum flow is the current the copper carries at that rise; the minimum cut is where it is
-    narrowest. Returns dict(capacity in amps or None when the net has no source or no load pad here,
-    cut as [("track", width, layer, x, y) or ("via", drill, layer, x, y)], narrow, vias, length).
-    tools/route.py sizes the supply copper with this same function."""
+    barrel. The maximum flow is the current the copper carries at that rise; the minimum cut is where
+    it is narrowest. A zone's fill is taken as able to carry anything unless `necks` is set: then each
+    zone island the rail passes through is rated by its narrowest cross-section between the copper
+    that reaches it from the source side and the copper that leads on to the loads (zone_neck), as a
+    track of that width on its layer. `exact` matches the parts by their whole reference; the pads of
+    the parts in `exclude` are neither source nor load. Returns dict(capacity in amps or None when the
+    net has no source or no load pad here, cut as [("track", width, layer, x, y), ("via", drill,
+    layer, x, y) or ("zone", width, layer, x, y)], narrow, vias, length, zones: [(width, layer, x, y)]).
+    tools/route.py sizes the supply copper with this same function, without the zone necks."""
     g = Flow()
     big = 1e9
     pads = view.pads.get(net, [])
-    is_src = lambda ref: any(ref == p or (ref.startswith(p) and ref[len(p):].isdigit()) for p in sources)
-    is_load = lambda ref: not is_src(ref) and (loads is None or any(ref == p or (ref.startswith(p) and ref[len(p):].isdigit())
-                                                                    for p in loads))
+    is_src = lambda ref: _part_of(ref, sources, exact)
+    is_load = lambda ref: not is_src(ref) and not _part_of(ref, exclude, True) and (loads is None or _part_of(ref, loads, exact))
+    links, regions = {}, {}                             # zone island -> the nodes joined to it; node -> its copper
+
+    def to_zone(node, island, region):
+        links.setdefault(island, set()).add(node)
+        if region:
+            regions[node] = region
+        if not necks:
+            g.edge(node, ("zone", island), big)
+    edges = []                                          # every other edge, for the walk round a zone
+    edge = g.edge
+
+    def keep(a, b, cap, tag=None):
+        edges.append((a, b))
+        edge(a, b, cap, tag)
+    g.edge = keep
     n_src = n_load = 0
     for i, (ref, num, x, y, on, pad) in enumerate(pads):
         if is_src(ref):
@@ -920,16 +1081,16 @@ def rail_flow(view, net, sources, loads):
         for li in on:
             island = view.planes.copper(li, x, y)
             if island and view.planes.net(island) == net:
-                g.edge(("pad", i), ("zone", island), big)
+                to_zone(("pad", i), island, ("pad", pad))
     segs = _split(view.segs.get(net, []))
     vias = view.vias.get(net, [])
 
-    def attach(node, li, p):
+    def attach(node, li, p, half=0.0):
         key = ("pt", li, round(p[0], 3), round(p[1], 3))
         g.edge(node, key, big)
         island = view.planes.copper(li, p[0], p[1])
         if island and view.planes.net(island) == net:
-            g.edge(key, ("zone", island), big)
+            to_zone(key, island, ("disc", key[2], key[3], max(half, regions.get(key, ("disc", 0, 0, 0))[3])))
         for i, (ref, num, x, y, on, pad) in enumerate(pads):
             if li in on and abs(x - p[0]) < 3 and abs(y - p[1]) < 3 and pad.HitTest(pcbnew.VECTOR2I(int(p[0] * 1e6), int(p[1] * 1e6))):
                 g.edge(key, ("pad", i), big)
@@ -940,8 +1101,8 @@ def rail_flow(view, net, sources, loads):
 
     narrow = None
     for n, s in enumerate(segs):
-        a = attach(("seg", n, 0), s.li, s.a)
-        b = attach(("seg", n, 1), s.li, s.b)
+        a = attach(("seg", n, 0), s.li, s.a, s.w / 2)
+        b = attach(("seg", n, 1), s.li, s.b, s.w / 2)
         outer = s.li in (0, view.layers - 1)
         g.edge(a, b, ampacity(s.w, outer), ("track", s.w, s.li, (s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2))
         if narrow is None or s.w < narrow:
@@ -951,14 +1112,69 @@ def rail_flow(view, net, sources, loads):
             g.edge(("via", k, li), ("hub", k), via_ampacity(v.drill), ("via", v.drill, li, v.x, v.y))
             island = view.planes.copper(li, v.x, v.y)
             if island and view.planes.net(island) == net:
-                g.edge(("via", k, li), ("zone", island), big)
+                to_zone(("via", k, li), island, ("disc", v.x, v.y, v.dia / 2))
             for i, (ref, num, x, y, on, pad) in enumerate(pads):
                 if li in on and pad.HitTest(pcbnew.VECTOR2I(int(v.x * 1e6), int(v.y * 1e6))):
                     g.edge(("via", k, li), ("pad", i), big)
-    out = dict(capacity=None, cut=[], narrow=narrow, vias=len(vias), length=sum(s.len for s in segs))
-    if n_src and n_load:
-        out["capacity"], out["cut"] = g.run("S", "T")
+    out = dict(capacity=None, cut=[], narrow=narrow, vias=len(vias), length=sum(s.len for s in segs), zones=[])
+    if not (n_src and n_load):
+        return out
+    if necks:
+        _zone_edges(view, g, links, regions, edges, out["zones"])
+    out["capacity"], out["cut"] = g.run("S", "T")
     return out
+
+
+def _zone_edges(view, g, links, regions, edges, zones):
+    """Join each zone island into the rail's network through its narrowest cross-section: the nodes
+    that reach it are split into those the source reaches without passing through this island (side
+    a) and the rest (side b, the loads' side); side a joins the island's node a, side b its node b,
+    and between them is an edge that carries what a track of the neck's width does on that layer.
+    The other islands count as whole copper while one is split. An island that only one side
+    reaches carries no current of the rail and stays whole."""
+    big = 1e9
+    adj = {}
+    for a, b in edges:
+        adj.setdefault(a, set()).add(b)
+        adj.setdefault(b, set()).add(a)
+    for island, nodes in links.items():
+        for n in nodes:
+            adj.setdefault(n, set()).add(("zone", island))
+            adj.setdefault(("zone", island), set()).add(n)
+
+    def reach(hub, block):
+        """Nodes reached from the pads joined to `hub` (S or T), through neither the island nor S or T:
+        through T, one load would reach every other and hide which branch the island is on."""
+        todo = [n for n in adj.get(hub, ()) if n not in ("S", "T")]
+        seen = set(todo)
+        while todo:
+            for m in adj.get(todo.pop(), ()):
+                if m not in seen and m not in (block, "S", "T"):
+                    seen.add(m)
+                    todo.append(m)
+        return seen
+    for island, nodes in sorted(links.items()):
+        z = ("zone", island)
+        from_s, from_t = reach("S", z), reach("T", z)
+        side_a = [n for n in nodes if n in from_s]
+        side_b = [n for n in nodes if n not in from_s and n in from_t]
+        if not side_a or not side_b:
+            for n in nodes:
+                g.edge(n, z, big)
+            continue
+        li = view.planes.island[island][1]
+        neck = zone_neck(view, island, [regions[n] for n in side_a if n in regions], [regions[n] for n in side_b if n in regions])
+        for n in side_a:
+            g.edge(n, (z, "a"), big)
+        for n in nodes:
+            if n not in side_a:
+                g.edge(n, (z, "b"), big)
+        if neck is None:                               # a side's copper is not in the fill as rastered: no claim
+            g.edge((z, "a"), (z, "b"), big)
+            continue
+        w, x, y = neck
+        zones.append((w, li, x, y))
+        g.edge((z, "a"), (z, "b"), ampacity(w, li in (0, view.layers - 1)), ("zone", round(w, 3), li, x, y))
 
 
 def rail_need(amps, rise):
@@ -966,57 +1182,117 @@ def rail_need(amps, rise):
     return amps / (rise / POWER_DT_WARN) ** 0.44
 
 
-def audit_rail(view, net, amps, sources, loads, cite):
-    """One supply net against its budgeted current (rail_flow). Returns (csv row, findings)."""
-    row, _, _, _ = _row(view, "power", net, (net_class(net) or ("not in a class",))[0], None)
-    findings = []
-
-    def find(sev, code, text, fix):
-        findings.append(dict(board=view.slug, name=net, sev=sev, code=code, text=text, fix=fix))
-
-    flow = rail_flow(view, net, sources, loads)
-    capacity, cut, narrow = flow["capacity"], flow["cut"], flow["narrow"]
-    row.update(amps=f"{amps:g}", vias_p=flow["vias"], neck_mm=f"{narrow:g}" if narrow else "",
-               length_mm=f"{flow['length']:.1f}")
-    if capacity is None:
-        find("INFO", "RAIL_ENDS", f"{net}: {amps:g} A ({cite}), but the board has no pad of {'/'.join(sources)} or of its loads on it; "
-             "not checked", "")
-        return row, findings
+def _rate(view, net, amps, flow, what):
+    """Severity, text and fix for `amps` through the copper of one rail_flow; `what` says from where to where."""
+    capacity, cut = flow["capacity"], flow["cut"]
     if capacity == math.inf or capacity > 1e6:
-        row.update(capacity_a="plane", rise_k="0")
-        find("INFO", "RAIL", f"{net}: {amps:g} A ({cite}) from {'/'.join(sources)} to its loads through zone copper and pads alone; "
-             "the zone's own necks are not measured", "")
-        return row, findings
+        zones = flow.get("zones", [])
+        how = (f"; the narrowest cross-section of its areas is {min(z[0] for z in zones):.2f} mm" if zones else "")
+        return "INFO", f"{net}: {amps:g} A {what} through zone copper and pads alone{how}", "", math.inf, 0.0
     if capacity <= 1e-6:
-        find("WARN", "RAIL_OPEN", f"{net}: the audit finds no copper path from {'/'.join(sources)} to "
-             f"{'/'.join(loads) if loads else 'its loads'}; the board passes KiCad's connectivity check, so the path is one "
-             "this model does not follow (a track crossing a pad without ending on it)", "")
-        return row, findings
+        return ("WARN", f"{net}: the audit finds no copper path {what}; the board passes KiCad's connectivity check, so the "
+                "path is one this model does not follow (a track crossing a pad without ending on it)", "", capacity, None)
     rise = rise_at(amps, capacity)
     tracks = sorted({t for t in cut if t[0] == "track"}, key=lambda t: t[1])
+    areas = sorted({t for t in cut if t[0] == "zone"}, key=lambda t: t[1])
     barrels = {(t[3], t[4]) for t in cut if t[0] == "via"}
-    where = "; ".join(f"{t[1]:g} mm on {view.name(t[2])} near {at(t[3], t[4])}" for t in tracks[:4])
+    parts = [f"{t[1]:g} mm on {view.name(t[2])} near {at(t[3], t[4])}" for t in tracks[:4]]
+    parts += [f"a {t[1]:.2f} mm cross-section of the {view.name(t[2])} area near {at(t[3], t[4])}" for t in areas[:4]]
     if barrels:
-        where += ("; " if where else "") + f"{len(barrels)} via{'s' if len(barrels) > 1 else ''} near " + \
-            ", ".join(at(x, y) for x, y in sorted(barrels)[:4])
-    row.update(capacity_a=f"{capacity:.2f}", rise_k=f"{rise:.0f}" if rise < 200 else ">200")
-    text = (f"{net}: {amps:g} A ({cite}) from {'/'.join(sources)} to {'/'.join(loads) if loads else 'every other pad'}; the copper "
-            f"between them carries {capacity:.2f} A at {POWER_DT_WARN:g} K, so " +
+        parts.append(f"{len(barrels)} via{'s' if len(barrels) > 1 else ''} near " + ", ".join(at(x, y) for x, y in sorted(barrels)[:4]))
+    text = (f"{net}: {amps:g} A {what}; the copper between them carries {capacity:.2f} A at {POWER_DT_WARN:g} K, so " +
             (f"about {rise:.0f} K" if rise < 200 else "far beyond 200 K (the formula has left its range: the copper would fuse)") +
-            f" at the budget. Narrowest: {where}")
-    if rise > POWER_DT_WARN:
-        need = amps / capacity
-        fix = []
-        if tracks:
-            w = tracks[0][1]
-            fix.append(f"widen the {w:g} mm neck near {at(tracks[0][3], tracks[0][4])} to about {w * need ** (1 / 0.725):.2f} mm, "
-                       "or add copper in parallel")
-        if barrels:
-            fix.append(f"use {math.ceil(len(barrels) * need)} vias where there {'are' if len(barrels) > 1 else 'is'} {len(barrels)}")
-        find("FAIL" if rise > POWER_DT_FAIL else "WARN", "RAIL", text, "; ".join(fix))
-    else:
-        find("INFO", "RAIL", text, "")
-    return row, findings
+            f" at the budget. Narrowest: {'; '.join(parts)}")
+    if rise <= POWER_DT_WARN:
+        return "INFO", text, "", capacity, rise
+    need = amps / capacity
+    fix = []
+    for t, kind in ([(tracks[0], "neck")] if tracks else []) + ([(areas[0], "area")] if areas else []):
+        w = t[1]
+        fix.append(f"widen the {w:g} mm {'neck' if kind == 'neck' else view.name(t[2]) + ' area'} near {at(t[3], t[4])} to about "
+                   f"{w * need ** (1 / 0.725):.2f} mm, or add copper in parallel")
+    if barrels:
+        fix.append(f"use {math.ceil(len(barrels) * need)} vias where there {'are' if len(barrels) > 1 else 'is'} {len(barrels)}")
+    return "FAIL" if rise > POWER_DT_FAIL else "WARN", text, "; ".join(fix), capacity, rise
+
+
+def _parts(view, net, prefixes, exclude=()):
+    """The references on a net that match `prefixes` (a prefix and a number, or the reference), each
+    with its number of pads on the net, in order."""
+    out = {}
+    for ref, *_ in view.pads.get(net, []):
+        if _part_of(ref, prefixes) and ref not in exclude:
+            out[ref] = out.get(ref, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def rail_branches(view, net, sources, loads, split=None):
+    """The physical branches of a rail whose current divides between parts in parallel, each with the
+    current it is taken to carry: [(side, part, amps share, how the share was found)], side "source"
+    or "load". The board's declared budgets per part (`split`, rail_splits) come first. Without them a
+    rail with several source parts, or several connectors as its loads, divides by contact conductance:
+    every contact of one connector type has the same resistance, so a part's share is its share of
+    the contacts; the copper behind the contacts is not in the split. Loads that are not connectors and
+    have no budget of their own are taken as one sink."""
+    src = _parts(view, net, sources)
+    dst = _parts(view, net, loads, src) if loads is not None else {}
+    if split:
+        side = "source" if set(split) <= set(src) else "load"
+        return [(side, ref, a, "declared") for ref, a in split.items() if ref in (src if side == "source" else dst)]
+    for side, parts in (("source", src), ("load", dst)):
+        if len(parts) > 1 and (side == "source" or all(r[0] in "JP" for r in parts)):
+            total = sum(parts.values())
+            return [(side, ref, n / total, f"by contact conductance: {n} of {total} contacts") for ref, n in parts.items()]
+    return []
+
+
+def audit_rail(view, net, amps, sources, loads, cite, split=None):
+    """One supply net against its budgeted current (rail_flow with the zones' necks), and each of its
+    branches (rail_branches) against the share it carries. Returns (csv rows, findings)."""
+    rows, findings = [], []
+
+    def row_for(name, a, flow, sev_rise):
+        row, _, _, _ = _row(view, "power", name, (net_class(net) or ("not in a class",))[0], None)
+        narrow = flow["narrow"]
+        zones = [z[0] for z in flow.get("zones", [])]
+        row.update(amps=f"{a:g}", vias_p=flow["vias"], neck_mm=f"{narrow:g}" if narrow else "",
+                   zone_neck_mm=f"{min(zones):.2f}" if zones else "", length_mm=f"{flow['length']:.1f}")
+        cap, rise = sev_rise
+        if cap == math.inf:
+            row.update(capacity_a="plane", rise_k="0")
+        elif cap is not None and cap > 1e-6:
+            row.update(capacity_a=f"{cap:.2f}", rise_k=f"{rise:.0f}" if rise < 200 else ">200")
+        rows.append(row)
+
+    flow = rail_flow(view, net, sources, loads, necks=True)
+    if flow["capacity"] is None:
+        row_for(net, amps, flow, (None, None))
+        findings.append(dict(board=view.slug, name=net, sev="INFO", code="RAIL_ENDS", fix="",
+                             text=f"{net}: {amps:g} A ({cite}), but the board has no pad of {'/'.join(sources)} or of its "
+                                  "loads on it; not checked"))
+        return rows, findings
+    dest = '/'.join(loads) if loads else 'every other pad'
+    sev, text, fix, cap, rise = _rate(view, net, amps, flow, f"({cite}) from {'/'.join(sources)} to {dest}")
+    row_for(net, amps, flow, (cap, rise))
+    findings.append(dict(board=view.slug, name=net, sev=sev, code="RAIL_OPEN" if cap is not None and cap <= 1e-6 else "RAIL",
+                         text=text, fix=fix))
+    branches = rail_branches(view, net, sources, loads, split)
+    src = list(_parts(view, net, sources))
+    dst = list(_parts(view, net, loads, src)) if loads is not None else None
+    for side, ref, share, how in branches:
+        a = share if how == "declared" else amps * share
+        if side == "source":
+            f = rail_flow(view, net, [ref], dst, necks=True, exact=True, exclude=[r for r in src if r != ref])
+            what = f"through {ref}, one of {len(src)} parts it comes in by"
+        else:
+            f = rail_flow(view, net, src, [ref], necks=True, exact=True)
+            what = f"to {ref}, one of {len(dst)} parts it goes to"
+        basis = "its declared budget" if how == "declared" else f"{share:.0%} of {amps:g} A, {how}"
+        name = f"{net} via {ref}"
+        sev, text, fix, cap, rise = _rate(view, net, round(a, 3), f, f"{what} ({basis})")
+        row_for(name, a, f, (cap, rise))
+        findings.append(dict(board=view.slug, name=name, sev=sev, code="RAIL_BRANCH", text=text, fix=fix))
+    return rows, findings
 
 
 # ---- one board ------------------------------------------------------------------------------------
@@ -1048,11 +1324,12 @@ def audit_board(board, slug="", pairs_rows=(), rail_table=None):
         rows.append(row)
         findings += found
     table = rails(slug) if rail_table is None else rail_table
+    splits = rail_splits(slug) if rail_table is None else {}
     for net, (amps, sources, loads, cite) in sorted(table.items()):
         if net not in view.pads:
             continue
-        row, found = audit_rail(view, net, amps, sources, loads, cite)
-        rows.append(row)
+        found_rows, found = audit_rail(view, net, amps, sources, loads, cite, splits.get(net))
+        rows += found_rows
         findings += found
     for row in rows:
         sides = (row["name"] + "_P", row["name"] + "_N") if row["kind"] == "pair" else ()
@@ -1210,7 +1487,8 @@ def report(results, path):
                "NO_REF": "no plane copper above or below at all", "VIA_COUNT": "P and N have different via counts",
                "VIA_ALONE": "a via without its partner's", "STITCH": "reference change without a return via", "STUB": "via stub",
                "SKEW": "length skew", "SKEW_DELAY": "delay skew", "LOSS": "trace loss over budget", "RAIL": "supply copper undersized",
-               "RAIL_OPEN": "supply path the audit could not follow", "NO_PARTNER": "pair-class net without a partner"}
+               "RAIL_OPEN": "supply path the audit could not follow",
+               "RAIL_BRANCH": "one branch of a rail undersized for its share", "NO_PARTNER": "pair-class net without a partner"}
     codes = sorted({f["code"] for f in every if f["sev"] != "INFO"},
                    key=lambda c: (-sum(f["code"] == c and f["sev"] == "FAIL" for f in every), c))
     for c in codes:
@@ -1254,12 +1532,12 @@ def report(results, path):
                            f"{r['skew_mm'] + ' / ' + r['skew_ps'] if pair else '-'} | {r['loss_db']} | {r['fail']}/{r['warn']} |")
         power = [r for r in rows if r["kind"] == "power"]
         if power:
-            out += ["", "| Rail | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) "
-                    "| Vias | F/W |",
-                    "|---|---|---|---|---|---|---|"]
+            out += ["", "| Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) "
+                    "| Narrowest area on the path (mm) | Vias | F/W |",
+                    "|---|---|---|---|---|---|---|---|"]
             for r in power:
                 out.append(f"| {r['name']} | {r['amps']} | {r['capacity_a'] or '-'} | {r['rise_k'] or '-'} | {r['neck_mm'] or '-'} | "
-                           f"{r['vias_p']} | {r['fail']}/{r['warn']} |")
+                           f"{r.get('zone_neck_mm') or '-'} | {r['vias_p']} | {r['fail']}/{r['warn']} |")
         for sev in ("FAIL", "WARN"):
             mine = [f for f in findings if f["sev"] == sev]
             if not mine:
@@ -1287,8 +1565,11 @@ def report(results, path):
             "- **Crosstalk.** Nothing measures the distance from one pair to the next, on the same layer or the one above.",
             "- **A track inside a plane layer** gets no impedance: it is a coplanar line between the plane's edges.",
             "- **Reference copper is zone copper only.** A wide track or a pad under a trace is not counted as a reference.",
-            "- **Plane necks.** A supply zone is taken as able to carry any current; only tracks and vias are rated. IPC-2221",
-            "  ignores the copper beside a short neck, so it overstates that neck's temperature.",
+            "- **Plane necks** are measured as the narrowest cross-section of the fill between the copper that brings the rail",
+            "  into an area and the copper that takes it on, on a 25 um raster (within about 3 % from 0.3 mm up, 15 % narrow at",
+            "  0.1 mm), and rated as a track of that width. That is a minimum cut: current spreading round a hole, or crowding at",
+            "  a corner, is not modelled. IPC-2221 ignores the copper beside a short neck, so it overstates that neck's temperature.",
+            "- **Branch currents** are split by declared budgets or by contact count, not solved from the copper's resistance.",
             "- **Loss** is smooth copper and tan(delta) 0.02, traces only: no roughness, no vias, no connectors.",
             "- **Delay skew** uses each layer's effective Er from the same formulas; glass-weave skew is not modelled.",
             "- **Nothing has been built or measured.**"]
