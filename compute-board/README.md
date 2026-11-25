@@ -77,8 +77,8 @@ An **Axelera Metis M.2 2280 card** (214 TOPS INT8, 3.5 to 9 W, 10 W design power
 
 | Board | Parts | Nets | Connections | Routed | Pairs inside 0.15 mm | Release gate |
 |---|---|---|---|---|---|---|
-| `uno_compute` | 109 | 114 | 514 | 0 open, no rule-check error | 22 of 22 | **released** (25 Nov): no audit FAIL, 267 WARN; BOM complete |
-| `uno_som` | 19 | 81 | 285 | 0 open, no rule-check error | 20 of 20 | **released** (25 Nov): no audit FAIL, 139 WARN; BOM complete |
+| `uno_compute` | 109 | 114 | 514 | 0 open, no rule-check error | 22 of 22 | **released** (25 Nov): no audit FAIL, 271 WARN; BOM complete |
+| `uno_som` | 19 | 81 | 285 | 0 open, no rule-check error | 20 of 20 | **released** (25 Nov): no audit FAIL, 140 WARN; BOM complete |
 
 Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew, the DFM limits (assumed fabricator capabilities, not a quotation) and, since 25 Nov, that the signal- and power-integrity audit (`make si`, `../si_report.md`) finds no FAIL. Both boards pass it as routed on 25 Nov with the plane layers closed to signal tracks. What that took after the first attempt of that day (5 and 1 connections open, 9 and 1 audit FAILs):
 
