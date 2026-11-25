@@ -388,7 +388,11 @@ PLANES = {
     "uno_adp_gmsl": {"In1.Cu": "GND", "In2.Cu": "GND"},
     # the HDMI and 12-camera cards are 8-layer boards like the capture board: a ground plane under each outer layer
     "uno_adp_hdmi": {"In1.Cu": "GND", "In6.Cu": "GND"},
-    "uno_adp_gmsl12": {"In1.Cu": "GND", "In6.Cu": "GND"},
+    # The 12-camera card gives In4 to the camera supply: 3.53 A to three power protectors 10 mm apart.
+    # As an area on a signal layer it was read as a plane with a hole everywhere else by the audit of
+    # the layers beside it (12 void FAILs, 25 Nov), and as a plane it gives In3 and In5 a reference
+    # 0.1 mm away: their 50 ohm lines are 0.107 and 0.075 mm instead of 0.251 mm.
+    "uno_adp_gmsl12": {"In1.Cu": "GND", "In4.Cu": "VCAM", "In6.Cu": "GND"},
     # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
     "uno_compute": {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"},
     # Two ground planes and six routing layers: with In6 a +3V3 plane as well, five layers did not carry
@@ -500,8 +504,8 @@ class Board:
         self.i2c = {}             # adapter cards: ref -> (address on camera I2C bus 0, driver constant or None)
         self.cameras = 4          # adapter cards: cameras the card connects
         self.pours = []           # supply copper laid before routing: (layer, net, x0, y0, x1, y1)
-        self.vias = []            # supply vias laid before routing: (net, x, y)
         self.floods = []          # a supply spread over what an inner layer has left: (layer, net, x0, y0, x1, y1); tracks may cross it
+        self.vias = []            # supply vias laid before routing: (net, x, y) or (net, x, y, land, drill)
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]

@@ -116,6 +116,38 @@ def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
     assert not set(dogbones) & set(done)
 
 
+def test_the_frames_plane_balls_get_a_blind_via_in_their_land_first(design):
+    """On the module frame every interior pad of the module that is on a plane net gets the blind
+    via in its land before the dogbones are placed (route.PLANE_BALLS_IN_PAD), so the gaps between
+    the module's pads are left for signals: the plugs' inner-row pins under them have nowhere else
+    to change layer. Each such via is blind over the board's span, which reaches the pad's plane,
+    and every other netted interior pad still gets a dogbone or an in-pad via."""
+    import pcbnew
+    slug = "uno_som"
+    assert slug in route.PLANE_BALLS_IN_PAD and "uno_capture" not in route.PLANE_BALLS_IN_PAD
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "compute-board", "kicad", slug + ".kicad_pcb"))
+    planes = route.BOARDS[slug][1]
+    route.add_planes(board, planes)
+    assert route._deep_nets(board, slug, planes) == set()         # GND on In1 and VPH_PWR on In3 are both inside the span
+    # a net whose planes all lie below the span is deep; the capture board has none since +3V3 left In6
+    assert route._deep_nets(board, "uno_capture", {"In1.Cu": "GND", "In6.Cu": "+3V3"}) == {"+3V3"}
+    assert route._deep_nets(board, "uno_capture", route.BOARDS["uno_capture"][1]) == set()
+    first, blocked = route.via_in_pad(board, slug, nets=set(planes.values()))
+    assert blocked == [] and len(first) > 40
+    u1 = board.FindFootprintByReference("U1")
+    nets = {f"U1.{p.GetNumber()}": p.GetNetname() for p in u1.Pads()}
+    assert {nets[ref] for ref in first} == {"GND", "VPH_PWR"}
+    span = [board.GetLayerID(n) for n in ("F.Cu", "In1.Cu", "In2.Cu", "In3.Cu")]
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == len(first) and all(v.GetViaType() == pcbnew.VIATYPE_BLIND and list(v.GetLayerSet().CuStack()) == span
+                                           and v.IsLocked() and v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED for v in vias)
+    dogbones = route.fanout(board, route.rules_for(board, smallest=True), skip=set(first))
+    rest, blocked = route.via_in_pad(board, slug, skip=set(dogbones) | set(first))
+    assert blocked == [] and not set(dogbones) & set(first) and not set(rest) & set(first)
+    assert all(nets[ref] not in ("GND", "VPH_PWR") for ref in dogbones + rest)
+    assert len(dogbones) < len(first)                              # the gaps are mostly free now
+
+
 def test_fpga_balls_are_used_once():
     balls = [r[0] for r in capture.fpga_rows()]
     assert len(balls) == len(set(balls))
@@ -531,7 +563,7 @@ def test_compute_board_supply_budget_and_copper(design):
     assert compute.LOADS["VPH_PWR"] == som.VPH_A and compute.LOADS["VCAM"] >= capture.LOAD_VCAM_A
     nets = cmp_.nets()
     assert cmp_.pours and cmp_.vias
-    assert {net for _, net, *_ in cmp_.pours} | {net for net, _, _ in cmp_.vias} <= set(nets)
+    assert {net for _, net, *_ in cmp_.pours} | {via[0] for via in cmp_.vias} <= set(nets)     # a via may name its size too
     for layer, net, x0, y0, x1, y1 in cmp_.pours:
         assert 0 <= x0 < x1 <= cmp_.w and 0 <= y0 < y1 <= cmp_.h, (layer, net)
     assert new_errors(lambda: gen.check_supplies(cmp_)) == []
@@ -1067,25 +1099,65 @@ def test_fanout_puts_a_via_in_the_gap_beside_an_interior_ball():
 
 
 def test_pair_tuner_keeps_clear_of_other_copper(tmp_path):
-    # a foreign track 0.25 mm above the short side: no tooth fits above it, and none below (the partner)
+    # a foreign track 0.25 mm above the short side and the partner 0.3 mm below: at a 0.1 mm clearance
+    # no tooth of any height fits on either side
     board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
-    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000) == 0
+    assert tune_pairs.add_detour(board, "D_P", 2_000_000, 100_000) == 0
     assert tune_pairs.skews(board) == {"D": 2_000_000}           # nothing was changed
-
-
-def test_pair_tuner_uses_lower_teeth_where_a_full_one_does_not_fit(tmp_path):
-    """A foreign track 0.4 mm from the short side leaves no room for a 0.3 mm tooth and room for a
-    0.2 mm one: the tuner takes the lower teeth, more of them, and stays the clearance away."""
-    blocker = ((10, 9.60), (20, 9.60))
-    board = _pair_board(tmp_path, blocker=blocker)
+    # at 0.09 mm the lowest tooth (LOWER) fits towards the partner and no higher one does: the length
+    # goes in as low teeth, each still a clearance from both neighbours
+    board = _pair_board(tmp_path, blocker=((10, 9.75), (20, 9.75)))
     added = tune_pairs.add_detour(board, "D_P", 2_000_000, 90_000)
     assert 0 < added <= 2_000_000
-    ys = [tune_pairs.xy(p)[1] for t in tune_pairs.net_tracks(board)["D_P"] for p in (t.GetStart(), t.GetEnd())]
-    assert min(ys) == 10_000_000 - max(h for h in tune_pairs.AMP_LOW if h <= 200_000)       # the apexes: 0.2 mm up, not 0.3
-    a, b = [(int(x * 1e6), int(y * 1e6)) for x, y in blocker]
-    gap = min(tune_pairs.seg_seg(tune_pairs.xy(t.GetStart()), tune_pairs.xy(t.GetEnd()), a, b)
-              for t in tune_pairs.net_tracks(board)["D_P"])
-    assert gap - 100_000 >= 90_000
+    ys = [y for t in tune_pairs.net_tracks(board)["D_P"] for y in (t.GetStart().y, t.GetEnd().y)]
+    assert min(ys) == 10_000_000 and max(ys) == 10_000_000 + tune_pairs.LOWER[-1]
+    assert 300_000 - tune_pairs.LOWER[-1] - 100_000 >= 90_000    # tooth to partner, edge to edge
+
+
+def test_pair_tuner_uses_smaller_teeth_where_the_full_size_ones_do_not_fit(tmp_path):
+    """A pair whose short side is 1 mm long: one full-size tooth fits (0.3 mm pitch, 0.15 mm kept at
+    each end), which is not the 0.8 mm that is missing. Teeth of half the pitch and height go on
+    the same run afterwards (tune_pairs.FINE), and their gain is the same shape's, halved."""
+    import pcbnew
+    assert tune_pairs.tooth_gain(150_000, 150_000) == pytest.approx(tune_pairs.tooth_gain(300_000) / 2)
+    assert tune_pairs.tooth_gain(tune_pairs.tooth_amp(40_000, 150_000), 150_000) == pytest.approx(40_000, abs=1)
+    board = pcbnew.BOARD()
+    nets = {name: pcbnew.NETINFO_ITEM(board, name) for name in ("D_P", "D_N")}
+    for info in nets.values():
+        board.Add(info)
+    for net, a, b in (("D_P", (10, 10), (11, 10)), ("D_N", (10, 12), (11, 12)), ("D_N", (11, 12), (11, 12.8))):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+        t.SetWidth(pcbnew.FromMM(0.1))
+        t.SetLayer(pcbnew.F_Cu)
+        t.SetNet(nets[net])
+        board.Add(t)
+    full = tune_pairs.add_detour(board, "D_P", 800_000, 90_000)
+    assert full == pytest.approx(2 * tune_pairs.tooth_gain(300_000), abs=2)       # two full teeth on 1 mm, and no more
+    assert tune_pairs.add_detour(board, "D_P", 800_000 - full, 90_000) == 0         # the pieces left are too short for another
+    fine = tune_pairs.add_detour(board, "D_P", 800_000 - full, 90_000, scale=tune_pairs.FINE)
+    assert fine == pytest.approx(800_000 - full, abs=1000) and tune_pairs.skews(board)["D"] < 2000
+
+
+def test_pair_tuner_keeps_its_teeth_out_of_a_track_keep_out(tmp_path):
+    """A rule area that keeps tracks off the layer, 0.2 mm above the short side (the strip round an
+    opening in the board): no tooth may reach into it, and the partner is on the other side, so
+    nothing is added. With the area on another layer the teeth go in as usual."""
+    import pcbnew
+    for layer, added in ((pcbnew.F_Cu, False), (pcbnew.B_Cu, True)):
+        board = _pair_board(tmp_path)
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(False)
+        keep.SetLayer(layer)
+        o = keep.Outline()
+        o.NewOutline()
+        for x, y in ((5.0, 5.0), (25.0, 5.0), (25.0, 9.8), (5.0, 9.8)):
+            o.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        board.Add(keep)
+        assert (tune_pairs.add_detour(board, "D_P", 2_000_000, 100_000) > 0) == added
 
 
 def test_pair_tuner_sees_copper_just_across_a_cell_of_its_index(tmp_path):
@@ -1891,73 +1963,23 @@ def test_copper_model_sees_a_long_track_that_only_passes_through():
         board.Remove(t)
     foreign = route._copper(board, "GND", (14.0, 9.0, 17.0, 12.0), route.FOUR_LAYER)[0]
     assert [s for s in foreign.get(pcbnew.B_Cu, []) if s[0] == "s"]                 # ends at x = 1 and 19, middle at 10
-    route.plane_vias(board, {"GND"}, route.FOUR_LAYER)
+    route.plane_vias(board, {"In1.Cu": "GND"}, route.FOUR_LAYER)
     for via in [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "GND"]:
         assert abs(via.GetPosition().y / 1e6 - 10.0) >= route.FOUR_LAYER.via_d / 2 + 0.05 + route.FOUR_LAYER.clear - 1e-6
 
 
-def test_a_keep_out_stops_a_stub_only_on_its_own_layers():
-    """A rule area that forbids tracks forbids them on its layers: the keep-out of a supply area on In6
-    does not stop a stub on the top side above it. A via goes through the board and meets it wherever it is."""
-    import pcbnew
-    rules, box = route.FOUR_LAYER, (0.0, 0.0, 10.0, 10.0)
-    no_track = [(box, False, True, {pcbnew.In6_Cu})]
-    assert route._in_keepout(no_track, (5.0, 5.0), "track", rules, pcbnew.In6_Cu)
-    assert not route._in_keepout(no_track, (5.0, 5.0), "track", rules, pcbnew.F_Cu)
-    assert route._in_keepout(no_track, (5.0, 5.0), "track", rules)               # no layer named: as before
-    assert route._in_keepout([(box, False, True)], (5.0, 5.0), "track", rules, pcbnew.F_Cu)   # the search's three-part form
-    assert not route._in_keepout(no_track, (5.0, 5.0), "via", rules)
-    assert route._in_keepout([(box, True, False, {pcbnew.B_Cu})], (5.0, 5.0), "via", rules, pcbnew.F_Cu)
-    copper = ({}, [], [])
-    assert route.track_fits((2.0, 5.0), (8.0, 5.0), pcbnew.F_Cu, copper, rules, no_track)
-    assert not route.track_fits((2.0, 5.0), (8.0, 5.0), pcbnew.In6_Cu, copper, rules, no_track)
-
-
-def test_release_readme_states_the_planes_and_the_via_build(tmp_path):
-    """The release's README gives each copper layer the role the board gives it (model.PLANES), not a
-    generic eight-layer list, and says what the vias ask of the fabricator: blind spans, filled vias."""
+def test_release_readme_gives_each_layer_the_role_the_board_gives_it(tmp_path):
+    """The release's README lists each copper layer with its role on this board (model.PLANES), not a
+    generic eight-layer list: the capture board's In6 is a routing layer and its In4 a ground plane."""
     import pcbnew
     import fab_release
     board = pcbnew.BOARD()
     board.SetCopperLayerCount(8)
     board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.0))
-    net = pcbnew.NETINFO_ITEM(board, "A")
-    board.Add(net)
-    assert fab_release.build_notes(board) == ""
-    route._add_via(board, net, 5.0, 5.0, route.FOUR_LAYER)
-    assert fab_release.build_notes(board) == ""                              # an open through via asks nothing
-    blind = route._add_via(board, net, 6.0, 5.0, route.FOUR_LAYER._replace(via_d=0.25, via_drill=0.15))
-    blind.SetViaType(pcbnew.VIATYPE_BLIND)
-    blind.SetLayerPair(pcbnew.F_Cu, board.GetLayerID("In3.Cu"))
-    blind.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
-    notes = fab_release.build_notes(board)
-    assert "1 blind vias F.Cu to In3.Cu" in notes and "smallest drill 0.15 mm" in notes and "1 vias sit in a component pad" in notes
     fab_release._write_readme(str(tmp_path), "uno_capture", 8, board, [])
     text = open(tmp_path / "README.md").read()
     for layer, plane in (("In1.Cu", True), ("In4.Cu", True), ("In6.Cu", False), ("F.Cu", False)):
         assert f"| {layer} | {'ground plane' if plane else 'signal'}, 0.5 oz |" in text, layer
-    assert "## Build" in text and "sequential lamination" in text
-
-
-def test_plane_net_pads_get_their_via_before_the_autorouter():
-    """route.plane_vias gives a ground pad that nothing is joined to a via beside it and a stub, once:
-    asked again it finds the pad served. A pad of another net is left alone. The capture board asks for it."""
-    import math
-    import pcbnew
-    board = _si_board()
-    _si_net(board, "GND", [(5.0, 5.0), (15.0, 15.0)], 0.2)
-    _si_net(board, "SIG", [(5.0, 15.0), (15.0, 5.0)], 0.2)
-    for t in list(board.GetTracks()):
-        board.Remove(t)
-    assert route.plane_vias(board, {"GND"}, route.FOUR_LAYER) == (2, [])
-    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
-    stubs = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
-    assert len(vias) == len(stubs) == 2 and {t.GetNetname() for t in vias + stubs} == {"GND"} and not any(t.IsLocked() for t in vias)
-    for via in vias:
-        d = min(math.hypot(via.GetPosition().x / 1e6 - x, via.GetPosition().y / 1e6 - y) for x, y in ((5.0, 5.0), (15.0, 15.0)))
-        assert route.FOUR_LAYER.via_d / 2 + route.PAD_KEEP <= d <= route.REACH + 0.2
-    assert route.plane_vias(board, {"GND"}, route.FOUR_LAYER) == (0, [])
-    assert "uno_capture" in route.PLANE_VIAS_FIRST
 
 
 def test_capture_supply_copper_carries_its_budget(design):
@@ -2055,6 +2077,82 @@ def test_capture_camera_pins_keep_room_to_change_layer(design):
     xs = [capture.J1_XY[0] - 7.8 + capture.DF40_PITCH * ((n - 1) // 2) for n in pins]
     assert len(pins) == 24 and x0 < min(xs) - 0.5 and max(xs) + 0.5 < x1
     assert route.VIA_IN_PAD_SPAN["uno_capture"] == "In3.Cu"
+
+
+def test_a_pair_side_that_runs_alone_gets_the_width_of_a_single_line(tmp_path):
+    """route.size_pairs: a pair whose two sides run 2 mm apart at the class width reads about 20 % high;
+    each stretch apart is widened to the width at which two lone lines make the pair's impedance, and
+    the audit then reads it on target, still uncoupled, with no FAIL. A pair that runs side by side
+    is left as it is, and one laid side by side at the lone width (as the autorouter is given it on
+    the 8-layer boards) is narrowed to the class width. route.lone_width is the class width at the
+    class pitch and wider with the distance; route.router_widths gives the router a pair class at
+    the lone width and every other class at its own."""
+    import pcbnew
+    import si_audit
+    w, gap = _si_width(100, True), model.IMPEDANCE[4][2]
+    stack = model.Stack(4, 1.0)
+    assert route.lone_width(stack, 0, {1, 2}, 100, w + gap, 0.05) == pytest.approx(w, abs=0.002)
+    alone = route.lone_width(stack, 0, {1, 2}, 100, float("inf"), 0.05)
+    assert alone == pytest.approx(_si_width(50, False), abs=0.002) and alone > 1.2 * w
+    assert w < route.lone_width(stack, 0, {1, 2}, 100, w + 2 * gap, 0.05) < alone     # between the two, by the distance
+    assert route.lone_width(stack, 0, {1, 2}, 100, w + gap, 0.3) == 0.3              # never under the fabricator's minimum
+    assert route.lone_width(stack, 1, set(), 100, w + gap, 0.05) is None             # no plane, no width
+    planes = model.PLANES["uno_adp_hdmi"]
+    cls, lone = kicad.class_widths(8, 1.0, planes), route.router_widths(8, 1.0, planes)
+    assert lone["GMSL_50R"] == cls["GMSL_50R"] and set(lone["MIPI_100R"]) == set(cls["MIPI_100R"])
+    assert all(lone["MIPI_100R"][layer] == lone["GMSL_50R"][layer] > cls["MIPI_100R"][layer] for layer in cls["MIPI_100R"])
+    assert set(route.LONE_ROUTED) <= set(route.BOARDS) and "uno_capture" not in route.LONE_ROUTED
+    board = _si_board()
+    _si_pair(board, "CSI0_D0", 5.0, 2.0, w)                                          # apart
+    _si_pair(board, "CSI0_D1", 12.0, gap, w)                                         # together
+    _si_pair(board, "CSI1_D0", 15.0, w + gap - alone, alone)                         # together, at the lone width
+    rows, findings = _si_audit(board)
+    assert float(rows["CSI0_D0"]["z_dev_pct"]) > 10 and abs(float(rows["CSI0_D1"]["z_dev_pct"])) < 3
+    dst = str(tmp_path / "uno_adp_gmsl.kicad_pcb")
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    pcbnew.SaveBoard(dst, board)
+    before = route.rule_errors(dst)                       # the test pair's own end pads overlap; nothing may be added
+    done = route.size_pairs(board, "uno_adp_gmsl", dst)
+    assert [d[0] for d in done] == ["CSI0_D0", "CSI1_D0"] and all(d[1] == pytest.approx(32.0, abs=0.5) and d[2] == 0 for d in done)
+    widths = {net: sorted({round(t.GetWidth() / 1e6, 3) for t in board.GetTracks() if t.GetNetname() == net})
+              for net in ("CSI0_D0_P", "CSI0_D1_P", "CSI1_D0_N")}
+    assert widths["CSI0_D0_P"] == [pytest.approx(alone, abs=0.002)] and widths["CSI0_D1_P"] == [pytest.approx(w, abs=0.001)]
+    assert widths["CSI1_D0_N"] == [pytest.approx(w, abs=0.002)]
+    rows, findings = si_audit.audit_board(pcbnew.LoadBoard(dst), "uno_adp_gmsl", (), rail_table={})
+    row = [r for r in rows if r["name"] == "CSI0_D0"][0]
+    assert abs(float(row["z_dev_pct"])) < 5 and float(row["coupled_pct"]) == 0, row
+    assert abs(float([r for r in rows if r["name"] == "CSI1_D0"][0]["z_dev_pct"])) < 5
+    assert not [f for f in findings if f["sev"] == "FAIL"], findings
+    assert {f["code"] for f in findings if f["name"] == "CSI0_D0" and f["sev"] == "WARN"} >= {"UNCOUPLED"}   # it still says so
+    assert route.rule_errors(dst) == before
+    assert route.size_pairs(board, "uno_adp_gmsl", dst) == []                         # nothing left to widen
+
+
+def test_pair_tuner_routes_a_side_again_round_walls(tmp_path):
+    """tune_pairs.walls_for and _lay_again: walls across the straight line between a side's two pads,
+    from alternate sides, each reaching a set distance past it, make the search weave, and the path
+    it finds is longer by about what the walls ask; the walls are gone afterwards. With no wall the
+    path is the straight one."""
+    import math
+    import pcbnew
+    walls = tune_pairs.walls_for((8.0, 10.0), (12.0, 10.0), 2, 1.0, 1)
+    assert len(walls) == 2 and [round(w[0][0], 3) for w in walls] == [round(8.0 + 4.0 / 3, 3), round(8.0 + 8.0 / 3, 3)]
+    (a0, b0), (a1, b1) = walls
+    assert a0[1] == pytest.approx(10.0 + tune_pairs.WALL_FAR) and b0[1] == pytest.approx(9.0)      # first from one side
+    assert a1[1] == pytest.approx(10.0 - tune_pairs.WALL_FAR) and b1[1] == pytest.approx(11.0)     # the next from the other
+    board, rules = _maze_board([])
+    path = str(tmp_path / "x.kicad_pcb")
+    lengths = {}
+    for name, layout in (("straight", []), ("one", tune_pairs.walls_for((8.0, 10.0), (12.0, 10.0), 1, 1.0, 1)),
+                         ("two", walls)):
+        pcbnew.SaveBoard(path, board)
+        got, whole = tune_pairs._lay_again(path, "x", ["SIG"], layout)
+        assert whole
+        tracks = [t for t in got.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+        assert tracks and all(t.GetNetname() == "SIG" for t in tracks)                  # the walls are gone
+        lengths[name] = sum(t.GetLength() for t in tracks) / 1e6
+    assert lengths["straight"] == pytest.approx(4.0, abs=0.05)
+    assert lengths["one"] >= 2 * math.hypot(2.0, 1.0) - 0.05 and lengths["two"] > lengths["one"] + 0.5
 
 
 def _maze_board(wall_layers):
@@ -2398,6 +2496,247 @@ def test_only_signal_copper_outside_the_fanout_may_be_moved():
     assert may(route._add_track(board, board.FindNet("LONE_P"), pcbnew.F_Cu, (1.0, 3.0), (2.0, 3.0), rules))
     track.SetLocked(True)
     assert not may(track)
+    # a fine-pitch array: a ball's own via beside it and the stub to it stay; another net's via in
+    # the same gap, or this net's track on another layer under the array, is routing like any other
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U9")
+    for i in range(4):
+        for k in range(4):
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber(f"{'ABCD'[i]}{k + 1}")
+            pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+            pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+            pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.25), pcbnew.FromMM(0.25)))
+            pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0 + 0.6 * i), pcbnew.FromMM(5.0 + 0.6 * k)))
+            ls = pcbnew.LSET()
+            ls.AddLayer(pcbnew.F_Cu)
+            pad.SetLayerSet(ls)
+            pad.SetNet(other if (i, k) == (1, 1) else board.FindNet("LONE_P"))
+            fp.Add(pad)
+    board.Add(fp)
+    may = route._rippable(board, {"GND"})
+    lone = board.FindNet("LONE_P")
+    assert not may(route._add_via(board, other, 5.9, 5.9, rules))                               # B2's dogbone via
+    assert not may(route._add_track(board, other, pcbnew.F_Cu, (5.6, 5.6), (5.9, 5.9), rules))   # and its stub
+    assert may(route._add_track(board, other, pcbnew.B_Cu, (5.6, 5.6), (5.9, 5.9), rules))       # the same on the other side
+    assert may(route._add_via(board, other, 6.5, 6.5, rules))                                    # a gap away from its ball
+    assert not may(route._add_via(board, lone, 6.5, 6.5, rules))                                 # which is another ball's fanout
+    assert may(route._add_via(board, other, 9.0, 9.0, rules))
+
+
+def _pad(board, ref, net, x, y, size, layer=None):
+    """One SMD pad of `net` (a footprint of its own) on F.Cu or `layer`, `size` (w, h) in mm."""
+    import pcbnew
+    info = board.FindNet(net) or pcbnew.NETINFO_ITEM(board, net)
+    board.Add(info)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference(ref)
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("1")
+    pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+    pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(size[0]), pcbnew.FromMM(size[1])))
+    pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+    ls = pcbnew.LSET()
+    ls.AddLayer(pcbnew.F_Cu if layer is None else layer)
+    pad.SetLayerSet(ls)
+    pad.SetNet(info)
+    fp.Add(pad)
+    board.Add(fp)
+    return pad
+
+
+def test_plane_pads_get_their_via_before_the_router():
+    """route.plane_vias: every surface pad of a plane net gets a locked via and a locked stub to it
+    before anything else is routed, so no other net's track can box it in. A pad with no spot of
+    its own shares a neighbour's via by a straight track. A pad that already has copper is left alone. On a board whose
+    build has filled vias, a fine-pitch pad gets the via in its own land, filled and capped, and
+    takes no room beside its row; without that build it gets one beside it."""
+    import math
+    import pcbnew
+    board, rules = _maze_board([])
+    a = _pad(board, "C1", "GND", 5.0, 5.0, (0.4, 0.4))
+    assert route.plane_vias(board, {"In1.Cu": "GND"}, rules) == (["C1.1"], [])
+    # C2 has no room of its own: no via may stand anywhere on the board any more
+    _pad(board, "C2", "GND", 5.0, 5.7, (0.4, 0.4))
+    keep = pcbnew.ZONE(board)
+    keep.SetIsRuleArea(True)
+    keep.SetDoNotAllowVias(True)
+    keep.SetDoNotAllowTracks(False)
+    keep.SetLayerSet(pcbnew.LSET.AllCuMask())
+    o = keep.Outline()
+    o.NewOutline()
+    for px, py in ((0.0, 0.0), (20.0, 0.0), (20.0, 20.0), (0.0, 20.0)):
+        o.Append(pcbnew.FromMM(px), pcbnew.FromMM(py))
+    board.Add(keep)
+    assert route.plane_vias(board, {"In1.Cu": "GND"}, rules) == (["C2.1"], [])
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    stubs = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+    assert len(vias) == 1 and len(stubs) == 2 and all(t.IsLocked() and t.GetNetname() == "GND" for t in vias + stubs)
+    c = vias[0].GetPosition()
+    assert 0.2 < math.hypot(c.x / 1e6 - 5.0, c.y / 1e6 - 5.0) <= route.PLANE_REACH + 0.2 and not a.HitTest(c)
+    assert route.plane_vias(board, {"In1.Cu": "GND"}, rules) == ([], [])           # both have copper now
+    assert not [t for t in board.GetTracks() if t.GetNetname() == "SIG"]            # a signal pad gets nothing
+
+    for in_pad in (True, False):
+        board, rules = _maze_board([])
+        board.GetDesignSettings().m_ViasMinSize = pcbnew.FromMM(0.2)
+        board.GetDesignSettings().m_MinThroughDrill = pcbnew.FromMM(0.1)
+        pin = _pad(board, "P1", "GND", 5.0, 5.0, (0.23, 0.66))
+        assert route.plane_vias(board, {"In1.Cu": "GND"}, rules, in_pad=in_pad) == (["P1.1"], [])
+        via = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0]
+        assert (via.GetPosition() == pin.GetPosition()) == in_pad and via.IsLocked()
+        assert (via.GetFillingMode() == pcbnew.FILLING_MODE_FILLED) == in_pad
+        assert in_pad == (not [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T])
+
+
+def test_the_release_readme_names_the_filled_and_the_blind_vias():
+    """A drill file does not say which vias are filled or how far a blind one goes; the release
+    README lists the vias by kind (fab_release.via_kinds)."""
+    import fab_release
+    import pcbnew
+    board, rules = _maze_board([])
+    other = board.FindNet("OTHER")
+    route._add_via(board, other, 3.0, 3.0, rules)
+    route._add_via(board, other, 4.0, 3.0, rules)
+    filled = route._add_via(board, other, 5.0, 3.0, rules._replace(via_d=0.45, via_drill=0.2))
+    filled.SetFillingMode(pcbnew.FILLING_MODE_FILLED)
+    assert fab_release.via_kinds(board) == [("through, 0.25 mm land, 0.1 mm drill", 2),
+                                            ("through, 0.45 mm land, 0.2 mm drill, filled and capped", 1)]
+
+
+def test_a_plane_via_keeps_out_of_a_fine_pitch_array_when_it_can(monkeypatch):
+    """A ground pad on the other side, under a fine-pitch array: the nearest place for its via is a
+    gap between the array's pads, which the array's own pads need to change layer. route.plane_vias
+    looks PLANE_FAR further and takes a spot outside the array's field; with nothing further to
+    look at, it takes the gap."""
+    import pcbnew
+    for far, outside in ((route.PLANE_FAR, True), (0.0, False)):
+        monkeypatch.setattr(route, "PLANE_FAR", far)
+        board, rules = _maze_board([])
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference("U9")
+        for i in range(4):
+            for k in range(4):
+                pad = pcbnew.PAD(fp)
+                pad.SetNumber(f"{'ABCD'[i]}{k + 1}")
+                pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+                pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+                pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.25), pcbnew.FromMM(0.25)))
+                pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(5.0 + 0.6 * i), pcbnew.FromMM(5.0 + 0.6 * k)))
+                ls = pcbnew.LSET()
+                ls.AddLayer(pcbnew.F_Cu)
+                pad.SetLayerSet(ls)
+                pad.SetNet(board.FindNet("OTHER"))
+                fp.Add(pad)
+        board.Add(fp)
+        assert route._array_grid(fp) is not None
+        _pad(board, "C1", "GND", 5.6, 5.6, (0.2, 0.2), layer=pcbnew.B_Cu)
+        assert route.plane_vias(board, {"In1.Cu": "GND"}, rules) == (["C1.1"], [])
+        via = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0]
+        x, y = via.GetPosition().x / 1e6, via.GetPosition().y / 1e6
+        assert (not (4.7 <= x <= 7.1 and 4.7 <= y <= 7.1)) == outside, (far, x, y)
+
+
+def test_supply_vias_take_the_size_the_board_gives_them(monkeypatch):
+    """route.supply_copper lays the areas and vias a board description lists, for any board that
+    lists some: a via may name its own land and drill (the frame's 0.25 mm via in a 0.23 mm plug
+    pad), one inside a pad is filled and capped, and the pads under an area are the ones the
+    router is not asked to reach. A narrow area is copper to every other net's search (a via of
+    another net in it would cut it), a wide one is not. A via that comes out in another net's pad
+    stops the run."""
+    import pcbnew
+    board, rules = _maze_board([])
+    pin = _pad(board, "P9", "VCC", 5.0, 5.0, (0.23, 0.66))
+
+    class Model:
+        h = 20.0                                             # board coordinates: x - 100, 120 - y on the sheet
+        pours = [("F.Cu", "VCC", -95.2, 114.5, -94.8, 115.5), ("F.Cu", "VCC", -90.0, 105.0, -88.0, 107.0)]
+        vias = [("VCC", -95.0, 115.0, 0.25, 0.1), ("VCC", -93.0, 115.0)]
+
+    monkeypatch.setitem(route._MODELS, "x", Model)
+    joined = route.supply_copper(board, "x")
+    assert [(ref, pad.GetNumber()) for ref, pad in joined] == [("P9", "1")]
+    vias = sorted((t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T), key=lambda t: t.GetPosition().x)
+    assert [(round(v.GetFrontWidth() / 1e6, 3), round(v.GetDrill() / 1e6, 3)) for v in vias] == [(0.25, 0.1), route.SUPPLY_VIA]
+    assert vias[0].GetPosition() == pin.GetPosition() and all(v.IsLocked() and v.GetNetname() == "VCC" for v in vias)
+    assert [v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED for v in vias] == [True, False]
+    assert sum(1 for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "VCC") == 2
+    strips = route.supply_strips(board)                       # the 0.4 mm one; the 2 mm square is left out
+    assert [(layer, net) for layer, net, _ in strips] == [(pcbnew.F_Cu, "VCC")]
+    assert strips[0][2][2:4] == (pytest.approx(0.4, abs=1e-4), pytest.approx(1.0, abs=1e-4))
+    seen = lambda net: [sh for sh in route._copper(board, net, (0.0, 0.0, 20.0, 20.0), rules)[0].get(pcbnew.F_Cu, [])
+                        if sh[0] == "r" and sh[1] == strips[0][2]]
+    assert len(seen("SIG")) == 1 and seen("VCC") == []
+    Model.vias = [("VCC", -92.0, 110.0)]                     # R1.1, of net SIG, is at (8, 10) on the sheet
+    with pytest.raises(SystemExit, match="comes out R1.1"):
+        route.supply_copper(board, "x")
+
+
+def test_a_boxed_in_plane_pad_uses_the_exposed_pad_of_its_net():
+    """A decoupling capacitor under a package: the package's exposed pad covers everything within
+    reach on the other side, and a via may stand in no pad. That pad is ground, and a via in it is a
+    thermal via: the capacitor's ground pad gets one there, filled and capped. Under a pad of
+    another net, or one too small to be an exposed pad, it gets none."""
+    import pcbnew
+    for net, size, served in (("GND", 4.0, True), ("OTHER", 4.0, False), ("GND", route.EXPOSED_PAD - 0.2, False)):
+        board, rules = _maze_board([])
+        _pad(board, "C1", "GND", 5.0, 5.0, (0.3, 0.3))
+        big = _pad(board, "U1", net, 5.0, 5.0, (size, size), layer=pcbnew.B_Cu)
+        done, none = route.plane_vias(board, {"In1.Cu": "GND"}, rules, reach=0.4)
+        assert ("C1.1" in done) == served and ("C1.1" in none) != served, (net, size, done, none)
+        near = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and big.HitTest(t.GetPosition())]
+        assert bool(near) == served
+        assert all(v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED and v.IsLocked() and v.GetNetname() == "GND" for v in near)
+
+
+def test_supply_copper_of_the_cards_and_the_frame_is_drawn_for_its_current(design):
+    """The supply paths of an amp or more on the cards and the frame are areas and vias in the board
+    descriptions, like the compute board's: every area names a net and a copper layer of its board
+    and lies on it, every pin of the plug that carries the rail is under one (so all its 0.3 A
+    contacts are in parallel), the widths and via counts come from the audit's own IPC-2221
+    functions, and an area narrower than its current needs is refused."""
+    import si_audit
+    assert adapters.rail_width(0.875, True, rise=10.0) == pytest.approx(0.25, abs=0.051)      # the audit's own example
+    for amps, outer in ((3.53, False), (1.18, True), (0.86, False)):
+        w = adapters.rail_width(amps, outer)
+        assert si_audit.rise_at(amps, si_audit.ampacity(w, outer)) <= 20.0 + 1e-6
+        assert si_audit.rise_at(amps, si_audit.ampacity(w - 0.05, outer)) > 20.0
+    assert adapters.rail_vias(3.53) * si_audit.via_ampacity(0.2) >= si_audit.rail_need(3.53, 20.0)
+    assert (adapters.rail_vias(3.53) - 1) * si_audit.via_ampacity(0.2) < si_audit.rail_need(3.53, 20.0)
+    built = {b.slug: b for b in design["boards"]}
+    for slug, rails in (("uno_adp_gmsl", {"VCAM"}), ("uno_adp_gmsl12", {"VCAM", "+5V"}), ("uno_adp_hdmi", {"VCAM", "+5V_CAM"}),
+                        ("uno_som", {"VPH_PWR"})):
+        b = built[slug]
+        names = model.Stack(b.layers, b.thickness).names
+        assert {net for _, net, *_ in b.pours} == rails, slug
+        assert {v[0] for v in b.vias} <= rails
+        for layer, net, x0, y0, x1, y1 in b.pours:
+            assert layer in names and layer not in model.PLANES[slug], (slug, layer)
+            assert 0 < x0 < x1 < b.w and 0 < y0 < y1 < b.h, (slug, net, x0, y0, x1, y1)
+        plug = [p for p in b.parts if p.key.startswith("DF40")]
+        on = {(p.ref, pin) for p in plug for pin, net in p.pins.items() if net in rails}
+        assert len(on) >= (24 if slug == "uno_som" else 16)
+    # P1's sixteen VCAM pins on a card, and the frame's 24 VPH_PWR pins: each pad's centre is under an area
+    for slug, ref, net in (("uno_adp_gmsl12", "P1", "VCAM"), ("uno_adp_gmsl", "P1", "VCAM"), ("uno_adp_hdmi", "P1", "VCAM")):
+        b = built[slug]
+        pins = [n for n, name in enumerate(capture.j2_pins(), 1) if name == net]
+        for n in pins:
+            x, y = adapters._p1_xy(b, n)
+            assert any(net == pn and layer == "B.Cu" and x0 <= x <= x1 and y0 <= y <= y1
+                       for layer, pn, x0, y0, x1, y1 in b.pours), (slug, n)
+    frame = built["uno_som"]
+    for ref, pins in som.LINK.items():
+        for n, name in enumerate(pins, 1):
+            if name == "VPH_PWR":
+                x, y = som._pin_xy(ref, n)
+                assert any(x0 <= x <= x1 and y0 <= y <= y1 for _, _, x0, y0, x1, y1 in frame.pours), (ref, n)
+    assert sum(len(v) == 5 for v in frame.vias) == 9          # a via in each of P2's nine outer-row pins, the frame's own size
+    card, start = built["uno_adp_gmsl12"], len(model.errors)
+    errs = new_errors(lambda: adapters._strip(card, "In4.Cu", "VCAM", 3.53, 1.0, 1.0, 9.0, 2.0))
+    assert len(errs) == 1 and "3.53 A needs" in errs[0], errs
+    del card.pours[-1]
+    del model.errors[start:]
 
 
 def test_escape_vias_are_listed_for_pins_that_exist(design):
@@ -2406,9 +2745,12 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
     micro-HDMI socket's second row; on the compute board it is the ideal diode's gate or a low-speed
     pin of the plug to the capture board (its nets come from the capture board, so the built board is read)."""
     built = {b.slug: b for b in design["boards"]}
-    wanted = {"uno_adp_gmsl12": lambda n: n.startswith("CSI"), "uno_adp_hdmi": lambda n: n.startswith("CAM"),
-              "uno_compute": lambda n: n == "REV_GATE" or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
-              "uno_som": lambda n: n.startswith("WL_SDIO_"),
+    wanted = {"uno_adp_gmsl12": lambda n: n.startswith(("CSI", "CAM_I2C0_")) or n.endswith("_FB"),
+              "uno_adp_hdmi": lambda n: n.startswith("CAM"),
+              "uno_compute": lambda n: n in ("REV_GATE", "CSI3_D0_P") or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
+              "uno_som": lambda n: n.startswith(("WL_SDIO_", "CSI")),
+              # the power protector's I2C data pin and its fourth camera's supply pin
+              "uno_adp_gmsl": lambda n: n == "CAM_I2C0_SDA" or n.endswith("_PWR"),
               # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, or a CAN RXD pin
               "uno_capture": lambda n: n.startswith(("+3V3", "GND", "CAN"))}
     for slug, parts in route.ESCAPES.items():
@@ -2418,6 +2760,73 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
             nets = {str(k): v for k, v in by_ref[ref].pins.items()}
             for pin in pins.split():
                 assert wanted[slug](nets.get(pin, "")), (slug, ref, pin, nets.get(pin))
+
+
+def test_an_escape_via_stands_further_off_when_a_pad_lies_under_the_pin(monkeypatch):
+    """route.escape: with another net's pad on the other side under the pin and everything round it,
+    no through via fits within the usual reach; the via then goes to the nearest spot within
+    ESCAPE_FAR, at the end of a straight stub, locked like any escape."""
+    import math
+    import pcbnew
+    board, rules = _maze_board([])
+    monkeypatch.setitem(route.ESCAPES, "x", {"R1": "1"})
+    assert route.escape(board, "x", rules) == 1
+    near = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0].GetPosition()
+    assert math.hypot(near.x / 1e6 - 8.0, near.y / 1e6 - 10.0) <= 1.0
+    board, rules = _maze_board([])
+    _pad(board, "L1", "OTHER", 8.0, 10.0, (3.0, 3.0), layer=pcbnew.B_Cu)
+    assert route.escape(board, "x", rules) == 1
+    via = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T][0]
+    far = math.hypot(via.GetPosition().x / 1e6 - 8.0, via.GetPosition().y / 1e6 - 10.0)
+    assert 1.5 < far <= route.ESCAPE_FAR and via.IsLocked() and via.GetNetname() == "SIG"
+    stub = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname() == "SIG"]
+    assert len(stub) == 1 and stub[0].GetLength() / 1e6 == pytest.approx(far, abs=1e-3) and stub[0].IsLocked()
+
+
+def test_a_track_keep_out_holds_on_its_own_layers_only():
+    """A rule area that forbids tracks on one layer (the one over a supply area on an inner layer)
+    says nothing about a track on another: route.keepouts gives each area's layers, and a track is
+    tested against the areas of its own layer. A via goes through every layer and meets them all."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for no_via in (False, True):
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(no_via)
+        keep.SetLayer(pcbnew.B_Cu)
+        o = keep.Outline()
+        o.NewOutline()
+        x0 = 14.0 if no_via else 2.0
+        for px, py in ((x0, 2.0), (x0 + 4.0, 2.0), (x0 + 4.0, 6.0), (x0, 6.0)):
+            o.Append(pcbnew.FromMM(px), pcbnew.FromMM(py))
+        board.Add(keep)
+    areas = route.keepouts(board)
+    assert sorted(a[3] == {pcbnew.B_Cu} for a in areas) == [True, True]
+    copper = ({}, [], [])
+    assert not route.track_fits((1.0, 4.0), (7.0, 4.0), pcbnew.B_Cu, copper, rules, areas)
+    assert route.track_fits((1.0, 4.0), (7.0, 4.0), pcbnew.F_Cu, copper, rules, areas)
+    assert route.via_fits((4.0, 4.0), copper, route.board_edges(board), rules, areas)       # vias are allowed in the first
+    assert not route.via_fits((16.0, 4.0), copper, route.board_edges(board), rules, areas)  # and in the second on no layer
+    assert route._in_keepout([((2.0, 2.0, 6.0, 6.0), False, True)], (4.0, 4.0), "track", rules, pcbnew.F_Cu)   # no layers given: all
+
+
+def test_a_pair_side_is_not_closed_by_a_path_that_goes_a_long_way_round():
+    """route._way_round: the search takes any free path, and for one side of a differential pair a
+    path several times the straight way is a connection but no longer a pair. Such a path is
+    refused for a pair's side and taken for any other net."""
+    import pcbnew
+    board, rules = _maze_board([])
+    for name in ("CSI0_D0_P", "CSI0_D0_N", "SIO0_P", "SIO0_N", "SIO0_T"):
+        board.Add(pcbnew.NETINFO_ITEM(board, name))
+    ends = [(8.0, 10.0, [pcbnew.F_Cu]), (12.0, 10.0, [pcbnew.F_Cu])]
+    direct = [(8.0, 10.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]
+    detour = [(8.0, 10.0, pcbnew.F_Cu), (8.0, 2.0, pcbnew.F_Cu), (12.0, 2.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]   # 20 mm for 4
+    assert route._pair_side(board, "CSI0_D0_P") and not route._pair_side(board, "SIG") and not route._pair_side(board, "SIO0_P")
+    assert not route._way_round(board, "CSI0_D0_P", ends, direct) and route._way_round(board, "CSI0_D0_P", ends, detour)
+    assert not route._way_round(board, "SIG", ends, detour) and not route._way_round(board, "SIO0_P", ends, detour)
+    slack = [(8.0, 10.0, pcbnew.F_Cu), (8.0, 8.0, pcbnew.F_Cu), (12.0, 8.0, pcbnew.F_Cu), (12.0, 10.0, pcbnew.F_Cu)]    # 8 mm for 4
+    assert not route._way_round(board, "CSI0_D0_N", ends, slack)
 
 
 def test_a_late_escape_via_takes_away_only_signal_copper_in_its_way():

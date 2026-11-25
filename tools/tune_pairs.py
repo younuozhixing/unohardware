@@ -31,7 +31,8 @@ from model import ROOT
 SKEW_MAX = 150_000          # nanometres: 0.15 mm, about 1 % of a unit interval at 1.35 Gbps
 PITCH = 300_000             # nm: one full zig-zag tooth
 AMP_MAX = 300_000           # nm: a serpentine never strays further than this from the original line
-AMP_LOW = (200_000, 150_000, 100_000)    # nm: the heights tried where a tooth of the height wanted does not fit
+LOWER = (210_000, 150_000, 105_000)   # nm: the heights tried where a full tooth does not fit
+FINE = 2                    # teeth of 1 / FINE the pitch and height are tried where the full-size ones leave a pair unmatched
 MARGIN = 150_000            # nm: keep teeth this far from the ends of a segment
 TEMP = ".pair-test.kicad_pcb"
 
@@ -115,6 +116,19 @@ class Obstacles:
                 half = (long - short) / 2
                 d = (half, 0) if w >= h else (0, half)
                 self._add((c[0] - d[0], c[1] - d[1]), (c[0] + d[0], c[1] + d[1]), short / 2 * 1.2)
+        # The rim of every rule area that keeps tracks off this layer (the strip round an opening in
+        # the board, the board's edge, a supply area): a tooth that crosses it is "items not
+        # allowed" to the rule check, and on the frame every layout of one pair's teeth did (25 Nov).
+        zones = list(board.Zones())
+        for fp in board.GetFootprints():
+            zones += list(fp.Zones())
+        for z in zones:
+            if z.GetIsRuleArea() and z.GetDoNotAllowTracks() and z.IsOnLayer(layer):
+                b = z.GetBoundingBox()
+                corners = [(b.GetLeft(), b.GetTop()), (b.GetRight(), b.GetTop()),
+                           (b.GetRight(), b.GetBottom()), (b.GetLeft(), b.GetBottom())]
+                for p, q in zip(corners, corners[1:] + corners[:1]):
+                    self._add(p, q, 0)
 
     def _add(self, a, b, grow):
         # Filed under every cell its copper comes within NEAR of, not only the cells its centre line
@@ -142,14 +156,14 @@ class Obstacles:
         return True
 
 
-def tooth_gain(amp):
+def tooth_gain(amp, pitch=PITCH):
     """Length one triangular tooth of that height adds over the straight it replaces."""
-    return 2 * math.hypot(PITCH / 2, amp) - PITCH
+    return 2 * math.hypot(pitch / 2, amp) - pitch
 
 
-def tooth_amp(gain):
+def tooth_amp(gain, pitch=PITCH):
     """Height of the tooth that adds exactly `gain`."""
-    return math.sqrt(((gain + PITCH) / 2) ** 2 - (PITCH / 2) ** 2)
+    return math.sqrt(((gain + pitch) / 2) ** 2 - (pitch / 2) ** 2)
 
 
 def plane_layers(board, net):
@@ -164,12 +178,13 @@ def plane_layers(board, net):
 STYLES = ((1, False), (-1, False), (1, True), (-1, True))
 
 
-def add_detour(board, net, extra, clearance, first=1, off_planes=False):
+def add_detour(board, net, extra, clearance, first=1, off_planes=False, scale=1):
     """Add `extra` nm to `net` as triangular teeth on its straight segments, longest first, each
     tooth on whichever side is clear of other copper, side `first` tried first; with `off_planes`,
-    never on a layer where another net has a zone. Returns the length added."""
+    never on a layer where another net has a zone. `scale` divides the teeth's pitch and height:
+    smaller teeth fit a shorter segment and a narrower gap. Returns the length added."""
+    pitch, top_amp, lower = PITCH // scale, AMP_MAX // scale, [h // scale for h in LOWER]
     added = 0
-    full = tooth_gain(AMP_MAX)
     skip = plane_layers(board, net) if off_planes else set()
     segs = sorted((t for t in net_tracks(board)[net] if t.GetLayer() not in skip), key=lambda t: -t.GetLength())
     for t in segs:
@@ -177,38 +192,38 @@ def add_detour(board, net, extra, clearance, first=1, off_planes=False):
             break
         a, b = xy(t.GetStart()), xy(t.GetEnd())
         seg = math.hypot(b[0] - a[0], b[1] - a[1])
-        slots = int((seg - 2 * MARGIN) // PITCH)
+        slots = int((seg - 2 * MARGIN // scale) // pitch)
         if slots < 1:
             continue
         layer, width = t.GetLayer(), t.GetWidth()
         obs = Obstacles(board, layer, net)
-        mates = [(xy(m.GetStart()), xy(m.GetEnd())) for m in net_tracks(board).get(net[:-1] + ("N" if net.endswith("P") else "P"), [])
-                 if m.GetLayer() == layer]
         need = clearance + width / 2
         ux, uy = (b[0] - a[0]) / seg, (b[1] - a[1]) / seg
-        start = (seg - slots * PITCH) / 2
+        start = (seg - slots * pitch) / 2
         pts = [a]
         for i in range(slots):
             left = extra - added
             if left < 1000:
                 break
-            amp = AMP_MAX if left >= full else tooth_amp(left)
-            s0 = start + i * PITCH
+            s0 = start + i * pitch
             p0 = (a[0] + ux * s0, a[1] + uy * s0)
-            p1 = (a[0] + ux * (s0 + PITCH), a[1] + uy * (s0 + PITCH))
-            # The full tooth first, then lower ones: beside a coupled pair's neighbour only a low tooth
-            # fits, and several of those add the same length. A low tooth points away from the partner:
-            # towards it, it fits inside the clearance and closes the pair's gap.
-            mid = (a[0] + ux * (s0 + PITCH / 2), a[1] + uy * (s0 + PITCH / 2))
-            for wanted, (amp, side) in enumerate((h, side) for h in [amp] + [h for h in AMP_LOW if h < amp] for side in (first, -first)):
-                apex = (mid[0] - uy * amp * side, mid[1] + ux * amp * side)
-                if wanted > 1 and mates and min(seg_dist(apex, p, q) for p, q in mates) < min(seg_dist(mid, p, q) for p, q in mates):
-                    continue
-                if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
+            p1 = (a[0] + ux * (s0 + pitch), a[1] + uy * (s0 + pitch))
+            # the full tooth, or as high a one as the copper beside the track leaves room for: between
+            # two plugs 0.4 mm apart a tooth of a third of the height was all that fitted (25 Nov)
+            top = top_amp if left >= tooth_gain(top_amp, pitch) else tooth_amp(left, pitch)
+            for amp in [top] + [h for h in lower if h < top]:
+                fits = None
+                for side in (first, -first):
+                    apex = (a[0] + ux * (s0 + pitch / 2) - uy * amp * side,
+                            a[1] + uy * (s0 + pitch / 2) + ux * amp * side)
+                    if obs.clear(p0, apex, need) and obs.clear(apex, p1, need):
+                        fits = apex
+                        break
+                if fits:
                     if pts[-1] != p0:
                         pts.append(p0)
-                    pts += [apex, p1]
-                    added += tooth_gain(amp)
+                    pts += [fits, p1]
+                    added += tooth_gain(amp, pitch)
                     break
         if len(pts) == 1:
             continue
@@ -248,6 +263,122 @@ def open_nets(path):
     return nets
 
 
+WALL_REACH = (0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.6, 2.0)   # mm past the straight line between a side's pads that a wall may reach
+WALL_COUNT = (1, 2)                            # walls across that line, from alternate sides
+WALL_FAR = 8.0                                 # mm a wall runs on its own side: nothing goes round that end
+REROUTE_TRIES = 4                              # of the layouts searched, how many are tuned and rule-checked
+
+
+def _lay_again(path, slug, nets, walls):
+    """Load the board, take the tracks of `nets` away and search their connections again, one net
+    after the other (tools/maze.py), with `walls` in the way: [(a, b)] in mm, strips of no net on
+    every signal layer that no track crosses, taken away again before the board is returned.
+    (board, True if the nets are whole again)."""
+    import route
+    board = pcbnew.LoadBoard(path)
+    planes = route.BOARDS[slug][1] if slug in route.BOARDS else {}
+    route._WIDTHS[path] = route.class_widths(board, slug) if slug in route.BOARDS else {}
+    plane_ids = {board.GetLayerID(name) for name in planes}
+    rules = route.rules_for(board)
+    route._drop(board, [t for t in board.GetTracks() if t.GetNetname() in nets and not t.IsLocked()])
+    strips = []
+    for a, b in walls:
+        for layer in board.GetEnabledLayers().CuStack():
+            if layer not in plane_ids:
+                t = pcbnew.PCB_TRACK(board)                          # of no net: every net keeps clear of it
+                t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+                t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
+                t.SetWidth(pcbnew.FromMM(rules.track_w))
+                t.SetLayer(layer)
+                board.Add(t)
+                strips.append(t)
+    for net in nets:
+        for _ in range(6):
+            gap = route._gap(board, net)
+            link = route._maze_link(board, net, gap, rules, plane_ids) if gap else [None]
+            if not link[0]:
+                break
+            route.maze.draw(board, net, link[0], link[1], link[3], route, route._blind_span(board))
+    route._drop(board, strips)
+    return board, all(route._gap(board, net) is None for net in nets)
+
+
+def walls_for(a, b, count, reach, side):
+    """`count` walls across the line from a to b, evenly spaced along it, each from WALL_FAR on one
+    side to `reach` past the line on the other, the first on side `side` (+1 or -1) and the next ones
+    alternating: a path from a to b has to weave round their short ends. [(start, end)] in mm."""
+    span = math.hypot(b[0] - a[0], b[1] - a[1])
+    ux, uy = (b[0] - a[0]) / span, (b[1] - a[1]) / span
+    out = []
+    for k in range(count):
+        d = span * (k + 1) / (count + 1)
+        sign = side if k % 2 == 0 else -side
+        cx, cy = a[0] + ux * d, a[1] + uy * d
+        out.append(((cx - uy * sign * WALL_FAR, cy + ux * sign * WALL_FAR), (cx + uy * sign * reach, cy - ux * sign * reach)))
+    return out
+
+
+def reroute(path, slug, base, baseline, open_before):
+    """For a pair with no room for teeth: route it again with the length built in, then tune what is
+    left. The longer side by the shortest path the search finds (the autorouter's detour is often the
+    whole difference); both sides, each first in turn (one side laid across the other's way out is
+    the usual reason for the detour); the shorter side round walls: strips no track may cross, set across
+    the straight line between the side's two pads from alternate sides, so the search has to weave
+    round their ends. Every layout of WALL_COUNT, WALL_REACH and side is searched and the ones that
+    leave the pair nearest to matched are tuned with teeth. Nothing is stored: every path is
+    searched on the board as it is, and a result is kept only if the pair is inside SKEW_MAX,
+    KiCad's rule check finds nothing new and no connection opened. True if the pair is matched."""
+    by = net_tracks(pcbnew.LoadBoard(path))
+    nets = sorted((base + "_P", base + "_N"), key=lambda n: -length(by[n]))
+    board = pcbnew.LoadBoard(path)
+    pads = [p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == nets[1] and p.GetNumber()]
+    layouts = [([nets[0]], []), (nets, []), (nets[::-1], [])]
+    if len(pads) == 2:
+        a, b = [(p.GetPosition().x / 1e6, p.GetPosition().y / 1e6) for p in pads]
+        if math.hypot(b[0] - a[0], b[1] - a[1]) >= 0.5:
+            layouts += [([nets[1]], walls_for(a, b, count, reach, side))
+                        for count in WALL_COUNT for reach in WALL_REACH for side in (1, -1)]
+    found = []
+    for n, (which, walls) in enumerate(layouts):
+        board, whole = _lay_again(path, slug, which, walls)
+        if whole:
+            found.append((skews(board)[base], n))
+    backup = path[:-10] + ".pair-reroute.kicad_pcb"
+    shutil.copyfile(path, backup)
+    try:
+        for _, n in sorted(found)[:REROUTE_TRIES]:
+            for first, off_planes in STYLES:
+                board, _ = _lay_again(path, slug, *layouts[n])
+                pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+                pcbnew.SaveBoard(path, board)
+                _teeth(path, base, first, off_planes)
+                if skews(pcbnew.LoadBoard(path))[base] <= SKEW_MAX and unrouted(path) <= open_before and not any(
+                        k > baseline.get(kind, 0) for kind, k in kicad.check(path).items()):
+                    return True
+                shutil.copyfile(backup, path)
+        return False
+    finally:
+        os.remove(backup)
+
+
+def _teeth(path, base, first, off_planes):
+    """Teeth on the shorter side of pair `base` of the board file, up to four passes of full-size
+    teeth and then four of teeth 1 / FINE the size for what is still missing; saved in place."""
+    clear = pcbnew.LoadBoard(path).GetDesignSettings().GetSmallestClearanceValue()
+    for scale in (1, FINE):
+        for _ in range(4):                        # teeth that did not fit get another try elsewhere
+            board = pcbnew.LoadBoard(path)
+            need = skews(board)[base]
+            if need <= SKEW_MAX:
+                return
+            by = net_tracks(board)
+            short = base + ("_P" if length(by[base + "_P"]) < length(by[base + "_N"]) else "_N")
+            if add_detour(board, short, need, clear, first, off_planes, scale) <= 0:
+                break
+            pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
+            pcbnew.SaveBoard(path, board)
+
+
 def tune(slug):
     """Tune one routed board. Returns one row per pair: board, pair, before_mm, after_mm, state."""
     path = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
@@ -259,7 +390,6 @@ def tune(slug):
     baseline = kicad.check(path)                 # a pair is kept only if it adds no violation
     open_before = unrouted(path)
     incomplete = open_nets(path)
-    clear = board.GetDesignSettings().GetSmallestClearanceValue()
     earlier = {r["pair"]: r for r in previous() if r["board"] == slug and r["state"] == "tuned"}
     state = {}
     for base in before:
@@ -269,19 +399,9 @@ def tune(slug):
         if base + "_P" in incomplete or base + "_N" in incomplete:
             state[base] = "not fully routed"
             continue
-        by = net_tracks(pcbnew.LoadBoard(path))
-        short = base + ("_P" if length(by[base + "_P"]) < length(by[base + "_N"]) else "_N")
         shutil.copyfile(path, backup)
         for first, off_planes in STYLES:
-            for _ in range(4):                    # teeth that did not fit get another try elsewhere
-                board = pcbnew.LoadBoard(path)
-                need = skews(board)[base]
-                if need <= SKEW_MAX:
-                    break
-                if add_detour(board, short, need, clear, first, off_planes) <= 0:
-                    break
-                pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
-                pcbnew.SaveBoard(path, board)
+            _teeth(path, base, first, off_planes)
             left = skews(pcbnew.LoadBoard(path))[base]
             if left > SKEW_MAX:
                 state[base] = "no room for the missing length; reroute the pair"
@@ -291,6 +411,8 @@ def tune(slug):
                 state[base] = "tuned"
                 break
             shutil.copyfile(backup, path)         # put this pair back before the next layout
+        if state[base] != "tuned" and reroute(path, slug, base, baseline, open_before):
+            state[base] = "tuned"                 # one side routed again with the length built in, then teeth
     if os.path.exists(backup):
         os.remove(backup)
     after = skews(pcbnew.LoadBoard(path))

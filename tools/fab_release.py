@@ -221,31 +221,27 @@ def release(slug):
     return True, f"{slug}: bare board released to {os.path.relpath(out, ROOT)}/{note}"
 
 
-def build_notes(board):
-    """What the vias on the board ask of the fabricator beyond a plain through-hole build, as a
-    README section: blind spans (each a lamination cycle) and filled and capped vias. Empty when
-    every via is an open through via."""
-    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
-    blind = [v for v in vias if v.GetViaType() == pcbnew.VIATYPE_BLIND]
-    filled = [v for v in vias if v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED]
-    if not blind and not filled:
-        return ""
-    spans = {}
-    for v in blind:
-        key = f"{board.GetLayerName(v.TopLayer())} to {board.GetLayerName(v.BottomLayer())}"
-        spans[key] = spans.get(key, 0) + 1
-    drill = min(mm(v.GetDrillValue()) for v in vias)
-    lines = [f"- {len(vias)} vias, smallest drill {drill:g} mm; {len(vias) - len(blind)} go through the board."]
-    lines += [f"- {n} blind vias {span}: those layers are drilled and plated as a sub-laminate before the last lamination "
-              f"(sequential lamination, one extra cycle per span)." for span, n in sorted(spans.items())]
-    if filled:
-        lines.append(f"- {len(filled)} vias sit in a component pad and are filled and capped (IPC-4761 type VII), "
-                     f"so the pad is flat for soldering.")
-    return "\n## Build\n\n" + "\n".join(lines) + "\n"
+def via_kinds(board):
+    """The board's vias as the fabricator has to make them: [(what, count)] by span, land and drill,
+    with the filled and capped ones (IPC-4761 type VII: a via in a pad) counted apart. Neither the
+    Gerber nor the Excellon files say which vias are filled, so the release README has to."""
+    kinds = {}
+    for t in board.GetTracks():
+        if t.Type() != pcbnew.PCB_VIA_T:
+            continue
+        span = "through" if t.GetViaType() == pcbnew.VIATYPE_THROUGH else \
+            f"blind {board.GetLayerName(t.TopLayer())} to {board.GetLayerName(t.BottomLayer())}"
+        filled = t.GetFillingMode() == pcbnew.FILLING_MODE_FILLED
+        key = (span, round(mm(t.GetWidth(t.TopLayer())), 3), round(mm(t.GetDrillValue()), 3), filled)
+        kinds[key] = kinds.get(key, 0) + 1
+    return [(f"{span}, {land:g} mm land, {drill:g} mm drill" + (", filled and capped" if filled else ""), n)
+            for (span, land, drill, filled), n in sorted(kinds.items())]
 
 
 def _write_readme(out, slug, layers, board, blockers, warns=0):
     ds = board.GetDesignSettings()
+    vias = via_kinds(board)
+    special = sum(n for what, n in vias if "filled" in what or "blind" in what)
     if blockers:
         bom_text = ("**Assembly is blocked.** The bare board can be ordered; these lines must be settled "
                     "before parts are bought or placed:\n\n| Part | Qty | What is open |\n|---|---|---|\n"
@@ -258,7 +254,6 @@ def _write_readme(out, slug, layers, board, blockers, warns=0):
             net = planes.get(name)
             role = ("signal" if net is None else "ground plane" if net == "GND" else f"{net} plane") + ", 0.5 oz"
         stack.append(f"| {name} | {role} | {t:g} |")
-    build = build_notes(board)
     with open(os.path.join(out, "README.md"), "w") as f:
         f.write(f"""# {slug}: fabrication release
 
@@ -287,7 +282,16 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | Layer | Role | Thickness (mm) |
 |---|---|---|
 {chr(10).join(stack)}
-{build}
+
+## Vias
+
+| Kind | Count |
+|---|---|
+{chr(10).join(f"| {what} | {n} |" for what, n in vias)}
+
+{f"**{special} of these are filled and capped, or blind: say so on the order.** The drill files do not." if special else
+ "All through, none filled."}
+
 ## Files
 
 | File | What it is |

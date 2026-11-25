@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-25T03:05:16",
+    "date": "2026-11-25T07:04:33",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -30,122 +30,6 @@
     "kicad_version": "10.0.8",
     "schematic_parity": [],
     "source": "uno_compute.kicad_pcb",
-    "unconnected_items": [
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 7 [GND] of P1 on B.Cu",
-                    "pos": {
-                        "x": 104.5,
-                        "y": 115.355
-                    },
-                    "uuid": "8fa08021-d2ef-49a9-8225-495d56b33f4b"
-                },
-                {
-                    "description": "Track [GND] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 105.27,
-                        "y": 115.0
-                    },
-                    "uuid": "65ece54c-8385-4b02-a170-5c33a2d7d2be"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 13 [GND] of P1 on B.Cu",
-                    "pos": {
-                        "x": 105.7,
-                        "y": 115.355
-                    },
-                    "uuid": "552da613-78e2-44c4-aad1-ed5f4cafa7a5"
-                },
-                {
-                    "description": "Track [GND] on F.Cu, length 0.4000 mm",
-                    "pos": {
-                        "x": 105.27,
-                        "y": 115.0
-                    },
-                    "uuid": "65ece54c-8385-4b02-a170-5c33a2d7d2be"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [+5V] on F.Cu, length 0.5000 mm",
-                    "pos": {
-                        "x": 101.85,
-                        "y": 126.0625
-                    },
-                    "uuid": "cbaa9f0d-4632-49f8-8873-861a0ffbf71e"
-                },
-                {
-                    "description": "Track [+5V] on In2.Cu, length 0.0500 mm",
-                    "pos": {
-                        "x": 103.82,
-                        "y": 125.05
-                    },
-                    "uuid": "de80b77f-2222-4231-b2cf-e6cd9adac634"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 27 [CSI3_D0_P] of P1 on B.Cu",
-                    "pos": {
-                        "x": 108.5,
-                        "y": 115.355
-                    },
-                    "uuid": "e7863ba7-7175-4483-ab34-7331a2f0f761"
-                },
-                {
-                    "description": "Pad 63 [CSI3_D0_P] of J5 on F.Cu",
-                    "pos": {
-                        "x": 129.6,
-                        "y": 103.99
-                    },
-                    "uuid": "3ee9e040-9b1c-4370-a66a-ee62d424857d"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 35 [CSI3_D1_N] of P1 on B.Cu",
-                    "pos": {
-                        "x": 110.1,
-                        "y": 115.355
-                    },
-                    "uuid": "dc80c996-15b8-40bb-84ec-bf56a4c7351d"
-                },
-                {
-                    "description": "Pad 69 [CSI3_D1_N] of J5 on F.Cu",
-                    "pos": {
-                        "x": 130.8,
-                        "y": 103.99
-                    },
-                    "uuid": "861b337e-a104-48a1-8cc0-41ff92ca1410"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        }
-    ],
+    "unconnected_items": [],
     "violations": []
 }

@@ -10929,7 +10929,7 @@
 			(size 0.46 0.4)
 			(layers "B.Cu" "B.Mask")
 			(roundrect_rratio 0.25)
-			(net "+1V0")
+			(net "DES_CAP_B")
 			(uuid "fd019310-bbc6-4439-9852-4bba687cd0f9")
 		)
 		(pad "2" smd roundrect
@@ -12505,7 +12505,7 @@
 			(size 0.46 0.4)
 			(layers "B.Cu" "B.Mask")
 			(roundrect_rratio 0.25)
-			(net "DES_CAP_B")
+			(net "+1V0")
 			(uuid "2cc389fc-cd26-407b-af80-b12b45c3f56d")
 		)
 		(pad "2" smd roundrect
@@ -13990,7 +13990,7 @@
 			(size 0.46 0.4)
 			(layers "B.Cu" "B.Mask")
 			(roundrect_rratio 0.25)
-			(net "+1V0")
+			(net "DES_CAP_A")
 			(uuid "d5c66f48-8f1a-427d-a82a-89a2f60592b7")
 		)
 		(pad "2" smd roundrect
@@ -14292,7 +14292,7 @@
 			(size 0.46 0.4)
 			(layers "B.Cu" "B.Mask")
 			(roundrect_rratio 0.25)
-			(net "DES_CAP_A")
+			(net "+1V0")
 			(uuid "7905a5a8-52b9-4c8f-b403-bea0d11bba4d")
 		)
 		(pad "2" smd roundrect

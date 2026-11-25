@@ -26,6 +26,64 @@ def _card(slug, name, height, eeprom, write_pad, vcam, side="top", passives=None
     return b
 
 
+PLUG_ROW, PLUG_PITCH, PLUG_PAD = 1.355, 0.4, (0.66, 0.23)     # DF40C-80DP land pattern, as P1 lies: turned 90 degrees
+
+
+def _p1_xy(b, n):
+    """Board position of pin n of P1: odd pins in the row towards the short edge, pin 1 at the lower end."""
+    p1 = next(p for p in b.parts if p.ref == "P1")
+    return p1.x + (PLUG_ROW if n % 2 else -PLUG_ROW), p1.y - 7.8 + PLUG_PITCH * ((n - 1) // 2)
+
+
+def rail_width(amps, outer, rise=20.0):
+    """Width in mm of copper that carries `amps` with `rise` K (IPC-2221, tools/si_audit.py's own
+    function, which is what the audit and the release gate measure a rail with), up to the next 0.05 mm."""
+    import math
+    import si_audit
+    need = si_audit.rail_need(amps, rise)
+    lo, hi = 0.05, 50.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if si_audit.ampacity(mid, outer) < need else (lo, mid)
+    return math.ceil(hi * 20 - 1e-9) / 20
+
+
+def rail_vias(amps, drill=0.2, rise=20.0):
+    """How many vias of that drill carry `amps` in parallel with `rise` K, by the audit's rating of a barrel."""
+    import math
+    import si_audit
+    return math.ceil(si_audit.rail_need(amps, rise) / si_audit.via_ampacity(drill) - 1e-9)
+
+
+def _strip(b, layer, net, amps, x0, y0, x1, y1):
+    """One area of a supply path (Board.pours), refused if it is narrower than its current needs."""
+    need = rail_width(amps, layer in ("F.Cu", "B.Cu"))
+    if min(x1 - x0, y1 - y0) < need - 1e-9:
+        err(f"{b.slug}: the {net} area on {layer} at ({x0}, {y0}) is {min(x1 - x0, y1 - y0):.2f} mm wide; {amps:g} A needs {need:g} mm")
+    b.pours.append((layer, net, x0, y0, x1, y1))
+
+
+def _plug_rail(b, net, width=0.6, span=None):
+    """The pins of P1 that carry `net` as drawn copper on the plug's layer (Board.pours; tools/route.py
+    lays it before the router runs): one area over the pads of each row, so every 0.3 A contact is in
+    parallel, and a strip of `width` across the plug between the two rows (or from span[0] to span[1]
+    in y). Left to the router the pins were a chain of 0.25 mm tracks. Returns (x0, y0, x1, y1) of the
+    inner row's area: the rail leaves from it."""
+    pins = [n for n, name in enumerate(capture.j2_pins(), 1) if name == net]
+    box = {}
+    for odd in (0, 1):
+        mine = [n for n in pins if n % 2 == odd]
+        if not mine or mine != list(range(mine[0], mine[-1] + 1, 2)):
+            err(f"{b.slug}: the {net} pins of P1 are not one run in each row; the supply areas are out of date")
+        (x, y0), (_, y1) = _p1_xy(b, mine[0]), _p1_xy(b, mine[-1])
+        box[odd] = (x - PLUG_PAD[0] / 2, y0 - PLUG_PAD[1] / 2, x + PLUG_PAD[0] / 2, y1 + PLUG_PAD[1] / 2)
+        b.pours.append(("B.Cu", net) + box[odd])
+    y = (max(box[0][1], box[1][1]) + min(box[0][3], box[1][3])) / 2
+    y0, y1 = span or (y - width / 2, y + width / 2)
+    b.pours.append(("B.Cu", net, box[0][2], y0, box[1][0], y1))
+    return box[0]
+
+
 def hdmi():
     """ADP-H: four Micro-HDMI sockets carrying CSI-2 over HDMI cables, one retimer per port.
     Every cable line has ESD protection and every camera its own current-limited 5 V switch.
@@ -96,6 +154,35 @@ def hdmi():
     # four retimers at 150 mW each (TI maximum-configuration figure); the 3.3 V parts are pull-ups and logic;
     # VCAM (12 V) feeds the local 5 V buck: four ports at their 0.52 A limit is 2.1 A at 5 V, 0.95 A at 12 V
     b.j2_load = {"+1V8": 0.34, "+3V3": 0.05, "VCAM": 0.95}
+    # Both supply paths of an amp or more are drawn copper on the underside, with no layer change
+    # (Board.pours; tools/route.py lays them before the router runs). Routed, VCAM was a 0.3 mm track
+    # on In3 that heated 42 K, and the 5 V a pour the sizing could not always place (25 Nov audit).
+    # VCAM, 0.95 A: from P1's sixteen pins across to x = 31, clear of the pins of the two sockets on
+    # the top side (their ground pins get vias in their pads), down that strip, along the lower edge
+    # and up to the buck's input capacitor and VIN pin from its outer side, so it never crosses the
+    # 5 V; a via in the VCAM test pad where the run passes under it; a strip under the converter to
+    # its enable pin (no current).
+    x0, y0, x1, y1 = _plug_rail(b, "VCAM")
+    amps = b.j2_load["VCAM"]
+    for box in ((31.0, 16.8, x0, 17.3), (31.0, 0.6, 31.4, 17.3), (15.775, 0.6, 31.4, 1.0), (15.775, 0.6, 16.25, 6.125),
+                (15.775, 6.125, 16.675, 7.075), (16.3, 5.0, 16.675, 6.125), (16.3, 4.4, 17.625, 5.0)):
+        _strip(b, "B.Cu", "VCAM", amps, *box)
+    b.pours += [("B.Cu", "VCAM", 17.625, 4.5, 18.25, 4.9), ("B.Cu", "VCAM", 17.95, 3.6, 18.25, 4.5),
+                ("B.Cu", "VCAM", 17.95, 3.6, 19.9, 3.9)]
+    b.vias.append(("VCAM", 18.0, 0.95))
+    # +5V_CAM, 2.08 A with all four ports at their limit: from the inductor round the output capacitor
+    # to a bus under the four port switches, and a tab up to each switch's input pin (0.52 A).
+    for box in ((23.55, 3.075, 24.65, 5.75), (21.375, 5.2, 24.65, 5.75), (21.375, 5.2, 22.275, 9.6), (10.7, 9.6, 29.1, 10.4)):
+        _strip(b, "B.Cu", "+5V_CAM", 4 * 0.52, *box)
+    for n in range(4):
+        x = 10.7 + 6.0 * n
+        _strip(b, "B.Cu", "+5V_CAM", 0.52, x, 10.4, x + 0.375, 11.55)
+        # on past the switch's other pins to its 100 nF capacitor (no current)
+        b.pours += [("B.Cu", "+5V_CAM", x + 0.375, 11.15, x + 1.0, 11.55), ("B.Cu", "+5V_CAM", x + 0.6, 11.15, x + 1.0, 14.3),
+                    ("B.Cu", "+5V_CAM", x + 1.0, 13.9, x + 1.51, 14.3)]
+    # and down from the bus to the feedback divider's two parts on the rail (no current): the router
+    # does not see an outer layer's areas, so every pad of a drawn rail has to be under one
+    b.pours += [("B.Cu", "+5V_CAM", 19.55, 7.8, 20.01, 9.6), ("B.Cu", "+5V_CAM", 16.45, 7.8, 16.91, 9.6)]
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U5": (0x70, "UNO_ADDR_MUX")}
     b.notes = ["Placement and nets only. Not routed. Sockets carry CSI-2, not HDMI: label them.",
                "VCAM is 12 V from the compute board; U20 makes the 5 V the port switches need."]
@@ -133,7 +220,10 @@ def gmsl():
           side="top")
     # Decoupling sits on the underside, directly beneath the deserializer: the top side around it is
     # left for the escape of its pins. Each CAP_VDD pin needs 2 x 100 nF + 10 uF (ADI component table).
-    b.caps(21.1, 7.6, ["+1V8", "+1V8", "+3V3", "+1V2", "+1V0", "+1V0", "DES_CAP_A", "DES_CAP_B"], per_row=4)
+    # The second row starts with the two CAP_VDD capacitors, so each pin's three stand in one column:
+    # under the package the underside is the only layer they can be joined on (the top is its exposed
+    # pad), and with the two 1.0 V capacitors between them one CAP_VDD capacitor was closed in on every route.
+    b.caps(21.1, 7.6, ["+1V8", "+1V8", "+3V3", "+1V2", "DES_CAP_A", "DES_CAP_B", "+1V0", "+1V0"], per_row=4)
     b.caps(21.1, 10.0, ["DES_CAP_A", "DES_CAP_B"])
     b.caps(21.3, 11.2, ["DES_CAP_A", "DES_CAP_B"], value="10u", size="0402")
     b.add("TP1", "TP", 29.5, 16.0, {1: "DES_LOCK"})
@@ -172,6 +262,14 @@ def gmsl():
         b.two("C", "100n 50V", f"SIO{n}_P", net, gx, y(6.2), size="0402", side="top")
         b.two("C", "100n", f"SIO{n}_N", f"SIO{n}_T", gx, y(7.15), side="top")
         b.two("R", "49.9R", f"SIO{n}_T", "GND", gx, y(8.0), side="top")
+    # Camera supply, 1.18 A, as drawn copper on the underside: from P1's sixteen pins along the free
+    # band above the deserializer's capacitors to the protector's input capacitor under U2, and three
+    # vias up to its VCAM pins. Routed, it was a 0.25 mm track that changed side through one via and
+    # heated 52 K in the 25 Nov audit. One more via in the band is where the router picks the rail up for the VCAM test pad.
+    x0, y0, x1, y1 = _plug_rail(b, "VCAM")
+    b.pours += [("B.Cu", "VCAM", 10.5, y1 - 1.6, x0, y1 - 1.1), ("B.Cu", "VCAM", 10.5, 12.7, 11.0, y1 - 1.6),
+                ("B.Cu", "VCAM", 10.5, 11.3, 13.175, 12.7), ("F.Cu", "VCAM", 10.45, 11.35, 11.875, 12.65)]
+    b.vias += [("VCAM", 10.75, y) for y in (11.5, 12.0, 12.5)] + [("VCAM", 26.6, round(y1 - 1.35, 3))]
     b.fiducials("top", [(16.0, 22.8), (37.4, 22.6), (30.0, 1.2)])
     b.fiducials("bottom", [(2.0, 2.0), (2.0, 22.0), (30.0, 12.0)])
     b.label = ("UNO-ADP-G", 20.0, 21.6, "top")
@@ -183,6 +281,47 @@ def gmsl():
     b.notes = ["Placement and nets only. Not routed. J20 to J23 take coax pigtails to panel connectors.",
                "VCAM is 12 V from the compute board, on J2's own pins; no supply lead."]
     return b
+
+
+def _gmsl12_supply(b):
+    """The 12-camera card's two supply paths of an amp or more, as drawn copper (Board.pours,
+    Board.vias; tools/route.py lays them before the router runs). Routed, both were 0.25 mm tracks on
+    an inner layer: the camera supply would have fused and the 5 V heated 46 K (25 Nov audit).
+
+    VCAM, 3.53 A for twelve cameras, has the In4 plane (model.PLANES): P1's sixteen pins and the
+    block between its rows on the underside, five vias in that block into the plane (clear of L41's
+    pads on the top side), and two vias up to each power protector's three VCAM pins, beside them
+    where neither a top-side coax receptacle nor an inductor is above.
+    +5V, 0.86 A for the two bucks: P1's four pins, two vias, a strip on In5 (between the VCAM plane
+    and a ground plane, so beside no signal layer) to two vias at each buck's input capacitor, and
+    on the underside from the capacitor to the converter's VIN pin."""
+    cams, each = b.j2_load["VCAM"], b.j2_load["VCAM"] / 3
+    _plug_rail(b, "VCAM", span=(16.2, 19.0))
+    ys = [16.6 + 0.5 * i for i in range(rail_vias(cams))]
+    if ys[-1] + 0.225 > 19.0:
+        err(f"uno_adp_gmsl12: {len(ys)} VCAM vias do not fit between P1's rows")
+    b.vias += [("VCAM", 35.8, y) for y in ys]
+    for (vx, vys), bars in ((((21.9, (18.9, 19.45))), [(21.6, 18.75, 23.175, 19.7), (22.575, 19.7, 23.175, 20.05)]),
+                            ((11.4, (17.95, 18.5)), [(11.1, 17.7, 11.95, 19.7), (11.95, 18.75, 12.775, 20.05)]),
+                            ((0.95, (18.9, 19.45)), [(0.6, 18.75, 2.275, 20.05)])):
+        if len(vys) < rail_vias(each):
+            err(f"uno_adp_gmsl12: {len(vys)} vias at a power protector; {each:.2f} A needs {rail_vias(each)}")
+        b.vias += [("VCAM", vx, y) for y in vys]
+        b.pours += [("B.Cu", "VCAM") + bar for bar in bars]
+    amps = b.j2_load["+5V"]
+    _plug_rail(b, "+5V", span=(14.485, 15.35))
+    b.vias += [("+5V", x, 15.05) for x in (35.75, 36.3)]
+    _strip(b, "In5.Cu", "+5V", amps, 0.9, 14.8, 36.6, 15.4)
+    for x, share in ((12.475, 0.34), (1.975, 0.52)):       # C56 and C52, the input capacitors of the 1.8 V and the 1.0 V buck
+        # 15.14: the one height between a filter resistor's pad and an inductor's on the top side
+        b.vias += [("+5V", x, 15.14), ("+5V", x - 0.725, 15.14)]
+        b.pours.append(("B.Cu", "+5V", x - 0.975, 14.425, x + 0.45, 15.375))
+        # from the capacitor under the converter, between its two rows of pins, to its VIN pin: the
+        # router does not see an outer layer's areas, so the pin has to be under one
+        for box in ((x - 0.45, 14.425, x + 0.875, 14.8), (x + 0.475, 12.325, x + 0.875, 14.8), (x + 0.475, 12.325, x + 1.8, 12.575)):
+            _strip(b, "B.Cu", "+5V", share, *box)
+    if rail_vias(amps) > 2:
+        err(f"uno_adp_gmsl12: {amps} A of +5V needs {rail_vias(amps)} vias at each layer change; two are drawn")
 
 
 def gmsl12():
@@ -273,6 +412,7 @@ def gmsl12():
     # ADI maxima for three chips at 6 Gbps: 1.0 V core 2.2 A and the local 1.8 V rail 0.79 A, both through
     # bucks from 5 V (0.52 A + 0.34 A); the first chip's 1.8 V comes from J2 as on the 4-camera card
     b.j2_load = {"+1V8": 0.40, "+5V": 0.86, "+3V3": 0.08, "VCAM": 3.53}
+    _gmsl12_supply(b)
     b.i2c = {"U7": (0x57, "UNO_ADDR_EEPROM"), "U1": (0x27, "UNO_ADDR_DESER"), "U2": (0x2E, "UNO_ADDR_DESER_B"),
              "U3": (0x4E, "UNO_ADDR_DESER_C"), "U4": (0x28, "UNO_ADDR_POC"), "U5": (0x29, "UNO_ADDR_POC_B"),
              "U6": (0x2A, "UNO_ADDR_POC_C")}
