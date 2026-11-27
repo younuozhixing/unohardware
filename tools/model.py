@@ -25,7 +25,7 @@ EDGE_KEEP = 1.2
 CORNER = 0.8                      # board corner radius
 REVISION = "A"
 ADP_Y0, ADP_H = 5.0, 24.0         # widest adapter card (HDMI), centred on the capture board
-PCB = {"uno_capture": 1.0, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_adp_gmsl12": 1.0, "uno_compute": 1.2,
+PCB = {"uno_capture": 1.2, "uno_adp_hdmi": 1.0, "uno_adp_gmsl": 1.0, "uno_adp_gmsl12": 1.0, "uno_compute": 1.2,
        "uno_som": 1.2}
 GAP_ADAPTER, GAP_COMPUTE = 3.0, 4.0     # board-to-board distance set by the two mezzanine connectors
 GAP_FRAME = 1.5                         # compute board to the module frame: DF40C plug in a DF40C receptacle
@@ -285,7 +285,10 @@ def part_class(key, fp):
 
 # Assumed build of the outer layers, used for the controlled-impedance widths: (prepreg mm, Er, pair gap mm).
 # A fabricator's stack-up replaces these; the widths are IPC-2141 estimates.
-IMPEDANCE = {8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
+# The 10-layer build (the capture board, 1.2 mm) has inner dielectrics of 0.101 mm, where the 8-layer one has
+# 0.116 mm: at the 0.075 mm minimum track a 100 ohm pair between two planes reads 91 ohm with a 0.10 mm gap and
+# 96 to 97 ohm with 0.15 mm, so its pairs are drawn 0.15 mm apart.
+IMPEDANCE = {10: (0.07, 4.2, 0.15), 8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
 CU_MM = 0.035                     # copper of every layer of stackup(), mm
 
 
@@ -395,11 +398,12 @@ PLANES = {
     "uno_adp_gmsl12": {"In1.Cu": "GND", "In4.Cu": "VCAM", "In6.Cu": "GND"},
     # the 5 V rail on a plane of its own; the other supplies are areas on In2, In3 and In5 (compute.py)
     "uno_compute": {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"},
-    # Two ground planes and six routing layers: with In6 a +3V3 plane as well, five layers did not carry
-    # this board (433 connections open after the autorouter, 25 Nov). F, In2, In3 and In5 each lie next to
-    # a ground plane and take the pairs; In6 and B.Cu have none beside them and take the slow field lines
-    # and the supply areas (capture.py: pours). +3V3 is an ordinary net.
-    "uno_capture": {"In1.Cu": "GND", "In4.Cu": "GND"},
+    # Ten layers, 1.2 mm (26 Nov): three ground planes and seven routing layers. On eight layers with
+    # three planes the board did not route at all (433 connections open after the autorouter), and with two
+    # planes and six routing layers four complete routes ended 34 to 46 connections short. F, In2, In3, In5,
+    # In6 and In8 each lie next to a ground plane and take the pairs; In8 also carries the supply areas
+    # (capture.py: pours, floods); B.Cu has In8 beside it and takes the parts' own short connections.
+    "uno_capture": {"In1.Cu": "GND", "In4.Cu": "GND", "In7.Cu": "GND"},
     # the module frame: its supply on a plane, so every supply pad of the module is one via from it
     "uno_som": {"In1.Cu": "GND", "In3.Cu": "VPH_PWR", "In4.Cu": "GND", "In6.Cu": "GND"},
 }
@@ -410,7 +414,8 @@ def stackup(layers, thickness):
     outer dielectric is IMPEDANCE[layers][0], and the cores make up whatever is left of the board
     thickness. A fabricator's own stack-up replaces this."""
     prepreg = IMPEDANCE[layers][0]
-    roles = {8: ["signal", "ground", "signal", "power", "ground", "signal", "ground", "signal"],
+    roles = {10: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal"],
+             8: ["signal", "ground", "signal", "power", "ground", "signal", "ground", "signal"],
              4: ["signal", "ground", "power", "signal"]}[layers]
     names = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
     pairs = layers - 1                                  # dielectric between each pair of copper layers

@@ -1,9 +1,8 @@
 """Capture board: FPGA pin plan, connector pinouts and every part with its nets."""
 import csv
-import math
 import os
 
-from model import ADP_H, ADP_Y0, BH, BW, ROOT, Board, err, pairs, pinmap, rows
+from model import ADP_H, ADP_Y0, BH, BW, PCB, ROOT, Board, err, pairs, pinmap, rows
 
 PINOUT = os.path.join(ROOT, "vendor", "lattice_FPGA-SC-02022_certuspro-nx-100k_pinout.csv")
 
@@ -293,31 +292,33 @@ CSI_KEEP = (3.0, J1_XY[1] - 2.95, 10.9, J1_XY[1] + 2.95)
 # The three rails with a current budget are drawn, not left to the autorouter (tools/route.py lays
 # the areas and vias before it runs and keeps its tracks out of them): routed as 0.25 mm tracks on
 # 24 Nov, VCAM went through one via, +5V through one 0.25 mm neck and +5V_SENS through one via.
-# They are drawn on the outer layers. On In6, where VCAM and +5V lay first (5.2 and 1.8 mm wide,
-# from J1 east and then north to J2), the two bands closed that layer to every track between the
-# FPGA and the lower edge from x = 13 to 38 mm, and three complete routes ended 34 to 38 connections
-# short (25 Nov). An outer layer carries twice the current for its width (IPC-2221, tools/si_audit.py,
-# ampacity), has the parts on it and little through-routing to lose, and J2's pins are on the top side
-# already, so that end needs no via.
-#   VCAM      3.53 A. J1 pins (bottom) - six 0.5/0.25 mm vias below the lower pin row - top side: a
-#             1.8 mm band east under the FPGA's lower edge, north beside J2, into J2's sixteen pins.
-#             1.8 mm on an outer layer carries the budget at 10 K.
-#   +5V       1.45 A. J1 pins - four vias between the rows - top side: a 0.55 mm strip beside the VCAM
-#             band to J2's four +5V pins (the camera card's 0.86 A). 0.55 mm carries the whole budget
-#             at 10 K. The converters, the sensor switch and the transceivers are branches the router
-#             and the search draw to it, sized afterwards from the budget (route.reinforce_rails).
-#   +5V_SENS  1 A. From the switch along the bottom side to three vias, and a bar under J4's body on
-#             the top side that joins J4's twelve supply pins from behind. J3's four pins feed the
-#             external IMU alone and are left to the autorouter.
+# Every contact of a rail on J1 and J2 lies in one area on its own side of the board, so the
+# contacts share the current, and a group of 0.45 / 0.2 mm vias takes it to the rail's area on
+# In8, the routing layer under the third ground plane (POWER_LAYER). By IPC-2221 (tools/si_audit.py,
+# ampacity) an inner layer needs 3.0 mm for VCAM's 3.53 A and 1.0 mm for +5V's 1.45 A at a 20 K
+# rise; a 0.2 mm via carries 0.57 A at 10 K. The areas are drawn wider than that, 6.4 and 2.6 mm,
+# because other nets' vias pass through them and each takes 0.45 mm of the width with its clearance
+# hole. The audit measures the narrowest cross-section the routed board leaves: at 5.2 and 1.8 mm two
+# autorouter passes left VCAM 18 K and +5V 17 K at their budgets (26 Nov).
+# On the 8-layer build these bands lay on In6 and then on the top side (25 Nov); either way they took
+# one of six routing layers' room beside the FPGA. With ten layers they have a layer whose other
+# use is the +1V8 flood, the 12 V camera supply runs under a ground plane, and the top side is the parts'.
+#   VCAM      J1 pins (bottom) - 10 vias - In8: east under the FPGA's lower edge, north beside J2 -
+#             12 vias - J2 pins (top).
+#   +5V       J1 pins - 4 vias - In8: south of the VCAM band to the converters and under J2 to the
+#             sensor switch (2 vias) and J2's own +5V pins (2 vias). Every other load is a branch
+#             the autorouter draws to it.
+#   +5V_SENS  outer layers only: from the switch along the bottom side to three vias, and a bar
+#             under J4's body on the top side that joins J4's twelve supply pins from behind.
+#             J3's four pins feed the external IMU alone and are left to the autorouter.
 #   +1V8      has no budget to speak of (0.4 A to the camera card) and 76 pads all over the board.
-#             It takes In6 as a flood (supply_floods): every pad is one via from it, and In6 stays a
-#             routing layer, the flood giving way to the tracks.
-# Each band is drawn as strips no wider than STRIP_MAX, so no other net's via stands in it: a via
-# takes 0.45 mm of the width with its clearance, and the audit reads a zone as copper enough.
-# tests/test_design.py measures the routed board's narrowest cross-sections instead.
+#             It takes what is left of In8 as a flood (supply_floods): every pad is one via from it,
+#             and the layer stays a routing layer, the flood giving way to the tracks.
 DF40_PITCH, DF40_ROW, DF40_PAD = 0.4, 1.54, (0.2, 0.7)   # Hirose DF40 80-pin: pin pitch, row offset, pad
 FFC_PAD = (0.3, 1.1)                                     # F32Q: pad; J4's pads are at BH - 5.69
 J4_PAD_Y = BH - 5.69
+J4_X = (BW / 2 - 14.75, BW / 2 + 14.75)                  # its first and last pad
+PULL_Y = J4_PAD_Y - FFC_PAD[1] / 2 - 0.76                # bottom-side 0201s in front of J4: clear of the strip under its pads
 SUPPLY_VIA_PITCH = 0.7                   # mm: 0.45 mm lands 0.25 mm apart, room for one track between two
 
 
@@ -350,73 +351,57 @@ def _grid(x0, x1, y0, y1, pitch=SUPPLY_VIA_PITCH):
 U34_XY = (34.8, 18.0)                    # sensor supply switch, bottom side
 SENS_BAR = (J4_PAD_Y + 0.75, J4_PAD_Y + 1.69)      # the bar under J4's body: clear of the pad ends by 0.2 mm
 SENS_RISER = (32.6, 33.1)                # x of the bottom-side strip from the switch up to J4
-STRIP_MAX = 1.4                          # mm: a supply box no wider than this takes no other net's via (route.SUPPLY_NARROW is 1.5)
-VCAM_BAND = (9.6, 11.4)                  # y of the VCAM band on the top side from J1 eastward (1.8 mm)
-# x of its run north to J2 (1.8 mm). With the +5V strip beside it, 2.85 mm of the top side stay free west of J2's
-# pins: at 1.65 mm the pair that reaches J2 on In5 had no place for its two through vias and was not coupled (25 Nov).
-VCAM_RISER = (29.0, 30.8)
-VCAM_VIA, VCAM_VIAS = (0.5, 0.25), 6     # land and drill of the vias at J1, and how many fit below its lower pin row
-P5V_WIDE = 0.55                          # mm: the +5V strip on the top side
-P5V_BAND = (VCAM_BAND[0] - 0.2 - P5V_WIDE, VCAM_BAND[0] - 0.2)      # its y, under the VCAM band
+POWER_LAYER = "In8.Cu"                   # the inner layer the supply areas and the +1V8 flood lie on
+VCAM_BAND = (6.8, 13.2)                  # y of the VCAM area on that layer from J1 eastward (6.4 mm)
+VCAM_RISER = (27.8, 33.9)                # x of its run north to J2 (6.1 mm)
+P5V_BAND = (4.0, 6.6)                    # y of the +5V area there, south of the VCAM band (2.6 mm)
 
 
 def supply_floods():
-    """[(layer, net, x0, y0, x1, y1)]: +1V8 over In6, round the strip at J1's camera pins. There the
-    pairs leave their pads on the bottom side, the layer next to In6: copper under them that vias cut
+    """[(layer, net, x0, y0, x1, y1)]: +1V8 over the supply layer, round the strip at J1's camera pins. There the
+    pairs leave their pads on the bottom side, the layer next to it: copper under them that vias cut
     into pieces would be a split reference plane to the audit, and no copper is only a stub off its plane."""
     x0, y0, x1, y1 = CSI_KEEP
     e = 0.3
-    return [("In6.Cu", "+1V8") + box for box in ((e, e, x0, BH - e), (x1, e, BW - e, BH - e), (x0, e, x1, y0), (x0, y1, x1, BH - e))]
-
-
-def _strips(layer, net, x0, y0, x1, y1):
-    """One area as parallel boxes no wider than STRIP_MAX, side by side: tools/route.py keeps other
-    nets' vias out of a supply box that narrow (SUPPLY_NARROW), and the boxes merge into one zone."""
-    across_x = (x1 - x0) <= (y1 - y0)
-    lo, hi = (x0, x1) if across_x else (y0, y1)
-    n = max(1, math.ceil((hi - lo) / STRIP_MAX - 1e-9))
-    cuts = [lo + (hi - lo) * k / n for k in range(n + 1)]
-    return [(layer, net, a, y0, b, y1) if across_x else (layer, net, x0, a, x1, b) for a, b in zip(cuts, cuts[1:])]
+    return [(POWER_LAYER, "+1V8") + box for box in ((e, e, x0, BH - e), (x1, e, BW - e, BH - e), (x0, e, x1, y0), (x0, y1, x1, BH - e))]
 
 
 def supply_copper():
-    """(areas, vias) of the drawn supply copper: [(layer, net, x0, y0, x1, y1)] and [(net, x, y[, land, drill])]."""
+    """(areas, vias) of the drawn supply copper: [(layer, net, x0, y0, x1, y1)] and [(net, x, y)]."""
     pours, vias = [], []
-    # VCAM at J1: its sixteen pins and a strip below the lower row on the bottom side, six vias in that
-    # strip, and on the top side the band they come out in
+    # VCAM at J1: its sixteen pins, the gap between the two rows and a strip below the lower row
     j1 = _span(df40_pads("J1", "VCAM"))
     patch = (j1[0], j1[1] - 0.9, j1[2], j1[3])
     pours += [("B.Cu", "VCAM") + patch]
-    row = j1[1] - 0.5
-    vias += [("VCAM", round(patch[0] + 0.25 + 0.5 * k, 3), row) + VCAM_VIA for k in range(VCAM_VIAS)]
-    pours += _strips("F.Cu", "VCAM", patch[0], VCAM_BAND[0], patch[2], row + 0.35)
-    pours += _strips("F.Cu", "VCAM", patch[0], VCAM_BAND[0], VCAM_RISER[1], VCAM_BAND[1])
-    # ... north beside J2, and into J2's sixteen pins on the same side: no via at this end
+    left = (patch[0] + 0.25, j1[1] + DF40_PAD[1] + 0.3, 16.75, j1[3] - DF40_PAD[1] - 0.3)   # 16.75: clear of the FPGA's outer balls on F.Cu
+    spots = _grid(*left[::2], *left[1::2], pitch=0.8) + _grid(patch[0] + 0.3, patch[2] - 0.2, j1[1] - 0.55, j1[1] - 0.55, pitch=0.8)
+    vias += [("VCAM", x, y) for x, y in spots]
+    pours += [(POWER_LAYER, "VCAM", patch[0], VCAM_BAND[0], 16.85, j1[3] - DF40_PAD[1]),
+              (POWER_LAYER, "VCAM", patch[0], VCAM_BAND[0], VCAM_RISER[1], VCAM_BAND[1])]
+    # VCAM at J2: the pins, twelve vias between the two rows, and the area under them on the supply layer
     j2 = _span(df40_pads("J2", "VCAM"))
-    pours += _strips("F.Cu", "VCAM", VCAM_RISER[0], VCAM_BAND[0], VCAM_RISER[1], j2[3])
-    pours += [("F.Cu", "VCAM", VCAM_RISER[0], j2[1], j2[2], j2[3])]
+    pours += [("F.Cu", "VCAM") + j2,
+              (POWER_LAYER, "VCAM", VCAM_RISER[0], VCAM_BAND[1], VCAM_RISER[1], j2[3] + 0.1),
+              (POWER_LAYER, "VCAM", VCAM_RISER[1], j2[1] - 0.1, j2[2] - DF40_PAD[1], j2[3] + 0.1)]
+    vias += [("VCAM", x, y) for x, y in _grid(j2[0] + DF40_PAD[1] + 0.45, j2[2] - DF40_PAD[1] - 0.45, j2[1] + 0.3, j2[3] - 0.5)]
     # +5V at J1: the two rows' pins are offset, so three boxes; four vias in the gap between the rows
     low = _span([b for b in df40_pads("J1", "+5V") if b[1] < J1_XY[1]])
     high = _span([b for b in df40_pads("J1", "+5V") if b[1] > J1_XY[1]])
     gap = (low[0], low[3] + 0.19, high[2], high[1] - 0.19)
     pours += [("B.Cu", "+5V", low[0], low[1], low[2], gap[1]), ("B.Cu", "+5V") + gap,
               ("B.Cu", "+5V", high[0], gap[3], high[2], high[3])]
-    spots = _grid(gap[0] + 0.45, gap[2] - 0.85, gap[1] + 0.4, gap[3] - 0.4, pitch=0.8)[:4]
-    vias += [("+5V", x, y) for x, y in spots]
-    # ... on the top side round those vias, down a strip between the oscillator and the VCAM band,
-    # along under that band and north beside it to J2's four +5V pins
-    top = _span([(x - 0.35, y - 0.35, x + 0.35, y + 0.35) for x, y in spots])
-    down = (patch[0] - 0.3 - P5V_WIDE, patch[0] - 0.3)
-    east = VCAM_RISER[1] + 0.2
-    j2v = _span(df40_pads("J2", "+5V"))
-    pours += [("F.Cu", "+5V", top[0], top[1], down[1], top[3]),
-              ("F.Cu", "+5V", down[0], P5V_BAND[0], down[1], top[1]),
-              ("F.Cu", "+5V", down[0], P5V_BAND[0], east + P5V_WIDE, P5V_BAND[1]),
-              ("F.Cu", "+5V", east, P5V_BAND[0], east + P5V_WIDE, j2v[3]),
-              ("F.Cu", "+5V", east, j2v[1], j2v[2], j2v[3])]
-    # +5V at the sensor switch: pin 6 and its capacitor in one area; the search joins it to the rest of the net
+    vias += [("+5V", x, y) for x, y in _grid(gap[0] + 0.45, gap[2] - 0.85, gap[1] + 0.4, gap[3] - 0.4, pitch=0.8)][:4]
+    e5 = (34.3, J2_XY[0] + DF40_ROW + DF40_PAD[1] / 2 + 0.2)          # under J2, both rows
+    pours += [(POWER_LAYER, "+5V", gap[0], P5V_BAND[0], gap[2] - 0.4, gap[3]),
+              (POWER_LAYER, "+5V", gap[0], P5V_BAND[0], e5[1], P5V_BAND[1])]
+    # +5V at the sensor switch (pin 6 and its capacitor) and at J2's four pins
     p6 = (U34_XY[0] + 0.7, U34_XY[1] - 0.85, U34_XY[0] + 2.1, U34_XY[1] - 0.39)
     pours += [("B.Cu", "+5V", p6[0], p6[1] - 0.85, p6[2], p6[3])]
+    vias += [("+5V", p6[0] + 0.35, p6[1] - 0.5), ("+5V", p6[0] + 1.05, p6[1] - 0.5)]
+    j2v = _span(df40_pads("J2", "+5V"))
+    pours += [("F.Cu", "+5V") + j2v, (POWER_LAYER, "+5V", e5[0], P5V_BAND[1], e5[1], j2v[3] + 0.2)]
+    mid = (j2v[1] + j2v[3]) / 2
+    vias += [("+5V", J2_XY[0] - 0.4, mid), ("+5V", J2_XY[0] + 0.4, mid)]
     # +5V_SENS: switch pin 1 and its capacitor, the strip north on the bottom side, three vias, the bar under J4
     pours += [("B.Cu", "+5V_SENS", SENS_RISER[0], U34_XY[1] - 0.85, U34_XY[0] - 0.7, U34_XY[1] - 0.45),
               ("B.Cu", "+5V_SENS", SENS_RISER[0], U34_XY[1] - 0.85, SENS_RISER[1], SENS_BAR[1] - 0.2),
@@ -485,7 +470,7 @@ def diagonal_rot(supply, gnd):
 
 # ---- The board ------------------------------------------------------------
 def build():
-    b = Board("uno_capture", "capture-board", "Capture board", BW, BH, layers=8, thickness=1.0)
+    b = Board("uno_capture", "capture-board", "Capture board", BW, BH, layers=10, thickness=PCB["uno_capture"])
     b.keep = [(None, 7.5, 26.5)]         # between the two flat-cable connectors, both sides
 
     # ---- top side: connectors, FPGA, flash, clock, sensors ----
@@ -637,7 +622,21 @@ def build():
         pins.update({18 - i: n for i, n in enumerate(b_side)})
         b.add(ref, "BUF", x, 31.6, pins, rot=rot, side="bottom",
               nc={18 - i: "output of an unused channel" for i in range(len(b_side), 8)})
-        b.row(x - 1.55, 28.9, [("C", "100n", vcc, "GND")] + pulls, per_row=3, dy=-0.9)
+        # J4's sixty pads lie on the top side over y = 27.76 to 28.86, and no through via stands in a
+        # pad: every pin of the four buffers leaves towards the FPGA on the bottom side alone until it is
+        # past that strip. The buffers' capacitors and pull resistors stood in it in two rows (116 pads,
+        # ten of them plane pads with no place for their via, and the 5 V echo nets crossed the buffers'
+        # FPGA side to reach theirs); seven of the 23 connections left open on 26 Nov were buffer pins
+        # closed in there. They now stand clear of it, on the FPGA's side.
+        # the capacitor: in the row below the echo pull-downs, beside the trigger pull-downs or under the echo buffer
+        echo = pulls[0][2].endswith("_5V")
+        b.two("C", "100n", vcc, "GND", x + (-1.55 if echo else -3.1 if x < BW / 2 else 3.1), PULL_Y - 0.9)
+        for i, (kind, value, net, gnd) in enumerate(pulls):
+            if net.endswith("_5V"):     # an echo input's pull-down: under its own J4 pin, one via from it
+                px = J4_X[1] - 0.5 * j4_pins().index(net)
+                b.two(kind, value, net, gnd, px, PULL_Y - (0.9 if px > 33.0 else 0))    # the last: a row lower, clear of R105
+            else:
+                b.two(kind, value, net, gnd, x - 1.55 + (i % 3) * 1.55, PULL_Y - 0.9 * (1 + i // 3))
 
     left, right = list(range(6, 12)), list(range(6))
     x, esd_ref = 0.4, iter(range(11, 16))
@@ -666,8 +665,10 @@ def build():
             b.add(f"D{next(esd_ref)}", "ESD8", c, 31.8, dict(pinmap(arg), **{"9": "GND"}), side="bottom",
                   nc={i: "spare protection channel" for i in range(len(arg) + 1, 9)})
             series = [f"GPIO{g}" for g in range(8) if f"GPIO{g}_F" in arg] + [n for n in IMU1 if n + "_F" in arg]
-            if series:              # 33 ohm series resistors of the direct lines, under their ESD array
-                b.row(c - 0.775, 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
+            if series:              # 33 ohm series resistors of the direct lines, under their ESD array;
+                # the array between the buffers is over J4's pad row and has its two rows below the strip too
+                over_j4 = J4_X[0] < c < J4_X[1]
+                b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (22.2, 23.0), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])

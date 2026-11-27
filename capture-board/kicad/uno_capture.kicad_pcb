@@ -3,7 +3,7 @@
 	(generator "pcbnew")
 	(generator_version "10.0")
 	(general
-		(thickness 1)
+		(thickness 1.2)
 		(legacy_teardrops no)
 	)
 	(paper "A4")
@@ -21,6 +21,8 @@
 		(10 "In4.Cu" signal)
 		(12 "In5.Cu" signal)
 		(14 "In6.Cu" signal)
+		(16 "In7.Cu" signal)
+		(18 "In8.Cu" signal)
 		(2 "B.Cu" signal)
 		(9 "F.Adhes" user "F.Adhesive")
 		(11 "B.Adhes" user "B.Adhesive")
@@ -74,7 +76,7 @@
 			)
 			(layer "dielectric 2"
 				(type "core")
-				(thickness 0.116)
+				(thickness 0.101429)
 				(material "FR4")
 			)
 			(layer "In2.Cu"
@@ -83,7 +85,7 @@
 			)
 			(layer "dielectric 3"
 				(type "core")
-				(thickness 0.116)
+				(thickness 0.101429)
 				(material "FR4")
 			)
 			(layer "In3.Cu"
@@ -92,7 +94,7 @@
 			)
 			(layer "dielectric 4"
 				(type "core")
-				(thickness 0.116)
+				(thickness 0.101429)
 				(material "FR4")
 			)
 			(layer "In4.Cu"
@@ -101,7 +103,7 @@
 			)
 			(layer "dielectric 5"
 				(type "core")
-				(thickness 0.116)
+				(thickness 0.101429)
 				(material "FR4")
 			)
 			(layer "In5.Cu"
@@ -110,7 +112,7 @@
 			)
 			(layer "dielectric 6"
 				(type "core")
-				(thickness 0.116)
+				(thickness 0.101429)
 				(material "FR4")
 			)
 			(layer "In6.Cu"
@@ -118,6 +120,24 @@
 				(thickness 0.035)
 			)
 			(layer "dielectric 7"
+				(type "core")
+				(thickness 0.101429)
+				(material "FR4")
+			)
+			(layer "In7.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 8"
+				(type "core")
+				(thickness 0.101429)
+				(material "FR4")
+			)
+			(layer "In8.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 9"
 				(type "prepreg")
 				(thickness 0.07)
 				(material "FR4")
@@ -14010,7 +14030,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "0632272c-1fe2-4979-8aa3-9b2c1cbce589")
-		(at 128.8 105.1)
+		(at 127.25 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R95"
@@ -14158,7 +14178,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "077b0318-d29f-44c4-856c-dc5ad1811e14")
-		(at 127.25 106.9)
+		(at 130.35 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R100"
@@ -18154,7 +18174,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "27ff33b8-2c36-4a69-b41a-e007ae07a2c0")
-		(at 118.75 106)
+		(at 127.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R87"
@@ -18640,7 +18660,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "2a23b9a0-9df4-4475-a7e2-709426556973")
-		(at 107.15 106.9)
+		(at 110.25 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R78"
@@ -25198,7 +25218,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "4a7a1f23-459e-464a-ab11-2453b33ee51a")
-		(at 127.25 106)
+		(at 130.35 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R97"
@@ -25985,7 +26005,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "4fb41393-2871-4462-b53d-b20961ce785f")
-		(at 130.35 106)
+		(at 128.8 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R99"
@@ -26824,7 +26844,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "547893b5-79d5-4f4a-a644-ad64582fde83")
-		(at 116.05 106)
+		(at 116.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R83"
@@ -28459,7 +28479,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "5e7b2103-8ea9-4bd4-9bf5-c38d790d078d")
-		(at 121.85 106)
+		(at 131.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R89"
@@ -29057,7 +29077,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "6027abc4-8418-44fd-9592-42015d3291fa")
-		(at 108.7 105.1)
+		(at 107.15 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R73"
@@ -29353,7 +29373,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "61db5bdb-a365-468f-8d4f-62957128d944")
-		(at 110.25 105.1)
+		(at 108.7 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R74"
@@ -30151,7 +30171,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "640e466d-a528-4401-89a7-0cc5e614bc85")
-		(at 121.85 105.1)
+		(at 125.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R86"
@@ -30299,7 +30319,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "646a5dcf-cc76-492e-91ef-a86662249096")
-		(at 125.325 105.1)
+		(at 125.325 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R92"
@@ -31936,7 +31956,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "6688b11e-f55e-46dd-9335-f6bcb648f523")
-		(at 112.95 106.9)
+		(at 118.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R84"
@@ -34581,7 +34601,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "73233548-68b9-49b1-8c3c-febf3504b7ca")
-		(at 112.95 106)
+		(at 112.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R81"
@@ -35527,7 +35547,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "79802b74-883f-4870-91c9-c4b787faaee5")
-		(at 130.35 105.1)
+		(at 128.8 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R96"
@@ -36581,7 +36601,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "7d4dd767-b129-4ee8-81aa-a3165aa3c88a")
-		(at 125.325 106)
+		(at 125.325 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R94"
@@ -38058,7 +38078,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "83c8f5b0-c190-4ce3-ba23-f56baee8ec54")
-		(at 108.7 106)
+		(at 107.15 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R76"
@@ -38694,7 +38714,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "8897ae94-bddc-47e7-9999-480d77f729e7")
-		(at 107.15 106)
+		(at 110.25 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R75"
@@ -39330,7 +39350,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "906831e3-f53d-4c71-973f-8fbbcded79ab")
-		(at 110.25 106)
+		(at 108.7 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R77"
@@ -39478,7 +39498,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "90d3d289-44ef-49b3-a3ab-956e7bfc13ca")
-		(at 123.775 106)
+		(at 123.775 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R93"
@@ -41534,7 +41554,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "a037e38c-c535-4553-a555-2bed4125eb92")
-		(at 118.75 105.1)
+		(at 118.75 107.9)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C115"
@@ -41682,7 +41702,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "a2eecaf3-bb68-4a73-91aa-08f62013bdb9")
-		(at 114.5 105.1)
+		(at 108.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R79"
@@ -41978,7 +41998,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "a3c93ba3-619f-449f-b5ba-4e8399d2fa00")
-		(at 120.3 105.1)
+		(at 123.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R85"
@@ -44035,7 +44055,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "b4994b75-0a81-473a-b535-628c17a86a9f")
-		(at 107.15 105.1)
+		(at 105.6 107.9)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C113"
@@ -44331,7 +44351,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "b59b2bb0-b236-4f54-861a-60d671b0038d")
-		(at 114.5 106)
+		(at 114.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R82"
@@ -45071,7 +45091,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "bbc6f54f-d90d-4c6e-97db-cbc41e6dcdf9")
-		(at 112.95 105.1)
+		(at 112.95 107.9)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C114"
@@ -46119,7 +46139,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "c38a60ae-4b0b-4357-bd61-6f5e06fbe055")
-		(at 123.775 105.1)
+		(at 123.775 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R91"
@@ -47483,7 +47503,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "ca873ccb-296a-4f4f-871b-709413cae2a9")
-		(at 128.8 106)
+		(at 127.25 108.8)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R98"
@@ -48229,7 +48249,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "ce71d892-d0c7-4ee2-a966-76fbe3c7b916")
-		(at 118.75 106.9)
+		(at 133.75 107.9)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R90"
@@ -50751,7 +50771,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "e5675a30-5aa2-4a6e-93f6-b0a6b8f1b906")
-		(at 127.25 105.1)
+		(at 131.9 107.9)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C116"
@@ -51197,7 +51217,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "ebb922af-3044-4e08-b852-4f17c6344543")
-		(at 120.3 106)
+		(at 129.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R88"
@@ -53777,7 +53797,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "fa1c63e7-7fed-4325-bef0-74ecf693c46a")
-		(at 116.05 105.1)
+		(at 110.75 107)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R80"
@@ -54361,7 +54381,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "Capture board  40 x 34 mm  8 layers"
+	(gr_text "Capture board  40 x 34 mm  10 layers"
 		(at 100 136 0)
 		(layer "Cmts.User")
 		(uuid "9065ec78-916a-4605-91ad-6a2992d00254")
