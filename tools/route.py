@@ -24,6 +24,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 import re
 import subprocess
 import sys
@@ -168,6 +169,24 @@ def supply_copper(board, slug):
         o = keep.Outline()
         o.NewOutline()
         for x, y in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])):
+            o.Append(x, y)
+        board.Add(keep)
+    # Where an area is no wider than its current needs, no via may stand in it at all: a zone gives
+    # way to a via of another net, and the audit then finds the neck (the capture board's VCAM area
+    # beside J2, 3.3 mm cut to 2.02 by one via, 27 Nov). The box is a rule area on the area's own
+    # layer, so a blind via that ends above it is not kept out. Tracks it leaves to the area's own rule area.
+    for layer, x0, y0, x1, y1 in getattr(model, "no_vias", []):
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(False)
+        keep.SetDoNotAllowVias(True)
+        keep.SetDoNotAllowZoneFills(False)
+        keep.SetDoNotAllowPads(False)
+        keep.SetDoNotAllowFootprints(False)
+        keep.SetLayer(board.GetLayerID(layer))
+        o = keep.Outline()
+        o.NewOutline()
+        for x, y in ((X(x0), Y(y1)), (X(x1), Y(y1)), (X(x1), Y(y0)), (X(x0), Y(y0))):
             o.Append(x, y)
         board.Add(keep)
     for (lid, net), mine in groups.items():
@@ -878,16 +897,29 @@ def fanout(board, rules, skip=()):
 # The FPGA ends of those two nets, balls R1 (CAN9_RXD) and T6 (CAN1_RXD), are in the array's outer
 # ring, which gets no dogbone and no in-pad via, and the router left them with no copper at all.
 # Other nets' inner-layer tracks pass under both, so an in-pad via does not fit either.
-ESCAPES = {"uno_capture": {"U8": "14", "U9": "14", "J3": "52", "U3": "7", "U7": "7",
-                           # Outer-ring balls the router closed in behind their neighbours' tracks on one long
-                           # route or another (26 Nov: K1 on three of three, T5 on two)
-                           "U1": "R1 T6 K1 T5 T10 E16",
-                           # J1's slow pins lie between its camera pins and its supply areas, 0.4 mm apart: one to
-                           # five of them were open at the end of each of three long routes (26 Nov), SPI_CS_N on all three
-                           # (The transceivers' capacitors C17 to C26 stand under the camera pairs' way east from
-                           # J1 and find no place for a via once the pairs are laid; with their vias placed first,
-                           # CSI1_D1 no longer reached its pins as a coupled pair, so they are not listed.)
-                           "J1": "39 43 45 47 49 51 40 42 44 46 48"},
+def _capture_escapes():
+    """The capture board's pins that get a via and a stub before the autorouter: each of them was closed
+    in behind its neighbours' tracks at the end of one long route or another (24 to 28 Nov), and of the
+    six balls and eleven J1 pins listed for the route of 27 Nov none was open at its end.
+      U1   every ball of the outer ring that carries a slow line of the two pools capture.py assigns
+           (they change with the assignment, so they are read from it), and SPI_CS_N's;
+      J1   its slow pins, between the camera pins and the supply areas, 0.4 mm apart;
+      U3 to U7, U14 to U17, U8 and U9: the transceivers' logic pins, on the bottom side under J3's
+           pad row, and the RS-485 bus pins;
+      J3.52 a ground pin; U8.14 and U9.14 the +3V3 pin in the row nearest the edge.
+    (The transceivers' capacitors C18 to C26 stand under the camera pairs' way east from J1; with their
+    vias placed first CSI1_D1 no longer reached its pins as a coupled pair, so they are not listed.)"""
+    import capture
+    ring = sorted(capture.PADS[pad]["ball"] for pad, (net, _, _) in capture.ALLOC.items()
+                  if (net in capture.nets18 + capture.nets33 or net == "SPI_CS_N")
+                  and (capture.PADS[pad]["ball"][0] in "AT" or capture.PADS[pad]["ball"][1:] in ("1", "16")))
+    out = {"U1": " ".join(ring), "J1": "39 43 45 47 49 51 40 42 44 46 48", "J3": "52",
+           "U8": "7 8 9 10 14", "U9": "7 8 9 10 14"}
+    out.update({f"U{n}": "1 4 6 7" for n in (3, 4, 5, 6, 7, 14, 15, 16, 17)})
+    return out
+
+
+ESCAPES = {"uno_capture": _capture_escapes(),
            # Also on that card: the I2C pins of its power protectors and the feedback pins of its two bucks,
            # one of each closed in by the router or the ground vias round it on a run of 25 Nov.
            "uno_adp_gmsl12": {**{ref: "31 32 35 36 39 40" for ref in ("U1", "U2", "U3")},
@@ -1825,13 +1857,30 @@ def _open_link(item):
 FLOOD_MEND = 6              # pieces a flood may be left in by one track across it and still be joined up again
 
 
-def _mend_floods(board, dst, wet, before, errors, rules, plane_layers):
+def _rails_carry(board, slug, nets):
+    """True if every rail among `nets` that has a current budget (si_audit.rails) still carries it at
+    RAIL_DT through the copper the board has now."""
+    import si_audit
+    table = {net: row for net, row in (si_audit.rails(slug) if slug in BOARDS else {}).items() if net in nets}
+    if not table:
+        return True
+    view = si_audit.View(board, slug)
+    for net, (amps, sources, loads, _) in table.items():
+        carried = si_audit.rail_flow(view, net, sources, loads)["capacity"]
+        if carried is not None and carried < si_audit.rail_need(amps, RAIL_DT):
+            return False
+    return True
+
+
+def _mend_floods(board, dst, wet, before, errors, rules, plane_layers, slug=None):
     """A track just drawn across a flood left pieces of it, with their pads, cut off (the board is saved
     with it). Give each piece a path of its own back to its net, on another layer or round the
     track; True if the rule check is then no worse than `errors` and fewer connections are open
     than in `before`. On the capture board the supply layer was the one layer seven of the last 23
     connections had a way on, each across the +1V8 flood, and with that layer closed to them they
-    had none (27 Nov). False leaves the board for the caller to put back."""
+    had none (27 Nov). Not if the flood's rail then carries less than its budget: joined up by a
+    0.09 mm track, the +1V8 flood fed the camera card through that track (44 K, 28 Nov).
+    False leaves the board for the caller to put back."""
     known = {_open_link(u)[1] for u in before}
     for _ in range(FLOOD_MEND):
         now = _unconnected(dst[:-10] + ".drc.json")[0]
@@ -1849,7 +1898,7 @@ def _mend_floods(board, dst, wet, before, errors, rules, plane_layers):
         maze.draw(board, other, mend[0], mend[1], mend[3], sys.modules[__name__], _blind_span(board))
         _save_checked(board, dst)
     after, now = _save_checked(board, dst)
-    return sum(after.values()) <= sum(errors.values()) and len(now) < len(before)
+    return sum(after.values()) <= sum(errors.values()) and len(now) < len(before) and (slug is None or _rails_carry(board, slug, wet))
 
 
 def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
@@ -1881,7 +1930,7 @@ def _close_all(slug, board, dst, plane_layers, only=None, quiet=False, skip=()):
             wet = flood_nets(slug) - {net} if len(now) >= len(open_now) else set()
             floods = {z.GetLayer() for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() in wet} - set(plane_layers) \
                 if wet else set()
-            if floods and floods & {p[2] for p in path} and not _mend_floods(board, dst, wet, open_now, errors, rules, plane_layers):
+            if floods and floods & {p[2] for p in path} and not _mend_floods(board, dst, wet, open_now, errors, rules, plane_layers, slug):
                 open_now = _undo(board, dst, had, [])
                 path, width, end, used = _maze_link(board, net, pair, rules, set(plane_layers) | floods)
                 if not path:
@@ -2113,6 +2162,8 @@ def _free(slug, board, dst, planes, kinds, link, depth, taken, fixed=frozenset()
 
 CLEAR_ROUND = (1.0, 2.0, 3.0)    # mm round a boxed-in end that is cleared of other nets' tracks, tried in this order
 CLEAR_ORDERS = 5                 # orders the lifted nets are laid again in, each with the net that found no way moved to the front
+CLEAR_LINK_S = 300               # seconds one connection may take at one radius, and
+CLEAR_ALL_S = 3600               # all of them together: on 27 Nov this stage ran seven hours and closed one connection
 
 
 def _clear(slug, board, dst, planes, kinds, link, radius):
@@ -2145,7 +2196,10 @@ def _clear(slug, board, dst, planes, kinds, link, radius):
         return None
     order = list(dict.fromkeys(t.GetNetname() for _, t in lifted))
     known = {_open_link(u)[1] for u in before}
+    until = time.time() + CLEAR_LINK_S
     for _ in range(CLEAR_ORDERS):
+        if time.time() > until:
+            return None
         had, mine, done = _tracks(board), [t for _, t in lifted], set()
         for t in mine:
             board.Remove(t)
@@ -2155,7 +2209,8 @@ def _clear(slug, board, dst, planes, kinds, link, radius):
         lost = None
         for name in [net] + order:
             lost = _push(board, name, None, 1, done, mine, plane_layers, keep) if name not in done else None
-            if lost:
+            if lost or time.time() > until:
+                lost = lost or name               # out of time: as good as lost
                 break
         if lost is None:
             errors, now, _ = _close_all(slug, board, dst, plane_layers, only=set(planes.values()) | flood_nets(slug),
@@ -2208,14 +2263,25 @@ def maze_close(slug, board, dst, planes, kinds, move_pairs=False):
                 after, closed = now, True
         if not closed:
             break
+    # ... but not a connection that has no path even with every movable track and via priced instead
+    # of forbidden: its end is closed in by pads, planes, pairs and supply copper, and lifting the
+    # rest opens nothing (three outer balls of the FPGA on 27 Nov). And not for longer than CLEAR_ALL_S.
+    hopeless, until = set(), time.time() + CLEAR_ALL_S
     for radius in CLEAR_ROUND:
         tried = set()                                 # by net: the rule check names a connection's two items anew on every run
-        while True:
-            todo = [link for link in map(_open_link, after) if link[0] and link[0] not in tried]
+        while time.time() < until:
+            todo = [link for link in map(_open_link, after) if link[0] and link[0] not in tried | hopeless]
             if not todo:
                 break
-            tried.add(todo[0][0])
-            now = _clear(slug, board, dst, planes, kinds, todo[0] + (None,), radius)
+            net, ids = todo[0]
+            tried.add(net)
+            if radius == CLEAR_ROUND[0]:
+                ends = maze.ends(board, ids)
+                keep = set(planes.values()) | _pair_nets(board, coax=False) | {net}
+                if not ends or not _maze_link(board, net, ends, rules_for(board), plane_layers, rip=_rippable(board, keep))[0]:
+                    hopeless.add(net)
+                    continue
+            now = _clear(slug, board, dst, planes, kinds, (net, ids, None), radius)
             if now is not None:
                 after = now
     for u in after:

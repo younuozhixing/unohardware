@@ -511,6 +511,7 @@ class Board:
         self.pours = []           # supply copper laid before routing: (layer, net, x0, y0, x1, y1)
         self.floods = []          # a supply spread over what an inner layer has left: (layer, net, x0, y0, x1, y1); tracks may cross it
         self.vias = []            # supply vias laid before routing: (net, x, y) or (net, x, y, land, drill)
+        self.no_vias = []         # (layer, x0, y0, x1, y1): the narrowest part of a supply area, where no via may stand
 
     def add(self, ref, key, x, y, pins, rot=0, side="top", nc=None):
         mpn, _, fp, _ = CATALOG[key]

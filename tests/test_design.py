@@ -2127,7 +2127,7 @@ def test_capture_supply_copper_carries_its_budget(design):
     import pcbnew
     import si_audit
     cap = design["boards"][0]
-    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS"}
+    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}
     assert {layer for layer, *_ in cap.pours} == {"F.Cu", "B.Cu", capture.POWER_LAYER} and capture.POWER_LAYER == "In8.Cu"
     for layer, net, x0, y0, x1, y1 in cap.pours:
         assert 0.3 <= x0 < x1 <= cap.w - 0.3 and 0.3 <= y0 < y1 <= cap.h - 0.3, (layer, net)
@@ -2159,11 +2159,12 @@ def test_capture_supply_copper_carries_its_budget(design):
     assert joined[("J1", "VCAM")] == joined[("J2", "VCAM")] == capture.VCAM_PINS
     assert joined[("J1", "+5V")] == 8 and joined[("J2", "+5V")] == 4 and joined[("U34", "+5V")] == 1
     assert joined[("J4", "+5V_SENS")] == capture.CONNECTORS["J4"][1].count("+5V_SENS") and joined[("U34", "+5V_SENS")] == 1
-    assert {net for _, net in joined} == {"VCAM", "+5V", "+5V_SENS"}        # and no pad of another net under an area
+    assert {net for _, net in joined} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}        # and no pad of another net under an area
+    assert joined[("J2", "+1V8")] == 2                           # both of J2's +1V8 pins, on drawn copper from the converter
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     view = si_audit.View(board, "uno_capture")
     for net, (amps, sources, loads, _) in si_audit.rails("uno_capture").items():
-        if net in ("VCAM", "+5V", "+5V_SENS"):
+        if net in ("VCAM", "+5V", "+5V_SENS", "+1V8"):
             assert si_audit.rail_flow(view, net, sources, loads)["capacity"] >= amps, net
 
 
@@ -2178,11 +2179,11 @@ def test_capture_1v8_floods_what_the_supply_layer_has_left(design):
     route.add_planes(board, route.BOARDS["uno_capture"][1])
     before = len([z for z in board.Zones() if z.GetIsRuleArea()])
     route.supply_copper(board, "uno_capture")
-    flood = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "+1V8"]
+    flood = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "+1V8" and z.GetAssignedPriority() == 0]
     assert len(flood) == 1 and board.GetLayerName(flood[0].GetLayer()) == "In8.Cu" and flood[0].GetAssignedPriority() == 0
     assert flood[0].Outline().OutlineCount() == 1 and flood[0].Outline().HoleCount(0) == 1
     areas = [z for z in board.Zones() if z.GetIsRuleArea()]
-    assert len(areas) - before == len(cap.pours)                  # one keep-out per drawn area, none for the flood
+    assert len(areas) - before == len(cap.pours) + len(cap.no_vias)        # one per drawn area and per no-via box, none for the flood
     at = lambda x, y: (kicad.OX + x, kicad.OY + cap.h - y)
     band_y = sum(capture.VCAM_BAND) / 2
     assert route.reaches_plane(board, "+1V8", *at(5.0, 30.0))
@@ -2193,6 +2194,54 @@ def test_capture_1v8_floods_what_the_supply_layer_has_left(design):
     assert route.reaches_plane(board, "GND", *at(7.0, capture.J1_XY[1]))
     assert route.flood_nets("uno_capture") == {"+1V8"} and "+1V8" in route.supply_nets("uno_capture")
     assert route.flood_nets("uno_compute") == set()
+
+
+def test_capture_slow_lines_sit_on_the_ball_nearest_to_where_they_go():
+    """capture.assign: within a pool of pads at one voltage no two nets could swap balls and both be nearer
+    to where they go; a line stays on its pool's voltage; and what is in no pool has not moved (the clock
+    on G1, the link to the compute board on bank 2, the camera spares on bank 5)."""
+    import itertools
+    import math
+    where = {net: capture.ball_xy(capture.PADS[pad]["ball"]) for pad, (net, _, _) in capture.ALLOC.items()}
+    far = lambda net, at: math.hypot(at[0] - capture.toward(net)[0], at[1] - capture.toward(net)[1])
+    for pool in (capture.nets18 + ["SPI_MISO"], capture.nets33):
+        assert len(set(pool)) == len(pool) and all(n in where for n in pool)
+        for a, b in itertools.combinations(pool, 2):
+            assert far(a, where[a]) + far(b, where[b]) <= far(a, where[b]) + far(b, where[a]) + 1e-9, (a, b)
+    bank = {net: capture.PADS[pad]["bank"] for pad, (net, _, _) in capture.ALLOC.items()}
+    assert {bank[n] for n in capture.nets18} <= {"3", "4"} and {bank[n] for n in capture.nets33} <= {"7", "1"}
+    ball = {net: capture.PADS[pad]["ball"] for pad, (net, _, _) in capture.ALLOC.items()}
+    assert ball["CLK25_TCXO"] == "G1" and bank["CLK25_TCXO"] == "1"
+    assert {bank[n] for n in ("PPS_IN", "PPS_OUT", "SPI_SCLK", "SPI_MOSI", "SPI_CS_N", "HOST_IRQ_N")} == {"2"}
+    assert {bank[n] for n in ball if n.startswith("ADP_SPARE")} == {"5"}
+    # an echo line leaves towards the buffers at the top edge, a CAN line towards the transceivers at the bottom
+    assert min(where[f"US{i}_ECHO"][1] for i in range(12)) > max(where[f"CAN{i}_{s}"][1] for i in range(10) for s in ("TXD", "RXD"))
+
+
+def test_no_via_stands_in_the_narrowest_part_of_a_capture_supply_area(design):
+    """capture.supply_copper names the boxes where an area is no wider than its current needs (the edge
+    VCAM's two areas share beside J2, the +1V8 strip under J2's east row); route.supply_copper makes each
+    a rule area on the supply layer that forbids vias and nothing else, and the searches' via test
+    refuses a through via there. 27 Nov: one via of another net left VCAM 2.02 mm of 3.3."""
+    import pcbnew
+    import si_audit
+    cap = next(b for b in design["boards"] if b.slug == "uno_capture")
+    assert len(cap.no_vias) == 2 and {layer for layer, *_ in cap.no_vias} == {capture.POWER_LAYER}
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    route.supply_copper(board, "uno_capture")
+    boxes = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias() and not z.GetDoNotAllowTracks()
+             and [board.GetLayerName(layer) for layer in z.GetLayerSet().CuStack()] == [capture.POWER_LAYER]]
+    assert len(boxes) == len(cap.no_vias)
+    rules, edges, areas = route.rules_for(board), route.board_edges(board), route.keepouts(board)
+    for _, x0, y0, x1, y1 in cap.no_vias:
+        assert min(x1 - x0, y1 - y0) >= 0.6 and max(x1 - x0, y1 - y0) >= 3.0
+        mid = (kicad.OX + (x0 + x1) / 2, kicad.OY + cap.h - (y0 + y1) / 2)
+        assert route._in_keepout(areas, mid, "via", rules)
+        assert not route.via_fits(mid, ({}, [], []), edges, rules, areas)
+    # the edge the two VCAM areas share is longer than the current needs by more than one via's width
+    j2 = capture._span(capture.df40_pads("J2", "VCAM"))
+    assert (j2[3] + capture.VCAM_PAST) - (j2[1] - 0.1) >= si_audit.rail_need(capture.LOAD_VCAM_A, route.RAIL_DT) + 2 * 0.65
 
 
 def test_capture_strip_under_j4_pads_is_clear_of_parts(design):
@@ -3012,8 +3061,8 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
               "uno_adp_gmsl": lambda n: n == "CAM_I2C0_SDA" or n.endswith("_PWR"),
               # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, a CAN RXD pin, an outer-ring
               # ball of the FPGA with a slow line, or one of J1's slow pins: never a camera lane or a supply pin of J1
-              "uno_capture": lambda n: n.startswith(("+3V3", "GND", "CAN", "SPI_", "PPS_", "HOST_IRQ", "CFG_", "CAPT_P",
-                                                     "IMU0_AUX_SCL", "UART5_TXD"))}
+              "uno_capture": lambda n: n in capture.nets18 + capture.nets33 or n.startswith(
+                  ("+3V3", "GND", "SPI_", "PPS_", "HOST_IRQ", "CFG_", "CAPT_P", "RS485_", "RS232_"))}
     for slug, parts in route.ESCAPES.items():
         by_ref = {p.ref: p for p in built[slug].parts}
         for ref, pins in parts.items():
