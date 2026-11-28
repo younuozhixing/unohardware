@@ -28,12 +28,12 @@ MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
 # minimum track / clearance / via / drill / hole-to-copper (mm): HDI for the 0.5 mm BGA, standard otherwise.
 # Hole-to-copper is the via's annular ring plus the clearance, rounded down: assumed fabricator capability.
-RULES = {8: (0.075, 0.075, 0.25, 0.1, 0.125), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+RULES = {10: (0.075, 0.075, 0.25, 0.1, 0.125), 8: (0.075, 0.075, 0.25, 0.1, 0.125), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
 # The smallest via the rules allow, which is below the default netclass where a fine-pitch array
 # leaves no room for anything larger. Lattice's own breakout of the 256-ball 0.5 mm FOWLP this board
 # carries uses a 0.20 mm via on a 0.10 mm drill (FPGA-TN-02024-5.3, §4.6.1, the ASG256 example);
 # with 0.25 mm as the floor no via fits between two 0.30 mm lands and the interior balls are stranded.
-VIA_MIN = {8: 0.20, 4: 0.30}
+VIA_MIN = {10: 0.20, 8: 0.20, 4: 0.30}
 CUTOUT_KEEP = 0.35                          # mm of board round an opening that carries no track and no via
 
 
@@ -682,7 +682,7 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
     them the layer next to each outer layer is taken as the plane. A width under the fabricator's
     minimum is raised to the minimum, the nearest legal width, and reported. None for a layer with no
     plane on either side, or with its one plane beyond a signal layer, where no width sets an impedance."""
-    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0}[layers])
+    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0, 10: 1.2}[layers])
     names = stack.names
     plane_idx = {names.index(n) for n in planes} if planes else {1, layers - 2}
     li = names.index(layer)

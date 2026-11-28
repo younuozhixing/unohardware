@@ -3,5 +3,5 @@ uno_adp_gmsl,yes,0,973,186,none
 uno_adp_hdmi,yes,0,1771,325,none
 uno_adp_gmsl12,yes,0,2410,467,none
 uno_compute,yes,0,1980,532,none
-uno_capture,yes,0,6897,1055,none
+uno_capture,partly,10,8903,1287,none
 uno_som,yes,0,1037,369,none

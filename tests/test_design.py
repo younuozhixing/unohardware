@@ -181,7 +181,8 @@ def test_stack_view_measures_the_connectors_it_draws(design):
     both parts became 80-pin. It now reads the placed parts, so the drawing cannot disagree with the boards."""
     cap_b, hdmi = design["boards"][:2]
 
-    z = {"cap": 10.4, "cmp": 15.4, "adp": 6.4, "som": 18.1, "top": 22.4}
+    cmp_z = 10.4 + model.PCB["uno_capture"] + case.GAP_COMPUTE              # the capture board is 1.2 mm since it has ten layers
+    z = {"cap": 10.4, "cmp": cmp_z, "adp": 6.4, "som": cmp_z + 2.7, "top": cmp_z + 7.0}
     rows = gen.stack_rows(z, {"length": 47.3}, design["boards"])
     by_name = {r["name"]: r for r in rows}
     for name, board, ref in (("Mezzanine J1", cap_b, "J1"), ("Mezzanine J2", cap_b, "J2"),
@@ -1890,11 +1891,22 @@ def test_class_widths_follow_the_layer_and_its_planes():
             assert z == pytest.approx(target, rel=0.02) or w == kicad.RULES[8][0], (cls, layer, w, z)
         assert widths[cls]["In3.Cu"] > widths[cls]["In2.Cu"]                 # further from its planes, so wider
     assert stack.line(3, 0.2, 1, 6)[2] == "stripline" and stack.line(0, 0.2, None, 1)[2] == "microstrip"
-    # the capture board has two ground planes: In5 runs against In4 alone, and In6 and B.Cu have that
-    # plane beyond a signal layer, so no width of theirs sets an impedance and they get none
-    capture_w = kicad.class_widths(8, 1.0, model.PLANES["uno_capture"])["GMSL_50R"]
-    assert set(capture_w) == {"F.Cu", "In2.Cu", "In3.Cu", "In5.Cu"}
-    assert kicad.trace(100, 8, True, "B.Cu", model.PLANES["uno_capture"], 1.0) is None
+    # a layer whose only plane lies beyond a signal layer gets no width: nothing there sets an impedance
+    # (the 8-layer capture build's In6 and B.Cu under In4; the 10-layer one's B.Cu under In7)
+    two = {"In1.Cu": "GND", "In4.Cu": "GND"}
+    assert set(kicad.class_widths(8, 1.0, two)["GMSL_50R"]) == {"F.Cu", "In2.Cu", "In3.Cu", "In5.Cu"}
+    assert kicad.trace(100, 8, True, "B.Cu", two, 1.0) is None
+    # the capture board: ten layers, 1.2 mm, three ground planes, every routing layer but B.Cu beside one.
+    # Its 100 ohm pairs are inside the audit's 10 % at the minimum track, with the 0.15 mm gap of that build.
+    cap_planes, ten = model.PLANES["uno_capture"], model.Stack(10, model.PCB["uno_capture"])
+    assert cap_planes == {"In1.Cu": "GND", "In4.Cu": "GND", "In7.Cu": "GND"} and model.PCB["uno_capture"] == 1.2
+    assert ten.total == pytest.approx(1.2, abs=0.001) and ten.gap(1, 2) == pytest.approx(0.1014, abs=0.001)
+    mipi = kicad.class_widths(10, 1.2, cap_planes)["MIPI_100R"]
+    assert set(mipi) == {"F.Cu", "In2.Cu", "In3.Cu", "In5.Cu", "In6.Cu", "In8.Cu"}
+    for layer, w in mipi.items():
+        z = kicad.layer_impedance(w, True, ten, ten.names.index(layer), {1, 4, 7})
+        assert w >= kicad.RULES[10][0] and abs(z / 100 - 1) < 0.05, (layer, w, z)
+    assert model.IMPEDANCE[10][2] == 0.15 and kicad.RULES[10] == kicad.RULES[8] and kicad.VIA_MIN[10] == kicad.VIA_MIN[8]
     assert kicad.trace(100, 8, True, "In3.Cu", planes, 1.0)                      # between two planes, though next to neither
     rules = "\n".join(kicad.width_rules(8, 1.0, planes))
     assert "A.NetClass == 'MIPI_100R' && A.Layer == 'In3.Cu'" in rules
@@ -1994,12 +2006,15 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     eight = pcbnew.BOARD()
     eight.SetCopperLayerCount(8)
     ids = lambda board, *names: {board.GetLayerID(n) for n in names}
-    assert route.pair_layers(eight, model.PLANES["uno_capture"]) == ids(eight, "F.Cu", "In2.Cu", "In3.Cu", "In5.Cu")
+    assert route.pair_layers(eight, {"In1.Cu": "GND", "In4.Cu": "GND"}) == ids(eight, "F.Cu", "In2.Cu", "In3.Cu", "In5.Cu")
     assert route.pair_layers(eight, {"In1.Cu": "GND", "In4.Cu": "+5V", "In6.Cu": "GND"}) == ids(eight, "F.Cu", "In2.Cu", "In5.Cu", "B.Cu")
     assert len(route.pair_layers(eight, {})) == 8                       # no plane at all: nothing to prefer
     board = _si_board()
     assert route.pair_layers(board, model.PLANES["uno_adp_gmsl"]) == {pcbnew.F_Cu, pcbnew.B_Cu}
-    assert "uno_capture" in route.PAIR_BOARDS and route.PAIR_SPACE["uno_capture"] > model.IMPEDANCE[8][2]
+    assert "uno_capture" in route.PAIR_BOARDS and route.PAIR_SPACE["uno_capture"] > model.IMPEDANCE[10][2]
+    ten = pcbnew.BOARD()
+    ten.SetCopperLayerCount(10)
+    assert route.pair_layers(ten, model.PLANES["uno_capture"]) == ids(ten, "F.Cu", "In2.Cu", "In3.Cu", "In5.Cu", "In6.Cu", "In8.Cu")
     # the HDMI card's pairs are laid coupled too, before its plane vias, in name order; the boards that
     # did not release that way are left to the autorouter at a lone line's width
     assert "uno_adp_hdmi" in route.PAIR_BOARDS and "uno_adp_hdmi" in route.PAIRS_BEFORE_PLANE_VIAS
@@ -2090,47 +2105,45 @@ def test_copper_model_sees_a_long_track_that_only_passes_through():
 
 def test_release_readme_gives_each_layer_the_role_the_board_gives_it(tmp_path):
     """The release's README lists each copper layer with its role on this board (model.PLANES), not a
-    generic eight-layer list: the capture board's In6 is a routing layer and its In4 a ground plane."""
+    generic list: the capture board's In6 and In8 are routing layers and its In4 and In7 ground planes."""
     import pcbnew
     import fab_release
     board = pcbnew.BOARD()
-    board.SetCopperLayerCount(8)
-    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.0))
-    fab_release._write_readme(str(tmp_path), "uno_capture", 8, board, [])
+    board.SetCopperLayerCount(10)
+    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.2))
+    fab_release._write_readme(str(tmp_path), "uno_capture", 10, board, [])
     text = open(tmp_path / "README.md").read()
-    for layer, plane in (("In1.Cu", True), ("In4.Cu", True), ("In6.Cu", False), ("F.Cu", False)):
+    for layer, plane in (("In1.Cu", True), ("In4.Cu", True), ("In7.Cu", True), ("In6.Cu", False), ("In8.Cu", False), ("F.Cu", False)):
         assert f"| {layer} | {'ground plane' if plane else 'signal'}, 0.5 oz |" in text, layer
 
 
 def test_capture_supply_copper_carries_its_budget(design):
     """The capture board's three budgeted rails are drawn: every contact of VCAM and +5V on J1 and J2
-    and every +5V_SENS contact of J4 lies in an area, each band on an outer layer is wide enough for its
-    rail at the audit's 10 K and drawn as strips no other net's via may stand in, each via group carries
-    the budget at 10 K, and laid on the generated board the copper reaches from source to load by the
-    audit's own network with nothing else routed. No rail lies on In6, which they closed to tracks."""
+    and every +5V_SENS contact of J4 lies in an area, each area on the supply layer (In8, under the third
+    ground plane) is wide enough for its rail at route.RAIL_DT, each via group carries the budget at the
+    audit's 10 K, and laid on the generated board the copper reaches from source to load by the audit's
+    own network with nothing else routed."""
     import collections
     import pcbnew
     import si_audit
     cap = design["boards"][0]
-    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS"}
-    assert {layer for layer, *_ in cap.pours} == {"F.Cu", "B.Cu"}
+    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}
+    assert {layer for layer, *_ in cap.pours} == {"F.Cu", "B.Cu", capture.POWER_LAYER} and capture.POWER_LAYER == "In8.Cu"
     for layer, net, x0, y0, x1, y1 in cap.pours:
         assert 0.3 <= x0 < x1 <= cap.w - 0.3 and 0.3 <= y0 < y1 <= cap.h - 0.3, (layer, net)
+    need = lambda amps: si_audit.rail_need(amps, route.RAIL_DT)
     wide = lambda span: span[1] - span[0]
-    assert si_audit.ampacity(wide(capture.VCAM_BAND), True) >= capture.LOAD_VCAM_A
-    assert si_audit.ampacity(wide(capture.VCAM_RISER), True) >= capture.LOAD_VCAM_A
-    assert si_audit.ampacity(wide(capture.P5V_BAND), True) >= capture.LOAD_5V_A and wide(capture.P5V_BAND) < route.SUPPLY_NARROW
-    for layer, net, x0, y0, x1, y1 in cap.pours:                 # every box of the two bands is one a via is kept out of
-        if net == "VCAM" and layer == "F.Cu" and x1 <= capture.VCAM_RISER[1] + 0.01:      # not the 3 mm box on J2's pins
-            assert min(x1 - x0, y1 - y0) <= capture.STRIP_MAX < route.SUPPLY_NARROW, (x0, y0, x1, y1)
+    assert si_audit.ampacity(wide(capture.VCAM_BAND), False) >= need(capture.LOAD_VCAM_A)
+    assert si_audit.ampacity(wide(capture.VCAM_RISER), False) >= need(capture.LOAD_VCAM_A)
+    assert si_audit.ampacity(wide(capture.P5V_BAND), False) >= need(capture.LOAD_5V_A)
     assert si_audit.ampacity(wide(capture.SENS_RISER), True) >= capture.SENS_RAIL_A           # an outer layer: 10 K
     assert si_audit.ampacity(wide(capture.SENS_BAR), True) >= capture.SENS_RAIL_A
     per_via = si_audit.via_ampacity(route.SUPPLY_VIA[1])
-    count = collections.Counter(net for net, *_ in cap.vias)
-    assert all(tuple(size) == capture.VCAM_VIA for net, _, _, *size in cap.vias if net == "VCAM")
-    assert count["VCAM"] * si_audit.via_ampacity(capture.VCAM_VIA[1]) >= capture.LOAD_VCAM_A      # J2's pins are on the band's side
-    assert count["+5V"] * per_via >= capture.LOAD_5V_A
-    assert count["+5V_SENS"] * per_via >= capture.SENS_RAIL_A
+    west = collections.Counter(net for net, x, y in cap.vias if x < 20)
+    east = collections.Counter(net for net, x, y in cap.vias if x > 30 and y < 25)
+    assert min(west["VCAM"], east["VCAM"]) * per_via >= capture.LOAD_VCAM_A
+    assert west["+5V"] * per_via >= capture.LOAD_5V_A
+    assert sum(net == "+5V_SENS" for net, _, _ in cap.vias) * per_via >= capture.SENS_RAIL_A
     # the boxes computed for the DF40 pads are the pads KiCad places
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     for ref in ("J1", "J2"):
@@ -2146,40 +2159,112 @@ def test_capture_supply_copper_carries_its_budget(design):
     assert joined[("J1", "VCAM")] == joined[("J2", "VCAM")] == capture.VCAM_PINS
     assert joined[("J1", "+5V")] == 8 and joined[("J2", "+5V")] == 4 and joined[("U34", "+5V")] == 1
     assert joined[("J4", "+5V_SENS")] == capture.CONNECTORS["J4"][1].count("+5V_SENS") and joined[("U34", "+5V_SENS")] == 1
-    assert {net for _, net in joined} == {"VCAM", "+5V", "+5V_SENS"}        # and no pad of another net under an area
+    assert {net for _, net in joined} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}        # and no pad of another net under an area
+    assert joined[("J2", "+1V8")] == 2                           # both of J2's +1V8 pins, on drawn copper from the converter
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     view = si_audit.View(board, "uno_capture")
     for net, (amps, sources, loads, _) in si_audit.rails("uno_capture").items():
-        if net in ("VCAM", "+5V", "+5V_SENS"):
+        if net in ("VCAM", "+5V", "+5V_SENS", "+1V8"):
             assert si_audit.rail_flow(view, net, sources, loads)["capacity"] >= amps, net
 
 
-def test_capture_1v8_floods_what_in6_has_left(design):
-    """+1V8 is spread over In6 as a flood: a zone with no keep-out, under the drawn areas in priority,
-    with a hole round J1's camera pins. A via lands in it where the flood is and not in the hole;
-    plane_vias then serves a +1V8 pad like a ground pad. The VCAM band is on the top side, over it."""
+def test_capture_1v8_floods_what_the_supply_layer_has_left(design):
+    """+1V8 is spread over In8 as a flood: a zone with no keep-out, under the drawn areas in priority,
+    with a hole round J1's camera pins. A via lands in it where the flood is and not inside the VCAM
+    area on top of it or in the hole; plane_vias then serves a +1V8 pad like a ground pad."""
     import pcbnew
     cap = design["boards"][0]
-    assert {(layer, net) for layer, net, *_ in cap.floods} == {("In6.Cu", "+1V8")}
+    assert {(layer, net) for layer, net, *_ in cap.floods} == {("In8.Cu", "+1V8")}
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     route.add_planes(board, route.BOARDS["uno_capture"][1])
     before = len([z for z in board.Zones() if z.GetIsRuleArea()])
     route.supply_copper(board, "uno_capture")
-    flood = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "+1V8"]
-    assert len(flood) == 1 and board.GetLayerName(flood[0].GetLayer()) == "In6.Cu" and flood[0].GetAssignedPriority() == 0
+    flood = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetNetname() == "+1V8" and z.GetAssignedPriority() == 0]
+    assert len(flood) == 1 and board.GetLayerName(flood[0].GetLayer()) == "In8.Cu" and flood[0].GetAssignedPriority() == 0
     assert flood[0].Outline().OutlineCount() == 1 and flood[0].Outline().HoleCount(0) == 1
     areas = [z for z in board.Zones() if z.GetIsRuleArea()]
-    assert len(areas) - before == len(cap.pours)                  # one keep-out per drawn area, none for the flood
+    assert len(areas) - before == len(cap.pours) + len(cap.no_vias)        # one per drawn area and per no-via box, none for the flood
     at = lambda x, y: (kicad.OX + x, kicad.OY + cap.h - y)
     band_y = sum(capture.VCAM_BAND) / 2
     assert route.reaches_plane(board, "+1V8", *at(5.0, 30.0))
-    assert route.reaches_plane(board, "+1V8", *at(25.0, band_y))                # under the VCAM band, which is on F.Cu
+    assert not route.reaches_plane(board, "+1V8", *at(25.0, band_y))            # the VCAM area lies on top
     assert route.reaches_plane(board, "VCAM", *at(25.0, band_y)) and not route.reaches_plane(board, "VCAM", *at(5.0, 30.0))
-    assert route.reaches_plane(board, "+5V", *at(25.0, sum(capture.P5V_BAND) / 2)) and "+5V" in route.STRIP_VIAS["uno_capture"]
+    assert route.reaches_plane(board, "+5V", *at(25.0, sum(capture.P5V_BAND) / 2)) and "+5V" in route.supply_nets("uno_capture")
     assert not route.reaches_plane(board, "+1V8", *at(7.0, capture.J1_XY[1]))   # the hole at J1's camera pins
     assert route.reaches_plane(board, "GND", *at(7.0, capture.J1_XY[1]))
     assert route.flood_nets("uno_capture") == {"+1V8"} and "+1V8" in route.supply_nets("uno_capture")
     assert route.flood_nets("uno_compute") == set()
+
+
+def test_capture_slow_lines_sit_on_the_ball_nearest_to_where_they_go():
+    """capture.assign: within a pool of pads at one voltage no two nets could swap balls and both be nearer
+    to where they go; a line stays on its pool's voltage; and what is in no pool has not moved (the clock
+    on G1, the link to the compute board on bank 2, the camera spares on bank 5)."""
+    import itertools
+    import math
+    where = {net: capture.ball_xy(capture.PADS[pad]["ball"]) for pad, (net, _, _) in capture.ALLOC.items()}
+    far = lambda net, at: math.hypot(at[0] - capture.toward(net)[0], at[1] - capture.toward(net)[1])
+    for pool in (capture.nets18 + ["SPI_MISO"], capture.nets33):
+        assert len(set(pool)) == len(pool) and all(n in where for n in pool)
+        for a, b in itertools.combinations(pool, 2):
+            assert far(a, where[a]) + far(b, where[b]) <= far(a, where[b]) + far(b, where[a]) + 1e-9, (a, b)
+    bank = {net: capture.PADS[pad]["bank"] for pad, (net, _, _) in capture.ALLOC.items()}
+    assert {bank[n] for n in capture.nets18} <= {"3", "4"} and {bank[n] for n in capture.nets33} <= {"7", "1"}
+    ball = {net: capture.PADS[pad]["ball"] for pad, (net, _, _) in capture.ALLOC.items()}
+    assert ball["CLK25_TCXO"] == "G1" and bank["CLK25_TCXO"] == "1"
+    assert {bank[n] for n in ("PPS_IN", "PPS_OUT", "SPI_SCLK", "SPI_MOSI", "SPI_CS_N", "HOST_IRQ_N")} == {"2"}
+    assert {bank[n] for n in ball if n.startswith("ADP_SPARE")} == {"5"}
+    # an echo line leaves towards the buffers at the top edge, a CAN line towards the transceivers at the bottom
+    assert min(where[f"US{i}_ECHO"][1] for i in range(12)) > max(where[f"CAN{i}_{s}"][1] for i in range(10) for s in ("TXD", "RXD"))
+
+
+def test_no_via_stands_in_the_narrowest_part_of_a_capture_supply_area(design):
+    """capture.supply_copper names the boxes where an area is no wider than its current needs (the edge
+    VCAM's two areas share beside J2, the +1V8 strip under J2's east row); route.supply_copper makes each
+    a rule area on the supply layer that forbids vias and nothing else, and the searches' via test
+    refuses a through via there. 27 Nov: one via of another net left VCAM 2.02 mm of 3.3."""
+    import pcbnew
+    import si_audit
+    cap = next(b for b in design["boards"] if b.slug == "uno_capture")
+    assert len(cap.no_vias) == 2 and {layer for layer, *_ in cap.no_vias} == {capture.POWER_LAYER}
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    route.supply_copper(board, "uno_capture")
+    boxes = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias() and not z.GetDoNotAllowTracks()
+             and [board.GetLayerName(layer) for layer in z.GetLayerSet().CuStack()] == [capture.POWER_LAYER]]
+    assert len(boxes) == len(cap.no_vias)
+    rules, edges, areas = route.rules_for(board), route.board_edges(board), route.keepouts(board)
+    for _, x0, y0, x1, y1 in cap.no_vias:
+        assert min(x1 - x0, y1 - y0) >= 0.6 and max(x1 - x0, y1 - y0) >= 3.0
+        mid = (kicad.OX + (x0 + x1) / 2, kicad.OY + cap.h - (y0 + y1) / 2)
+        assert route._in_keepout(areas, mid, "via", rules)
+        assert not route.via_fits(mid, ({}, [], []), edges, rules, areas)
+    # the edge the two VCAM areas share is longer than the current needs by more than one via's width
+    j2 = capture._span(capture.df40_pads("J2", "VCAM"))
+    assert (j2[3] + capture.VCAM_PAST) - (j2[1] - 0.1) >= si_audit.rail_need(capture.LOAD_VCAM_A, route.RAIL_DT) + 2 * 0.65
+
+
+def test_capture_strip_under_j4_pads_is_clear_of_parts(design):
+    """No through via stands in a pad, so under J4's pad row the buffers' pins have the bottom side alone
+    to leave on. No part may stand there under J4's signal pads (the pulls and the series
+    resistors and the buffers' capacitors did, 116 pads; seven buffer pins were closed in on 26 Nov)."""
+    import pcbnew
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    half = capture.FFC_PAD[1] / 2
+    y0, y1 = kicad.OY + capture.BH - capture.J4_PAD_Y - half, kicad.OY + capture.BH - capture.J4_PAD_Y + half
+    # between the second pad and the last but one: the end pads are a supply pin and a ground pin, which the
+    # bar behind the row and the plane connect, and the external IMU's series resistors reach 0.08 mm past the last
+    x0, x1 = kicad.OX + capture.J4_X[0] + 0.5, kicad.OX + capture.J4_X[1] - 0.5
+    j4 = [p.GetBoundingBox() for p in board.FindFootprintByReference("J4").Pads() if p.GetNumber().isdigit()]
+    assert len(j4) == 60 and abs(min(b.GetTop() for b in j4) / 1e6 - y0) < 0.01 and abs(max(b.GetBottom() for b in j4) / 1e6 - y1) < 0.01
+    under = set()
+    for fp in board.GetFootprints():
+        for pad in fp.Pads() if fp.IsFlipped() else []:
+            b = pad.GetBoundingBox()
+            if x0 < b.GetCenter().x / 1e6 < x1 and b.GetBottom() / 1e6 > y0 and b.GetTop() / 1e6 < y1:
+                under.add(fp.GetReference())
+    assert sorted(under) == []
+    assert capture.PULL_Y + 0.25 < capture.J4_PAD_Y - half - 0.4      # a via's width between the resistors and the strip
 
 
 def test_capture_camera_pins_keep_room_to_change_layer(design):
@@ -2553,6 +2638,104 @@ def test_a_walled_in_pad_is_freed_by_moving_the_net_in_its_way(tmp_path):
     assert nets == {"SIG", "OTHER"}                              # the new link, and the neighbour's new way
 
 
+def test_a_flood_cut_in_two_by_a_searched_track_is_joined_up_again(tmp_path):
+    """route._mend_floods on a real file: a strip of FLOOD on the bottom side joins two pads, and a track
+    of SIG laid across the whole strip leaves one of them cut off. The connection SIG closed is kept:
+    the piece cut off gets a path of its own, and the board ends with nothing open and no rule broken.
+    (The closing search used to take such a track away and search again with the layer closed, and on
+    the capture board that layer was the only one seven connections had a way on.)"""
+    import pcbnew
+    board, _ = _maze_board([])
+    rules = route.rules_for(board)
+    flood = pcbnew.NETINFO_ITEM(board, "FLOOD")
+    board.Add(flood)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("C1")
+    for n, y in (("1", 5.0), ("2", 15.0)):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(n)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(y)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.B_Cu)
+        pad.SetLayerSet(layers)
+        pad.SetNet(flood)
+        fp.Add(pad)
+    board.Add(fp)
+    zone = pcbnew.ZONE(board)
+    zone.SetLayer(pcbnew.B_Cu)
+    zone.SetNet(flood)
+    outline = zone.Outline()
+    outline.NewOutline()
+    for x, y in ((8.5, 3.0), (11.5, 3.0), (11.5, 17.0), (8.5, 17.0)):
+        outline.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+    board.Add(zone)
+    for pad in board.FindFootprintByReference("R1").Pads():
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    dst = str(tmp_path / "flood.kicad_pcb")
+    kinds, before = route._save_checked(board, dst)
+    assert kinds == {} and [route._open_link(u)[0] for u in before] == ["SIG"]
+    sig = board.FindNet("SIG")
+    for x, out in ((8.0, 6.5), (12.0, 13.5)):                    # SIG: down beside each pad and across the strip
+        route._add_track(board, sig, pcbnew.F_Cu, (x, 10.0), (out, 10.0), rules)
+        route._add_via(board, sig, out, 10.0, rules)
+    route._add_track(board, sig, pcbnew.B_Cu, (6.5, 10.0), (13.5, 10.0), rules)
+    kinds, cut = route._save_checked(board, dst)
+    assert kinds == {} and [route._open_link(u)[0] for u in cut] == ["FLOOD"]
+    assert route._mend_floods(board, dst, {"FLOOD"}, before, kinds, rules, set())
+    errors, open_now = route._save_checked(board, dst)
+    assert open_now == [] and errors == {}
+    assert any(t.GetNetname() == "FLOOD" for t in board.GetTracks())            # the piece cut off has its own way back
+
+
+def test_walled_in_ends_are_freed_by_lifting_everything_round_them(tmp_path):
+    """route._clear on a real file: the ring of test_a_walled_in_pad_is_freed..., but nothing is moved
+    one net at a time. Every movable track within the radius of the two ends is lifted, the open
+    connection is laid first and the lifted nets after it; all end up connected and no rule is
+    broken. With no track inside the radius there is nothing to do and the board is left as it was."""
+    import pcbnew
+    board, _ = _maze_board([])
+    rules = route.rules_for(board)
+    other = board.FindNet("OTHER")
+    for pad in board.FindFootprintByReference("R1").Pads():
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("R2")
+    for n, y in (("1", 8.0), ("2", 12.0)):
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber(n)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.4), pcbnew.FromMM(0.4)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(y)))
+        layers = pcbnew.LSET()
+        layers.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(layers)
+        pad.SetNet(other)
+        fp.Add(pad)
+    board.Add(fp)
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):                     # OTHER's way: a wall between SIG's pads on both layers
+        route._add_track(board, other, layer, (10.0, 0.7), (10.0, 19.3), rules)
+    for y in (0.9, 19.1):
+        route._add_via(board, other, 10.0, y, rules)
+    dst = str(tmp_path / "wall.kicad_pcb")
+    kinds, open_now = route._save_checked(board, dst)
+    assert kinds == {} and [route._open_link(u)[0] for u in open_now] == ["SIG"]
+    link = route._open_link(open_now[0]) + (None,)
+    before = route._tracks(board)
+    assert route._free("wall", board, dst, {}, kinds, link, 0, []) is None        # no path without moving a net
+    assert route._clear("wall", board, dst, {}, kinds, link, 0.5) is None         # nothing within half a millimetre
+    assert route._tracks(board) == before
+    link = route._open_link(route._save_checked(board, dst)[1][0]) + (None,)
+    assert route._clear("wall", board, dst, {}, kinds, link, 3.0) == []
+    errors, open_now = route._save_checked(board, dst)
+    assert open_now == [] and errors == {}
+    assert {t.GetNetname() for t in board.GetTracks() if t.m_Uuid.AsString() not in before} >= {"SIG"}
+
+
 def test_join_does_not_lay_a_second_track_on_copper_a_pad_already_has(tmp_path):
     """route.join_pads gives an isolated pad a short track to its net. A pad that already had a stub
     was "joined" to the end of that stub again on every clean-up run, one more identical track each
@@ -2876,8 +3059,10 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
               "uno_som": lambda n: n.startswith(("WL_SDIO_", "CSI")),
               # the power protector's I2C data pin and its fourth camera's supply pin
               "uno_adp_gmsl": lambda n: n == "CAM_I2C0_SDA" or n.endswith("_PWR"),
-              # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, or a CAN RXD pin
-              "uno_capture": lambda n: n.startswith(("+3V3", "GND", "CAN"))}
+              # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, a CAN RXD pin, an outer-ring
+              # ball of the FPGA with a slow line, or one of J1's slow pins: never a camera lane or a supply pin of J1
+              "uno_capture": lambda n: n in capture.nets18 + capture.nets33 or n.startswith(
+                  ("+3V3", "GND", "SPI_", "PPS_", "HOST_IRQ", "CFG_", "CAPT_P", "RS485_", "RS232_"))}
     for slug, parts in route.ESCAPES.items():
         by_ref = {p.ref: p for p in built[slug].parts}
         for ref, pins in parts.items():
