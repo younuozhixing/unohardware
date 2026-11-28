@@ -244,6 +244,10 @@ def supply_copper(board, slug):
             if cx < l - reach or cx > r + reach or cy < t - reach or cy > btm + reach:
                 continue
             if pad.GetNetname() != net:
+                # the box is a first look; a round land a rule's clearance away is not in the via's way
+                # (a via in the gap between four balls of a fine-pitch array, 0.08 mm from each land)
+                if pad.GetNumber() and _dist(_pad_shape(pad), (pcbnew.ToMM(cx), pcbnew.ToMM(cy))) >= land / 2 + rules.clear:
+                    continue
                 wrong.append(f"via {net} at ({x}, {y}) comes out {ref}.{pad.GetNumber() or 'hole'} ({pad.GetNetname() or 'no net'})")
             elif l <= cx <= r and t <= cy <= btm:
                 in_pad = True
@@ -736,6 +740,20 @@ VIA_IN_PAD_SIZE = (0.25, 0.15)      # mm: land, drill. A 0.15 mm mechanical dril
 # The module frame has its plugs under the module's pads, on the other side: a through via in a pad
 # of the two inner rows would come out in a plug's pad.
 VIA_IN_PAD_SPAN = {"uno_capture": "In3.Cu", "uno_som": "In3.Cu"}
+# A board whose interior signal and supply balls get a through via in their own land (the board's
+# smallest via, 0.20 mm land and 0.10 mm drill, F.Cu to B.Cu, filled and capped) and no dogbones: every
+# ball then has its via at its own centre, on a 0.5 mm grid with one track's room between two of them on
+# every layer, and no ball is left to a blind via because its neighbours took the diagonal gaps. Ground
+# balls stop at the blind span (_fanout_stage). 0.10 mm through 1.2 mm is 12:1, the aspect the dogbones
+# this replaces already had.
+# No board uses it now: on the capture board a 2-pass autoroute left 191 open with it against 178 with
+# dogbones, and it asks for 134 filled 12:1 vias (28 Nov). The path and its test stay.
+VIA_IN_PAD_THROUGH = ()
+
+
+def _power_like(net):
+    """A supply or ground net: its ball keeps a dogbone, not a through via in its land."""
+    return net == "GND" or net.startswith(("+", "VCAM", "VBUS", "VBAT")) or net.endswith(("_PWR", "_5V"))
 
 
 def _array_grid(fp):
@@ -768,13 +786,13 @@ def _outer_ring(pad, xs, ys):
 PLANE_BALLS_IN_PAD = ("uno_som",)
 
 
-def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=(), nets=None):
+def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=(), nets=None, through=False):
     """A filled and capped via in the centre of every netted interior ball of the arrays in
     VIA_IN_PAD that is not in `skip` (the balls a dogbone already serves), with no stub: the land is
     inside the ball's own. `nets` limits it to the balls of those nets. Blind to VIA_IN_PAD_SPAN where the
-    board has one, through otherwise. Locked, so the router routes from them. The outer ring escapes
-    outward and is left to the router. Returns (pads given a via, pads where another net's copper is
-    in the way), each as "ref.pad"."""
+    board has one, through otherwise, or through for every ball when `through` (VIA_IN_PAD_THROUGH).
+    Locked, so the router routes from them. The outer ring escapes outward and is left to the router.
+    Returns (pads given a via, pads where another net's copper is in the way), each as "ref.pad"."""
     done, blocked = [], []
     own = rules_for(board)
     rules = own._replace(via_d=size[0], via_drill=size[1])
@@ -798,12 +816,86 @@ def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=(), nets=None):
                 continue
             if min(pad.GetSizeX(), pad.GetSizeY()) / 1e6 < size[0]:
                 raise SystemExit(f"{slug}: {ref}.{pad.GetNumber()} is smaller than a {size[0]} mm via land")
-            through = bottom == pcbnew.B_Cu or pad.GetNetname() in deep
-            if _pad_via(board, pad, rules, pcbnew.B_Cu if through else bottom, set(stack) if through else reach):
+            whole = through or bottom == pcbnew.B_Cu or pad.GetNetname() in deep
+            if _pad_via(board, pad, rules, pcbnew.B_Cu if whole else bottom, set(stack) if whole else reach):
                 done.append(f"{ref}.{pad.GetNumber()}")
             else:
                 blocked.append(f"{ref}.{pad.GetNumber()}")
     return done, blocked
+
+
+UNDER_PAD_THROUGH = ("uno_capture",)     # boards with capacitors under the array whose pads stand on balls of their own net
+
+
+def in_pad_refs(board, slug):
+    """Every pad of the board's VIA_IN_PAD arrays, as "ref.pad"."""
+    return [f"{ref}.{pad.GetNumber()}" for ref in VIA_IN_PAD.get(slug, [])
+            for fp in [board.FindFootprintByReference(ref)] if fp for pad in fp.Pads()]
+
+
+def _fanout_stage(board, slug, first=()):
+    """The fanout before the autorouter: on a board in VIA_IN_PAD_THROUGH a via in the land of every
+    interior signal ball first (through), then dogbones for every other interior ball and for the
+    signal balls the in-pad via does not fit; on the others dogbones first, then in-pad vias for what a
+    dogbone did not reach. `first` are balls that already have a via (PLANE_BALLS_IN_PAD). Returns
+    (in-pad vias, blocked balls, dogbones), each a list of "ref.pad"."""
+    rules = rules_for(board, smallest=True)
+    # A ball with a pad of its own net over it on the other side (a capacitor under the array) gets a
+    # through via in its land whatever the scheme: the pad covers the diagonal gaps a dogbone would use,
+    # and a blind via would leave the pad on the far side of the board from its ball.
+    under = [(pad.GetPosition(), pad.GetNetname()) for fp in board.GetFootprints() if fp.IsFlipped() for pad in fp.Pads()]
+    joined = {f"{fp.GetReference()}.{pad.GetNumber()}" for ref in VIA_IN_PAD.get(slug, [])
+              for fp in [board.FindFootprintByReference(ref)] if fp for pad in fp.Pads()
+              if slug in UNDER_PAD_THROUGH and pad.GetNetname()
+              and any(net == pad.GetNetname() and (at - pad.GetPosition()).EuclideanNorm() < pcbnew.FromMM(0.3) for at, net in under)}
+    if slug in VIA_IN_PAD_THROUGH:
+        # The balls of a net whose plane lies inside the blind span (ground, on In1) stop there: a through
+        # via would reach nothing more and take a place on every layer below.
+        planes = BOARDS[slug][1] if slug in BOARDS else {}
+        shallow = {net for net in planes.values() if net not in _deep_nets(board, slug, planes)}
+        # The via is the board's smallest (0.20 mm land, 0.10 mm drill), not VIA_IN_PAD_SIZE: with a 0.15 mm
+        # drill in every land no track passes between two balls on any layer (drill edge to copper is
+        # 0.125 mm by the board's rule, so a 0.09 mm track wants 0.245 mm from each via's centre and the
+        # balls are 0.5 mm apart); on the board before routing six of ten balls tried had no way out (28 Nov).
+        size = (rules.via_d, rules.via_drill)
+        short, _ = via_in_pad(board, slug, size=size, skip=set(first) | joined, nets=shallow)
+        first = list(first) + short
+        in_pad, blocked = via_in_pad(board, slug, size=size, skip=set(first), through=True)
+        in_pad = short + in_pad
+        # A ball with a part under it on the other side (the capture board's J1 reaches under the array's
+        # corner) cannot have a through via: its in-pad via stops at the blind span, as before.
+        blind, blocked = via_in_pad(board, slug, size=size, skip=set(in_pad) | set(first))
+        in_pad += blind
+        pushed = fanout(board, rules, skip=set(in_pad) | set(first))
+    else:
+        skip = {ref for ref in set(in_pad_refs(board, slug)) - joined} if joined else set()
+        own, _ = via_in_pad(board, slug, skip=set(first) | skip, through=True) if joined else ([], [])
+        pushed = fanout(board, rules, skip=set(first) | set(own))
+        in_pad, blocked = via_in_pad(board, slug, skip=set(pushed) | set(first) | set(own))
+        in_pad = own + in_pad
+    return in_pad, blocked, pushed
+
+
+def fanout_gaps(slug, path):
+    """The netted interior balls of a board's fine-pitch arrays that neither a via in their land nor a
+    dogbone reaches, on the board as the generator wrote it. Such a ball has no copper off its own
+    layer, and no search can close its connection later: make boards fails on any (28 Nov)."""
+    board = pcbnew.LoadBoard(path)
+    in_pad, blocked, pushed = _fanout_stage(board, slug)
+    served = set(in_pad) | set(pushed)
+    gaps = []
+    for fp in board.GetFootprints():
+        grid = _array_grid(fp)
+        if grid is None:
+            continue
+        pads, xs, ys = grid
+        px, py = min(b - a for a, b in zip(xs, xs[1:])), min(b - a for a, b in zip(ys, ys[1:]))
+        if max(max(p.GetSizeX(), p.GetSizeY()) for p in pads) / 1e6 > min(px, py):
+            continue                                  # like fanout: pads wider than the pitch leave no gap for a via
+        for pad in pads:
+            if pad.GetNetname() and not _outer_ring(pad, xs, ys) and f"{fp.GetReference()}.{pad.GetNumber()}" not in served:
+                gaps.append(f"{fp.GetReference()}.{pad.GetNumber()}")
+    return gaps
 
 
 def _deep_nets(board, slug, planes):
@@ -901,21 +993,24 @@ def _capture_escapes():
     """The capture board's pins that get a via and a stub before the autorouter: each of them was closed
     in behind its neighbours' tracks at the end of one long route or another (24 to 28 Nov), and of the
     six balls and eleven J1 pins listed for the route of 27 Nov none was open at its end.
-      U1   every ball of the outer ring that carries a slow line of the two pools capture.py assigns
-           (they change with the assignment, so they are read from it), and SPI_CS_N's;
-      J1   its slow pins, between the camera pins and the supply areas, 0.4 mm apart;
+      U1   every ball of the outer ring that carries a signal line (the slow lines' balls change with
+           the assignment in capture.py, so they are read from it), SPI_CS_N, the clock and JTAG among them;
+      J1   its slow pins, between the camera pins and the supply areas, 0.4 mm apart, and its two ground
+           pins under the array's corner, where the balls' vias leave a plane via no spot beside the pin;
       U3 to U7, U14 to U17, U8 and U9: the transceivers' logic pins, on the bottom side under J3's
            pad row, and the RS-485 bus pins;
       J3.52 a ground pin; U8.14 and U9.14 the +3V3 pin in the row nearest the edge.
     (The transceivers' capacitors C18 to C26 stand under the camera pairs' way east from J1; with their
     vias placed first CSI1_D1 no longer reached its pins as a coupled pair, so they are not listed.)"""
     import capture
-    ring = sorted(capture.PADS[pad]["ball"] for pad, (net, _, _) in capture.ALLOC.items()
-                  if (net in capture.nets18 + capture.nets33 or net == "SPI_CS_N")
-                  and (capture.PADS[pad]["ball"][0] in "AT" or capture.PADS[pad]["ball"][1:] in ("1", "16")))
-    out = {"U1": " ".join(ring), "J1": "39 43 45 47 49 51 40 42 44 46 48", "J3": "52",
+    ring = sorted(ball for function, ball in capture.BALLS
+                  if capture.ball_net(function) and not _power_like(capture.ball_net(function))
+                  and capture.ball_net(function)[-2:] not in ("_P", "_N")            # a pair's sides stay as they are matched
+                  and (ball[0] in "AT" or ball[1:] in ("1", "16")))
+    out = {"U1": " ".join(ring), "J1": "39 43 45 47 49 51 40 42 44 46 48 77 79", "J3": "52",
            "U8": "7 8 9 10 14", "U9": "7 8 9 10 14"}
     out.update({f"U{n}": "1 4 6 7" for n in (3, 4, 5, 6, 7, 14, 15, 16, 17)})
+    out.update({f"U{n}": "2" for n in (30, 31, 32)})       # the converters' feedback pins: +3V3_FB stayed open on 28 Nov
     return out
 
 
@@ -1439,11 +1534,11 @@ def _route(slug, minutes):
     if slug in PLANE_BALLS_IN_PAD:
         first, _ = via_in_pad(board, slug, nets={net for net in planes.values() if net not in _deep_nets(board, slug, planes)})
         print(f"{slug}: {len(first)} balls of the plane nets given a blind via in their land, before the dogbones")
-    pushed = fanout(board, rules_for(board, smallest=True), skip=set(first))
-    in_pad, blocked = via_in_pad(board, slug, skip=set(pushed) | set(first))
+    in_pad, blocked, pushed = _fanout_stage(board, slug, first)
     if in_pad or blocked:
-        print(f"{slug}: {len(in_pad)} filled and capped vias in the pads no dogbone reaches; "
-              f"{len(blocked)} balls blocked by other copper")
+        print(f"{slug}: {len(in_pad)} filled and capped vias in ball lands"
+              + (" (signal and supply balls through F.Cu to B.Cu, ground balls blind)" if slug in VIA_IN_PAD_THROUGH else "")
+              + f", {len(pushed)} dogbones, {len(blocked)} balls where an in-pad via does not fit")
     joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
     if joined:
         print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
