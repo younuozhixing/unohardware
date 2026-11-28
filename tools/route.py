@@ -746,7 +746,9 @@ VIA_IN_PAD_SPAN = {"uno_capture": "In3.Cu", "uno_som": "In3.Cu"}
 # every layer, and no ball is left to a blind via because its neighbours took the diagonal gaps. Ground
 # balls stop at the blind span (_fanout_stage). 0.10 mm through 1.2 mm is 12:1, the aspect the dogbones
 # this replaces already had.
-VIA_IN_PAD_THROUGH = ("uno_capture",)
+# No board uses it now: on the capture board a 2-pass autoroute left 191 open with it against 178 with
+# dogbones, and it asks for 134 filled 12:1 vias (28 Nov). The path and its test stay.
+VIA_IN_PAD_THROUGH = ()
 
 
 def _power_like(net):
@@ -822,6 +824,15 @@ def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=(), nets=None, through=Fa
     return done, blocked
 
 
+UNDER_PAD_THROUGH = ("uno_capture",)     # boards with capacitors under the array whose pads stand on balls of their own net
+
+
+def in_pad_refs(board, slug):
+    """Every pad of the board's VIA_IN_PAD arrays, as "ref.pad"."""
+    return [f"{ref}.{pad.GetNumber()}" for ref in VIA_IN_PAD.get(slug, [])
+            for fp in [board.FindFootprintByReference(ref)] if fp for pad in fp.Pads()]
+
+
 def _fanout_stage(board, slug, first=()):
     """The fanout before the autorouter: on a board in VIA_IN_PAD_THROUGH a via in the land of every
     interior signal ball first (through), then dogbones for every other interior ball and for the
@@ -829,16 +840,19 @@ def _fanout_stage(board, slug, first=()):
     dogbone did not reach. `first` are balls that already have a via (PLANE_BALLS_IN_PAD). Returns
     (in-pad vias, blocked balls, dogbones), each a list of "ref.pad"."""
     rules = rules_for(board, smallest=True)
+    # A ball with a pad of its own net over it on the other side (a capacitor under the array) gets a
+    # through via in its land whatever the scheme: the pad covers the diagonal gaps a dogbone would use,
+    # and a blind via would leave the pad on the far side of the board from its ball.
+    under = [(pad.GetPosition(), pad.GetNetname()) for fp in board.GetFootprints() if fp.IsFlipped() for pad in fp.Pads()]
+    joined = {f"{fp.GetReference()}.{pad.GetNumber()}" for ref in VIA_IN_PAD.get(slug, [])
+              for fp in [board.FindFootprintByReference(ref)] if fp for pad in fp.Pads()
+              if slug in UNDER_PAD_THROUGH and pad.GetNetname()
+              and any(net == pad.GetNetname() and (at - pad.GetPosition()).EuclideanNorm() < pcbnew.FromMM(0.3) for at, net in under)}
     if slug in VIA_IN_PAD_THROUGH:
         # The balls of a net whose plane lies inside the blind span (ground, on In1) stop there: a through
-        # via would reach nothing more and take a place on every layer below. Not a ball with a pad of its
-        # own net over it on the other side (a capacitor under the array): that one goes through to the pad.
+        # via would reach nothing more and take a place on every layer below.
         planes = BOARDS[slug][1] if slug in BOARDS else {}
         shallow = {net for net in planes.values() if net not in _deep_nets(board, slug, planes)}
-        under = [(pad.GetPosition(), pad.GetNetname()) for fp in board.GetFootprints() if fp.IsFlipped() for pad in fp.Pads()]
-        joined = {f"{fp.GetReference()}.{pad.GetNumber()}" for ref in VIA_IN_PAD.get(slug, [])
-                  for fp in [board.FindFootprintByReference(ref)] for pad in fp.Pads()
-                  if any(net == pad.GetNetname() and (at - pad.GetPosition()).EuclideanNorm() < pcbnew.FromMM(0.3) for at, net in under)}
         # The via is the board's smallest (0.20 mm land, 0.10 mm drill), not VIA_IN_PAD_SIZE: with a 0.15 mm
         # drill in every land no track passes between two balls on any layer (drill edge to copper is
         # 0.125 mm by the board's rule, so a 0.09 mm track wants 0.245 mm from each via's centre and the
@@ -854,8 +868,11 @@ def _fanout_stage(board, slug, first=()):
         in_pad += blind
         pushed = fanout(board, rules, skip=set(in_pad) | set(first))
     else:
-        pushed = fanout(board, rules, skip=set(first))
-        in_pad, blocked = via_in_pad(board, slug, skip=set(pushed) | set(first))
+        skip = {ref for ref in set(in_pad_refs(board, slug)) - joined} if joined else set()
+        own, _ = via_in_pad(board, slug, skip=set(first) | skip, through=True) if joined else ([], [])
+        pushed = fanout(board, rules, skip=set(first) | set(own))
+        in_pad, blocked = via_in_pad(board, slug, skip=set(pushed) | set(first) | set(own))
+        in_pad = own + in_pad
     return in_pad, blocked, pushed
 
 
@@ -993,6 +1010,7 @@ def _capture_escapes():
     out = {"U1": " ".join(ring), "J1": "39 43 45 47 49 51 40 42 44 46 48 77 79", "J3": "52",
            "U8": "7 8 9 10 14", "U9": "7 8 9 10 14"}
     out.update({f"U{n}": "1 4 6 7" for n in (3, 4, 5, 6, 7, 14, 15, 16, 17)})
+    out.update({f"U{n}": "2" for n in (30, 31, 32)})       # the converters' feedback pins: +3V3_FB stayed open on 28 Nov
     return out
 
 
