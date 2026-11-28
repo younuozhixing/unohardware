@@ -28,6 +28,7 @@ import case
 import compute
 import som
 import kicad
+import route
 from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
@@ -542,6 +543,13 @@ def main():
         open_pins += [[b.slug, p.ref, p.value, pin, why] for p in b.parts for pin, why in sorted(p.nc.items())]
         write_bom(b)
         write_nets(b)
+        if b.slug in route.VIA_IN_PAD:
+            # Every netted interior ball of the fine-pitch array must have a via before the router runs
+            # (tools/route.py, _fanout_stage); one without has no copper off its own layer and no
+            # search can close its connection afterwards.
+            gaps = route.fanout_gaps(b.slug, path)
+            if gaps:
+                err(f"{b.slug}: {len(gaps)} interior FPGA balls with no via and no way out: {' '.join(gaps)}")
         kinds, unrouted = kicad.check(path), b.unrouted
         for kind, n in kinds.items():
             err(f"{b.slug}: KiCad rule check reports {n} x {kind}")

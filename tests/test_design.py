@@ -105,15 +105,66 @@ def test_frame_plugs_take_the_nets_of_the_compute_sockets(design, socket_ref, pl
         assert d < 0.2 and net == want, (plug_ref, x, y, net, want)
 
 
-def test_every_interior_fpga_ball_gets_a_dogbone_or_an_in_pad_via(design):
-    """A part placed under U1 later must not quietly take a ball's via away and undo the escape."""
-    board = route.pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+def test_every_interior_fpga_ball_gets_a_via_through_to_the_lower_layers(design):
+    """A part placed under U1 later must not quietly take a ball's via away and undo the escape, and on
+    the capture board every interior signal and supply ball's via must reach the layers below In3
+    (VIA_IN_PAD_THROUGH): a dogbone in one diagonal gap rings a ball whose neighbours took the others,
+    and nine of the ten connections left open on 28 Nov were such balls. Ground balls stop at In3,
+    past their plane on In1; three signal balls at J1's corner, with the connector's pads under them, do too."""
+    import pcbnew
+    path = os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb")
+    board = route.pcbnew.LoadBoard(path)
     route.add_planes(board, route.BOARDS["uno_capture"][1])
-    dogbones = route.fanout(board, route.rules_for(board, smallest=True))
-    done, blocked = route.via_in_pad(board, "uno_capture", skip=set(dogbones))
-    assert blocked == []
-    assert len(dogbones) + len(done) == 159             # every netted interior ball, one way or the other
-    assert not set(dogbones) & set(done)
+    in_pad, blocked, dogbones = route._fanout_stage(board, "uno_capture")
+    assert blocked == [] and dogbones == []
+    assert len(in_pad) == len(set(in_pad)) == 159       # every netted interior ball, none by a dogbone
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    assert len(vias) == 159 and all(v.IsLocked() and v.GetFillingMode() == pcbnew.FILLING_MODE_FILLED for v in vias)
+    # the board's smallest via: with the 0.15 mm drill of the other boards' in-pad vias no track passes between two balls
+    assert all(v.GetDrillValue() == pcbnew.FromMM(0.10) and v.GetFrontWidth() == pcbnew.FromMM(0.20) for v in vias)
+    blind = [v for v in vias if v.GetViaType() == pcbnew.VIATYPE_BLIND]
+    through = [v for v in vias if v.GetViaType() != pcbnew.VIATYPE_BLIND]
+    assert all(list(v.GetLayerSet().CuStack())[-1] == pcbnew.B_Cu for v in through)
+    assert all(board.GetLayerName(list(v.GetLayerSet().CuStack())[-1]) == "In3.Cu" for v in blind)
+    assert len(through) == 133 and len(blind) == 26
+    assert sorted(v.GetNetname() for v in blind if v.GetNetname() != "GND") == ["CFG_DONE", "JTAG_EN", "SD3_REXT"]
+    # the two ground balls that go through have the ground pad of a capacitor under the array on them
+    assert [v.GetNetname() for v in through].count("GND") == 2
+    assert route.fanout_gaps("uno_capture", path) == []
+
+
+def test_capture_capacitors_under_the_fpga_sit_on_their_rails_ball_vias(design):
+    """capture.UNDER_CAPS: three 0201s under the array, +1V0 once and +1V8 twice as before the through
+    vias, with the references they had. Two have each pad on a ball's own through via; the third stands
+    over unused balls with a via of its own in each pad. No pad comes within 0.2 mm of the centre of
+    another net's interior ball, so no ball loses its via to them, and every pad has a via in it."""
+    import math
+    import pcbnew
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    route.add_planes(board, route.BOARDS["uno_capture"][1])
+    route._fanout_stage(board, "uno_capture")
+    route.supply_copper(board, "uno_capture")
+    caps = capture.under_caps()
+    assert [rail for rail, *_ in caps] == ["+1V0", "+1V8", "+1V8"] and [len(v) for *_, v in caps] == [0, 0, 2]
+    balls = [p for p in board.FindFootprintByReference("U1").Pads() if p.GetNetname()]
+    at = lambda item: (item.GetPosition().x / 1e6, item.GetPosition().y / 1e6)
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetViaType() != pcbnew.VIATYPE_BLIND]
+    for ref, (rail, x, y, _, _) in zip(("C90", "C91", "C92"), caps):      # nothing after them is renumbered
+        fp = board.FindFootprintByReference(ref)
+        assert fp.IsFlipped() and math.hypot(at(fp)[0] - kicad.OX - x, at(fp)[1] - kicad.OY - capture.BH + y) < 0.01
+        pads = {p.GetNumber(): p for p in fp.Pads() if p.GetNumber()}
+        assert (pads["1"].GetNetname(), pads["2"].GetNetname()) == (rail, "GND")
+        for pad in pads.values():
+            box = pad.GetBoundingBox()
+            box.Inflate(pcbnew.FromMM(0.1))                            # a via in a gap between balls may stand at the pad's end
+            inside = [v for v in vias if v.GetNetname() == pad.GetNetname() and box.Contains(v.GetPosition())]
+            assert len(inside) == 1, (ref, pad.GetNumber())
+            box.Inflate(pcbnew.FromMM(-0.1))
+            for ball in balls:
+                if ball.GetNetname() != pad.GetNetname():
+                    dx = max(box.GetLeft() / 1e6 - at(ball)[0], at(ball)[0] - box.GetRight() / 1e6, 0)
+                    dy = max(box.GetTop() / 1e6 - at(ball)[1], at(ball)[1] - box.GetBottom() / 1e6, 0)
+                    assert math.hypot(dx, dy) >= 0.2 - 1e-6, (ref, ball.GetNumber())
 
 
 def test_the_frames_plane_balls_get_a_blind_via_in_their_land_first(design):
@@ -2127,7 +2178,11 @@ def test_capture_supply_copper_carries_its_budget(design):
     import pcbnew
     import si_audit
     cap = design["boards"][0]
-    assert {net for _, net, *_ in cap.pours} == {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}
+    assert {net for _, net, *_ in cap.pours} == {"VCAM", "+5V", "+5V_SENS", "+1V8"}
+    # ... and a via group each; ground has only the via at the ground pad of the one capacitor under the FPGA
+    # that stands on no ball's via, and +1V8 has that capacitor's other via besides its group
+    assert {net for net, *_ in cap.vias} == {"VCAM", "+5V", "+5V_SENS", "+1V8", "GND"}
+    assert [(v[0],) + v[3:] for v in cap.vias if len(v) == 5] == [("+1V8", 0.25, 0.15), ("GND", 0.25, 0.15)]
     assert {layer for layer, *_ in cap.pours} == {"F.Cu", "B.Cu", capture.POWER_LAYER} and capture.POWER_LAYER == "In8.Cu"
     for layer, net, x0, y0, x1, y1 in cap.pours:
         assert 0.3 <= x0 < x1 <= cap.w - 0.3 and 0.3 <= y0 < y1 <= cap.h - 0.3, (layer, net)
@@ -2139,11 +2194,11 @@ def test_capture_supply_copper_carries_its_budget(design):
     assert si_audit.ampacity(wide(capture.SENS_RISER), True) >= capture.SENS_RAIL_A           # an outer layer: 10 K
     assert si_audit.ampacity(wide(capture.SENS_BAR), True) >= capture.SENS_RAIL_A
     per_via = si_audit.via_ampacity(route.SUPPLY_VIA[1])
-    west = collections.Counter(net for net, x, y in cap.vias if x < 20)
-    east = collections.Counter(net for net, x, y in cap.vias if x > 30 and y < 25)
+    west = collections.Counter(net for net, x, y, *_ in cap.vias if x < 20)
+    east = collections.Counter(net for net, x, y, *_ in cap.vias if x > 30 and y < 25)
     assert min(west["VCAM"], east["VCAM"]) * per_via >= capture.LOAD_VCAM_A
     assert west["+5V"] * per_via >= capture.LOAD_5V_A
-    assert sum(net == "+5V_SENS" for net, _, _ in cap.vias) * per_via >= capture.SENS_RAIL_A
+    assert sum(net == "+5V_SENS" for net, *_ in cap.vias) * per_via >= capture.SENS_RAIL_A
     # the boxes computed for the DF40 pads are the pads KiCad places
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     for ref in ("J1", "J2"):
@@ -3061,8 +3116,9 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
               "uno_adp_gmsl": lambda n: n == "CAM_I2C0_SDA" or n.endswith("_PWR"),
               # a +3V3 pin of an RS-232 transceiver in the edge row, a GND pin of J3, a CAN RXD pin, an outer-ring
               # ball of the FPGA with a slow line, or one of J1's slow pins: never a camera lane or a supply pin of J1
-              "uno_capture": lambda n: n in capture.nets18 + capture.nets33 or n.startswith(
-                  ("+3V3", "GND", "SPI_", "PPS_", "HOST_IRQ", "CFG_", "CAPT_P", "RS485_", "RS232_"))}
+              "uno_capture": lambda n: n in capture.nets18 + capture.nets33 or n.startswith((
+                  "+3V3", "GND", "SPI_", "PPS_", "HOST_IRQ", "CFG_", "CAPT_P", "RS485_", "RS232_", "JTAG_", "CLK25_",
+                  "LED_", "CAM_", "SD0_REXT"))}
     for slug, parts in route.ESCAPES.items():
         by_ref = {p.ref: p for p in built[slug].parts}
         for ref, pins in parts.items():

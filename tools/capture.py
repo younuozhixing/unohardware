@@ -517,54 +517,66 @@ def supply_copper():
               ("F.Cu", "+1V8", xe - 0.35, pins[1] - 0.7, xe + 0.25, pins[3] + 0.05)]
     vias += [("+1V8", P1V8_STRIP[0] + 0.35, l31[1] + 0.02), ("+1V8", xe, pins[1] - 0.45), ("+1V8", xe, pins[3] - 0.1)]
     no_vias += [(POWER_LAYER, P1V8_STRIP[0] - 0.05, l31[1] + 0.5, P1V8_STRIP[1] + 0.05, pins[1] - 1.2)]
+    # the capacitor under the FPGA that stands on no ball's via has one in each pad
+    vias += [via for _, _, _, _, placed in under_caps() for via in placed]
     rnd = lambda rows: [row[:-4] + tuple(round(v, 3) for v in row[-4:]) for row in rows]
     return rnd(pours), vias, rnd(no_vias)
 
 
 # ---- FPGA decoupling under the array ----------------------------------------
-# The FPGA's interior balls each take a via in the ball's own land (tools/route.py, VIA_IN_PAD), so
-# nothing of another net may sit under the array on the bottom side: a 0201 pad does not fit between
-# two of those vias at 0.5 mm. The one place a capacitor fits is straight across a diagonal pair of
-# a supply ball and a ground ball, 0.71 mm apart: a 0201 turned 45 degrees lands a pad on each via,
-# the shortest loop the board can give. The rest of the decoupling sits round the array.
-DIAGONAL_RAILS = ["+1V0", "+1V8", "+3V3", "+1V2", "+1V0_SD", "+1V8_SD"]   # in order of priority
-CAP_0201_HALF = 0.765                    # half the courtyard box of a 0201 turned 45 degrees
+# Every netted interior ball of the FPGA takes a via in its own land, through to the bottom side
+# (tools/route.py, VIA_IN_PAD_THROUGH), and that via keeps 0.2 mm from a pad of another net. A 0201
+# turned 45 degrees across a diagonal supply/ground pair, as three stood until 28 Nov, puts a 0.46 mm
+# pad 0.18 mm from the balls beside the pair, and no diagonal pair of the array clears them all.
+# What does fit is a 0201 along a row or a column with each pad on a ball's own via or over balls
+# that carry no net (and so have no via): rows 11 to 13 of the array are unused from K to T but for
+# N11 to N13, and H13 (+1V0) has ground beside it. The three capacitors stand there:
+#   C90  +1V0  pad 1 on H13's via, pad 2 on J13's (ground)
+#   C91  +1V8  pad 1 on N12's via, pad 2 on N13's (ground), upright
+#   C92  +1V8  between rows 11 and 12 east of N12, over unused balls: a via of the in-pad size at each
+#              pad, in a gap between unused balls, the +1V8 one 0.79 mm from N12's on the In8 flood
+# under_caps() checks each against the ball map, so a ball given a net later stops the generator.
+# The rest of the decoupling sits round the array.
+UNDER_CAPS = [("+1V0", "H13", (0.32, 0.0), 0, ()),           # rail, ball, centre from the ball, rotation, vias from the ball
+              ("+1V8", "N12", (0.0, 0.25), 90, ()),
+              ("+1V8", "N12", (1.23, -0.25), 0, (("+1V8", 0.75, -0.25), ("GND", 1.75, -0.25)))]
+CAP_0201_PITCH, CAP_0201_PAD = 0.64, (0.46, 0.4)    # between the centres of a 0201's pads; a pad, along and across
+VIA_PAD_KEEP = 0.2                       # mm from a ball's centre to a pad of another net, for the via in the ball's land
+UNDER_VIA = (0.25, 0.15)                 # land and drill of a via under the array: the in-pad via's
 
 
-def diagonal_caps():
-    """[(supply ball, ground ball)] one diagonal step apart, both off the outer ring, each ball used
-    once, clear of J1 and of each other."""
+def under_caps():
+    """[(rail, x, y, rotation, vias)] for UNDER_CAPS, checked against the ball map: no pad within
+    VIA_PAD_KEEP of a ball of another net that has a via in its land, and each via (net, x, y) in a gap
+    between four balls that have none."""
     net = {ball: ball_net(fn) for fn, ball in BALLS}
-    at = {(BALL_ROWS.index(b[0]), int(b[1:])): b for b in net}
-    inner = lambda r, c: 0 < r < 15 and 1 < c < 16
-    used, out, centres = set(), [], []
-    for rail in DIAGONAL_RAILS:
-        for (r, c), ball in sorted(at.items()):
-            if net[ball] != rail or ball in used or not inner(r, c):
-                continue
-            for dr, dc in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-                gnd = at.get((r + dr, c + dc))
-                if not gnd or net[gnd] != "GND" or gnd in used or not inner(r + dr, c + dc):
-                    continue
-                (x0, y0), (x1, y1) = ball_xy(ball), ball_xy(gnd)
-                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-                h = CAP_0201_HALF
-                if mx - h < J1_BOX[2] and mx + h > J1_BOX[0] and my - h < J1_BOX[3] and my + h > J1_BOX[1]:
-                    continue
-                if any(abs(mx - x) < 2 * h and abs(my - y) < 2 * h for x, y in centres):
-                    continue
-                out.append((ball, gnd))
-                used |= {ball, gnd}
-                centres.append((mx, my))
-                break
+    ring = lambda ball: ball[0] in "AT" or ball[1:] in ("1", "16")       # no via in an outer ball's land
+    out = []
+    for rail, ball, (dx, dy), rot, vias in UNDER_CAPS:
+        bx, by = ball_xy(ball)
+        x, y = bx + dx, by + dy
+        if net[ball] != rail:
+            err(f"capture: {ball} is no longer {rail}; the capacitor under the FPGA beside it has lost its rail")
+        # the bottom side is mirrored: pad 1 lies towards lower x at 0 degrees, lower y at 90, higher x at 180 (tests hold it)
+        ux, uy = {0: (-1, 0), 90: (0, -1), 180: (1, 0), 270: (0, 1)}[rot]
+        along, across = CAP_0201_PAD
+        for sign, pad_net in ((1, rail), (-1, "GND")):
+            px, py = x + sign * ux * CAP_0201_PITCH / 2, y + sign * uy * CAP_0201_PITCH / 2
+            hx, hy = (along / 2, across / 2) if ux else (across / 2, along / 2)
+            for other, other_net in net.items():
+                ox, oy = ball_xy(other)
+                gap = (max(abs(ox - px) - hx, 0) ** 2 + max(abs(oy - py) - hy, 0) ** 2) ** 0.5
+                if other_net and other_net != pad_net and not ring(other) and gap < VIA_PAD_KEEP - 1e-6:
+                    err(f"capture: the capacitor under the FPGA beside {ball} is in the way of the via in {other} ({other_net})")
+        placed = []
+        for via_net, vx, vy in vias:
+            vx, vy = round(bx + vx, 3), round(by + vy, 3)
+            far = {other: ((ball_xy(other)[0] - vx) ** 2 + (ball_xy(other)[1] - vy) ** 2) ** 0.5 for other in net}
+            if any(d < 0.35 or (d < 0.45 and net[other] and not ring(other)) for other, d in far.items()):
+                err(f"capture: the {via_net} via under the FPGA at ({vx}, {vy}) is not in a gap between balls without vias")
+            placed.append((via_net, vx, vy) + UNDER_VIA)
+        out.append((rail, round(x, 3), round(y, 3), rot, placed))
     return out
-
-
-def diagonal_rot(supply, gnd):
-    """Rotation of a bottom-side 0201 that puts pad 1 on the supply ball and pad 2 on the ground ball.
-    The bottom side is mirrored, so these differ from the top side's (checked in tools/kicad.py)."""
-    (x0, y0), (x1, y1) = ball_xy(supply), ball_xy(gnd)
-    return {(-1, -1): 45, (-1, 1): -45, (1, -1): 135, (1, 1): -135}[(1 if x0 > x1 else -1, 1 if y0 > y1 else -1)]
 
 
 # ---- The board ------------------------------------------------------------
@@ -675,9 +687,9 @@ def build():
     b.row(2.0, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
                                                       ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])
     # The 80-pin J1 occupies the middle of the bottom side, and the FPGA's balls carry vias in their
-    # pads (see diagonal_caps), so the FPGA decoupling sits round the array: below and left of it
-    # beside J1, a row above it, a column on its right, a strip on the top side beside its edge, and a
-    # 0201 straight across each diagonal supply-ground pair of balls that has room.
+    # pads (see under_caps), so the FPGA decoupling sits round the array: below and left of it
+    # beside J1, a row above it, a column on its right, a strip on the top side beside its edge, and
+    # three 0201s under the array with pad 1 on a supply ball's via or tied to it (UNDER_CAPS).
     b.caps(22.5, 11.92, ["+1V0"] * 4, per_row=2)
     b.caps(14.4, 16.9, ["+1V0", "+1V0", "+1V8", "+1V8"], per_row=2)
     b.caps(14.6, 21.8, ["+1V0"] * 4 + ["+1V8"] * 3)
@@ -685,10 +697,8 @@ def build():
     b.caps(4.6, 24.85, ["+3V3"] * 6 + ["+1V2"] * 4 + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4,
            per_row=9, side="top")
     b.caps(11.5, 23.0, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
-    for supply, gnd in diagonal_caps():
-        (x0, y0), (x1, y1) = ball_xy(supply), ball_xy(gnd)
-        b.two("C", "100n", ball_net(dict((v, k) for k, v in BALLS)[supply]), "GND",
-              (x0 + x1) / 2, (y0 + y1) / 2, rot=diagonal_rot(supply, gnd))
+    for rail, x, y, rot, _ in under_caps():
+        b.two("C", "100n", rail, "GND", x, y, rot=rot)
     # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
     can_tx = [f"CAN{i}_TXD" for i in range(10)]
     b.row(2.0, 20.4, [("R", "2.2k", n, "+1V8") for n in can_tx[:8]], per_row=8)
