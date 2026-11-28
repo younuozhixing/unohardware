@@ -27,8 +27,8 @@ Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders th
 
 | Case | Outside | For |
 |---|---|---|
-| `uno_case` | 47.3 x 37.7 x 34.4 mm, 61 cm³ | The stack alone |
-| `uno_case_ai` | 90.5 x 37.7 x 67.7 mm, 231 cm³ | The stack on a plinth that holds Axelera's fan-cooled Metis accelerator card: 214 TOPS |
+| `uno_case` | 47.3 x 37.7 x 34.6 mm, 62 cm³ | The stack alone |
+| `uno_case_ai` | 90.5 x 37.7 x 67.9 mm, 232 cm³ | The stack on a plinth that holds Axelera's fan-cooled Metis accelerator card: 214 TOPS |
 
 The AI case is the same generator with a plinth under the stack; the upper part, lid and fan are identical. Both cases pass the clash check with each adapter card.
 
