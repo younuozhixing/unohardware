@@ -68,7 +68,7 @@ make boards    # KiCad projects, BOMs, netlists, placement files, fabrication fi
 make case      # STL files and renders of the case (needs the local uno-scad container image)
 make drivers   # Linux modules, against the kernel headers in KDIR
 sh tools/images.sh   # once: build the local uno-route, uno-scad, uno-rtl and uno-kbuild22 container images
-make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
+make route     # autoroute the boards into routed/ (Freerouting 1.9.0 in the uno-route image, and 2.6.0 natively for the capture board)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
 make si        # audit impedance, coupling, return path, vias and supply copper of the routed boards: si_report.md
 make release   # gate each routed board for fabrication: writes fab/release/<board>/ or says why not
@@ -83,6 +83,8 @@ make test      # unit tests of the generator and its checks (pytest)
 make check     # lint, boards, tests and the case clash checks in one go
 make serve     # local viewer at http://127.0.0.1:8137/viewer/
 ```
+
+Two versions of the autorouter are in use, and `routed/status.csv` names the one each board was routed with. Freerouting 1.9.0, a jar run in the `uno-route` container, routed the five released boards. Freerouting 2.6.0 (25 Nov 2026) routes the capture board: the project's native command-line build, with no container and no Java, installed by `sh tools/images.sh router <tar.gz>`, which checks its SHA-256 (`tools/images.sh` has the sum and the source); `ROUTE_ROUTER=1.9.0` or `2.6.0` picks a version for one run. 2.6.0 goes on line at its start, to its analytics server and to api.github.com for a newer release. `tools/route.py` always runs it with `--usage_and_diagnostic_data.disable_analytics=true`, the switch its own settings file names, and, since the release check has no switch, with its HTTP pointed at a closed local port: watched with `lsof`, it then opens no connection (two hosts without either, one with the flag alone). It is run without its optimisation stage, which on the capture board ran 37 minutes after two passes without writing a result; a run that writes no session file is a failed run and the previous routed board is kept.
 
 `make boards` fails if any check fails, including KiCad's own rule check:
 

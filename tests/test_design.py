@@ -1082,6 +1082,75 @@ def test_via_search_keeps_the_drill_from_other_copper():
     assert route.via_fits((10, 10.36), (track, [], []), edges, via)
 
 
+def test_each_board_names_its_autorouter_and_the_launch_guard_checks_for_it(tmp_path, monkeypatch):
+    """Freerouting 2.6.0 routes the capture board as a program of this machine; 1.9.0 in its container
+    routed the five released boards and still does. Before a route starts the guard looks for the
+    binary or for the jar and the image, whichever the board needs; ROUTE_ROUTER overrides for one run."""
+    monkeypatch.delenv("ROUTE_ROUTER", raising=False)
+    assert route.router_for("uno_capture") == "2.6.0"
+    assert {route.router_for(slug) for slug in route.BOARDS if slug != "uno_capture"} == {"1.9.0"}
+    monkeypatch.setenv("ROUTE_ROUTER", "1.9.0")
+    assert route.router_for("uno_capture") == "1.9.0"
+    monkeypatch.setenv("ROUTE_ROUTER", "3.0")
+    with pytest.raises(SystemExit):
+        route.router_for("uno_capture")
+    monkeypatch.setattr(route, "CLI", str(tmp_path / "none"))
+    assert "FREEROUTING_CLI" in route.router_missing("2.6.0")
+    monkeypatch.setattr(route, "CLI", sys.executable)
+    assert route.router_missing("2.6.0") is None
+    monkeypatch.setattr(route, "JAR", str(tmp_path / "none.jar"))
+    assert "FREEROUTING_JAR" in route.router_missing("1.9.0")
+    monkeypatch.setattr(route, "JAR", __file__)
+    monkeypatch.setattr(route.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1))
+    assert "uno-route" in route.router_missing("1.9.0")
+    # the settings 2.6.0 runs with: no optimisation stage, no window, nothing sent out
+    assert {"--router.optimizer.enabled=false", "--gui.enabled=false",
+            "--usage_and_diagnostic_data.disable_analytics=true"} <= set(route.CLI_FLAGS)
+    assert "-Dhttps.proxyHost=127.0.0.1" in route.CLI_OFFLINE and "-Dhttps.proxyPort=9" in route.CLI_OFFLINE
+
+
+def test_tracks_the_router_drew_under_the_minimum_width_are_taken_out(design):
+    """Freerouting 2.6.0's neck-down: 0.054 mm stubs where the board's minimum is 0.075. They go, and
+    the path search lays the connection again."""
+    import pcbnew
+    board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
+    least = board.GetDesignSettings().m_TrackMinWidth
+    assert least == pcbnew.FromMM(0.075)
+    for width, net in ((0.054, "US9_TRIG"), (0.075, "US8_TRIG"), (0.09, "US7_TRIG")):
+        track = pcbnew.PCB_TRACK(board)
+        track.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(110), pcbnew.FromMM(110)))
+        track.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(111), pcbnew.FromMM(110)))
+        track.SetWidth(pcbnew.FromMM(width))
+        track.SetNet(board.FindNet(net))
+        board.Add(track)
+    assert route.drop_necks(board) == ["US9_TRIG"]
+    assert sorted(t.GetWidth() for t in board.GetTracks()) == [least, pcbnew.FromMM(0.09)]
+
+
+def test_the_native_router_is_stopped_when_idle_or_late(monkeypatch):
+    """run_router with no container name watches a process of this machine: one that does nothing for
+    STALL_S is killed as stalled, one that works past its time limit is killed with return code 124
+    (2.6.0 has no time limit of its own), and one that finishes is left alone."""
+    monkeypatch.setattr(route, "STALL_POLL", 0.2)
+    monkeypatch.setattr(route, "STALL_S", 0.4)
+    log, stalled = route.run_router(["sleep", "30"], None, 60)
+    assert stalled and log.returncode != 0
+    monkeypatch.setattr(route, "STALL_S", 60)
+    busy = [sys.executable, "-c", "while True: pass"]
+    log, stalled = route.run_router(busy, None, 0.3)
+    assert not stalled and log.returncode == 124
+    log, stalled = route.run_router([sys.executable, "-c", "print('done')"], None, 60)
+    assert not stalled and log.returncode == 0 and log.stdout == "done\n"
+
+
+def test_a_finish_run_keeps_the_router_version_in_the_status_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(route, "ROOT", str(tmp_path))
+    route.save([dict(board="uno_capture", routed="partly", unrouted=3, tracks=1, vias=1, violations="none", router="2.6.0")])
+    route.save([dict(board="uno_capture", routed="yes", unrouted=0, tracks=2, vias=1, violations="none")])
+    assert (tmp_path / "routed" / "status.csv").read_text().splitlines() == [
+        "board,routed,unrouted,tracks,vias,violations,router", "uno_capture,yes,0,2,1,none,2.6.0"]
+
+
 @pytest.mark.parametrize("outcome", ["no session written", "session import failed", "raise"])
 def test_failed_router_run_keeps_the_previous_board(tmp_path, monkeypatch, outcome):
     """Freerouting saves only at the end, so a run that times out leaves nothing. On 22 Nov such a
@@ -1104,6 +1173,7 @@ def test_failed_router_run_keeps_the_previous_board(tmp_path, monkeypatch, outco
 
     monkeypatch.setattr(route, "_route", fake)
     monkeypatch.setattr(route, "JAR", __file__)
+    monkeypatch.setattr(route, "CLI", sys.executable)             # the capture board's router is a binary, not an image
     monkeypatch.setattr(route.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
     monkeypatch.setattr(sys, "argv", ["route.py", "uno_capture"])
     with pytest.raises((SystemExit, RuntimeError)):
