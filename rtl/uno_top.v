@@ -25,6 +25,7 @@ module uno_top #(
     output wire        spi_miso,
     output wire        host_irq_n,
     input  wire [7:0]  uart_rxd,
+    output wire [7:0]  uart_txd,
     input  wire [9:0]  can_rxd,
     output wire [9:0]  can_txd,
     output wire        imu0_sclk,        // SPI master to the on-board ICM-45686
@@ -92,7 +93,7 @@ module uno_top #(
     uno_core #(.CLK_HZ(CLK_HZ), .FIFO_DEPTH(FIFO_DEPTH), .SCLK_DIV(SCLK_DIV),
                .CLKS_PER_BIT_OVERRIDE(CLKS_PER_BIT_OVERRIDE), .PPS_TIMEOUT_OVERRIDE(PPS_TIMEOUT_OVERRIDE)) core (
         .clk(clk), .rst(rst_i), .bus_addr(bus_addr), .bus_wr(bus_wr), .bus_rd(bus_rd), .bus_wdata(bus_wdata),
-        .bus_rdata(bus_rdata), .irq(irq), .uart_rxd(uart_rxd), .can_rxd(can_rxd), .can_txd(can_txd),
+        .bus_rdata(bus_rdata), .irq(irq), .uart_rxd(uart_rxd), .uart_txd(uart_txd), .can_rxd(can_rxd), .can_txd(can_txd),
         .imu0_sclk(imu0_sclk), .imu0_mosi(imu0_mosi), .imu0_cs_n(imu0_cs_n), .imu0_miso(imu0_miso),
         .imu1_sclk_scl(imu1_sclk_scl), .imu1_mosi_sda(imu1_mosi_sda), .imu1_cs_txd(imu1_cs_txd),
         .imu1_miso_rxd(imu1_miso_rxd),

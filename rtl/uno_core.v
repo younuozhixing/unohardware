@@ -9,7 +9,8 @@
 //
 // Records wait in a queue here until the host reads them over SPI (uno_spi.v, joined in uno_top.v).
 //
-// Not implemented: CAN-FD (licensed IP), UART transmit, and the RS-485 driver enables.
+// Not implemented: CAN-FD (licensed IP), and the RS-485 driver enables.
+// UART transmit added 3 Dec 2026.
 `timescale 1ns/1ps
 module uno_core #(
     // The capture board's only clock is the 25 MHz TCXO on CLK25_TCXO (Y1, ball G1). The three
@@ -33,6 +34,7 @@ module uno_core #(
     output wire         irq,
     // board pins
     input  wire [7:0]   uart_rxd,
+    output wire [7:0]   uart_txd,      // UART transmit lines, idle high; driven by uno_uart_tx
     input  wire [9:0]   can_rxd,
     output wire [9:0]   can_txd,
     input  wire         imu0_miso,     // on-board ICM-45686
@@ -104,6 +106,13 @@ module uno_core #(
     reg [511:0] imu_rx_r [0:1];
     reg [1:0]  imu_done;
     reg        evt_run;
+    // UART transmit: one descriptor
+    reg [7:0]  tx_source, tx_channel, tx_len;
+    reg [31:0] tx_id;
+    reg [511:0] tx_data_buf;
+    reg        tx_go;
+    reg        tx_active;          // the sequencer is feeding bytes of one record to a UART
+    reg [6:0]  tx_pos;             // next byte of the record to hand to the UART
     assign sens_en   = ctrl[0];
     assign can_stb_a = ctrl[1];
     assign can_stb_b = ctrl[2];
@@ -153,6 +162,16 @@ module uno_core #(
     generate for (g = 0; g < NUART; g = g + 1) begin : uart
         uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_rxd[g]),
             .valid(uart_valid[g]), .data(uart_data[8*g +: 8]), .err(uart_err[g]));
+    end endgenerate
+
+    // ---- UART transmitters ----
+    reg [7:0]          tx_start;
+    reg [8*NUART-1:0]  tx_data_r;
+    wire [NUART-1:0]   tx_busy;
+    generate for (g = 0; g < NUART; g = g + 1) begin : uarttx
+        uno_uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) tx (.clk(clk), .rst(rst),
+            .start(tx_start[g]), .data(tx_data_r[8*g +: 8]),
+            .txd(uart_txd[g]), .busy(tx_busy[g]));
     end endgenerate
 
     // ---- CAN receivers: one per transceiver, classic frames ----
@@ -383,8 +402,26 @@ module uno_core #(
             can_mask <= 10'h3ff; can_timing <= 0;
             imu_port <= 0; imu_write <= 0; imu_len <= 7'd0; imu_addr <= 0; imu_poll <= 0;
             imu_go_pulse <= 0; imu_tx_r[0] <= 0; imu_tx_r[1] <= 0;
+            tx_source <= 0; tx_channel <= 0; tx_len <= 0; tx_id <= 0; tx_data_buf <= 0;
+            tx_go <= 0; tx_active <= 0; tx_pos <= 0; tx_start <= 0; tx_data_r <= 0;
         end else begin
             imu_go_pulse <= 1'b0;
+            tx_start <= 8'd0;
+            // UART transmit sequencer: when tx_go is pulsed, send tx_len bytes from tx_data_buf to the
+            // channel named in tx_source (which must be SRC_UART) and tx_channel. One byte per clock
+            // while that UART is not busy. The register read of REG_TX_GO returns 1 while active.
+            if (tx_go && !tx_active && tx_source == SRC_UART && tx_channel < NUART && tx_len <= 64) begin
+                tx_active <= 1'b1; tx_pos <= 0;
+            end else if (tx_active) begin
+                if (tx_pos < tx_len && !tx_busy[tx_channel]) begin
+                    tx_start[tx_channel] <= 1'b1;
+                    tx_data_r[8*tx_channel +: 8] <= tx_data_buf[8*tx_pos +: 8];
+                    tx_pos <= tx_pos + 1'b1;
+                end else if (tx_pos >= tx_len) begin
+                    tx_active <= 1'b0;
+                end
+            end
+            tx_go <= 1'b0;
             if (bus_wr) case (bus_addr)
                 REG_IRQ_ENABLE[11:0]:   irq_enable <= bus_wdata[1:0];
                 REG_CTRL[11:0]:         ctrl <= bus_wdata[3:0];
@@ -407,9 +444,14 @@ module uno_core #(
                 end
                 REG_IMU_ADDR[11:0]:     imu_addr <= bus_wdata[7:0];
                 REG_IMU_POLL[11:0]:     imu_poll <= bus_wdata;
+                REG_TX_HDR[11:0]:       {tx_len, tx_channel, tx_source} <= {bus_wdata[23:16], bus_wdata[15:8], bus_wdata[7:0]};
+                REG_TX_ID[11:0]:        tx_id <= bus_wdata;
+                REG_TX_GO[11:0]:        if (bus_wdata[0]) tx_go <= 1'b1;
                 default:
                     if (bus_addr >= REG_IMU_TX[11:0] && bus_addr < REG_IMU_TX[11:0] + 12'd64)
                         imu_tx_r[imu_port][32 * ((bus_addr - REG_IMU_TX[11:0]) >> 2) +: 32] <= bus_wdata;
+                    else if (bus_addr >= REG_TX_DATA[11:0] && bus_addr < REG_TX_DATA[11:0] + 12'd64)
+                        tx_data_buf[32 * ((bus_addr - REG_TX_DATA[11:0]) >> 2) +: 32] <= bus_wdata;
             endcase
             if (bus_rd) begin
                 case (bus_addr)
@@ -442,9 +484,14 @@ module uno_core #(
                     REG_EVT_LEVEL[11:0]:    bus_rdata <= level;
                     REG_EVT_CTRL[11:0]:     bus_rdata <= {31'd0, evt_run};
                     REG_EVT_DROPPED[11:0]:  bus_rdata <= evt_dropped;
+                    REG_TX_HDR[11:0]:       bus_rdata <= {8'd0, tx_len, tx_channel, tx_source};
+                    REG_TX_ID[11:0]:        bus_rdata <= tx_id;
+                    REG_TX_GO[11:0]:        bus_rdata <= {31'd0, tx_active};
                     default:
                         if (bus_addr >= REG_IMU_RX[11:0] && bus_addr < REG_IMU_RX[11:0] + 12'd64)
                             bus_rdata <= imu_rx_r[imu_port][32 * ((bus_addr - REG_IMU_RX[11:0]) >> 2) +: 32];
+                        else if (bus_addr >= REG_TX_DATA[11:0] && bus_addr < REG_TX_DATA[11:0] + 12'd64)
+                            bus_rdata <= tx_data_buf[32 * ((bus_addr - REG_TX_DATA[11:0]) >> 2) +: 32];
                         else bus_rdata <= 32'd0;
                 endcase
             end

@@ -315,7 +315,9 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 
 static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
 {
+	struct uno_capture *uno = to_uno(file);
 	struct uno_event ev;
+	int i;
 
 	if (count != sizeof(ev))
 		return -EINVAL;
@@ -323,12 +325,24 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 		return -EFAULT;
 	if (ev.len > UNO_DATA_MAX)
 		return -EINVAL;
+	/* Only UART transmit for now: source must be SRC_UART, channel 0-7, up to 64 bytes */
+	if (ev.source != UNO_SRC_UART || ev.channel >= 8)
+		return -EOPNOTSUPP;
 
-	/* The FPGA has no transmit path: CAN-FD needs a Bosch licence and the UART
-	 * transmitters are not written yet (rtl/uno_core.v). The registers exist in the
-	 * map but read back zero and are ignored, so reporting success here would lose
-	 * the record without a trace. Refuse it until the logic is there. */
-	return -EOPNOTSUPP;
+	mutex_lock(&uno->lock);
+	uno_wr(uno, UNO_REG_TX_HDR, ev.source | (ev.channel << 8) | (ev.len << 16));
+	uno_wr(uno, UNO_REG_TX_ID, ev.id);
+	for (i = 0; i < (ev.len + 3) / 4; i++)
+		uno_wr(uno, UNO_REG_TX_DATA + 4 * i, ((u32 *)ev.data)[i]);
+	uno_wr(uno, UNO_REG_TX_GO, 1);
+	/* Poll for completion: the FPGA's byte sequencer reads busy while sending */
+	for (i = 0; i < 100; i++) {
+		if (!uno_rd(uno, UNO_REG_TX_GO))
+			break;
+		usleep_range(100, 200);
+	}
+	mutex_unlock(&uno->lock);
+	return count;
 }
 
 static __poll_t uno_poll(struct file *file, poll_table *wait)
