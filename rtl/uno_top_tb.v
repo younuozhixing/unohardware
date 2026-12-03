@@ -8,7 +8,7 @@ module uno_top_tb;
     always #5 clk = ~clk;                                    // 100 MHz in simulation only
 
     reg  spi_sclk = 0, spi_cs_n = 1, spi_mosi = 0; wire spi_miso, host_irq_n;
-    reg  [7:0]  uart_rxd = 8'hff; reg [11:0] frame_start = 0, us_echo = 0;
+    reg  [7:0]  uart_rxd = 8'hff; wire [7:0] uart_txd; reg [11:0] frame_start = 0, us_echo = 0;
 
     // The board's pads. This models the outside world: pull-ups on the I2C lines, an external driver
     // on GPIO, and nothing else driving them while the FPGA has its output enable on.
@@ -287,6 +287,15 @@ module uno_top_tb;
         check(dut.core.imu_tx_r[0][63:32] == 32'hcafebabe, "IMU transmit word lands in port 0's buffer");
         wr(REG_IMU_POLL, 32'd1000000); rd(REG_IMU_POLL); check(q == 32'd1000000, "IMU poll period");
         wr(REG_IMU_POLL, 0);
+
+        // UART transmit: write a record to the TX registers, pulse TX_GO, check that busy reads back
+        wr(REG_TX_HDR, (3 << 16) | (2 << 8) | SRC_UART);  // len=3, channel=2, source=UART
+        wr(REG_TX_DATA, 32'h00636261);                    // "abc" in little-endian
+        wr(REG_TX_GO, 1);
+        rd(REG_TX_GO); check(q == 1, "TX_GO reads back 1 while the sequencer is active");
+        repeat (CLKS_PER_BIT * 10 * 4) @(posedge clk);    // wait for three bytes at 115200 baud
+        rd(REG_TX_GO); check(q == 0, "TX_GO reads back 0 after transmission completes");
+        check(uart_txd[2] == 1'b1, "UART channel 2 returns to idle after transmit");
 
         if (failures == 0) $display("PASS: %0d checks", checks);
         else $display("FAILED: %0d of %0d checks", failures, checks);
