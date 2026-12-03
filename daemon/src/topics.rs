@@ -166,6 +166,11 @@ pub fn parse_payload(bytes: &[u8]) -> Option<Event> {
     if bytes.len() != HEADER_BYTES + len as usize || len as usize > crate::decode::DATA_MAX {
         return None;
     }
+    // The same range check the wire parser applies: a consumer that indexes per-channel state must
+    // never see a channel its source could not have produced, whatever was published.
+    if !crate::decode::channel_ok(source, channel) {
+        return None;
+    }
     let mut data = [0u8; crate::decode::DATA_MAX];
     data[..len as usize].copy_from_slice(&bytes[HEADER_BYTES..]);
     Some(Event {
@@ -277,5 +282,17 @@ mod tests {
         let mut p = payload(&ev(SRC_UART, 0));
         p.push(0); // len says 0 but there is one extra byte
         assert!(parse_payload(&p).is_none());
+    }
+
+    #[test]
+    fn payload_rejects_a_channel_or_source_out_of_range() {
+        // bytes 8 and 9 are source and channel: a crafted payload with a channel the source cannot
+        // carry is refused, not handed to a consumer that indexes per-channel state
+        let mut p = payload(&ev(SRC_UART, 0));
+        p[9] = 200;
+        assert!(parse_payload(&p).is_none(), "UART channel 200");
+        let mut p = payload(&ev(SRC_CAN, 0));
+        p[8] = 99;
+        assert!(parse_payload(&p).is_none(), "unknown source 99");
     }
 }

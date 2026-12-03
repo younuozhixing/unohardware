@@ -360,7 +360,10 @@ fn publish_status(dir: &str, hz: u32, stop: &AtomicBool) {
         }
     };
     let path = format!("{dir}/status");
-    let period = Duration::from_millis(1000 / u64::from(hz.max(1)));
+    // Never zero: at more than 1000 Hz the integer division would give a zero period and this
+    // thread would busy-loop; one millisecond is the most the board's SPI status read can keep up
+    // with anyway.
+    let period = Duration::from_millis((1000 / u64::from(hz.max(1))).max(1));
     let mut next = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         match std::fs::read_to_string(&path) {
