@@ -51,6 +51,8 @@ struct uno_tty {
 	struct device *fpga;		/* the capture FPGA's SPI device */
 	struct tty_driver *driver;
 	struct uno_tty_port *ports;
+	bool registered;		/* the driver reached tty_register_driver() */
+	unsigned int n_devs;		/* ttys registered with tty_register_device() */
 };
 
 /* ---- the tap: records to the tty of their channel ----------------------- */
@@ -140,9 +142,10 @@ static void uno_tty_free(struct uno_tty *u)
 	int i;
 
 	if (u->driver) {
-		for (i = 0; i < UNO_TTY_PORTS; i++)
-			tty_unregister_device(u->driver, i);
-		tty_unregister_driver(u->driver);
+		while (u->n_devs)	/* only the ttys that were registered */
+			tty_unregister_device(u->driver, --u->n_devs);
+		if (u->registered)
+			tty_unregister_driver(u->driver);
 		tty_driver_kref_put(u->driver);
 		u->driver = NULL;
 	}
@@ -191,6 +194,7 @@ static int uno_tty_probe(struct platform_device *pdev)
 	ret = tty_register_driver(u->driver);
 	if (ret)
 		goto err;
+	u->registered = true;
 	for (i = 0; i < UNO_TTY_PORTS; i++) {
 		struct device *ttydev = tty_register_device(u->driver, i, dev);
 
@@ -198,6 +202,7 @@ static int uno_tty_probe(struct platform_device *pdev)
 			ret = PTR_ERR(ttydev);
 			goto err;
 		}
+		u->n_devs++;
 	}
 	/* last: from here records arrive, and every tty they could go to exists */
 	tap.ctx = u;
