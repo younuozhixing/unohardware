@@ -12,5 +12,7 @@
 pub mod decode;
 pub mod topics;
 
-pub use decode::{Event, RecordError, SRC_CAN, SRC_FRAME, SRC_GPIO, SRC_IMU, SRC_ULTRASONIC, SRC_UART};
+pub use decode::{
+    Event, RecordError, SRC_CAN, SRC_FRAME, SRC_GPIO, SRC_IMU, SRC_UART, SRC_ULTRASONIC,
+};
 pub use topics::{parse_payload, payload, topic_for, Topic, TOPICS};

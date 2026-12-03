@@ -88,7 +88,14 @@ fn u32_at(b: &[u8; RECORD_BYTES], at: usize) -> u32 {
 
 fn u64_at(b: &[u8; RECORD_BYTES], at: usize) -> u64 {
     u64::from_le_bytes([
-        b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4], b[at + 5], b[at + 6], b[at + 7],
+        b[at],
+        b[at + 1],
+        b[at + 2],
+        b[at + 3],
+        b[at + 4],
+        b[at + 5],
+        b[at + 6],
+        b[at + 7],
     ])
 }
 
@@ -178,31 +185,71 @@ mod tests {
     #[test]
     fn parses_the_layout_the_fpga_builds() {
         let e = Event::parse(&record(SRC_UART, 3, 1, 0, 0, 1234)).unwrap();
-        assert_eq!((e.source, e.channel, e.len, e.timestamp_ns), (SRC_UART, 3, 1, 1234));
+        assert_eq!(
+            (e.source, e.channel, e.len, e.timestamp_ns),
+            (SRC_UART, 3, 1, 1234)
+        );
         assert_eq!(e.payload(), &[0]);
         assert_eq!(e.label(), "uart3");
     }
 
     #[test]
     fn rejects_wrong_length() {
-        assert_eq!(Event::parse(&[0u8; 79]).unwrap_err(), RecordError::Length(79));
-        assert_eq!(Event::parse(&[0u8; 81]).unwrap_err(), RecordError::Length(81));
+        assert_eq!(
+            Event::parse(&[0u8; 79]).unwrap_err(),
+            RecordError::Length(79)
+        );
+        assert_eq!(
+            Event::parse(&[0u8; 81]).unwrap_err(),
+            RecordError::Length(81)
+        );
     }
 
     #[test]
     fn rejects_impossible_records() {
-        assert_eq!(Event::parse(&record(0, 0, 0, 0, 0, 0)).unwrap_err(), RecordError::Source(0));
-        assert_eq!(Event::parse(&record(9, 0, 0, 0, 0, 0)).unwrap_err(), RecordError::Source(9));
-        assert_eq!(Event::parse(&record(SRC_UART, 8, 0, 0, 0, 0)).unwrap_err(),
-                   RecordError::Channel { source: SRC_UART, channel: 8 });
-        assert_eq!(Event::parse(&record(SRC_CAN, 10, 0, 0, 0, 0)).unwrap_err(),
-                   RecordError::Channel { source: SRC_CAN, channel: 10 });
-        assert_eq!(Event::parse(&record(SRC_ULTRASONIC, 12, 0, 0, 0, 0)).unwrap_err(),
-                   RecordError::Channel { source: SRC_ULTRASONIC, channel: 12 });
-        assert_eq!(Event::parse(&record(SRC_FRAME, 12, 0, 0, 0, 0)).unwrap_err(),
-                   RecordError::Channel { source: SRC_FRAME, channel: 12 });
-        assert_eq!(Event::parse(&record(SRC_GPIO, 1, 0, 0, 0, 0)).unwrap_err(),
-                   RecordError::Channel { source: SRC_GPIO, channel: 1 });
+        assert_eq!(
+            Event::parse(&record(0, 0, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Source(0)
+        );
+        assert_eq!(
+            Event::parse(&record(9, 0, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Source(9)
+        );
+        assert_eq!(
+            Event::parse(&record(SRC_UART, 8, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Channel {
+                source: SRC_UART,
+                channel: 8
+            }
+        );
+        assert_eq!(
+            Event::parse(&record(SRC_CAN, 10, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Channel {
+                source: SRC_CAN,
+                channel: 10
+            }
+        );
+        assert_eq!(
+            Event::parse(&record(SRC_ULTRASONIC, 12, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Channel {
+                source: SRC_ULTRASONIC,
+                channel: 12
+            }
+        );
+        assert_eq!(
+            Event::parse(&record(SRC_FRAME, 12, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Channel {
+                source: SRC_FRAME,
+                channel: 12
+            }
+        );
+        assert_eq!(
+            Event::parse(&record(SRC_GPIO, 1, 0, 0, 0, 0)).unwrap_err(),
+            RecordError::Channel {
+                source: SRC_GPIO,
+                channel: 1
+            }
+        );
     }
 
     #[test]
@@ -213,7 +260,10 @@ mod tests {
 
     #[test]
     fn rejects_len_past_the_buffer() {
-        assert_eq!(Event::parse(&record(SRC_CAN, 0, 65, 0, 0, 0)).unwrap_err(), RecordError::Len(65));
+        assert_eq!(
+            Event::parse(&record(SRC_CAN, 0, 65, 0, 0, 0)).unwrap_err(),
+            RecordError::Len(65)
+        );
     }
 
     #[test]

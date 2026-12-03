@@ -19,9 +19,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use unomsg::ShmPublisher;
 use uno_daemon::decode::{split_records, RECORD_BYTES};
 use uno_daemon::topics::{payload, topic_for, Topic, RING_BYTES, TOPICS};
+use unomsg::ShmPublisher;
 
 const DEFAULT_DEVICE: &str = "/dev/uno_capture0";
 /// One read takes at most this many records (80 bytes each, the driver hands out 64).
@@ -126,7 +126,9 @@ struct Publishers {
 
 impl Publishers {
     fn new() -> Self {
-        Self { map: HashMap::new() }
+        Self {
+            map: HashMap::new(),
+        }
     }
 
     fn send(&mut self, topic: Topic, bytes: &[u8]) -> Result<(), String> {
@@ -136,14 +138,21 @@ impl Publishers {
                 .map_err(|e| format!("{name}: {e}"))?;
             self.map.insert(name, p);
         }
-        self.map.get_mut(name).unwrap().send_now(bytes).map_err(|e| format!("{name}: {e}"))
+        self.map
+            .get_mut(name)
+            .unwrap()
+            .send_now(bytes)
+            .map_err(|e| format!("{name}: {e}"))
     }
 }
 
 /// Where the board's status goes. It is not in [`TOPICS`] because it is about the board rather
 /// than about a sensor, so it takes the id after the last sensor topic.
 fn status_topic() -> Topic {
-    Topic { name: "uno.status", service: TOPICS[TOPICS.len() - 1].service + 1 }
+    Topic {
+        name: "uno.status",
+        service: TOPICS[TOPICS.len() - 1].service + 1,
+    }
 }
 
 /// What one batch of records produced.
@@ -177,8 +186,11 @@ impl Stats {
     }
 
     fn line(&self) -> String {
-        let mut sources: Vec<String> =
-            self.per_source.iter().map(|(s, n)| format!("{s}:{n}")).collect();
+        let mut sources: Vec<String> = self
+            .per_source
+            .iter()
+            .map(|(s, n)| format!("{s}:{n}"))
+            .collect();
         sources.sort();
         let mut s = format!(
             "published {} records ({} failed), rejected {}, unmapped {}; by source {}",
@@ -319,7 +331,9 @@ fn main() -> ExitCode {
     let status = if args.status_hz > 0 {
         let dir = sysfs_dir(&args.device);
         let stop = Arc::clone(&stop);
-        Some(std::thread::spawn(move || publish_status(&dir, args.status_hz, &stop)))
+        Some(std::thread::spawn(move || {
+            publish_status(&dir, args.status_hz, &stop)
+        }))
     } else {
         None
     };

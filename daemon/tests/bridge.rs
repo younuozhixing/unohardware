@@ -7,9 +7,9 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use unomsg::ShmSubscriber;
 use uno_daemon::decode::{DATA_MAX, RECORD_BYTES};
 use uno_daemon::topics::{parse_payload, Topic, RING_BYTES, TOPICS};
+use unomsg::ShmSubscriber;
 
 fn record(source: u8, channel: u8, len: u8, id: u32, ts: u64, fill: u8) -> [u8; RECORD_BYTES] {
     let mut b = [0u8; RECORD_BYTES];
@@ -26,7 +26,11 @@ fn record(source: u8, channel: u8, len: u8, id: u32, ts: u64, fill: u8) -> [u8; 
 }
 
 fn topic(name: &str) -> Topic {
-    TOPICS.iter().find(|t| t.name == name).copied().unwrap_or_else(|| panic!("no {name}"))
+    TOPICS
+        .iter()
+        .find(|t| t.name == name)
+        .copied()
+        .unwrap_or_else(|| panic!("no {name}"))
 }
 
 fn subscribe(t: Topic) -> ShmSubscriber {
@@ -85,20 +89,35 @@ fn records_reach_their_topics_with_the_fpga_timestamp() {
 
     let mut buf = Vec::new();
     let mut uart2 = uart2;
-    assert!(uart2.wait_for_data(Duration::from_millis(500)), "no uart data");
-    let host_ts = uart2.try_recv_into(&mut buf).unwrap().expect("a uart record");
+    assert!(
+        uart2.wait_for_data(Duration::from_millis(500)),
+        "no uart data"
+    );
+    let host_ts = uart2
+        .try_recv_into(&mut buf)
+        .unwrap()
+        .expect("a uart record");
     let ev = parse_payload(&buf).expect("payload");
     // Two clocks, both preserved: the middleware stamps arrival on this host, the payload keeps
     // the FPGA's event time. Neither may be silently replaced by the other.
     assert!(host_ts > 0, "the middleware timestamped the message");
-    assert_eq!(ev.timestamp_ns, 0x1122_3344_5566_7788, "the FPGA event time survived");
+    assert_eq!(
+        ev.timestamp_ns, 0x1122_3344_5566_7788,
+        "the FPGA event time survived"
+    );
     assert_eq!((ev.source, ev.channel, ev.len), (1, 2, 4));
     assert_eq!(ev.id, 0);
     assert_eq!(ev.payload(), &[0xa0, 0xa1, 0xa2, 0xa3]);
 
     let mut fsync = fsync;
-    assert!(fsync.wait_for_data(Duration::from_millis(500)), "no frame-sync event");
-    fsync.try_recv_into(&mut buf).unwrap().expect("a frame-sync record");
+    assert!(
+        fsync.wait_for_data(Duration::from_millis(500)),
+        "no frame-sync event"
+    );
+    fsync
+        .try_recv_into(&mut buf)
+        .unwrap()
+        .expect("a frame-sync record");
     let ev = parse_payload(&buf).expect("payload");
     assert_eq!(ev.timestamp_ns, 999);
     assert_eq!((ev.source, ev.channel), (6, 255));
@@ -117,7 +136,10 @@ fn a_record_split_across_reads_is_still_published_whole() {
     let whole = dir.join("whole");
     let tail = dir.join("tail");
     std::fs::write(&whole, &bytes[..RECORD_BYTES / 2]).unwrap();
-    std::fs::File::create(&tail).unwrap().write_all(&bytes[RECORD_BYTES / 2..]).unwrap();
+    std::fs::File::create(&tail)
+        .unwrap()
+        .write_all(&bytes[RECORD_BYTES / 2..])
+        .unwrap();
 
     // Two runs against the two halves: the first publishes nothing and keeps its tail, the second
     // sees only the remainder and so also publishes nothing. That is expected; what this asserts
@@ -172,5 +194,8 @@ fn list_topics_prints_the_table_in_order() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), TOPICS.len());
     assert_eq!(lines[0], format!("{}\tuno.uart.0", TOPICS[0].service));
-    assert_eq!(lines[TOPICS.len() - 1], format!("{}\tuno.gpio", TOPICS[TOPICS.len() - 1].service));
+    assert_eq!(
+        lines[TOPICS.len() - 1],
+        format!("{}\tuno.gpio", TOPICS[TOPICS.len() - 1].service)
+    );
 }

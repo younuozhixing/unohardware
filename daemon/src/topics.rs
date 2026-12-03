@@ -12,8 +12,7 @@
 //! configuration, which the middleware's header documents as the escape hatch for exactly this.
 
 use crate::decode::{
-    Event, FRAME_SYNC, NUM_CAMERAS, SRC_CAN, SRC_FRAME, SRC_GPIO, SRC_IMU, SRC_UART,
-    SRC_ULTRASONIC,
+    Event, FRAME_SYNC, NUM_CAMERAS, SRC_CAN, SRC_FRAME, SRC_GPIO, SRC_IMU, SRC_UART, SRC_ULTRASONIC,
 };
 
 /// Service ids the daemon owns. Chosen above the middleware's own range (its telemetry table
@@ -33,7 +32,10 @@ pub struct Topic {
 
 impl Topic {
     const fn new(name: &'static str, index: u16) -> Self {
-        Self { name, service: SERVICE_BASE + index }
+        Self {
+            name,
+            service: SERVICE_BASE + index,
+        }
     }
 }
 
@@ -99,7 +101,7 @@ const fn build_topics() -> [Topic; TOPIC_COUNT as usize] {
 /// the table rather than bad data from the board.
 pub fn topic_for(event: &Event) -> Option<Topic> {
     let index = match event.source {
-        SRC_UART if event.channel < 8 => 0 + event.channel as u16,
+        SRC_UART if event.channel < 8 => event.channel as u16,
         SRC_CAN if event.channel < 10 => 8 + event.channel as u16,
         SRC_ULTRASONIC if event.channel < NUM_CAMERAS => 18 + event.channel as u16,
         SRC_IMU if event.channel < 2 => 30 + event.channel as u16,
@@ -196,7 +198,10 @@ mod tests {
     #[test]
     fn every_documented_source_and_channel_has_a_topic() {
         for ch in 0..8u8 {
-            assert_eq!(topic_for(&ev(SRC_UART, ch)).map(|t| t.name), Some(TOPICS[ch as usize].name));
+            assert_eq!(
+                topic_for(&ev(SRC_UART, ch)).map(|t| t.name),
+                Some(TOPICS[ch as usize].name)
+            );
         }
         for ch in 0..10u8 {
             assert!(topic_for(&ev(SRC_CAN, ch)).is_some(), "can {ch}");
@@ -208,8 +213,14 @@ mod tests {
         for ch in 0..2u8 {
             assert!(topic_for(&ev(SRC_IMU, ch)).is_some(), "imu {ch}");
         }
-        assert_eq!(topic_for(&ev(SRC_FRAME, FRAME_SYNC)).map(|t| t.name), Some("uno.fsync"));
-        assert_eq!(topic_for(&ev(SRC_GPIO, 0)).map(|t| t.name), Some("uno.gpio"));
+        assert_eq!(
+            topic_for(&ev(SRC_FRAME, FRAME_SYNC)).map(|t| t.name),
+            Some("uno.fsync")
+        );
+        assert_eq!(
+            topic_for(&ev(SRC_GPIO, 0)).map(|t| t.name),
+            Some("uno.gpio")
+        );
     }
 
     #[test]
@@ -253,7 +264,10 @@ mod tests {
         assert_eq!(p.len(), HEADER_BYTES + 3);
         let back = parse_payload(&p).unwrap();
         assert_eq!(back.timestamp_ns, e.timestamp_ns);
-        assert_eq!((back.source, back.channel, back.flags, back.len), (e.source, e.channel, e.flags, 3));
+        assert_eq!(
+            (back.source, back.channel, back.flags, back.len),
+            (e.source, e.channel, e.flags, 3)
+        );
         assert_eq!(&back.data[..3], b"abc");
     }
 

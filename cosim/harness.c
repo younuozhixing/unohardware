@@ -716,7 +716,40 @@ int main(int argc, char **argv)
 		n0 = nrec; drain();
 		CHECK(tp->rx_len == 4 && !memcmp(tp->rx, "tty!", 4),
 		      "the looped bytes reach the tty of their channel: %u bytes", tp->rx_len);
+		/* more than one record: a tty write of 130 bytes goes out as 64 + 64 + 2 */
+		{
+			u8 big[130];
+			unsigned int i;
+
+			for (i = 0; i < sizeof(big); i++)
+				big[i] = (u8)('A' + i % 26);
+			tp->rx_len = 0;
+			CHECK(cosim_tty_driver->ops->write_room(&t) == UNO_DATA_MAX,
+			      "a tty reports room for one record");
+			CHECK(cosim_tty_driver->ops->write(&t, big, sizeof(big)) == (int)sizeof(big),
+			      "a write larger than a record is sent whole");
+			settle(600);
+			n0 = nrec; drain();
+			CHECK(tp->rx_len == sizeof(big) && !memcmp(tp->rx, big, sizeof(big)),
+			      "and comes back in order, split into records: %u bytes", tp->rx_len);
+		}
+		/* an RS-485 channel has no looped receiver: the write still leaves the board */
+		{
+			struct tty_struct s = { .index = 4 };
+
+			CHECK(cosim_tty_driver->ops->install(cosim_tty_driver, &s) == 0 &&
+			      cosim_tty_driver->ops->open(&s, &file) == 0 &&
+			      cosim_tty_driver->ops->write(&s, (const u8 *)"rs485", 5) == 5,
+			      "an RS-485 channel takes its bytes with the driver enable");
+			cosim_tty_driver->ops->close(&s, &file);
+		}
 		cosim_tty_driver->ops->close(&t, &file);
+		/* closed: a record for that channel is dropped, not delivered */
+		tp->rx_len = 0;
+		c[0] = 'z'; sim(c, 1);
+		settle(200);
+		CHECK(tp->rx_len == 0, "a closed tty keeps nothing");
+		(void)drain();
 	}
 
 	printf("blocking read\n");
