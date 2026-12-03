@@ -3,5 +3,5 @@ uno_adp_gmsl,yes,0,973,186,none
 uno_adp_hdmi,yes,0,1847,312,none
 uno_adp_gmsl12,yes,0,3151,500,none
 uno_compute,yes,0,2236,534,none
-uno_capture,running,,0,0,
+uno_capture,no,21,9947,1215,"hole_to_hole 30, track_dangling 81, via_dangling 15"
 uno_som,yes,0,1373,375,none
