@@ -337,6 +337,7 @@ struct can_frame { u32 can_id; u8 len; u8 pad[3]; u8 data[8]; };
 #define CAN_EFF_MASK 0x1fffffffU
 #define CAN_SFF_MASK 0x7ffU
 #define CAN_MAX_DLEN 8
+#define CAN_RTR_FLAG 0x40000000U
 #define CAN_CTRLMODE_LISTENONLY 0x02
 enum can_state { CAN_STATE_ERROR_ACTIVE, CAN_STATE_STOPPED = 4 };
 struct can_priv {
@@ -345,10 +346,10 @@ struct can_priv {
 	const u32 *bitrate_const;
 	unsigned int bitrate_const_cnt;
 	enum can_state state;
-	u32 ctrlmode;
+	u32 ctrlmode, ctrlmode_supported;
 };
 struct net_device;
-struct sk_buff { struct net_device *dev; struct can_frame cf; struct { u64 hwtstamp; } hwts; };
+struct sk_buff { struct net_device *dev; struct can_frame cf; struct { u64 hwtstamp; } hwts; unsigned char *data; };
 typedef int netdev_tx_t;
 #define NETDEV_TX_OK 0
 struct net_device_ops {
@@ -359,7 +360,9 @@ struct net_device_ops {
 };
 struct net_device {
 	char name[16];
-	struct { unsigned long rx_packets, rx_bytes, rx_errors, rx_dropped, tx_dropped; } stats;
+	struct { unsigned long rx_packets, rx_bytes, rx_errors, rx_dropped, tx_dropped, tx_packets, tx_bytes,
+			 tx_errors, tx_aborted_errors; } stats;
+	int stopped;			/* the transmit queue: netif_stop_queue() and netif_wake_queue() */
 	const struct net_device_ops *netdev_ops;
 	int dev_port, running;		/* running: what netif_running() reports; the harness sets it */
 	void *priv;
@@ -388,8 +391,10 @@ static inline int can_set_static_ctrlmode(struct net_device *n, u32 mode)
 	return 0;
 }
 int can_change_mtu(struct net_device *n, int mtu);
-static inline void netif_start_queue(struct net_device *n) { }
-static inline void netif_stop_queue(struct net_device *n) { }
+static inline void netif_start_queue(struct net_device *n) { n->stopped = 0; }
+static inline void netif_stop_queue(struct net_device *n) { n->stopped = 1; }
+static inline void netif_wake_queue(struct net_device *n) { n->stopped = 0; }
+static inline int can_dropped_invalid_skb(struct net_device *n, struct sk_buff *skb) { return 0; }
 static inline int netif_running(struct net_device *n) { return n->running; }
 #define netdev_err(n, ...) cosim_log("err", __VA_ARGS__)
 #define SET_NETDEV_DEV(n, d) ((n)->parent = (d))
@@ -399,10 +404,12 @@ static inline struct sk_buff *alloc_can_skb(struct net_device *n, struct can_fra
 	struct sk_buff *skb = calloc(1, sizeof(*skb));
 
 	skb->dev = n;
+	skb->data = (unsigned char *)&skb->cf;
 	*cf = &skb->cf;
 	return skb;
 }
 static inline void kfree_skb(struct sk_buff *skb) { free(skb); }
+static inline void consume_skb(struct sk_buff *skb) { free(skb); }
 #define skb_hwtstamps(skb) (&(skb)->hwts)
 #define ns_to_ktime(ns) (ns)
 int netif_rx(struct sk_buff *skb);

@@ -36,10 +36,17 @@
 #define UNO_CTRL_CAN_STB_A	0x2		/* 1 = CAN 0-5 transceivers in standby */
 #define UNO_CTRL_CAN_STB_B	0x4		/* 1 = CAN 6-9 transceivers in standby */
 #define UNO_CTRL_CAM_RUN	0x8		/* 1 = CAM_RST_N released (high) */
+#define UNO_CTRL_LED		0x10		/* 1 = status LED D20 on */
 #define UNO_REG_STATUS		0x034
 #define UNO_STATUS_SENS_FAULT	0x1		/* SENS_FAULT_N asserted */
 #define UNO_STATUS_ADAPTER	0x2		/* adapter card present (ADP_PRSNT_N low) */
 #define UNO_STATUS_PPS_LOCK	0x4		/* a PPS edge arrived within 1.5 s (presence, not discipline) */
+
+#define UNO_REG_SENS_INT	0x03c		/* interrupt lines of the sensors, as the pins are now (read only) */
+#define UNO_SENS_INT_IMU0	0x1		/* ICM-45686 INT1 */
+#define UNO_SENS_INT_MAG		0x2		/* BMM350 INT */
+#define UNO_SENS_INT_BARO	0x4		/* BMP581 INT */
+#define UNO_SENS_INT_IMU1	0x8		/* the J3 IMU's interrupt line */
 
 #define UNO_REG_FSYNC_PERIOD	0x038		/* ns between camera frame-sync pulses on CAM_FSYNC; 0 = off */
 
@@ -69,19 +76,30 @@
 #define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
 #define UNO_REG_EVT_DROPPED	0x118		/* records lost because the queue was full */
 
-/* Transmit: one record at a time, and only to a UART: source UNO_SRC_UART, channel 0-7, 1 to 64
- * bytes at 115200 8N1. UNO_REG_TX_GO reads 1 until the last stop bit is out. On channels 4-7 the
- * RS-485 driver is enabled for exactly that long. Anything else written here is ignored: there is
- * no CAN transmitter. */
-#define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 */
-#define UNO_REG_TX_ID		0x204		/* kept, not used by a UART record */
+/* Transmit: one record at a time.
+ *   UART  source UNO_SRC_UART, channel 0-7, 1 to 64 bytes at 115200 8N1. On channels 4-7 the RS-485
+ *         driver is enabled for exactly the record.
+ *   CAN   source UNO_SRC_CAN, channel 0-9, 0 to 8 bytes, identifier in UNO_REG_TX_ID, UNO_FLAG_CAN_EXT
+ *         in the flags for 29 bits. A classic data frame: no remote frames, no CAN FD. The frame waits
+ *         for an idle bus, gives way in arbitration and is tried again up to 16 times when no node
+ *         acknowledges it or a bit comes back wrong; the FPGA sends no error frames.
+ * UNO_REG_TX_GO reads UNO_TX_BUSY until the record is out or given up, then UNO_TX_FAILED if a CAN
+ * frame was not acknowledged, its channel is off or listen-only, or the record was not one of these. */
+#define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 | flags << 24 */
+#define UNO_REG_TX_ID		0x204		/* CAN identifier */
 #define UNO_REG_TX_DATA		0x210		/* 16 words, 64 bytes */
-#define UNO_REG_TX_GO		0x250		/* write 1 to send; reads 1 while busy */
+#define UNO_REG_TX_GO		0x250		/* write 1 to send */
+#define UNO_TX_BUSY		0x1
+#define UNO_TX_FAILED		0x2
 
-/* CAN receive. The FPGA receives classic frames on the channels UNO_REG_CAN_MASK enables and
- * queues them as UNO_SRC_CAN records; it does not transmit and does not do CAN FD. */
+/* CAN. The FPGA receives classic frames on the channels UNO_REG_CAN_MASK enables and queues them
+ * as UNO_SRC_CAN records. A channel in UNO_REG_CAN_LISTEN only listens: it drives nothing, neither
+ * an acknowledge nor a frame. A channel out of it is a node: it acknowledges what it receives and
+ * sends what UNO_REG_TX_* hands it; its own frame comes back as a record with UNO_FLAG_CAN_TX. */
 #define UNO_REG_CAN_MASK	0x070		/* bit n = channel n is received; reset all ten */
 #define UNO_REG_CAN_TIMING	0x074		/* bit 31 = enable, bits 15:0 clocks per bit; reset off */
+#define UNO_REG_CAN_LISTEN	0x078		/* bit n = channel n is listen-only; reset all ten */
+#define UNO_NUM_CAN		10
 
 /* Sensor SPI. The FPGA is the SPI master on the on-board IMU (port 0) and the J3 IMU (port 1),
  * so one transfer is described in registers rather than bit-banged from the host. A read transfer
@@ -109,6 +127,7 @@
 #define UNO_FLAG_CAN_EXT	0x01		/* 29-bit identifier */
 #define UNO_FLAG_CAN_FD		0x02
 #define UNO_FLAG_CAN_BRS	0x04
+#define UNO_FLAG_CAN_TX		0x08		/* this board sent the frame, and it was acknowledged */
 #define UNO_FLAG_ERROR		0x80		/* framing, CRC or timeout error on this channel */
 
 #define UNO_DATA_MAX		64

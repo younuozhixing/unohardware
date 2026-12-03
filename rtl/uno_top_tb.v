@@ -21,12 +21,15 @@ module uno_top_tb;
     reg  i2c1_sda_ext = 1'bz;
     assign i2c1_sda = i2c1_sda_ext;
     reg  sens_fault_n = 1, adp_prsnt_n = 1, pps_in = 0;
-    wire sens_en, can_stb_a, can_stb_b, cam_rst_n, cam_fsync;
+    wire sens_en, can_stb_a, can_stb_b, cam_rst_n, cam_fsync, pps_out, led_status, imu0_clkin, imu1_sync;
+    reg  [3:0] sens_int = 4'd0;
 
     // CAN: the transceiver's RXD is idle recessive, and the FPGA drives TXD.
     wire [9:0] can_rxd;
     wire [9:0] can_txd;
-    assign can_rxd = 10'h3ff;
+    // Channels 0 and 1 share one bus (wired AND, as two transceivers on a pair would); the others idle.
+    wire can_bus01 = can_txd[0] & can_txd[1];
+    assign can_rxd = {8'hff, can_bus01, can_bus01};
 
     // Sensor SPI: the two sensors answer on MISO. They are silent here except for the IMU test, which
     // drives one port with a fixed byte pattern.
@@ -46,7 +49,7 @@ module uno_top_tb;
 
     integer checks = 0, failures = 0, got = 0, n0, k, b;
     // what leaves on the transmit lines, heard by receivers like the board's own
-    integer txn = 0, txch = 0, de_low = 0; reg ok;
+    integer txn = 0, txch = 0, de_low = 0, ok;
     reg [7:0] txb [0:63];
     wire [7:0] txv, txe; wire [63:0] txd_w;
     genvar gt;
@@ -59,7 +62,7 @@ module uno_top_tb;
             if (gt >= 4 && rs485_de[gt - 4]) de_low = de_low + 1;   // counted while the driver is still on
         end
     end endgenerate
-    reg [639:0] rec [0:63];
+    reg [639:0] rec [0:127];
     reg [31:0]  q;
     reg [7:0]   in;
     reg [63:0]  t0, t1;
@@ -322,11 +325,51 @@ module uno_top_tb;
         de_low = 0;
         repeat (CLKS_PER_BIT * 10 * 66) @(posedge clk);
         ok = 1; for (k = 0; k < 64; k = k + 1) if (txb[k] !== k[7:0]) ok = 0;
-        check(txn == 64 && ok && txch == 5, "a full 64-byte record arrives whole and in order");
+        check(txn == 64 && ok == 1 && txch == 5, "a full 64-byte record arrives whole and in order");
         check(rs485_de == 4'd0 && de_low == 64, "the driver stayed enabled until the last stop bit");
-        // what is not a UART record does not start anything
-        wr(REG_TX_HDR, (1 << 16) | (0 << 8) | SRC_CAN); txn = 0; wr(REG_TX_GO, 1);
-        rd(REG_TX_GO); check(q == 0 && txn == 0, "a CAN record is not sent: there is no CAN transmitter");
+        // what is neither a UART nor a CAN record is refused, and says so
+        wr(REG_TX_HDR, (1 << 16) | (0 << 8) | SRC_GPIO); txn = 0; wr(REG_TX_GO, 1);
+        rd(REG_TX_GO); check(q == TX_FAILED && txn == 0, "a record of another source is refused");
+
+        // CAN transmit. Every channel only listens after reset, and a listening channel sends nothing.
+        rd(REG_CAN_LISTEN); check(q == 32'h3ff, "all ten CAN channels are listen-only at reset");
+        wr(REG_CAN_TIMING, 32'h80000014); wr(REG_CAN_MASK, 32'h3ff);
+        repeat (20 * 14) @(posedge clk); drain;
+        wr(REG_TX_HDR, (FLAG_CAN_EXT << 24) | (2 << 16) | (0 << 8) | SRC_CAN); wr(REG_TX_ID, 32'h01abcdef);
+        wr(REG_TX_DATA, 32'h0000beef); wr(REG_TX_GO, 1);
+        rd(REG_TX_GO); check(q == TX_FAILED && can_txd == 10'h3ff, "a listen-only channel refuses a frame and drives nothing");
+        // channels 0 and 1 become nodes on their shared bus: 0 sends, 1 acknowledges
+        wr(REG_CAN_LISTEN, 32'h3fc); repeat (20 * 14) @(posedge clk);
+        wr(REG_TX_GO, 1); rd(REG_TX_GO); check(q == TX_BUSY, "TX_GO reads busy while the frame is on the bus");
+        repeat (20 * 120) @(posedge clk);
+        rd(REG_TX_GO); check(q == 0, "the frame was sent and acknowledged");
+        drain;
+        check(got == n0 + 2, "one frame on a two-node bus is two records");
+        ok = 0; for (k = n0; k < got; k = k + 1) if (`SRC(rec[k]) == SRC_CAN && `CHAN(rec[k]) == 1) ok = k;
+        check(ok != 0 && `ID(rec[ok]) == 32'h01abcdef && `LEN(rec[ok]) == 2 && `FLAGS(rec[ok]) == FLAG_CAN_EXT &&
+              rec[ok][143:128] == 16'hbeef, "the other node receives identifier, length and data as sent");
+        ok = 0; for (k = n0; k < got; k = k + 1) if (`SRC(rec[k]) == SRC_CAN && `CHAN(rec[k]) == 0) ok = k;
+        check(ok != 0 && `FLAGS(rec[ok]) == (FLAG_CAN_EXT | FLAG_CAN_TX) && `ID(rec[ok]) == 32'h01abcdef,
+              "the sender's own record carries the sent flag");
+        // with the other node listening nobody acknowledges: sixteen tries, then a failure, bus released
+        wr(REG_CAN_LISTEN, 32'h3fe); repeat (20 * 14) @(posedge clk);
+        wr(REG_TX_GO, 1); repeat (20 * 16 * 110) @(posedge clk);
+        rd(REG_TX_GO); check(q == TX_FAILED && can_txd == 10'h3ff, "an unacknowledged frame fails after its retries");
+        // the listening channel on the same pair hears every try, as a monitor would; the sender
+        // itself records none of them: a frame nobody acknowledged was not sent
+        drain; ok = got > n0;
+        for (k = n0; k < got; k = k + 1) if (`CHAN(rec[k]) != 1 || `FLAGS(rec[k]) != FLAG_CAN_EXT) ok = 0;
+        check(ok == 1, "the sender leaves no record claiming the frame was sent");
+        wr(REG_CAN_LISTEN, 32'h3ff); wr(REG_CAN_TIMING, 0);
+
+        // the pins that only needed a port: LED, sensor interrupt lines, PPS out
+        check(!led_status, "the status LED is off at reset");
+        wr(REG_CTRL, CTRL_LED | CTRL_CAM_RUN); check(led_status && cam_rst_n, "CTRL switches the LED");
+        wr(REG_CTRL, CTRL_CAM_RUN);
+        sens_int = 4'b1010; repeat (4) @(posedge clk);
+        rd(REG_SENS_INT); check(q == 32'ha, "the sensors' interrupt lines read as the pins are");
+        sens_int = 4'd0;
+        check(imu0_clkin === 1'b0 && imu1_sync === 1'b0, "the two unused sensor outputs are held low");
 
         if (failures == 0) $display("PASS: %0d checks", checks);
         else $display("FAILED: %0d of %0d checks", failures, checks);

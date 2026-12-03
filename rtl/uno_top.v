@@ -50,6 +50,11 @@ module uno_top #(
     input  wire        sens_fault_n,
     input  wire        adp_prsnt_n,
     input  wire        pps_in,
+    output wire        pps_out,
+    output wire        led_status,
+    input  wire [3:0]  sens_int,         // IMU0_INT1, MAG_INT, BARO_INT, IMU1_INT
+    output wire        imu0_clkin,
+    output wire        imu1_sync,
     output wire        sens_en,
     output wire        can_stb_a,
     output wire        can_stb_b,
@@ -101,7 +106,8 @@ module uno_top #(
         .gpio_in(gpio_in), .gpio_out(gpio_out), .gpio_oe(gpio_oe), .frame_start(frame_start),
         .us_echo(us_echo), .us_trig(us_trig), .i2c_scl_in(i2c_scl_in), .i2c_sda_in(i2c_sda_in),
         .i2c_scl_out(i2c_scl_out), .i2c_sda_out(i2c_sda_out),
-        .sens_fault_n(sens_fault_n), .adp_prsnt_n(adp_prsnt_n), .pps_in(pps_in), .sens_en(sens_en),
+        .sens_fault_n(sens_fault_n), .adp_prsnt_n(adp_prsnt_n), .pps_in(pps_in), .pps_out(pps_out), .led_status(led_status), .sens_int(sens_int),
+        .imu0_clkin(imu0_clkin), .imu1_sync(imu1_sync), .sens_en(sens_en),
         .can_stb_a(can_stb_a), .can_stb_b(can_stb_b), .cam_rst_n(cam_rst_n), .cam_fsync(cam_fsync),
         .evt_pop(evt_pop), .evt_q(evt_q), .evt_avail(evt_avail));
 endmodule

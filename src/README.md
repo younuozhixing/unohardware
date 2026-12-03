@@ -10,7 +10,7 @@ Four out-of-tree kernel modules for the compute board's Linux, plus the register
 | `kernel/uno_capture.c` | SPI driver for the capture-board FPGA |
 | `kernel/uno_dump.c` | User-space example: prints event records |
 | `include/uno_capture_tap.h` | What `uno_capture` offers other kernel drivers: a share of one source's records, and CAN control |
-| `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, receive only |
+| `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, classic CAN |
 | `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter cards (4 and 12 cameras) |
 | `gmsl/uno_max20087.c` | MAX20087 camera power protector on the same cards: per-camera switch, current, voltage, faults |
 
@@ -23,12 +23,13 @@ gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c
 
 ## `uno_capture` (capture board)
 
-- **`/dev/uno_captureN`**: `read()` returns whole `struct uno_event` records (UART bytes, CAN frames, ultrasonic echoes, IMU samples, GPIO edges, camera frame starts), each stamped by the FPGA's nanosecond counter. `write()` sends one record, and only to a UART: `source` `UNO_SRC_UART`, `channel` 0-7, 1 to 64 bytes, at 115200 8N1 like the receivers. It returns when the last stop bit is out (`-ETIMEDOUT` if the FPGA is still sending after 60 ms), so writers do not interleave. On channels 4-7 the FPGA holds the RS-485 driver enabled for exactly the record, and the receiver of that channel is off for that long (DE and RE# are one net). Any other record is refused with `-EOPNOTSUPP`: there is no CAN transmitter. `poll()` works. One reader at a time.
+- **`/dev/uno_captureN`**: `read()` returns whole `struct uno_event` records (UART bytes, CAN frames, ultrasonic echoes, IMU samples, GPIO edges, camera frame starts), each stamped by the FPGA's nanosecond counter. `write()` sends one record. A UART record is `source` `UNO_SRC_UART`, `channel` 0-7, 1 to 64 bytes, at 115200 8N1 like the receivers; on channels 4-7 the FPGA holds the RS-485 driver enabled for exactly the record, and that channel's receiver is off for that long (DE and RE# are one net). A CAN record is `UNO_SRC_CAN`, `channel` 0-9, the identifier in `id`, `UNO_FLAG_CAN_EXT` for 29 bits, up to 8 bytes: a classic data frame, which fails with `-ECOMM` when no node acknowledges it, `-ENETDOWN` while CAN is off. `write()` returns when the record is out (`-ETIMEDOUT` if the FPGA is still sending), so writers do not interleave. Any other record is refused with `-EOPNOTSUPP`. `poll()` works. One reader at a time.
 - **GPIO chip**: GPIO0-7 on J4.
 - **Three I2C adapters**: camera I2C bus 0 and 1 on J2, and bus 2 for the on-board sensors. At load the driver probes an adapter card's five possible addresses on bus 0 and creates the ones that answer: identity EEPROM (0x57), up to three deserializers (0x27, 0x2e, 0x4e on the 12-camera card), up to three camera power protectors (0x28, 0x29, 0x2a), I2C multiplexer (0x70 on the HDMI card). On bus 2 it always creates the magnetometer (BMM350, 0x14) and the barometer (BMP581, 0x47).
 - **sysfs** on the SPI device: `sensor_power` (the +5V_SENS switch), `fsync_period_ns` (camera frame-sync period, 0 = off), `status` (sensor fault, adapter present, PPS present, dropped records), `time_ns`; and for the sources the FPGA runs by itself:
   - `us_period_ns`, `us_width_ns`, `us_mask` — the ultrasonic trigger generator. One burst every period, that wide, on the masked channels; the echoes then arrive as `UNO_SRC_ULTRASONIC` records with the round trip in the record's id. `us` prints all three.
-  - `can_bit_hz` — sets the CAN bit rate and starts reception on the enabled channels (the divider is derived from the board's 25 MHz); `can_mask` chooses channels 0-9.
+  - `can_bit_hz` — sets the CAN bit rate and starts reception on the enabled channels (the divider is derived from the board's 25 MHz); `can_mask` chooses channels 0-9, and `can_listen` which of them only listen (all ten after reset: a listening channel drives nothing, not even an acknowledge).
+  - `led` — the status LED; `sensor_int` — the levels of the four sensor interrupt lines (IMU, magnetometer, barometer, J3 IMU).
   - `sensor_spi` — one register-programmed SPI transfer to an IMU port: `echo "0 0 6 0x2f" > sensor_spi` reads six bytes from register 0x2f on port 0 (the on-board IMU), and reading the attribute returns them as hex. Writes carry their payload after the header. `imu_poll_ns` repeats the last read, and each one becomes an `UNO_SRC_IMU` record.
 - On load: cameras out of reset, CAN transceivers active, sensor power **off** until `sensor_power` is written. On unload or shutdown: sensors off, CAN in standby, cameras in reset.
 - **SPI clock** is clamped to 5 MHz (the FPGA samples SCLK with its 25 MHz clock); a higher `spi-max-frequency` in the device tree logs a warning and is lowered.
@@ -71,12 +72,15 @@ candump -H unocan0
 
 What the hardware sets, and the driver says plainly:
 
-- **Receive only.** The FPGA has no transmitter and does not acknowledge. Every interface is permanently listen-only, and a frame sent to one is counted in `tx_dropped`.
+- **Classic CAN, sent and received.** `cansend unocan2 123#1122` sends a data frame; the interface acknowledges what it receives. A CAN FD frame on the bus arrives as an error record and is counted in `rx_errors`; a remote frame cannot be sent and is counted in `tx_dropped`.
+- **One frame at a time for the whole board.** A frame goes to the FPGA over SPI and the driver waits for it, so the ten channels share a few hundred frames a second between them.
+- **No error frames, no error counters.** The FPGA tries a frame sixteen times, giving way in arbitration, and then gives it up: `tx_errors` and `tx_aborted_errors` count a frame no node acknowledged. An interface never goes error-passive or bus-off, and never holds a bus down.
+- **`listen-only on`** (`ip link set unocan3 type can bitrate 500000 listen-only on`) makes a channel drive nothing at all.
 - **One bit rate for all ten channels:** the FPGA has one divider. The first interface brought up sets it; a different rate on another is refused with `-EBUSY` until all are down. The rates offered are the ones 25 MHz divides into exactly: 10, 20, 50, 100, 125, 250, 500 and 1000 kbit/s.
-- **Classic CAN.** A CAN FD frame on the bus arrives as an error record and is counted in `rx_errors`.
 - **Remote frames** arrive as data frames of length 0: the record has no flag for them.
 - **Timestamps:** each frame's hardware timestamp (`candump -H`) is the FPGA's nanosecond counter when the frame ended, the same clock as the camera frame-sync records. It is not system time.
-- `can_bit_hz` and `can_mask` in sysfs, and `uno-daemon --can-bit-hz`, write the same two registers. Use the interfaces or those, not both.
+- A frame this board sent also reaches `/dev/uno_captureN`, marked `UNO_FLAG_CAN_TX`.
+- `can_bit_hz`, `can_mask` and `can_listen` in sysfs, and `uno-daemon --can-bit-hz`, write the same two registers. Use the interfaces or those, not both.
 
 `make cosim` now builds `uno_can.c` with `uno_capture.c` and checks the whole path: frames sent into the FPGA logic's CAN pins come out as network frames on the right interface with the right identifier, length, data and timestamp; a second bit rate is refused; an interface that is down gets nothing; unbinding removes every interface.
 
@@ -86,7 +90,7 @@ What the hardware sets, and the driver says plainly:
 2. **Video capture.** There is no V4L2 capture driver for the four CSI-2 streams, which in any case bypass the FPGA and go to the processor's own camera inputs.
 3. **Camera side.** GMSL serializers and image sensors need their own drivers. The MAX96724 driver assumes each serializer sends on its default pipe Z, on virtual channel 0.
 4. **HDMI card.** It needs no driver of its own (retimers are strap-configured; Linux's `pca954x` handles the multiplexer), but camera sensor drivers are still needed.
-5. **CAN transmit and CAN FD.** `uno_can` is receive-only because the FPGA is: no transmitter, no acknowledge, classic frames only.
+5. **CAN FD, error frames and remote frames.** The FPGA sends and receives classic data frames only (CAN FD needs a Bosch licence), keeps no error counters and sends no error frames; one frame at a time for all ten channels.
 6. **Interrupt from the power protectors.** `POC_INT_N` ends at a pull-up on the cards, so camera power faults are polled through `faults` and the alarms, not signalled.
 7. **Deserializer addresses.** 0x27 on the 4-camera card, 0x27 / 0x2e / 0x4e on the 12-camera card, which the boards set with 10 k from CFG0 to ground (ADI data sheet, Table 7). The driver probes all three on every card.
 

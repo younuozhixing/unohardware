@@ -30,7 +30,12 @@ module uno_cosim_tb;
     // UART 1's transmit line is looped back to its receive line, so a record the driver writes
     // comes back as records it reads. The other lines are driven by the harness alone.
     reg  [7:0] uart_drv = 8'hff; wire [7:0] uart_rxd = uart_drv & (uart_txd | 8'b1111_1101); reg [11:0] frame_start = 0; reg [11:0] us_echo = 0;
-    reg  [9:0] can_rxd = 10'h3ff; wire [9:0] can_txd;
+    // CAN channels 2 and 3 share one bus (wired AND), so a frame sent on one is acknowledged and
+    // received by the other. The harness drives the other channels' receive lines bit by bit.
+    reg  [9:0] can_drv = 10'h3ff; wire [9:0] can_txd;
+    wire can_bus23 = can_txd[2] & can_txd[3] & can_drv[2] & can_drv[3];
+    wire [9:0] can_rxd = (can_drv & 10'h3f3) | (can_bus23 ? 10'h00c : 10'h000);
+    wire pps_out, led_status, imu0_clkin, imu1_sync; reg [3:0] sens_int = 4'b0100;
     wire [7:0] gpio; reg [7:0] gpio_ext = 8'h00;
     assign (weak1, weak0) gpio = gpio_ext;
     wire i2c0_scl, i2c0_sda, i2c1_scl, i2c1_sda, i2c2_scl, i2c2_sda;
@@ -135,9 +140,9 @@ module uno_cosim_tb;
                 "C": begin
                     ch = $fgetc(cmd); n = get16(0);
                     for (i = 0; i < n; i = i + 1) begin
-                        k = $fgetc(cmd); can_rxd[ch] = k[0]; repeat (CAN_CLKS) @(posedge clk);
+                        k = $fgetc(cmd); can_drv[ch] = k[0]; repeat (CAN_CLKS) @(posedge clk);
                     end
-                    can_rxd[ch] = 1; $fwrite(rsp, "k\n");
+                    can_drv[ch] = 1; $fwrite(rsp, "k\n");
                 end
                 "G": begin gpio_ext = $fgetc(cmd); repeat (8) @(posedge clk); $fwrite(rsp, "k\n"); end
                 "F": begin

@@ -324,6 +324,10 @@ def rtl_port(net):
     The constraint file binds by port name, so this must follow the top level, not the board net."""
     if re.fullmatch(r"UART\d+_(RXD|TXD)", net):
         return f"uart_{net[6:].lower()}[{int(net[4])}]"
+    if net in ("IMU0_INT1", "MAG_INT", "BARO_INT", "IMU1_INT"):
+        return f"sens_int[{('IMU0_INT1', 'MAG_INT', 'BARO_INT', 'IMU1_INT').index(net)}]"
+    if net in ("LED_STATUS", "PPS_OUT", "IMU0_CLKIN", "IMU1_SYNC"):
+        return net.lower()
     if re.fullmatch(r"RS485_DE[4-7]", net):
         return f"rs485_de[{int(net[8]) - 4}]"
     if re.fullmatch(r"US\d+_ECHO", net):

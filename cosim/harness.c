@@ -26,7 +26,8 @@ static struct gpio_chip *gpio;
 static irqreturn_t (*irq_fn)(int, void *);
 static void *irq_data;
 static int irq_off, irq_runs;
-static struct work_struct *work;
+static struct work_struct *works[8];	/* scheduled work, run in order by the pump */
+static int n_works;
 static struct i2c_adapter *adapters[4];
 static int n_adapters, n_clients;
 static char last_log[256];
@@ -199,9 +200,14 @@ int cosim_irq_pump(void)
 		irq_runs++;
 		ran = 1;
 	}
-	if (work && work->pending) {
-		work->pending = 0;
-		work->fn(work);
+	if (n_works) {
+		struct work_struct *w = works[0];
+
+		memmove(works, works + 1, --n_works * sizeof(works[0]));
+		if (w->pending) {		/* not cancelled since */
+			w->pending = 0;
+			w->fn(w);
+		}
 		ran = 1;
 	}
 	return ran;
@@ -322,7 +328,13 @@ void cosim_devres_release(void)
 }
 void disable_irq(int irq) { irq_off = 1; }
 void disable_irq_nosync(int irq) { irq_off = 1; }
-void schedule_work(struct work_struct *w) { work = w; w->pending = 1; }
+void schedule_work(struct work_struct *w)
+{
+	if (!w->pending && n_works < (int)ARRAY_SIZE(works)) {
+		w->pending = 1;
+		works[n_works++] = w;
+	}
+}
 void cancel_work_sync(struct work_struct *w) { w->pending = 0; }
 
 int i2c_bit_add_bus(struct i2c_adapter *a) { adapters[n_adapters++] = a; return 0; }
@@ -549,7 +561,9 @@ int main(int argc, char **argv)
 	CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -EAGAIN, "empty queue: read would block");
 	CHECK(misc->fops->read(&file, (char *)rec, 10, NULL) == -EINVAL, "a read smaller than a record is refused");
 	memset(&ev, 0, sizeof(ev)); ev.source = UNO_SRC_CAN; ev.len = 1;
-	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "a CAN record to send is refused: no CAN transmitter");
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -ENETDOWN, "a CAN record to send is refused while CAN is off");
+	ev.source = UNO_SRC_GPIO;
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "a record of a source with no transmitter is refused");
 	ev.source = UNO_SRC_UART; ev.channel = 8;
 	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "so is a UART channel that does not exist");
 	ev.channel = 1; ev.len = 0;
@@ -653,8 +667,8 @@ int main(int argc, char **argv)
 		CHECK(can_bound && n_netdevs == 10, "uno_can bound to the child device: %d interfaces", n_netdevs);
 		CHECK(!strcmp(n4->name, "unocan4") && n4->dev_port == 4 && !strcmp(n9->name, "unocan9"),
 		      "interfaces named by channel: %s, %s", n4->name, n9->name);
-		CHECK(p4->ctrlmode == CAN_CTRLMODE_LISTENONLY && p4->clock.freq == 25000000,
-		      "listen-only, on the FPGA's 25 MHz");
+		CHECK(p4->ctrlmode_supported == CAN_CTRLMODE_LISTENONLY && !p4->ctrlmode && p4->clock.freq == 25000000,
+		      "listen-only can be chosen and is not the default; on the FPGA's 25 MHz");
 		for (i = 0; i < (int)p4->bitrate_const_cnt; i++)
 			CHECK(25000000 % p4->bitrate_const[i] == 0 && 25000000 / p4->bitrate_const[i] >= 8,
 			      "%u bit/s is not a whole number of clocks", p4->bitrate_const[i]);
@@ -664,6 +678,7 @@ int main(int argc, char **argv)
 		CHECK(can_up(n4) == 0 && can_up(n9) == 0, "two interfaces up at 500 kbit/s");
 		CHECK(!strcmp(show("can_bit_hz"), "500000\n") && !strcmp(show("can_mask"), "210\n"),
 		      "the FPGA receives channels 4 and 9 at that rate: %s", show("can_mask"));
+		CHECK(!strcmp(show("can_listen"), "1ef\n"), "and only those two may drive their bus: %s", show("can_listen"));
 		CHECK(can_up(n0dev) == -EBUSY && !strcmp(show("can_mask"), "210\n") && !n0dev->running,
 		      "a second bit rate must be refused: the channels share one divider");
 		settle(300);
@@ -686,8 +701,15 @@ int main(int argc, char **argv)
 		CHECK(n_rx == 2 && !rx_on(n0dev, 0), "%d frames delivered; none for an interface that is down", n_rx);
 		CHECK(n4->stats.rx_packets == 1 && n4->stats.rx_bytes == 2 && n9->stats.rx_bytes == 8 &&
 		      !n4->stats.rx_errors, "receive statistics");
-		CHECK(n4->netdev_ops->ndo_start_xmit(tx, n4) == NETDEV_TX_OK && n4->stats.tx_dropped == 1,
-		      "a frame to send is dropped and counted: there is no transmitter");
+		/* nobody else is on channel 4's bus: the frame is tried, not acknowledged, and counted so */
+		tx->data = (unsigned char *)&tx->cf; tx->cf.can_id = 0x321; tx->cf.len = 1; tx->cf.data[0] = 0x77;
+		CHECK(n4->netdev_ops->ndo_start_xmit(tx, n4) == NETDEV_TX_OK && n4->stopped,
+		      "a frame to send stops the queue until it is out");
+		settle(200);
+		CHECK(n4->stats.tx_errors == 1 && n4->stats.tx_aborted_errors == 1 && !n4->stats.tx_packets && !n4->stopped,
+		      "alone on its bus the frame is not acknowledged: counted as an error, queue awake again");
+		n0 = nrec; drain();
+		CHECK(count(n0, UNO_SRC_CAN, 4) == 0, "and no record says it was sent");
 		can_down(n4);
 		CHECK(!strcmp(show("can_mask"), "200\n") && !strcmp(show("can_bit_hz"), "500000\n"),
 		      "one interface down: the other keeps receiving");
@@ -695,6 +717,58 @@ int main(int argc, char **argv)
 		CHECK(!strcmp(show("can_bit_hz"), "0\n"), "all down: reception off");
 		CHECK(can_up(n0dev) == 0 && !strcmp(show("can_bit_hz"), "250000\n") && !strcmp(show("can_mask"), "001\n"),
 		      "with all down, another rate is accepted");
+		{	/* channels 2 and 3 share a bus in the testbench: one sends, the other acknowledges */
+			struct net_device *n2 = netdevs[2], *n3 = netdevs[3];
+			struct can_priv *p2 = netdev_priv(n2), *p3 = netdev_priv(n3);
+			struct sk_buff *out = calloc(1, sizeof(*out));
+			struct uno_event w = { 0 };
+
+			can_down(n0dev);
+			p2->bittiming.bitrate = p3->bittiming.bitrate = 500000;
+			CHECK(can_up(n2) == 0 && can_up(n3) == 0 && !strcmp(show("can_listen"), "3f3\n"),
+			      "two interfaces up as nodes: %s", show("can_listen"));
+			settle(300);
+			n_rx = 0; n0 = nrec; drain(); n0 = nrec;
+			out->data = (unsigned char *)&out->cf;
+			out->cf.can_id = 0x1234567 | CAN_EFF_FLAG; out->cf.len = 8; memcpy(out->cf.data, payload, 8);
+			CHECK(n2->netdev_ops->ndo_start_xmit(out, n2) == NETDEV_TX_OK, "an extended frame handed to unocan2");
+			settle(300);
+			drain();
+			skb = rx_on(n3, 0);
+			CHECK(n2->stats.tx_packets == 1 && n2->stats.tx_bytes == 8 && !n2->stats.tx_errors && !n2->stopped,
+			      "it is sent, acknowledged and counted");
+			CHECK(skb && skb->cf.can_id == (0x1234567 | CAN_EFF_FLAG) && skb->cf.len == 8 && !memcmp(skb->cf.data, payload, 8),
+			      "unocan3 receives it whole: id %#x", skb ? skb->cf.can_id : 0);
+			CHECK(n_rx == 1 && !rx_on(n2, 0), "the sender does not receive its own frame as another node's");
+			e = find(n0, UNO_SRC_CAN, 2);
+			CHECK(e && (e->flags & UNO_FLAG_CAN_TX) && e->id == 0x1234567, "the character device shows the sent frame, marked as sent");
+			/* the same through the character device: a CAN record written is a frame sent */
+			w.source = UNO_SRC_CAN; w.channel = 3; w.id = 0x55; w.len = 2; w.data[0] = 0xab; w.data[1] = 0xcd;
+			n_rx = 0;
+			CHECK(misc->fops->write(&file, (char *)&w, sizeof(w), NULL) == sizeof(w), "write() of a CAN record sends it");
+			settle(200);
+			drain();
+			skb = rx_on(n2, 0);
+			CHECK(skb && skb->cf.can_id == 0x55 && skb->cf.len == 2 && skb->cf.data[1] == 0xcd, "and the other interface receives it");
+			w.flags = UNO_FLAG_CAN_FD;
+			CHECK(misc->fops->write(&file, (char *)&w, sizeof(w), NULL) == -EOPNOTSUPP, "a CAN FD record is refused");
+			/* listen-only: the interface drives nothing, so its partner's frame goes unacknowledged */
+			can_down(n3);
+			p3->ctrlmode = CAN_CTRLMODE_LISTENONLY;
+			CHECK(can_up(n3) == 0 && !strcmp(show("can_listen"), "3fb\n"), "unocan3 up again, listen-only: %s", show("can_listen"));
+			settle(300);
+			out = calloc(1, sizeof(*out)); out->data = (unsigned char *)&out->cf; out->cf.can_id = 0x10; out->cf.len = 0;
+			n3->netdev_ops->ndo_start_xmit(out, n3);
+			CHECK(n3->stats.tx_dropped == 1, "a listen-only interface drops what it is asked to send");
+			out = calloc(1, sizeof(*out)); out->data = (unsigned char *)&out->cf; out->cf.can_id = 0x11; out->cf.len = 0;
+			n2->netdev_ops->ndo_start_xmit(out, n2);
+			settle(300);
+			CHECK(n2->stats.tx_errors == 1 && n2->stats.tx_packets == 1, "and does not acknowledge its partner's frame");
+			can_down(n2); can_down(n3);
+			CHECK(can_up(n0dev) == 0, "the first interface up again");
+		}
+		CHECK(store("led", "1\n") > 0 && !strcmp(show("led"), "1\n") && store("led", "0\n") > 0, "the status LED switches");
+		CHECK(strstr(show("sensor_int"), "baro 1") && strstr(show("sensor_int"), "imu0 0"), "sensor interrupt lines: %s", show("sensor_int"));
 		/* left up on purpose: unbinding must bring it down */
 	}
 

@@ -869,9 +869,13 @@ def test_driver_lifecycle_and_contracts():
     assert "disable_irq_nosync(irq)" in driver and "spurious" in driver
     # write() sends a UART record and nothing else: what the logic cannot send is refused, not
     # dropped, and a record still in the FPGA when the wait ends is an error, not a success
-    write = driver[driver.index("static ssize_t uno_write"):driver.index("static __poll_t uno_poll")]
+    write = driver[driver.index("static int uno_tx("):driver.index("static __poll_t uno_poll")]
     assert "-EOPNOTSUPP" in write and "-ETIMEDOUT" in write and "tx_lock" in write
     assert "ev.source != UNO_SRC_UART" in write and "uno_uart_tx" in core and "rs485_de" in core
+    # a CAN frame nobody acknowledged is an error to the caller, and the logic can send one at all
+    assert "-ECOMM" in driver and "UNO_TX_FAILED" in driver and "uno_can_tx" in core
+    # a channel that only listens drives nothing: the pin is forced recessive, whatever else wants it
+    assert "can_listen[g] ? 1'b1" in core
     assert "EPOLLOUT" in driver
     # a record's channel must be inside its source's documented range
     assert "uno_channel_ok(ev->source, ev->channel)" in driver
@@ -936,12 +940,14 @@ def test_every_record_source_has_a_way_onto_the_wire():
                  "imu0_cs_n", "imu1_sclk_scl", "imu1_mosi_sda", "imu1_miso_rxd", "imu1_cs_txd",
                  "i2c2_scl", "i2c2_sda", "uart_rxd"):
         assert port in ports, port
-    for reg in ("REG_US_PERIOD", "REG_US_MASK", "REG_US_WIDTH", "REG_CAN_MASK", "REG_CAN_TIMING",
+    for reg in ("REG_US_PERIOD", "REG_US_MASK", "REG_US_WIDTH", "REG_CAN_MASK", "REG_CAN_TIMING", "REG_CAN_LISTEN",
+                "REG_TX_HDR", "REG_TX_ID", "REG_TX_DATA", "REG_TX_GO", "REG_SENS_INT",
                 "REG_IMU_CTRL", "REG_IMU_ADDR", "REG_IMU_RX", "REG_IMU_POLL"):
         assert f"#define UNO_{reg}" in header and reg in core, reg
     # and every one of those registers is reachable from user space, not just latched in the FPGA
     driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
-    for attr in ("us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask",
+    assert "DEVICE_ATTR_RO(sensor_int)" in driver          # levels of the interrupt lines: read only
+    for attr in ("us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask", "can_listen", "led",
                  "sensor_spi", "imu_poll_ns"):
         assert f"DEVICE_ATTR_RW({attr})" in driver, attr
 

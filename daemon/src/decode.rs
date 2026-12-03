@@ -24,6 +24,8 @@ pub const RECORD_BYTES: usize = 80;
 pub const FLAG_CAN_EXT: u8 = 0x01;
 pub const FLAG_CAN_FD: u8 = 0x02;
 pub const FLAG_CAN_BRS: u8 = 0x04;
+/// This board sent the frame, and another node acknowledged it.
+pub const FLAG_CAN_TX: u8 = 0x08;
 pub const FLAG_ERROR: u8 = 0x80;
 
 /// One validated record.

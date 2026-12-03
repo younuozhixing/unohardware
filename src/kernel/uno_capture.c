@@ -5,7 +5,8 @@
  * Provides
  *   /dev/uno_captureN   timestamped event records (UART, CAN, ultrasonic, IMU,
  *                       GPIO edges, frame sync); read() receives records. write()
- *                       sends one UART record (channel 0-7, up to 64 bytes).
+ *                       sends one UART record (channel 0-7, up to 64 bytes) or one
+ *                       classic CAN frame (channel 0-9).
  *   a GPIO chip         GPIO0-7 on connector J4
  *   two I2C adapters    camera I2C bus 0 and 1 on the adapter connector J2
  *   sysfs attributes    sensor power, fault and status
@@ -76,6 +77,7 @@ struct uno_capture {
 	DECLARE_KFIFO_PTR(queue, struct uno_event);
 	struct mutex queue_lock;	/* one reader of the queue at a time */
 	struct mutex tx_lock;		/* one record in the FPGA's transmit registers at a time */
+	u32 can_hz;			/* the CAN bit rate in force, 0 = off */
 	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
 	u32 overflow;			/* records lost because user space was too slow */
 	u32 bad;			/* records or queue levels that made no sense */
@@ -314,28 +316,15 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 	return ret ? ret : copied;
 }
 
-/* One record to send. Only a UART has a transmitter: UNO_SRC_UART, channel 0-7, 1 to 64 bytes,
- * sent at 115200 8N1 like the receivers; on channels 4-7 the FPGA holds the RS-485 driver enabled
- * for the record. write() returns when the last stop bit is out, so two writers cannot interleave
- * and a caller that closes the bus direction afterwards does not cut the record short. */
-static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
+/* Hand one record to the FPGA's transmit registers and wait until it is out. `wait_ms` is how
+ * long the record can take on its wire. -ECOMM: the FPGA gave the record up (UNO_TX_FAILED). */
+static int uno_tx(struct uno_capture *uno, u32 hdr, u32 id, const u8 *data, unsigned int len,
+		  unsigned int wait_ms)
 {
-	struct uno_capture *uno = to_uno(file);
-	struct uno_event ev;
 	unsigned long deadline;
-	u32 busy = 1;
-	int i, ret;
-
-	if (count != sizeof(ev))
-		return -EINVAL;
-	if (copy_from_user(&ev, buf, sizeof(ev)))
-		return -EFAULT;
-	if (!ev.len || ev.len > UNO_DATA_MAX)
-		return -EINVAL;
-	/* CAN has no transmitter in the FPGA (uno_can counts such frames as dropped) and no other
-	 * source is something to send: refuse rather than lose the record without a trace */
-	if (ev.source != UNO_SRC_UART || ev.channel >= UNO_NUM_UART)
-		return -EOPNOTSUPP;
+	unsigned int i;
+	u32 go = UNO_TX_BUSY;
+	int ret;
 
 	ret = mutex_lock_interruptible(&uno->tx_lock);
 	if (ret)
@@ -344,24 +333,77 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 		ret = -ENODEV;
 		goto out;
 	}
-	uno_wr(uno, UNO_REG_TX_HDR, ev.source | ev.channel << 8 | ev.len << 16);
-	for (i = 0; i < ev.len; i += 4)		/* byte 0 in bits 7:0, as the record is laid out */
-		uno_wr(uno, UNO_REG_TX_DATA + i, ev.data[i] | ev.data[i + 1] << 8 |
-		       ev.data[i + 2] << 16 | (u32)ev.data[i + 3] << 24);
+	uno_wr(uno, UNO_REG_TX_HDR, hdr);
+	uno_wr(uno, UNO_REG_TX_ID, id);
+	for (i = 0; i < len; i += 4) {		/* byte 0 in bits 7:0, as the record is laid out */
+		u8 w[4] = { 0 };
+
+		memcpy(w, data + i, len - i < 4 ? len - i : 4);
+		uno_wr(uno, UNO_REG_TX_DATA + i, w[0] | w[1] << 8 | w[2] << 16 | (u32)w[3] << 24);
+	}
 	uno_wr(uno, UNO_REG_TX_GO, 1);
-	/* ten bit times a byte at 115200 baud: 64 bytes take 5.6 ms. Allow ten times that, and
-	 * say so if the FPGA is still sending: success would claim bytes that never left. */
-	deadline = jiffies + msecs_to_jiffies(60);
+	/* success must not be claimed for bytes that never left: wait for the FPGA to say so */
+	deadline = jiffies + msecs_to_jiffies(wait_ms);
 	for (;;) {
-		ret = uno_rd_chk(uno, UNO_REG_TX_GO, &busy);
-		if (ret || !(busy & 1) || !time_before(jiffies, deadline))
+		ret = uno_rd_chk(uno, UNO_REG_TX_GO, &go);
+		if (ret || !(go & UNO_TX_BUSY) || !time_before(jiffies, deadline))
 			break;
 		usleep_range(200, 400);
 	}
-	if (!ret && (busy & 1))
+	if (!ret && (go & UNO_TX_BUSY))
 		ret = -ETIMEDOUT;
+	else if (!ret && (go & UNO_TX_FAILED))
+		ret = -ECOMM;
 out:
 	mutex_unlock(&uno->tx_lock);
+	return ret;
+}
+
+static int uno_can_tx(struct uno_capture *uno, u8 channel, u32 id, bool ext, const u8 *data, u8 len)
+{
+	unsigned int bit_us;
+
+	if (channel >= UNO_NUM_CAN || len > 8 || (id & ~(ext ? 0x1fffffffu : 0x7ffu)))
+		return -EINVAL;
+	if (!uno->can_hz)
+		return -ENETDOWN;
+	/* sixteen tries of a frame of at most 160 bits with its idle time, and as much again for
+	 * other nodes' frames in between; then the bus is not letting it out */
+	bit_us = 1000000 / uno->can_hz;
+	return uno_tx(uno, UNO_SRC_CAN | channel << 8 | len << 16 | (ext ? UNO_FLAG_CAN_EXT << 24 : 0),
+		      id, data, len, 10 + 2 * 16 * 175 * bit_us / 1000);
+}
+
+/* One record to send. A UART record is UNO_SRC_UART, channel 0-7, 1 to 64 bytes, sent at 115200 8N1
+ * like the receivers; on channels 4-7 the FPGA holds the RS-485 driver enabled for the record. A
+ * CAN record is UNO_SRC_CAN, channel 0-9, the identifier in `id`, UNO_FLAG_CAN_EXT for 29 bits and
+ * up to 8 bytes; it fails with -ECOMM if no node acknowledges it. write() returns when the record
+ * is out, so two writers cannot interleave. */
+static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
+{
+	struct uno_capture *uno = to_uno(file);
+	struct uno_event ev;
+	int ret;
+
+	if (count != sizeof(ev))
+		return -EINVAL;
+	if (copy_from_user(&ev, buf, sizeof(ev)))
+		return -EFAULT;
+	if (ev.len > UNO_DATA_MAX)
+		return -EINVAL;
+	if (ev.source == UNO_SRC_CAN && ev.channel < UNO_NUM_CAN) {
+		if (ev.flags & ~UNO_FLAG_CAN_EXT)	/* CAN FD and bit-rate switch cannot be sent */
+			return -EOPNOTSUPP;
+		ret = uno_can_tx(uno, ev.channel, ev.id, ev.flags & UNO_FLAG_CAN_EXT, ev.data, ev.len);
+		return ret ? ret : count;
+	}
+	/* nothing else has a transmitter: refuse rather than lose the record without a trace */
+	if (ev.source != UNO_SRC_UART || ev.channel >= UNO_NUM_UART)
+		return -EOPNOTSUPP;
+	if (!ev.len)
+		return -EINVAL;
+	/* ten bit times a byte at 115200 baud: 64 bytes take 5.6 ms. Allow ten times that. */
+	ret = uno_tx(uno, UNO_SRC_UART | ev.channel << 8 | ev.len << 16, 0, ev.data, ev.len, 60);
 	return ret ? ret : count;
 }
 
@@ -696,6 +738,38 @@ static DEVICE_ATTR_RW(us_mask);
 UNO_MASK_ATTR(can_mask, UNO_REG_CAN_MASK, 0x3ff)		/* ten transceivers */
 static DEVICE_ATTR_RW(can_mask);
 
+/* bit n = channel n only listens: no acknowledge, no frame. All ten after reset. */
+UNO_MASK_ATTR(can_listen, UNO_REG_CAN_LISTEN, 0x3ff)
+static DEVICE_ATTR_RW(can_listen);
+
+/* the status LED beside J2 */
+static ssize_t led_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%d\n", !!(uno_rd(dev_get_drvdata(dev), UNO_REG_CTRL) & UNO_CTRL_LED));
+}
+
+static ssize_t led_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	bool on;
+	int ret = kstrtobool(buf, &on);
+
+	if (ret)
+		return ret;
+	uno_rmw(dev_get_drvdata(dev), UNO_REG_CTRL, UNO_CTRL_LED, on ? UNO_CTRL_LED : 0);
+	return count;
+}
+static DEVICE_ATTR_RW(led);
+
+/* the sensors' interrupt lines as the pins are now: the levels, not latched events */
+static ssize_t sensor_int_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	u32 v = uno_rd(dev_get_drvdata(dev), UNO_REG_SENS_INT);
+
+	return sysfs_emit(buf, "imu0 %d\nmag %d\nbaro %d\nimu1 %d\n", !!(v & UNO_SENS_INT_IMU0),
+			  !!(v & UNO_SENS_INT_MAG), !!(v & UNO_SENS_INT_BARO), !!(v & UNO_SENS_INT_IMU1));
+}
+static DEVICE_ATTR_RO(sensor_int);
+
 /* how often the FPGA repeats the last sensor SPI read by itself; see sensor_spi below */
 UNO_NS_ATTR(imu_poll_ns, UNO_REG_IMU_POLL)
 static DEVICE_ATTR_RW(imu_poll_ns);
@@ -709,12 +783,14 @@ static int uno_can_timing(struct uno_capture *uno, u32 hz)
 
 	if (!hz) {
 		uno_wr(uno, UNO_REG_CAN_TIMING, 0);
+		uno->can_hz = 0;
 		return 0;
 	}
 	div = UNO_CAPTURE_CLK_HZ / hz;
 	if (div < 8 || div > 0xffff)	/* fewer than eight clocks cannot be sampled reliably */
 		return -EINVAL;
 	uno_wr(uno, UNO_REG_CAN_TIMING, BIT(31) | div);
+	uno->can_hz = hz;
 	return 0;
 }
 
@@ -737,19 +813,29 @@ int uno_capture_tap(struct device *dev, u8 source, const struct uno_tap *tap)
 }
 EXPORT_SYMBOL_GPL(uno_capture_tap);
 
-int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask)
+int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask, u32 listen)
 {
 	struct uno_capture *uno = dev_get_drvdata(dev);
 	int ret;
 
-	if (!uno || (mask & ~0x3ffu))		/* ten transceivers */
+	if (!uno || (mask & ~0x3ffu) || (listen & ~0x3ffu))	/* ten transceivers */
 		return -EINVAL;
+	/* a channel stops driving the bus before anything else about it changes */
+	uno_wr(uno, UNO_REG_CAN_LISTEN, (listen | ~mask) & 0x3ff);
 	ret = uno_can_timing(uno, bit_hz);
 	if (!ret)
 		uno_wr(uno, UNO_REG_CAN_MASK, mask);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(uno_capture_can);
+
+int uno_capture_can_send(struct device *dev, u8 channel, u32 id, bool ext, const u8 *data, u8 len)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+
+	return uno ? uno_can_tx(uno, channel, id, ext, data, len) : -ENODEV;
+}
+EXPORT_SYMBOL_GPL(uno_capture_can_send);
 
 /* `echo 500000 > can_bit_hz` sets the bit rate and starts reception on the enabled channels; the
  * clocks-per-bit divisor is derived here from the board's 25 MHz, so user space never spells out
@@ -888,6 +974,9 @@ static struct attribute *uno_attrs[] = {
 	&dev_attr_us_mask.attr,
 	&dev_attr_can_bit_hz.attr,
 	&dev_attr_can_mask.attr,
+	&dev_attr_can_listen.attr,
+	&dev_attr_led.attr,
+	&dev_attr_sensor_int.attr,
 	&dev_attr_sensor_spi.attr,
 	&dev_attr_imu_poll_ns.attr,
 	NULL
@@ -900,7 +989,8 @@ static void uno_stop(struct uno_capture *uno)
 {
 	uno_wr(uno, UNO_REG_IRQ_ENABLE, 0);
 	uno_wr(uno, UNO_REG_EVT_CTRL, 0);
-	/* sensors off, CAN transceivers in standby, cameras in reset */
+	uno_wr(uno, UNO_REG_CAN_LISTEN, 0x3ff);		/* no channel drives its bus */
+	/* sensors off, CAN transceivers in standby, cameras in reset, LED off */
 	uno_wr(uno, UNO_REG_CTRL, UNO_CTRL_CAN_STB_A | UNO_CTRL_CAN_STB_B);
 }
 

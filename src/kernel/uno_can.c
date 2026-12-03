@@ -11,11 +11,16 @@
  *   candump -H unocan0
  *
  * What the hardware sets:
- *   - Receive only. The FPGA has no transmitter and does not acknowledge, so every interface is
- *     listen-only for good and a frame sent to it is counted as dropped.
+ *   - Classic CAN data frames, sent and received. A CAN FD frame on the bus is an error record,
+ *     counted in rx_errors; a remote frame cannot be sent and is dropped.
+ *   - One frame at a time for the whole board: a frame is handed to the FPGA over SPI and the
+ *     driver waits for it, so ten busy channels share a few hundred frames a second.
+ *   - The FPGA tries a frame sixteen times and then gives it up; it sends no error frames and
+ *     keeps no error counters, so an interface never goes error-passive or bus-off. A frame that
+ *     no node acknowledged is counted in tx_errors and tx_aborted_errors.
+ *   - `listen-only on` makes a channel drive nothing at all, not even an acknowledge.
  *   - One bit rate for all ten channels: the FPGA has one divider. The first interface brought
  *     up sets it; another rate is refused with -EBUSY until all are down.
- *   - Classic CAN. A CAN FD frame on the bus is an error record, counted in rx_errors.
  *   - A remote frame arrives as a data frame of length 0: the record has no flag for it.
  *   - Each frame's hardware timestamp is the FPGA's nanosecond counter when the frame ended,
  *     the same clock as the camera frame-sync records. It is not the system's time.
@@ -27,12 +32,14 @@
  */
 #include <linux/can.h>
 #include <linux/can/dev.h>
+#include <linux/can/skb.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/netdevice.h>
 #include <linux/platform_device.h>
 #include <linux/skbuff.h>
 #include <linux/version.h>
+#include <linux/workqueue.h>
 
 #include "uno_capture_tap.h"
 
@@ -49,6 +56,9 @@ struct uno_can;
 struct uno_can_port {
 	struct can_priv can;	/* must be first */
 	struct uno_can *bus;
+	struct net_device *ndev;
+	struct work_struct tx_work;	/* a frame goes out over SPI, which sleeps */
+	struct can_frame tx;		/* the one frame the stopped queue is waiting on */
 	u8 channel;
 };
 
@@ -57,6 +67,7 @@ struct uno_can {
 	struct net_device *ndev[UNO_CAN_CHANNELS];
 	struct mutex lock;	/* open_mask and rate, and the two registers behind them */
 	u32 open_mask;		/* channels whose interface is up */
+	u32 listen_mask;	/* those of them that only listen */
 	u32 rate;		/* the bit rate they share */
 };
 
@@ -65,19 +76,24 @@ static int uno_can_open(struct net_device *ndev)
 	struct uno_can_port *port = netdev_priv(ndev);
 	struct uno_can *bus = port->bus;
 	u32 rate = port->can.bittiming.bitrate;
+	u32 bit = BIT(port->channel);
+	u32 listen;
 	int ret;
 
 	ret = open_candev(ndev);
 	if (ret)
 		return ret;
 	mutex_lock(&bus->lock);
+	listen = port->can.ctrlmode & CAN_CTRLMODE_LISTENONLY ? bus->listen_mask | bit :
+								 bus->listen_mask & ~bit;
 	if (bus->open_mask && bus->rate != rate)
 		ret = -EBUSY;
 	else
-		ret = uno_capture_can(bus->fpga, rate, bus->open_mask | BIT(port->channel));
+		ret = uno_capture_can(bus->fpga, rate, bus->open_mask | bit, listen);
 	if (!ret) {
 		bus->rate = rate;
-		bus->open_mask |= BIT(port->channel);
+		bus->open_mask |= bit;
+		bus->listen_mask = listen;
 	}
 	mutex_unlock(&bus->lock);
 	if (ret) {
@@ -97,20 +113,59 @@ static int uno_can_stop(struct net_device *ndev)
 	struct uno_can *bus = port->bus;
 
 	netif_stop_queue(ndev);
+	cancel_work_sync(&port->tx_work);	/* a frame not yet handed over is not sent */
 	mutex_lock(&bus->lock);
 	bus->open_mask &= ~BIT(port->channel);
-	uno_capture_can(bus->fpga, bus->open_mask ? bus->rate : 0, bus->open_mask);
+	bus->listen_mask &= ~BIT(port->channel);
+	uno_capture_can(bus->fpga, bus->open_mask ? bus->rate : 0, bus->open_mask, bus->listen_mask);
 	mutex_unlock(&bus->lock);
 	close_candev(ndev);
 	port->can.state = CAN_STATE_STOPPED;
 	return 0;
 }
 
-/* Nothing can be sent: say so in the statistics instead of pretending. */
+/* The frame the queue stopped for: hand it to the FPGA, wait for it, count it, and let the next
+ * one in. */
+static void uno_can_tx_work(struct work_struct *work)
+{
+	struct uno_can_port *port = container_of(work, struct uno_can_port, tx_work);
+	struct net_device *ndev = port->ndev;
+	const struct can_frame *cf = &port->tx;
+	bool ext = cf->can_id & CAN_EFF_FLAG;
+	int ret;
+
+	ret = uno_capture_can_send(port->bus->fpga, port->channel,
+				   cf->can_id & (ext ? CAN_EFF_MASK : CAN_SFF_MASK), ext, cf->data, cf->len);
+	if (ret) {
+		ndev->stats.tx_errors++;
+		if (ret == -ECOMM)		/* nobody acknowledged it */
+			ndev->stats.tx_aborted_errors++;
+	} else {
+		ndev->stats.tx_packets++;
+		ndev->stats.tx_bytes += cf->len;
+	}
+	netif_wake_queue(ndev);
+}
+
 static netdev_tx_t uno_can_xmit(struct sk_buff *skb, struct net_device *ndev)
 {
-	ndev->stats.tx_dropped++;
-	kfree_skb(skb);
+	struct uno_can_port *port = netdev_priv(ndev);
+	const struct can_frame *cf = (struct can_frame *)skb->data;
+
+	if (can_dropped_invalid_skb(ndev, skb))
+		return NETDEV_TX_OK;
+	/* what cannot be sent is counted, not pretended: a listening channel drives nothing, and
+	 * the FPGA sends data frames only */
+	if ((port->can.ctrlmode & CAN_CTRLMODE_LISTENONLY) || (cf->can_id & CAN_RTR_FLAG) ||
+	    cf->len > CAN_MAX_DLEN) {
+		ndev->stats.tx_dropped++;
+		kfree_skb(skb);
+		return NETDEV_TX_OK;
+	}
+	netif_stop_queue(ndev);		/* one frame at a time: the work wakes the queue */
+	port->tx = *cf;
+	consume_skb(skb);
+	schedule_work(&port->tx_work);
 	return NETDEV_TX_OK;
 }
 
@@ -134,6 +189,8 @@ static void uno_can_rx(void *ctx, const struct uno_event *ev)
 	ndev = bus->ndev[ev->channel];
 	if (!ndev || !netif_running(ndev))
 		return;
+	if (ev->flags & UNO_FLAG_CAN_TX)
+		return;		/* this interface's own frame: counted when it was sent */
 	if (ev->flags & (UNO_FLAG_ERROR | UNO_FLAG_CAN_FD)) {
 		ndev->stats.rx_errors++;
 		return;
@@ -202,12 +259,10 @@ static int uno_can_probe(struct platform_device *pdev)
 		port->can.clock.freq = UNO_CAN_CLK_HZ;
 		port->can.bitrate_const = uno_can_rates;
 		port->can.bitrate_const_cnt = ARRAY_SIZE(uno_can_rates);
-		/*
-		 * Listen-only and not changeable: a mode that is set but not in ctrlmode_supported
-		 * is what the kernel calls static. can_set_static_ctrlmode() does the same, but
-		 * returns void in 5.15 and a value that must be checked later.
-		 */
-		port->can.ctrlmode = CAN_CTRLMODE_LISTENONLY;
+		port->ndev = ndev;
+		INIT_WORK(&port->tx_work, uno_can_tx_work);
+		/* `listen-only on` is the one mode there is to choose: the channel then drives nothing */
+		port->can.ctrlmode_supported = CAN_CTRLMODE_LISTENONLY;
 		ndev->netdev_ops = &uno_can_netdev_ops;
 		ndev->dev_port = i;		/* the board's channel, whatever the name */
 		strscpy(ndev->name, "unocan%d", sizeof(ndev->name));
@@ -224,7 +279,7 @@ static int uno_can_probe(struct platform_device *pdev)
 	ret = uno_capture_tap(bus->fpga, UNO_SRC_CAN, &tap);
 	if (ret)
 		goto err;
-	dev_info(dev, "%d CAN channels, receive only\n", UNO_CAN_CHANNELS);
+	dev_info(dev, "%d CAN channels, classic CAN\n", UNO_CAN_CHANNELS);
 	return 0;
 
 err:
@@ -262,5 +317,5 @@ static struct platform_driver uno_can_driver = {
 module_platform_driver(uno_can_driver);
 
 MODULE_ALIAS("platform:uno-can");
-MODULE_DESCRIPTION("UNO capture board: CAN channels as SocketCAN interfaces (receive only)");
+MODULE_DESCRIPTION("UNO capture board: CAN channels as SocketCAN interfaces (classic CAN)");
 MODULE_LICENSE("GPL");

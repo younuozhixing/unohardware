@@ -23,7 +23,13 @@ struct uno_tap {
 /* One tap per source. NULL removes it; once that returns the callback is not running. */
 int uno_capture_tap(struct device *dev, u8 source, const struct uno_tap *tap);
 
-/* CAN reception: bit rate in Hz (0 = off) and which of the ten channels are received. */
-int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask);
+/* CAN: bit rate in Hz (0 = off), which of the ten channels are received, and which of those only
+ * listen (drive nothing: no acknowledge, no frame). */
+int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask, u32 listen);
+
+/* Send one classic CAN data frame on a channel and wait for it: 0 when another node acknowledged
+ * it, -ECOMM when none did after the FPGA's retries (or the channel is off or listen-only),
+ * -ETIMEDOUT when the bus never let it out. Sleeps; one frame at a time for the whole board. */
+int uno_capture_can_send(struct device *dev, u8 channel, u32 id, bool ext, const u8 *data, u8 len);
 
 #endif

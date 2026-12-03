@@ -11,7 +11,9 @@
 //
 // UART transmit: one record of up to 64 bytes at a time through REG_TX_*, 115200 8N1 like the
 // receivers, with the RS-485 driver enable of UART 4-7 held for the record.
-// Not implemented: CAN transmit and CAN-FD (licensed IP).
+// CAN transmit: classic data frames through the same REG_TX_* (uno_can_tx.v), on the channels that
+// are not listen-only.
+// Not implemented: CAN-FD (licensed IP).
 `timescale 1ns/1ps
 module uno_core #(
     // The capture board's only clock is the 25 MHz TCXO on CLK25_TCXO (Y1, ball G1). The three
@@ -64,6 +66,11 @@ module uno_core #(
     input  wire         sens_fault_n,
     input  wire         adp_prsnt_n,
     input  wire         pps_in,
+    output wire         pps_out,       // one 100 ms pulse per second of this board's time counter
+    output wire         led_status,    // D20, from UNO_CTRL_LED
+    input  wire [3:0]   sens_int,      // IMU0_INT1, MAG_INT, BARO_INT, IMU1_INT: read as they are
+    output wire         imu0_clkin,    // held low: the ICM-45686 runs on its own oscillator
+    output wire         imu1_sync,     // held low: no sync pulse to the J3 IMU yet
     output wire         sens_en,
     output wire         can_stb_a,
     output wire         can_stb_b,
@@ -90,7 +97,7 @@ module uno_core #(
     always @(posedge clk) time_ns <= rst ? 64'd0 : time_ns + NS_PER_TICK;
 
     // ---- registers ----
-    reg [3:0]  ctrl;
+    reg [4:0]  ctrl;
     reg [1:0]  irq_status, irq_enable;
     reg [1:0]  i2c_reg [0:2];
     reg [31:0] evt_dropped;
@@ -98,7 +105,9 @@ module uno_core #(
     reg [31:0] us_period, us_age, us_width, us_left;
     reg [11:0] us_mask, us_burst;
     reg [31:0] can_timing;
-    reg [9:0]  can_mask;
+    reg [9:0]  can_mask, can_listen;
+    reg [7:0]  tx_flags;
+    reg        can_fail;             // the last record handed over was not sent
     // sensor SPI: one transfer descriptor, used by the one-shot trigger and by the automatic poll
     reg [1:0]  imu_port;
     reg        imu_write, imu_go_pulse;
@@ -121,6 +130,14 @@ module uno_core #(
     assign can_stb_a = ctrl[1];
     assign can_stb_b = ctrl[2];
     assign cam_rst_n = ctrl[3];
+    assign led_status = ctrl[4];
+    assign imu0_clkin = 1'b0;
+    assign imu1_sync = 1'b0;
+    reg [31:0] pps_cnt;
+    assign pps_out = pps_cnt < CLK_HZ / 10;
+    always @(posedge clk) pps_cnt <= rst || pps_cnt == CLK_HZ - 1 ? 32'd0 : pps_cnt + 1'b1;
+    reg [3:0]  si_s0, si_s1;
+    always @(posedge clk) begin si_s0 <= sens_int; si_s1 <= si_s0; end
     assign i2c_scl_out = {i2c_reg[2][0], i2c_reg[1][0], i2c_reg[0][0]};
     assign i2c_sda_out = {i2c_reg[2][1], i2c_reg[1][1], i2c_reg[0][1]};
     assign irq = |(irq_status & irq_enable);
@@ -185,12 +202,23 @@ module uno_core #(
     wire [8*NCAN-1:0]   can_len;
     wire [64*NCAN-1:0]  can_data;
     wire [4*NCAN-1:0]   can_dlc;
+    wire [NCAN-1:0]     can_rx_txd, can_tx_txd, can_tx_busy, can_tx_sending, can_tx_mine, can_tx_done, can_tx_ok;
+    reg  [NCAN-1:0]     can_tx_start;
     generate for (g = 0; g < NCAN; g = g + 1) begin : can
         uno_can_rx #(.CLK_HZ(CLK_HZ)) rx (.clk(clk), .rst(rst),
             .enable(can_timing[31] && can_mask[g]), .bit_clks(can_timing[15:0]),
             .rxd(can_rxd[g]), .frame(can_frame[g]), .id(can_id[29*g +: 29]), .ext(can_ext[g]),
             .dlc(can_dlc[4*g +: 4]), .len(can_len[8*g +: 8]), .data(can_data[64*g +: 64]),
-            .err(can_err[g]), .tx_dom(), .txd(can_txd[g]));
+            .err(can_err[g]), .tx_dom(), .txd(can_rx_txd[g]));
+        uno_can_tx #(.CLK_HZ(CLK_HZ)) tx (.clk(clk), .rst(rst),
+            .enable(can_timing[31] && can_mask[g] && !can_listen[g]), .bit_clks(can_timing[15:0]),
+            .rxd(can_rxd[g]), .start(can_tx_start[g]), .id(tx_id[28:0]), .ext(tx_flags[0]),
+            .dlc(tx_len[3:0]), .data(tx_data_buf[63:0]), .txd(can_tx_txd[g]), .busy(can_tx_busy[g]),
+            .sending(can_tx_sending[g]), .mine(can_tx_mine[g]), .done(can_tx_done[g]), .ok(can_tx_ok[g]));
+        // A listening channel drives nothing. A node acknowledges other nodes' frames through its
+        // receiver, but not its own: while it sends, the line is the transmitter's alone, or a
+        // frame nobody else hears would count as acknowledged.
+        assign can_txd[g] = can_listen[g] ? 1'b1 : can_tx_sending[g] ? can_tx_txd[g] : can_rx_txd[g];
     end endgenerate
 
     // ---- sensor SPI masters: on-board IMU (port 0) and the J3 IMU (port 1) ----
@@ -315,10 +343,12 @@ module uno_core #(
                 if (us_s1[i] && !us_s2[i]) echo_start[i] <= time_ns;
                 if (!us_s1[i] && us_s2[i]) postecho(US_SLOT + i, time_ns[31:0] - echo_start[i][31:0]);
             end
-            // CAN: a received classic frame, id and up to eight payload bytes
+            // CAN: a received classic frame, id and up to eight payload bytes. The channel's own frame
+            // is recorded only if it was acknowledged (the transmitter is still on its last bits);
+            // one that nobody acknowledged reads as a good frame to the receiver and is left out.
             for (i = 0; i < NCAN; i = i + 1)
-                if (can_frame[i]) postb(CAN_SLOT + i, {{3{1'b0}}, can_id[29*i +: 29]}, can_len[8*i +: 8],
-                                        can_data[64*i +: 64], {7'd0, can_ext[i]});
+                if (can_frame[i] && !(can_tx_mine[i] && !can_tx_sending[i])) postb(CAN_SLOT + i, {{3{1'b0}}, can_id[29*i +: 29]}, can_len[8*i +: 8],
+                                        can_data[64*i +: 64], {4'd0, can_tx_sending[i], 2'd0, can_ext[i]});
             // IMU: a read transfer finished. The bytes are copied into the receive register here and
             // the record is posted on the next clock: the emitter reads imu_rx_r through the pending
             // slot, and a nonblocking write to imu_rx_r in the same clock would still be the old
@@ -399,12 +429,13 @@ module uno_core #(
     // ---- register bus ----
     always @(posedge clk) begin
         if (rst) begin
-            ctrl <= 4'b0110;                       // CAN transceivers in standby, cameras in reset, sensors off
+            ctrl <= 5'b00110;                       // CAN transceivers in standby, cameras in reset, sensors off
             irq_enable <= 0; gpio_out <= 0; gpio_oe <= 0;
             i2c_reg[0] <= 2'b11; i2c_reg[1] <= 2'b11; i2c_reg[2] <= 2'b11;
             fsync_period <= 0; evt_run <= 1'b0; bus_rdata <= 0; time_hi_latch <= 0;
             us_period <= 0; us_mask <= 12'hfff; us_width <= 32'd10000;
-            can_mask <= 10'h3ff; can_timing <= 0;
+            can_mask <= 10'h3ff; can_timing <= 0; can_listen <= 10'h3ff;
+            tx_flags <= 0; can_fail <= 1'b0; can_tx_start <= 0;
             imu_port <= 0; imu_write <= 0; imu_len <= 7'd0; imu_addr <= 0; imu_poll <= 0;
             imu_go_pulse <= 0; imu_tx_r[0] <= 0; imu_tx_r[1] <= 0;
             tx_source <= 0; tx_channel <= 0; tx_len <= 0; tx_id <= 0; tx_data_buf <= 0;
@@ -431,10 +462,19 @@ module uno_core #(
                     end else tx_active <= 1'b0;
                 end
             end
+            // A CAN record goes to its channel's transmitter, which keeps its own copy of the frame.
+            can_tx_start <= {NCAN{1'b0}};
+            if (tx_go && !tx_active && tx_source == SRC_CAN[7:0]) begin
+                if (tx_channel < NCAN && tx_len <= 8 && !can_tx_busy[tx_channel[3:0]]) begin
+                    can_tx_start[tx_channel[3:0]] <= 1'b1; can_fail <= 1'b0;
+                end else can_fail <= 1'b1;
+            end else if (tx_go && !tx_active)
+                can_fail <= !(tx_source == SRC_UART[7:0] && tx_channel < NUART && tx_len != 0 && tx_len <= 64);
+            if (|can_tx_done) can_fail <= |(can_tx_done & ~can_tx_ok);
             tx_go <= 1'b0;
             if (bus_wr) case (bus_addr)
                 REG_IRQ_ENABLE[11:0]:   irq_enable <= bus_wdata[1:0];
-                REG_CTRL[11:0]:         ctrl <= bus_wdata[3:0];
+                REG_CTRL[11:0]:         ctrl <= bus_wdata[4:0];
                 REG_FSYNC_PERIOD[11:0]: fsync_period <= bus_wdata;
                 REG_GPIO_OUT[11:0]:     gpio_out <= bus_wdata[7:0];
                 REG_GPIO_OE[11:0]:      gpio_oe <= bus_wdata[7:0];
@@ -454,7 +494,8 @@ module uno_core #(
                 end
                 REG_IMU_ADDR[11:0]:     imu_addr <= bus_wdata[7:0];
                 REG_IMU_POLL[11:0]:     imu_poll <= bus_wdata;
-                REG_TX_HDR[11:0]:       {tx_len, tx_channel, tx_source} <= {bus_wdata[23:16], bus_wdata[15:8], bus_wdata[7:0]};
+                REG_TX_HDR[11:0]:       {tx_flags, tx_len, tx_channel, tx_source} <= bus_wdata;
+                REG_CAN_LISTEN[11:0]:   can_listen <= bus_wdata[9:0];
                 REG_TX_ID[11:0]:        tx_id <= bus_wdata;
                 REG_TX_GO[11:0]:        if (bus_wdata[0]) tx_go <= 1'b1;
                 default:
@@ -471,7 +512,9 @@ module uno_core #(
                     REG_IRQ_ENABLE[11:0]:   bus_rdata <= {30'd0, irq_enable};
                     REG_TIME_LO[11:0]:      begin bus_rdata <= time_ns[31:0]; time_hi_latch <= time_ns[63:32]; end
                     REG_TIME_HI[11:0]:      bus_rdata <= time_hi_latch;
-                    REG_CTRL[11:0]:         bus_rdata <= {28'd0, ctrl};
+                    REG_CTRL[11:0]:         bus_rdata <= {27'd0, ctrl};
+                    REG_SENS_INT[11:0]:     bus_rdata <= {28'd0, si_s1};
+                    REG_CAN_LISTEN[11:0]:   bus_rdata <= {22'd0, can_listen};
                     REG_FSYNC_PERIOD[11:0]: bus_rdata <= fsync_period;
                     REG_STATUS[11:0]:       bus_rdata <= {29'd0, status_all};
                     REG_GPIO_IN[11:0]:      bus_rdata <= {24'd0, gpio_s1};
@@ -494,9 +537,9 @@ module uno_core #(
                     REG_EVT_LEVEL[11:0]:    bus_rdata <= level;
                     REG_EVT_CTRL[11:0]:     bus_rdata <= {31'd0, evt_run};
                     REG_EVT_DROPPED[11:0]:  bus_rdata <= evt_dropped;
-                    REG_TX_HDR[11:0]:       bus_rdata <= {8'd0, tx_len, tx_channel, tx_source};
+                    REG_TX_HDR[11:0]:       bus_rdata <= {tx_flags, tx_len, tx_channel, tx_source};
                     REG_TX_ID[11:0]:        bus_rdata <= tx_id;
-                    REG_TX_GO[11:0]:        bus_rdata <= {31'd0, tx_active};
+                    REG_TX_GO[11:0]:        bus_rdata <= {30'd0, can_fail && !(|can_tx_busy), tx_active | tx_go | (|can_tx_busy) | (|can_tx_start)};
                     default:
                         if (bus_addr >= REG_IMU_RX[11:0] && bus_addr < REG_IMU_RX[11:0] + 12'd64)
                             bus_rdata <= imu_rx_r[imu_port][32 * ((bus_addr - REG_IMU_RX[11:0]) >> 2) +: 32];

@@ -33,11 +33,12 @@ drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
 
 rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
-	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v uno_uart_tx.v uno_can_rx.v uno_sensor_spi.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
+	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v uno_uart_tx.v uno_can_rx.v uno_can_tx.v uno_sensor_spi.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
 
-rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver, sensor SPI master)
+rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver, CAN transmitter, sensor SPI master)
 	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && \
 	  iverilog -g2012 -Wall -o /tmp/can uno_can_rx_tb.v uno_can_rx.v && vvp -n /tmp/can | tee /dev/stderr | grep -q "^PASS" && \
+	  iverilog -g2012 -Wall -o /tmp/cantx uno_can_tx_tb.v uno_can_tx.v uno_can_rx.v && vvp -n /tmp/cantx | tee /dev/stderr | grep -q "^PASS" && \
 	  iverilog -g2012 -Wall -o /tmp/spi uno_sensor_spi_tb.v uno_sensor_spi.v && vvp -n /tmp/spi | tee /dev/stderr | grep -q "^PASS"'
 
 cosim:         ## run the unmodified Linux driver against the FPGA logic in the simulator (uno-kbuild22 + uno-rtl images)
