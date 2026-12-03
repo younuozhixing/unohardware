@@ -129,6 +129,16 @@
 #define UNO_FRAME_SYNC		255		/* channel of the record for a frame-sync pulse: all cameras expose now */
 #define UNO_NUM_CAMERAS		12		/* 12-camera card: CSI-2 port p, virtual channel v is camera 4p + v */
 
+/* Adapter identity: 14 bytes at offset 0 of the M24C02 at I2C address 0x57 on camera bus 0.
+ * Little-endian. The last two bytes are CRC-16/CCITT-FALSE (poly 0x1021, init 0xffff) over the
+ * twelve before them. A card with no valid block reports "unknown". */
+#define UNO_EEPROM_MAGIC	"UNOB"
+#define UNO_EEPROM_VERSION	1
+#define UNO_EEPROM_BYTES	14
+#define UNO_CARD_HDMI		1		/* ADP-H: HDMI camera card */
+#define UNO_CARD_GMSL4		2		/* ADP-G: four GMSL2 cameras */
+#define UNO_CARD_GMSL12		3		/* ADP-G12: twelve GMSL2 cameras */
+
 #define UNO_FLAG_CAN_EXT	0x01		/* 29-bit identifier */
 #define UNO_FLAG_CAN_FD		0x02
 #define UNO_FLAG_CAN_BRS	0x04

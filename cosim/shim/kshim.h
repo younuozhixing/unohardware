@@ -315,6 +315,7 @@ struct i2c_client { char type[20]; u16 addr; struct i2c_adapter *adapter; };
 union i2c_smbus_data { u8 byte; };
 #define I2C_SMBUS_READ 1
 #define I2C_SMBUS_BYTE 1
+#define I2C_SMBUS_BYTE_DATA 2
 int i2c_bit_add_bus(struct i2c_adapter *a);
 void i2c_del_adapter(struct i2c_adapter *a);
 struct i2c_client *i2c_new_client_device(struct i2c_adapter *a, const struct i2c_board_info *info);

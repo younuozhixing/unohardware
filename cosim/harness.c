@@ -406,7 +406,13 @@ void i2c_unregister_device(struct i2c_client *c)
 	}
 }
 
-/* A read-byte transfer, bit-banged on the driver's four callbacks as i2c-algo-bit would. */
+/* A read-byte transfer, bit-banged on the driver's four callbacks as i2c-algo-bit would. The card's
+ * identity EEPROM at 0x57 answers a byte-data read with its own content (magic, type, revision,
+ * serial, CRC-16/CCITT-FALSE 0x15f8), so the driver's identity check runs here as on the board. */
+static const u8 card_eeprom[14] = {
+	'U', 'N', 'O', 'B', 1, 3, 2, 0, 0x34, 0x12, 0, 0, 0xf8, 0x15,
+};
+
 int i2c_smbus_xfer(struct i2c_adapter *a, u16 addr, unsigned short flags, char rw, u8 command, int size,
 		   union i2c_smbus_data *data)
 {
@@ -434,6 +440,8 @@ int i2c_smbus_xfer(struct i2c_adapter *a, u16 addr, unsigned short flags, char r
 	b->setsda(b->data, 0); b->setscl(b->data, 1); b->setsda(b->data, 1);		/* stop */
 	if (!ack)
 		return -ENXIO;
+	if (rw == I2C_SMBUS_READ && addr == 0x57 && size == I2C_SMBUS_BYTE_DATA && command < sizeof(card_eeprom))
+		v = card_eeprom[command];
 	data->byte = v;
 	return 0;
 }
@@ -607,6 +615,8 @@ int main(int argc, char **argv)
 		CHECK(misc->fops->open(NULL, &second) == -EBUSY, "a second open is refused: one reader");
 	}
 	CHECK(!strcmp(show("sensor_power"), "0\n"), "sensor power is off after probe");
+	CHECK(!strcmp(show("card"), "gmsl12 rev 2 serial 00001234\n"),
+	      "the card's identity block is read and checked");
 	store("sensor_power", "1\n");
 	CHECK(!strcmp(show("sensor_power"), "1\n"), "sensor power switches on");
 	t0 = strtoull(show("time_ns"), NULL, 10);

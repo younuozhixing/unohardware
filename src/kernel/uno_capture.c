@@ -90,6 +90,12 @@ struct uno_capture {
 	/* EEPROM, up to three deserializers and three power protectors, or the mux */
 	struct i2c_client *clients[8];
 	struct i2c_client *sensors[2];		/* magnetometer and barometer on the sensor bus */
+	/* the adapter card's identity block, from the EEPROM at 0x57 (UNO_EEPROM_*) */
+	bool card_present;
+	bool card_known;
+	u8 card_type;
+	u16 card_rev;
+	u32 card_serial;
 	/* The structure and the queue outlive unbind while a file is open: one reference is the
 	 * device's (dropped by devres after the interrupt is freed), one each open file's. */
 	struct kref ref;
@@ -551,6 +557,46 @@ static bool uno_i2c_present(struct i2c_adapter *adap, u16 addr)
 	return i2c_smbus_xfer(adap, addr, 0, I2C_SMBUS_READ, 0, I2C_SMBUS_BYTE, &data) >= 0;
 }
 
+/* CRC-16/CCITT-FALSE, the check in the card's identity block. */
+static u16 uno_crc16(const u8 *p, size_t n)
+{
+	u16 crc = 0xffff;
+	int i;
+
+	while (n--) {
+		crc ^= (u16)*p++ << 8;
+		for (i = 0; i < 8; i++)
+			crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+	}
+	return crc;
+}
+
+/* Read and check the identity block (UNO_EEPROM_*). The EEPROM answers random reads byte by byte
+ * through the bit-banged bus, so this is fourteen short transfers, at probe only. */
+static void uno_card_id(struct uno_capture *uno)
+{
+	struct i2c_adapter *adap = &uno->i2c[0].adap;
+	u8 buf[UNO_EEPROM_BYTES];
+	int i;
+
+	uno->card_known = false;
+	for (i = 0; i < UNO_EEPROM_BYTES; i++) {
+		union i2c_smbus_data data;
+
+		if (i2c_smbus_xfer(adap, UNO_ADDR_EEPROM, 0, I2C_SMBUS_READ, i,
+				   I2C_SMBUS_BYTE_DATA, &data) < 0)
+			return;
+		buf[i] = data.byte;
+	}
+	if (memcmp(buf, UNO_EEPROM_MAGIC, 4) || buf[4] != UNO_EEPROM_VERSION ||
+	    (u16)(buf[12] | buf[13] << 8) != uno_crc16(buf, 12))
+		return;
+	uno->card_type = buf[5];
+	uno->card_rev = buf[6] | buf[7] << 8;
+	uno->card_serial = buf[8] | buf[9] << 8 | buf[10] << 16 | (u32)buf[11] << 24;
+	uno->card_known = true;
+}
+
 /* Create the I2C devices of the adapter card that is plugged in. Runs at probe and again from
  * the fault work item, so it removes whatever the previous card created first. */
 static void uno_adapter_card(struct uno_capture *uno)
@@ -577,7 +623,9 @@ static void uno_adapter_card(struct uno_capture *uno)
 	 * scanned for, instead of being acknowledged unseen. */
 	if (uno_rd(uno, UNO_REG_IRQ_STATUS) & UNO_IRQ_FAULT)
 		uno_wr(uno, UNO_REG_IRQ_STATUS, UNO_IRQ_FAULT);
-	if (uno_rd(uno, UNO_REG_STATUS) & UNO_STATUS_ADAPTER) {
+	uno->card_present = !!(uno_rd(uno, UNO_REG_STATUS) & UNO_STATUS_ADAPTER);
+	if (uno->card_present) {
+		uno_card_id(uno);
 		for (i = 0; i < ARRAY_SIZE(info); i++) {
 			struct i2c_client *client;
 
@@ -587,8 +635,10 @@ static void uno_adapter_card(struct uno_capture *uno)
 			if (!IS_ERR(client))
 				uno->clients[n++] = client;
 		}
-		dev_info(&uno->spi->dev, "camera adapter card: %d I2C devices\n", n);
+		dev_info(&uno->spi->dev, "camera adapter card: %d I2C devices, %s\n", n,
+			 uno->card_known ? "identity read" : "no identity block");
 	} else {
+		uno->card_known = false;
 		dev_info(&uno->spi->dev, "no camera adapter card\n");
 	}
 }
@@ -1006,6 +1056,24 @@ static ssize_t sensor_spi_show(struct device *dev, struct device_attribute *attr
 }
 static DEVICE_ATTR_RW(sensor_spi);
 
+/* The adapter card's identity block (UNO_EEPROM_*): "gmsl12 rev 2 serial 00001234", "unknown" for a
+ * card whose EEPROM has no valid block, "none" with no card fitted. */
+static ssize_t card_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	static const char *const names[] = {
+		[UNO_CARD_HDMI] = "hdmi", [UNO_CARD_GMSL4] = "gmsl4", [UNO_CARD_GMSL12] = "gmsl12",
+	};
+	const char *name = uno->card_type < ARRAY_SIZE(names) ? names[uno->card_type] : NULL;
+
+	if (!uno->card_present)
+		return sysfs_emit(buf, "none\n");
+	if (!uno->card_known || !name)
+		return sysfs_emit(buf, "unknown\n");
+	return sysfs_emit(buf, "%s rev %u serial %08x\n", name, uno->card_rev, uno->card_serial);
+}
+static DEVICE_ATTR_RO(card);
+
 static struct attribute *uno_attrs[] = {
 	&dev_attr_sensor_power.attr,
 	&dev_attr_fsync_period_ns.attr,
@@ -1022,6 +1090,7 @@ static struct attribute *uno_attrs[] = {
 	&dev_attr_led.attr,
 	&dev_attr_sensor_int.attr,
 	&dev_attr_sensor_spi.attr,
+	&dev_attr_card.attr,
 	&dev_attr_imu_poll_ns.attr,
 	NULL
 };
