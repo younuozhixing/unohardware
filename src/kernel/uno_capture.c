@@ -539,7 +539,8 @@ static int uno_i2c_add(struct uno_capture *uno, int n)
 	bus->bit.getsda = uno_i2c_getsda;
 	bus->bit.getscl = uno_i2c_getscl;
 	/* every edge is a full SPI round trip (11 bytes plus SPI core overhead, tens of us),
-	 * so the bus runs at a few kHz, not the 100 kHz a 5 us udelay alone would suggest */
+	 * so the bus runs at a few kHz, not the 100 kHz a 5 us udelay alone would suggest. The
+	 * callbacks sleep, which is what i2c-algo-bit assumes unless can_do_atomic is set. */
 	bus->bit.udelay = 5;
 	bus->bit.timeout = msecs_to_jiffies(100);
 	bus->adap.owner = THIS_MODULE;
@@ -878,14 +879,14 @@ static int uno_can_timing(struct uno_capture *uno, u32 hz)
 
 	if (!hz) {
 		uno_wr(uno, UNO_REG_CAN_TIMING, 0);
-		uno->can_hz = 0;
+		WRITE_ONCE(uno->can_hz, 0);
 		return 0;
 	}
 	div = UNO_CAPTURE_CLK_HZ / hz;
 	if (div < 8 || div > 0xffff)	/* fewer than eight clocks cannot be sampled reliably */
 		return -EINVAL;
 	uno_wr(uno, UNO_REG_CAN_TIMING, BIT(31) | div);
-	uno->can_hz = hz;
+	WRITE_ONCE(uno->can_hz, hz);	/* read once by uno_can_tx: a rate change must not race it */
 	return 0;
 }
 
