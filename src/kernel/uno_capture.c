@@ -106,6 +106,7 @@ struct uno_capture {
 	struct uno_tap tap[UNO_SRC_FRAME + 1];	/* another driver's share of one source */
 	struct mutex tap_lock;		/* a tap is not removed while it is being called */
 	struct platform_device *can;	/* child device that uno_can binds to */
+	struct platform_device *tty;	/* child device that uno_tty binds to */
 };
 
 static DEFINE_IDA(uno_ida);
@@ -930,6 +931,19 @@ int uno_capture_can_send(struct device *dev, u8 channel, u32 id, bool ext, const
 }
 EXPORT_SYMBOL_GPL(uno_capture_can_send);
 
+/* Send bytes on one UART, at its current bit rate; returns when they are out. Channels 4-7 hold
+ * their RS-485 driver enabled for exactly these bytes. */
+int uno_capture_uart_send(struct device *dev, u8 channel, const u8 *data, u8 len)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+
+	if (!uno || channel >= UNO_NUM_UART || !len || len > UNO_DATA_MAX)
+		return -EINVAL;
+	return uno_tx(uno, UNO_SRC_UART | channel << 8 | len << 16, 0, data, len,
+		      20 + 2 * len * 10 * 1000 / uno->uart_baud[channel]);
+}
+EXPORT_SYMBOL_GPL(uno_capture_uart_send);
+
 /* `echo 500000 > can_bit_hz` sets the bit rate and starts reception on the enabled channels; the
  * clocks-per-bit divisor is derived here from the board's 25 MHz, so user space never spells out
  * a divider. `echo 0` stops reception. */
@@ -1320,10 +1334,13 @@ static int uno_probe(struct spi_device *spi)
 	uno_wr(uno, UNO_REG_IRQ_ENABLE, UNO_IRQ_EVENT | UNO_IRQ_FAULT);
 	dev_info(dev, "UNO capture FPGA %u.%u, /dev/%s\n", version >> 16, version & 0xffff,
 		 uno->misc.name);
-	/* something for uno_can to bind to; the board works without it */
+	/* something for uno_can and uno_tty to bind to; the board works without them */
 	uno->can = platform_device_register_data(dev, "uno-can", PLATFORM_DEVID_AUTO, NULL, 0);
 	if (IS_ERR(uno->can))
 		uno->can = NULL;
+	uno->tty = platform_device_register_data(dev, "uno-tty", PLATFORM_DEVID_AUTO, NULL, 0);
+	if (IS_ERR(uno->tty))
+		uno->tty = NULL;
 	return 0;
 
 err_id:
@@ -1348,8 +1365,9 @@ static void uno_teardown(struct spi_device *spi)
 	struct uno_capture *uno = spi_get_drvdata(spi);
 	int i;
 
-	/* first, while all it uses is still there: its driver removes its tap and interfaces */
+	/* first, while all it uses is still there: their drivers remove their taps and devices */
 	platform_device_unregister(uno->can);
+	platform_device_unregister(uno->tty);
 	misc_deregister(&uno->misc);	/* no new opens; open fds keep their file */
 	ida_free(&uno_ida, uno->id);
 	/* Wake a reader blocked in read() and tell it the device is gone. misc_deregister()

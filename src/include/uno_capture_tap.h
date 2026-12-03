@@ -32,4 +32,9 @@ int uno_capture_can(struct device *dev, u32 bit_hz, u32 mask, u32 listen);
  * -ETIMEDOUT when the bus never let it out. Sleeps; one frame at a time for the whole board. */
 int uno_capture_can_send(struct device *dev, u8 channel, u32 id, bool ext, const u8 *data, u8 len);
 
+/* Send 1 to 64 bytes on UART `channel` 0-7 at its current bit rate, and wait until they are out
+ * (-ETIMEDOUT if the FPGA is still sending). On channels 4-7 the RS-485 driver is enabled for
+ * exactly these bytes. Sleeps; shares the board's one transmit path with CAN. */
+int uno_capture_uart_send(struct device *dev, u8 channel, const u8 *data, u8 len);
+
 #endif

@@ -327,7 +327,12 @@ int i2c_smbus_xfer(struct i2c_adapter *a, u16 addr, unsigned short flags, char r
 #define EXPORT_SYMBOL_GPL(s)
 #define MODULE_ALIAS(s)
 #define PLATFORM_DEVID_AUTO (-2)
-struct platform_device { struct device dev; const char *name; };
+struct platform_driver;
+struct platform_device {
+	struct device dev;
+	const char *name;
+	struct platform_driver *driver;	/* the driver the device bound to, for remove */
+};
 struct platform_driver {
 	struct device_driver driver;
 	int (*probe)(struct platform_device *);
@@ -338,7 +343,74 @@ struct platform_device *platform_device_register_data(struct device *parent, con
 void platform_device_unregister(struct platform_device *pdev);	/* runs the driver's remove */
 static inline void platform_set_drvdata(struct platform_device *p, void *d) { p->dev.drvdata = d; }
 static inline void *platform_get_drvdata(struct platform_device *p) { return p->dev.drvdata; }
-#define module_platform_driver(d) struct platform_driver *cosim_can_driver = &d
+/* More than one platform driver links into this build (uno_can, uno_tty): each registers itself
+ * with a constructor, and the harness matches a new device to it by name. */
+int cosim_platform_register(struct platform_driver *d);
+#define module_platform_driver(d) \
+	static void __attribute__((constructor)) cosim_register_ ## d(void) { cosim_platform_register(&d); }
+
+/* ---- tty: the UART driver's side (uno_tty.c). A port's received bytes land in rx[], which the
+ * harness reads; no terminal is modelled beyond that. ---- */
+struct tty_struct;
+struct tty_port;
+struct tty_driver;
+#define B115200 0010002
+#define CS8 0000060
+#define CREAD 0000200
+#define CLOCAL 0004000
+struct ktermios { unsigned long c_cflag; };
+extern struct ktermios tty_std_termios;
+struct tty_operations {
+	int (*install)(struct tty_driver *, struct tty_struct *);
+	int (*open)(struct tty_struct *, struct file *);
+	void (*close)(struct tty_struct *, struct file *);
+	void (*hangup)(struct tty_struct *);
+	int (*write)(struct tty_struct *, const u8 *, int);
+	unsigned int (*write_room)(struct tty_struct *);
+};
+struct tty_driver {
+	const char *driver_name, *name;
+	int major, type, subtype;
+	struct ktermios init_termios;
+	void *driver_state;
+	const struct tty_operations *ops;
+};
+struct tty_port {
+	struct tty_struct *tty;
+	u8 rx[4096];
+	unsigned int rx_len;
+};
+struct tty_struct { int index; void *driver_data; struct tty_port *port; };
+#define TTY_DRIVER_TYPE_SERIAL 0x0002
+#define TTY_DRIVER_REAL_RAW 0x0002
+#define TTY_DRIVER_DYNAMIC_DEV 0x0008
+#define SERIAL_TYPE_NORMAL 1
+static inline struct tty_driver *tty_alloc_driver(unsigned int lines, unsigned long flags)
+{ return calloc(1, sizeof(struct tty_driver)); }
+static inline void tty_driver_kref_put(struct tty_driver *d) { free(d); }
+static inline void tty_set_operations(struct tty_driver *d, const struct tty_operations *o) { d->ops = o; }
+extern struct tty_driver *cosim_tty_driver;	/* the registered tty driver, for the harness */
+static inline int tty_register_driver(struct tty_driver *d) { cosim_tty_driver = d; return 0; }
+static inline void tty_unregister_driver(struct tty_driver *d) { }
+static inline struct device *tty_register_device(struct tty_driver *d, unsigned int idx, struct device *dev) { return dev; }
+static inline void tty_unregister_device(struct tty_driver *d, unsigned int idx) { }
+static inline void tty_port_init(struct tty_port *p) { memset(p, 0, sizeof(*p)); }
+static inline void tty_port_destroy(struct tty_port *p) { }
+static inline int tty_port_install(struct tty_port *p, struct tty_driver *d, struct tty_struct *t)
+{ t->port = p; return 0; }
+static inline int tty_port_open(struct tty_port *p, struct tty_struct *t, struct file *f)
+{ p->tty = t; return 0; }
+static inline void tty_port_close(struct tty_port *p, struct tty_struct *t, struct file *f) { p->tty = NULL; }
+static inline void tty_port_hangup(struct tty_port *p) { p->tty = NULL; }
+static inline int tty_insert_flip_string(struct tty_port *p, const u8 *s, size_t n)
+{
+	if (n > sizeof(p->rx) - p->rx_len)
+		n = sizeof(p->rx) - p->rx_len;
+	memcpy(p->rx + p->rx_len, s, n);
+	p->rx_len += n;
+	return n;
+}
+static inline void tty_flip_buffer_push(struct tty_port *p) { }
 
 /* ---- SocketCAN: an interface is a structure the harness looks into; a received frame goes to
  * the harness instead of the network stack ---- */

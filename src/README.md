@@ -11,6 +11,7 @@ Four out-of-tree kernel modules for the compute board's Linux, plus the register
 | `kernel/uno_dump.c` | User-space example: prints event records |
 | `include/uno_capture_tap.h` | What `uno_capture` offers other kernel drivers: a share of one source's records, and CAN control |
 | `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, classic CAN |
+| `kernel/uno_tty.c` | The eight UARTs as tty devices, `ttyUNO0`-`ttyUNO7` |
 | `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter cards (4 and 12 cameras) |
 | `gmsl/uno_max20087.c` | MAX20087 camera power protector on the same cards: per-camera switch, current, voltage, faults |
 | `dts/unobox.dtso` | Device-tree overlay for the module: capture FPGA, USB-C controller, VBUS switch, PPS, fan. Generated; compiles; not tried |
@@ -86,6 +87,21 @@ What the hardware sets, and the driver says plainly:
 
 `make cosim` now builds `uno_can.c` with `uno_capture.c` and checks the whole path: frames sent into the FPGA logic's CAN pins come out as network frames on the right interface with the right identifier, length, data and timestamp; a second bit rate is refused; an interface that is down gets nothing; unbinding removes every interface.
 
+## `uno_tty` (UARTs as ttys)
+
+```
+stty -F /dev/ttyUNO0 raw 115200
+cat /dev/ttyUNO0
+printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
+```
+
+`uno_capture` creates a platform device `uno-tty`; this driver binds to it, registers eight tty devices (`ttyUNO0` to `ttyUNO7`) and takes a copy of every UART record through `uno_capture_tap()`, delivering each channel's bytes to its tty. Channels 0-3 are RS-232, 4-7 RS-485 half duplex; on 4-7 the FPGA holds the driver enabled for exactly the bytes of one record and turns that channel's receiver off for as long, so the channel does not hear itself. The records still reach `/dev/uno_captureN`, with their FPGA timestamps; the tty path carries bytes only.
+
+- **Bit rate** is the FPGA's divisor, set through `uno_capture`'s `uart_baud` attribute and shared with the character device. The tty's termios speed is not wired to the hardware and is ignored.
+- **Writes** go out in records of at most 64 bytes; a write waits for each record to leave the FPGA, and shares the board's one transmit path with CAN frames.
+- **No hardware flow control, no break, no parity:** 8N1 is what the FPGA does.
+- `make cosim` builds `uno_tty.c` too and checks the path: a tty write goes out on the looped-back channel and comes back into that channel's tty, and closing it removes it.
+
 ## Every active part, and what drives it (3 Dec)
 
 "Simulated" means the unmodified driver ran against the FPGA logic or a model of the chip (`make cosim`, `make gmsl-test`); nothing has run on a board.
@@ -96,7 +112,7 @@ What the hardware sets, and the driver says plainly:
 | Capture | its supplies (3 x TPS62823, TLV75512) and configuration | `uno_capture`: `power-gpios`, `pgood-gpios`, `program-gpios`, `done-gpios` | simulated. Without these the board stays off: CAPT_PWR_EN is pulled low |
 | Capture | Winbond W25Q128 flash | the FPGA loads from it by itself | **no way to write a new image from Linux**; JTAG only |
 | Capture | 5 x TCAN1046 (ten CAN buses) | `uno_can`: `unocan0`-`unocan9`, send and receive | simulated; classic CAN, one bit rate for all ten |
-| Capture | 2 x TRSF3232 (UART 0-3), 4 x THVD1420 (UART 4-7, RS-485) | `uno_capture`: records in, `write()` out, driver enable by the FPGA | simulated; 8N1, any common rate per channel; **not a tty** |
+| Capture | 2 x TRSF3232 (UART 0-3), 4 x THVD1420 (UART 4-7, RS-485) | `uno_tty`: `ttyUNO0`-`ttyUNO7`; `uno_capture` records and `write()` also work | simulated; 8N1, any common rate per channel (`uart_baud`); no hardware flow control |
 | Capture | 4 x SN74LV8T245 (twelve ultrasonic sensors) | `uno_capture`: trigger generator, echo records | simulated |
 | Capture | TDK ICM-45686 and the IMU on J3 | `uno_capture`: `sensor_spi`, `imu_poll_ns`, raw records, `sensor_int` | simulated as raw bytes; **no IIO driver, no scaling** |
 | Capture | Bosch BMM350, BMP581 | I2C devices on the sensor bus | **need their own IIO drivers, which Linux 5.15 does not have** |

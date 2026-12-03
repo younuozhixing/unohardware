@@ -35,8 +35,11 @@ static int n_adapters, n_clients;
 static char last_log[256];
 static unsigned long spi_transfers;
 
-/* ---- the CAN driver's side: its platform device, its interfaces and the frames it delivers ---- */
-extern struct platform_driver *cosim_can_driver;
+/* ---- the child drivers' side: their platform devices, interfaces and frames, and ttys ---- */
+static struct platform_driver *platform_drivers[4];
+static int n_platform_drivers;
+struct tty_driver *cosim_tty_driver;
+struct ktermios tty_std_termios;
 static struct platform_device *can_pdev;
 static int can_bound;
 static struct net_device *netdevs[16];
@@ -44,22 +47,38 @@ static int n_netdevs, n_names;
 static struct sk_buff *rxq[32];
 static int n_rx;
 
+int cosim_platform_register(struct platform_driver *d)
+{
+	platform_drivers[n_platform_drivers++] = d;
+	return 0;
+}
+
 struct platform_device *platform_device_register_data(struct device *parent, const char *name, int id,
 						       const void *data, size_t size)
 {
-	can_pdev = calloc(1, sizeof(*can_pdev));
-	can_pdev->dev.parent = parent;
-	can_pdev->name = name;
-	if (!strcmp(name, cosim_can_driver->driver.name))	/* the kernel matches by name */
-		can_bound = cosim_can_driver->probe(can_pdev) == 0;
-	return can_pdev;
+	struct platform_device *p = calloc(1, sizeof(*p));
+	int i;
+
+	p->dev.parent = parent;
+	p->name = name;
+	for (i = 0; i < n_platform_drivers; i++)	/* the kernel matches by name */
+		if (!strcmp(name, platform_drivers[i]->driver.name)) {
+			p->driver = platform_drivers[i];
+			p->driver->probe(p);
+		}
+	if (p->driver && !strcmp(name, "uno-can"))
+		can_bound = 1;
+	if (!strcmp(name, "uno-can"))
+		can_pdev = p;
+	return p;
 }
 
 void platform_device_unregister(struct platform_device *pdev)
 {
-	if (pdev && can_bound)
-		cosim_can_driver->remove(pdev);
-	can_bound = 0;
+	if (pdev && pdev->driver)
+		pdev->driver->remove(pdev);
+	if (pdev == can_pdev)
+		can_bound = 0;
 }
 
 int register_candev(struct net_device *n)
@@ -681,6 +700,24 @@ int main(int argc, char **argv)
 	CHECK(count(n0, UNO_SRC_UART, 1) == 3 && e && e[0].data[0] == 'a' && e[2].data[0] == 'c' && !e[1].flags,
 	      "comes back whole at the new rate");
 	store("uart_baud", "1 115200\n");
+
+	printf("tty\n");
+	{
+		struct tty_struct t = { .index = 1 };
+		struct tty_port *tp;
+
+		CHECK(cosim_tty_driver != NULL, "uno_tty registered its tty driver");
+		CHECK(cosim_tty_driver->ops->install(cosim_tty_driver, &t) == 0, "channel 1 installs");
+		CHECK(cosim_tty_driver->ops->open(&t, &file) == 0, "and opens");
+		tp = (struct tty_port *)t.driver_data;	/* tty_port is the first member of the port */
+		CHECK(tp && cosim_tty_driver->ops->write(&t, (const u8 *)"tty!", 4) == 4,
+		      "a tty write sends its bytes");
+		settle(300);
+		n0 = nrec; drain();
+		CHECK(tp->rx_len == 4 && !memcmp(tp->rx, "tty!", 4),
+		      "the looped bytes reach the tty of their channel: %u bytes", tp->rx_len);
+		cosim_tty_driver->ops->close(&t, &file);
+	}
 
 	printf("blocking read\n");
 	c[0] = 'U'; c[1] = 0; c[2] = 0x42; sim(c, 3);

@@ -1,2 +1,2 @@
 ccflags-y := -I$(src)/include
-obj-m := kernel/uno_capture.o kernel/uno_can.o gmsl/uno_max96724.o gmsl/uno_max20087.o
+obj-m := kernel/uno_capture.o kernel/uno_can.o kernel/uno_tty.o gmsl/uno_max96724.o gmsl/uno_max20087.o
