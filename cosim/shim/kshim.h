@@ -111,6 +111,7 @@ static inline int hex_to_bin(unsigned char c)
 	return c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
 }
 int sysfs_emit(char *buf, const char *fmt, ...);
+#define sysfs_emit_at(buf, at, ...) sysfs_emit((buf) + (at), __VA_ARGS__)
 int scnprintf(char *buf, size_t size, const char *fmt, ...);
 int kstrtou32(const char *s, unsigned int base, u32 *res);
 int kstrtobool(const char *s, bool *res);

@@ -947,7 +947,7 @@ def test_every_record_source_has_a_way_onto_the_wire():
     # and every one of those registers is reachable from user space, not just latched in the FPGA
     driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
     assert "DEVICE_ATTR_RO(sensor_int)" in driver          # levels of the interrupt lines: read only
-    for attr in ("us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask", "can_listen", "led",
+    for attr in ("us_period_ns", "us_width_ns", "us_mask", "can_bit_hz", "can_mask", "can_listen", "led", "uart_baud",
                  "sensor_spi", "imu_poll_ns"):
         assert f"DEVICE_ATTR_RW({attr})" in driver, attr
 

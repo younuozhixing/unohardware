@@ -113,6 +113,11 @@
 #define UNO_REG_IMU_RX		0x140		/* 16 words of MISO data from the last transfer: 0x140-0x17c */
 #define UNO_IMU_PORTS		2
 
+/* UART bit rate, one register per channel: clocks of the 25 MHz clock per bit, 8 to 65535. Reset
+ * 217, which is 115200 baud. Receiver and transmitter of a channel share it. */
+#define UNO_REG_UART_DIV(n)	(0x180 + 4 * (n))
+#define UNO_UART_DIV_MIN	8
+
 /* Record sources */
 #define UNO_SRC_UART		1		/* channel 0-7; data = received bytes */
 #define UNO_NUM_UART		8		/* 0-3 RS-232, 4-7 RS-485 half duplex */

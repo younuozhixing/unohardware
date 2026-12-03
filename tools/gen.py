@@ -314,6 +314,8 @@ def write_rtl_header():
         out.append(f"localparam [31:0] {name} = 32'h{int(value, 0):08x};")
     base = re.search(r"#define\s+UNO_REG_I2C\(n\)\s+\((0x[0-9a-fA-F]+)", text)
     out.append(f"localparam [31:0] REG_I2C0 = 32'h{int(base.group(1), 16):08x};")
+    base = re.search(r"#define\s+UNO_REG_UART_DIV\(n\)\s+\((0x[0-9a-fA-F]+)", text)
+    out.append(f"localparam [31:0] REG_UART_DIV0 = 32'h{int(base.group(1), 16):08x};")
     os.makedirs(os.path.join(ROOT, "rtl"), exist_ok=True)
     with open(os.path.join(ROOT, "rtl", "uno_regs.vh"), "w") as f:
         f.write("\n".join(out) + "\n")

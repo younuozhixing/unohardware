@@ -5,23 +5,25 @@ module uno_uart_tx #(parameter CLKS_PER_BIT = 868) (
     input  wire       rst,
     input  wire       start,
     input  wire [7:0] data,
+    input  wire [15:0] div,       // clocks per bit; 0 means the CLKS_PER_BIT parameter
     output reg        txd,
     output reg        busy
 );
     reg [15:0] count;
     reg [3:0]  bit_index;      // 0 = start, 1..8 = data, 9 = stop
     reg [7:0]  shift;
+    wire [15:0] cpb = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
 
     always @(posedge clk) begin
         if (rst) begin
             txd <= 1'b1; busy <= 1'b0; count <= 0; bit_index <= 0; shift <= 8'd0;
         end else if (!busy && start) begin
-            busy <= 1'b1; count <= CLKS_PER_BIT - 1; bit_index <= 0; shift <= data; txd <= 1'b0;
+            busy <= 1'b1; count <= cpb - 16'd1; bit_index <= 0; shift <= data; txd <= 1'b0;
         end else if (busy) begin
             if (count != 0) begin
                 count <= count - 1'b1;
             end else begin
-                count <= CLKS_PER_BIT - 1;
+                count <= cpb - 16'd1;
                 if (bit_index == 0) begin
                     txd <= shift[0]; shift <= {1'b0, shift[7:1]}; bit_index <= 4'd1;
                 end else if (bit_index <= 8) begin

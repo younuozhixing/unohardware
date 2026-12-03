@@ -658,6 +658,20 @@ int main(int argc, char **argv)
 	CHECK(e && e[0].data[0] == 'U' && e[1].data[0] == 'N' && e[2].data[0] == 'O' && e[3].data[0] == '\r' &&
 	      e[4].data[0] == '\n' && !(e[0].flags | e[4].flags), "in order, with no framing error");
 
+	/* another bit rate on the looped channel: both of its ends move together */
+	CHECK(strstr(show("uart_baud"), "1 115200\n") && store("uart_baud", "1 460800\n") > 0 && strstr(show("uart_baud"), "1 460800\n"),
+	      "UART 1 set to 460800 baud: %s", show("uart_baud"));
+	CHECK(store("uart_baud", "1 5000000\n") == -EINVAL && store("uart_baud", "8 9600\n") == -EINVAL && store("uart_baud", "1 300\n") == -EINVAL,
+	      "rates the 25 MHz clock cannot make, and channels that do not exist, are refused");
+	ev.len = 3; memcpy(ev.data, "abc", 3);
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == sizeof(ev), "a record sent at the new rate");
+	settle(200);
+	n0 = nrec; drain();
+	e = find(n0, UNO_SRC_UART, 1);
+	CHECK(count(n0, UNO_SRC_UART, 1) == 3 && e && e[0].data[0] == 'a' && e[2].data[0] == 'c' && !e[1].flags,
+	      "comes back whole at the new rate");
+	store("uart_baud", "1 115200\n");
+
 	printf("blocking read\n");
 	c[0] = 'U'; c[1] = 0; c[2] = 0x42; sim(c, 3);
 	file.f_flags = 0;

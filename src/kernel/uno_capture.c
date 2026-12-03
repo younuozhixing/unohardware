@@ -79,6 +79,7 @@ struct uno_capture {
 	struct mutex queue_lock;	/* one reader of the queue at a time */
 	struct mutex tx_lock;		/* one record in the FPGA's transmit registers at a time */
 	u32 can_hz;			/* the CAN bit rate in force, 0 = off */
+	u32 uart_baud[UNO_NUM_UART];	/* each UART's bit rate, as its divisor gives it */
 	/* the capture board's supply and the FPGA's configuration, where the device tree names them */
 	struct gpio_desc *power, *pgood, *program, *done;
 	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
@@ -378,7 +379,7 @@ static int uno_can_tx(struct uno_capture *uno, u8 channel, u32 id, bool ext, con
 }
 
 /* One record to send. A UART record is UNO_SRC_UART, channel 0-7, 1 to 64 bytes, sent at 115200 8N1
- * like the receivers; on channels 4-7 the FPGA holds the RS-485 driver enabled for the record. A
+ * like the receivers (uart_baud changes a channel's rate); on channels 4-7 the FPGA holds the RS-485 driver enabled for the record. A
  * CAN record is UNO_SRC_CAN, channel 0-9, the identifier in `id`, UNO_FLAG_CAN_EXT for 29 bits and
  * up to 8 bytes; it fails with -ECOMM if no node acknowledges it. write() returns when the record
  * is out, so two writers cannot interleave. */
@@ -405,8 +406,9 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 		return -EOPNOTSUPP;
 	if (!ev.len)
 		return -EINVAL;
-	/* ten bit times a byte at 115200 baud: 64 bytes take 5.6 ms. Allow ten times that. */
-	ret = uno_tx(uno, UNO_SRC_UART | ev.channel << 8 | ev.len << 16, 0, ev.data, ev.len, 60);
+	/* ten bit times a byte: 64 bytes take 5.6 ms at 115200 baud. Allow twice the record's time. */
+	ret = uno_tx(uno, UNO_SRC_UART | ev.channel << 8 | ev.len << 16, 0, ev.data, ev.len,
+		     20 + 2 * ev.len * 10 * 1000 / uno->uart_baud[ev.channel]);
 	return ret ? ret : count;
 }
 
@@ -777,6 +779,44 @@ static DEVICE_ATTR_RO(sensor_int);
 UNO_NS_ATTR(imu_poll_ns, UNO_REG_IMU_POLL)
 static DEVICE_ATTR_RW(imu_poll_ns);
 
+/* ---- UART bit rates ------------------------------------------------------ */
+
+/* `cat uart_baud` lists the eight channels; `echo "4 9600" > uart_baud` sets one. The FPGA counts
+ * whole clocks of its 25 MHz per bit, so a rate is taken only if that lands within 2 % of it
+ * (a UART tolerates about 4 % between its two ends) and gives at least eight clocks to a bit:
+ * 382 baud to 3 Mbaud, every common rate up to 921600 among them. */
+static ssize_t uart_baud_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	int i, n = 0;
+
+	for (i = 0; i < UNO_NUM_UART; i++)
+		n += sysfs_emit_at(buf, n, "%d %u\n", i, uno->uart_baud[i]);
+	return n;
+}
+
+static ssize_t uart_baud_store(struct device *dev, struct device_attribute *attr, const char *buf,
+			       size_t count)
+{
+	struct uno_capture *uno = dev_get_drvdata(dev);
+	unsigned int ch, baud, div, got;
+
+	if (sscanf(buf, "%u %u", &ch, &baud) != 2 || ch >= UNO_NUM_UART || !baud)
+		return -EINVAL;
+	div = (UNO_CAPTURE_CLK_HZ + baud / 2) / baud;
+	if (div < UNO_UART_DIV_MIN || div > 0xffff)
+		return -EINVAL;
+	got = UNO_CAPTURE_CLK_HZ / div;
+	if ((got > baud ? got - baud : baud - got) * 50 > baud)
+		return -EINVAL;
+	mutex_lock(&uno->tx_lock);		/* not under a record that is being sent */
+	uno_wr(uno, UNO_REG_UART_DIV(ch), div);
+	uno->uart_baud[ch] = baud;
+	mutex_unlock(&uno->tx_lock);
+	return count;
+}
+static DEVICE_ATTR_RW(uart_baud);
+
 /* ---- CAN receive -------------------------------------------------------- */
 
 /* The clocks-per-bit divisor for a bit rate, from the board's 25 MHz; 0 stops reception. */
@@ -978,6 +1018,7 @@ static struct attribute *uno_attrs[] = {
 	&dev_attr_can_bit_hz.attr,
 	&dev_attr_can_mask.attr,
 	&dev_attr_can_listen.attr,
+	&dev_attr_uart_baud.attr,
 	&dev_attr_led.attr,
 	&dev_attr_sensor_int.attr,
 	&dev_attr_sensor_spi.attr,
@@ -1162,6 +1203,10 @@ static int uno_probe(struct spi_device *spi)
 		return ret;
 
 	uno_stop(uno);
+	for (i = 0; i < UNO_NUM_UART; i++) {	/* the reset value, whatever was there before */
+		uno->uart_baud[i] = 115200;
+		uno_wr(uno, UNO_REG_UART_DIV(i), UNO_CAPTURE_CLK_HZ / 115200);
+	}
 	ret = uno_gpio_add(uno);
 	if (ret)
 		return ret;

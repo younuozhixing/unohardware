@@ -9,8 +9,8 @@
 //
 // Records wait in a queue here until the host reads them over SPI (uno_spi.v, joined in uno_top.v).
 //
-// UART transmit: one record of up to 64 bytes at a time through REG_TX_*, 115200 8N1 like the
-// receivers, with the RS-485 driver enable of UART 4-7 held for the record.
+// UART transmit: one record of up to 64 bytes at a time through REG_TX_*, 8N1 at the channel's bit
+// rate (REG_UART_DIV, 115200 after reset) like its receiver, with the RS-485 driver enable of UART 4-7 held for the record.
 // CAN transmit: classic data frames through the same REG_TX_* (uno_can_tx.v), on the channels that
 // are not listen-only.
 // Not implemented: CAN-FD (licensed IP).
@@ -177,11 +177,12 @@ module uno_core #(
     end
 
     // ---- UART receivers ----
+    reg [15:0] uart_div [0:NUART-1];   // clocks per bit, per channel: UNO_REG_UART_DIV
     wire [NUART-1:0]   uart_valid, uart_err;
     wire [8*NUART-1:0] uart_data;
     genvar g;
     generate for (g = 0; g < NUART; g = g + 1) begin : uart
-        uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_rxd[g]),
+        uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_rxd[g]), .div(uart_div[g]),
             .valid(uart_valid[g]), .data(uart_data[8*g +: 8]), .err(uart_err[g]));
     end endgenerate
 
@@ -192,7 +193,7 @@ module uno_core #(
     wire [NUART-1:0]   tx_busy;
     generate for (g = 0; g < NUART; g = g + 1) begin : uarttx
         uno_uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) tx (.clk(clk), .rst(rst),
-            .start(tx_start[g]), .data(tx_data_r[8*g +: 8]),
+            .start(tx_start[g]), .data(tx_data_r[8*g +: 8]), .div(uart_div[g]),
             .txd(uart_txd[g]), .busy(tx_busy[g]));
     end endgenerate
 
@@ -277,7 +278,7 @@ module uno_core #(
     wire           pop = evt_pop && level != 0;
     assign evt_q = fifo[fifo_rd];
     assign evt_avail = level != 0;
-    integer        i;
+    integer        i, j;
 
     // A record with a byte string: the sources that carry more than one byte (CAN) use this.
     task postb(input integer slot, input [31:0] id, input [7:0] n, input [63:0] d, input [7:0] flags);
@@ -436,6 +437,7 @@ module uno_core #(
             us_period <= 0; us_mask <= 12'hfff; us_width <= 32'd10000;
             can_mask <= 10'h3ff; can_timing <= 0; can_listen <= 10'h3ff;
             tx_flags <= 0; can_fail <= 1'b0; can_tx_start <= 0;
+            for (j = 0; j < NUART; j = j + 1) uart_div[j] <= CLKS_PER_BIT[15:0];
             imu_port <= 0; imu_write <= 0; imu_len <= 7'd0; imu_addr <= 0; imu_poll <= 0;
             imu_go_pulse <= 0; imu_tx_r[0] <= 0; imu_tx_r[1] <= 0;
             tx_source <= 0; tx_channel <= 0; tx_len <= 0; tx_id <= 0; tx_data_buf <= 0;
@@ -503,6 +505,11 @@ module uno_core #(
                         imu_tx_r[imu_port][32 * ((bus_addr - REG_IMU_TX[11:0]) >> 2) +: 32] <= bus_wdata;
                     else if (bus_addr >= REG_TX_DATA[11:0] && bus_addr < REG_TX_DATA[11:0] + 12'd64)
                         tx_data_buf[32 * ((bus_addr - REG_TX_DATA[11:0]) >> 2) +: 32] <= bus_wdata;
+                    else if (bus_addr >= REG_UART_DIV0[11:0] && bus_addr < REG_UART_DIV0[11:0] + 12'd32) begin
+                        // fewer than eight clocks to a bit cannot be sampled: such a write is ignored
+                        if (bus_wdata[15:0] >= UART_DIV_MIN[15:0] && bus_wdata[31:16] == 16'd0)
+                            uart_div[(bus_addr - REG_UART_DIV0[11:0]) >> 2] <= bus_wdata[15:0];
+                    end
             endcase
             if (bus_rd) begin
                 case (bus_addr)
@@ -545,6 +552,8 @@ module uno_core #(
                             bus_rdata <= imu_rx_r[imu_port][32 * ((bus_addr - REG_IMU_RX[11:0]) >> 2) +: 32];
                         else if (bus_addr >= REG_TX_DATA[11:0] && bus_addr < REG_TX_DATA[11:0] + 12'd64)
                             bus_rdata <= tx_data_buf[32 * ((bus_addr - REG_TX_DATA[11:0]) >> 2) +: 32];
+                        else if (bus_addr >= REG_UART_DIV0[11:0] && bus_addr < REG_UART_DIV0[11:0] + 12'd32)
+                            bus_rdata <= {16'd0, uart_div[(bus_addr - REG_UART_DIV0[11:0]) >> 2]};
                         else bus_rdata <= 32'd0;
                 endcase
             end

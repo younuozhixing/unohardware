@@ -1,9 +1,11 @@
 // 8N1 UART receiver. One clock of `valid` per byte; `err` flags a missing stop bit.
+// `div` is the number of clocks per bit; 0 means the CLKS_PER_BIT parameter.
 `timescale 1ns/1ps
 module uno_uart_rx #(parameter CLKS_PER_BIT = 868) (
     input  wire       clk,
     input  wire       rst,
     input  wire       rxd,
+    input  wire [15:0] div,
     output reg        valid,
     output reg  [7:0] data,
     output reg        err
@@ -14,6 +16,7 @@ module uno_uart_rx #(parameter CLKS_PER_BIT = 868) (
     reg        busy;
     reg        hold;           // after a framing error: wait for the line to go idle again
     wire       rx = sync[1];
+    wire [15:0] cpb = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
 
     always @(posedge clk) begin
         sync  <= {sync[0], rxd};
@@ -24,12 +27,12 @@ module uno_uart_rx #(parameter CLKS_PER_BIT = 868) (
             if (rx) hold <= 1'b0;                  // a break is one error, not a stream of them
         end else if (!busy) begin
             if (!rx) begin                         // falling edge: sample in the middle of each bit
-                busy <= 1'b1; count <= CLKS_PER_BIT / 2; bit_index <= 0;
+                busy <= 1'b1; count <= cpb >> 1; bit_index <= 0;
             end
         end else if (count != 0) begin
             count <= count - 1'b1;
         end else begin
-            count <= CLKS_PER_BIT - 1;
+            count <= cpb - 16'd1;
             if (bit_index == 0) begin
                 if (rx) busy <= 1'b0;              // glitch, not a start bit
                 else bit_index <= 4'd1;

@@ -51,10 +51,11 @@ module uno_top_tb;
     // what leaves on the transmit lines, heard by receivers like the board's own
     integer txn = 0, txch = 0, de_low = 0, ok;
     reg [7:0] txb [0:63];
+    reg [15:0] hear_div = 16'd0;                             // 0: the benches' usual bit time
     wire [7:0] txv, txe; wire [63:0] txd_w;
     genvar gt;
     generate for (gt = 0; gt < 8; gt = gt + 1) begin : hear
-        uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_txd[gt]),
+        uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_txd[gt]), .div(hear_div),
             .valid(txv[gt]), .data(txd_w[8*gt +: 8]), .err(txe[gt]));
         always @(posedge clk) if (txv[gt] && !txe[gt]) begin
             if (txn < 64) txb[txn] = txd_w[8*gt +: 8];
@@ -327,6 +328,25 @@ module uno_top_tb;
         ok = 1; for (k = 0; k < 64; k = k + 1) if (txb[k] !== k[7:0]) ok = 0;
         check(txn == 64 && ok == 1 && txch == 5, "a full 64-byte record arrives whole and in order");
         check(rs485_de == 4'd0 && de_low == 64, "the driver stayed enabled until the last stop bit");
+        // each UART has its own bit rate: channel 6 at a quarter of the usual one, both directions
+        rd(REG_UART_DIV0 + 24); check(q == CLKS_PER_BIT, "a UART's divisor resets to the board's 115200 baud");
+        wr(REG_UART_DIV0 + 24, 4); rd(REG_UART_DIV0 + 24); check(q == CLKS_PER_BIT, "a divisor under eight clocks is ignored");
+        wr(REG_UART_DIV0 + 24, 4 * CLKS_PER_BIT); rd(REG_UART_DIV0 + 24); check(q == 4 * CLKS_PER_BIT, "and one in range is taken");
+        rd(REG_UART_DIV0 + 20); check(q == CLKS_PER_BIT, "without touching its neighbour");
+        drain;
+        uart_rxd[6] = 0; repeat (4 * CLKS_PER_BIT) @(posedge clk);                    // 0x35 at the slow rate
+        for (k = 0; k < 8; k = k + 1) begin uart_rxd[6] = (8'h35 >> k) & 1; repeat (4 * CLKS_PER_BIT) @(posedge clk); end
+        uart_rxd[6] = 1; repeat (8 * CLKS_PER_BIT) @(posedge clk);
+        drain;
+        check(got == n0 + 1 && `CHAN(rec[n0]) == 6 && `BYTE0(rec[n0]) == 8'h35 && `FLAGS(rec[n0]) == 0,
+              "a byte at the slower rate is received whole");
+        hear_div = 4 * CLKS_PER_BIT;
+        wr(REG_TX_HDR, (2 << 16) | (6 << 8) | SRC_UART); wr(REG_TX_DATA, 32'h0000a55a); txn = 0; wr(REG_TX_GO, 1);
+        repeat (4 * CLKS_PER_BIT * 10 * 3) @(posedge clk);
+        check(txn == 2 && txb[0] == 8'h5a && txb[1] == 8'ha5 && txch == 6 && rs485_de == 4'd0,
+              "and two bytes are sent at it");
+        hear_div = 16'd0; wr(REG_UART_DIV0 + 24, CLKS_PER_BIT);
+
         // what is neither a UART nor a CAN record is refused, and says so
         wr(REG_TX_HDR, (1 << 16) | (0 << 8) | SRC_GPIO); txn = 0; wr(REG_TX_GO, 1);
         rd(REG_TX_GO); check(q == TX_FAILED && txn == 0, "a record of another source is refused");
