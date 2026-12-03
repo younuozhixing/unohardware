@@ -175,6 +175,7 @@ static int uno_tty_probe(struct platform_device *pdev)
 	u->driver->driver_name = "uno_tty";
 	u->driver->name = "ttyUNO";
 	u->driver->major = 0;
+	u->driver->owner = THIS_MODULE;		/* an open tty keeps this module loaded */
 	u->driver->type = TTY_DRIVER_TYPE_SERIAL;
 	u->driver->subtype = SERIAL_TYPE_NORMAL;
 	u->driver->init_termios = tty_std_termios;

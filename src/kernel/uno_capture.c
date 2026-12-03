@@ -936,11 +936,15 @@ EXPORT_SYMBOL_GPL(uno_capture_can_send);
 int uno_capture_uart_send(struct device *dev, u8 channel, const u8 *data, u8 len)
 {
 	struct uno_capture *uno = dev_get_drvdata(dev);
+	u32 baud;
 
 	if (!uno || channel >= UNO_NUM_UART || !len || len > UNO_DATA_MAX)
 		return -EINVAL;
+	baud = READ_ONCE(uno->uart_baud[channel]);
+	if (!baud)		/* not set yet: the record would be timed against a zero rate */
+		return -EAGAIN;
 	return uno_tx(uno, UNO_SRC_UART | channel << 8 | len << 16, 0, data, len,
-		      20 + 2 * len * 10 * 1000 / uno->uart_baud[channel]);
+		      20 + 2 * len * 10 * 1000 / baud);
 }
 EXPORT_SYMBOL_GPL(uno_capture_uart_send);
 

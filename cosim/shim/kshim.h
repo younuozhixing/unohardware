@@ -369,6 +369,7 @@ struct tty_operations {
 	unsigned int (*write_room)(struct tty_struct *);
 };
 struct tty_driver {
+	void *owner;
 	const char *driver_name, *name;
 	int major, type, subtype;
 	struct ktermios init_termios;
