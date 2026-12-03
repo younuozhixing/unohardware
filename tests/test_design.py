@@ -3466,11 +3466,18 @@ def test_every_driver_the_capture_driver_names_is_built():
     assert 'platform_device_register_data(dev, "uno-can"' in capture_c and "kernel/uno_can" in built
     can = open(os.path.join(src, "kernel", "uno_can.c")).read()
     assert '.name = "uno-can"' in can and 'MODULE_ALIAS("platform:uno-can")' in can
+    # the UARTs' tty driver is the second child device: same contract, same order on the way out
+    assert 'platform_device_register_data(dev, "uno-tty"' in capture_c and "kernel/uno_tty" in built
+    tty = open(os.path.join(src, "kernel", "uno_tty.c")).read()
+    assert '.name = "uno-tty"' in tty and 'MODULE_ALIAS("platform:uno-tty")' in tty
+    tty_unbind = tty[tty.index("static void uno_tty_unbind"):tty.index("/* A platform driver's remove")]
+    assert tty_unbind.index("uno_capture_tap(u->fpga, UNO_SRC_UART, NULL)") < tty_unbind.index("uno_tty_free(u)")
     # the tap comes off before the interfaces go, and the child before anything it uses
     unbind = can[can.index("static void uno_can_unbind"):can.index("/* A platform driver's remove")]
     assert unbind.index("uno_capture_tap(bus->fpga, UNO_SRC_CAN, NULL)") < unbind.index("uno_can_free(bus)")
     teardown = capture_c[capture_c.index("static void uno_teardown"):]
     assert teardown.index("platform_device_unregister(uno->can)") < teardown.index("disable_irq(spi->irq)")
+    assert teardown.index("platform_device_unregister(uno->tty)") < teardown.index("disable_irq(spi->irq)")
     # every rate the CAN driver offers is a whole number of the FPGA's clocks, eight or more
     rates = [int(r) for r in re.search(r"uno_can_rates\[\] = \{([^}]*)\}", can).group(1).replace("\n", " ").split(",") if r.strip()]
     assert rates and all(25_000_000 % r == 0 and 25_000_000 // r >= 8 for r in rates)
