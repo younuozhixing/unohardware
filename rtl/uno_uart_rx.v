@@ -16,7 +16,10 @@ module uno_uart_rx #(parameter CLKS_PER_BIT = 868) (
     reg        busy;
     reg        hold;           // after a framing error: wait for the line to go idle again
     wire       rx = sync[1];
-    wire [15:0] cpb = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
+    wire [15:0] want = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
+    // Never a zero bit time: `cpb - 1` and `cpb >> 1` below would make a byte take 65535 clocks
+    // instead of one, the same guard as the transmitter.
+    wire [15:0] cpb = want == 16'd0 ? 16'd1 : want;
 
     always @(posedge clk) begin
         sync  <= {sync[0], rxd};

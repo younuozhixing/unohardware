@@ -39,7 +39,8 @@ rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver
 	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && \
 	  iverilog -g2012 -Wall -o /tmp/can uno_can_rx_tb.v uno_can_rx.v && vvp -n /tmp/can | tee /dev/stderr | grep -q "^PASS" && \
 	  iverilog -g2012 -Wall -o /tmp/cantx uno_can_tx_tb.v uno_can_tx.v uno_can_rx.v && vvp -n /tmp/cantx | tee /dev/stderr | grep -q "^PASS" && \
-	  iverilog -g2012 -Wall -o /tmp/spi uno_sensor_spi_tb.v uno_sensor_spi.v && vvp -n /tmp/spi | tee /dev/stderr | grep -q "^PASS"'
+	  iverilog -g2012 -Wall -o /tmp/spi uno_sensor_spi_tb.v uno_sensor_spi.v && vvp -n /tmp/spi | tee /dev/stderr | grep -q "^PASS" && \
+	  iverilog -g2012 -Wall -o /tmp/txguard uno_uart_tx_guard_tb.v uno_uart_tx.v && vvp -n /tmp/txguard | tee /dev/stderr | grep -q "^PASS"'
 
 cosim:         ## run the unmodified Linux driver against the FPGA logic in the simulator (uno-kbuild22 + uno-rtl images)
 	cosim/run.sh records.bin | tee /dev/stderr | grep -q '^PASS'

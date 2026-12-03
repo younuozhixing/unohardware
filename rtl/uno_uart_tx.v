@@ -12,7 +12,11 @@ module uno_uart_tx #(parameter CLKS_PER_BIT = 868) (
     reg [15:0] count;
     reg [3:0]  bit_index;      // 0 = start, 1..8 = data, 9 = stop
     reg [7:0]  shift;
-    wire [15:0] cpb = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
+    wire [15:0] want = div == 16'd0 ? CLKS_PER_BIT[15:0] : div;
+    // Never a zero bit time: `cpb - 1` below would wrap to 65535 and hold one bit on the line for
+    // about 2.6 ms at 25 MHz. The driver refuses a zero rate, and this holds if a setting mistake
+    // ever gets past it.
+    wire [15:0] cpb = want == 16'd0 ? 16'd1 : want;
 
     always @(posedge clk) begin
         if (rst) begin
