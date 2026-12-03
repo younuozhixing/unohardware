@@ -61,14 +61,22 @@ static void uno_tty_event(void *ctx, const struct uno_event *ev)
 {
 	struct uno_tty *u = ctx;
 	struct uno_tty_port *p;
+	unsigned long flags;
+	bool live;
 
 	if (!ev->len || ev->channel >= UNO_TTY_PORTS)
 		return;
 	p = &u->ports[ev->channel];
-	if (!p->port.tty)		/* no reader: the bytes are still on /dev/uno_captureN */
-		return;
-	tty_insert_flip_string(&p->port, ev->data, ev->len);
-	tty_flip_buffer_push(&p->port);
+	/* The port's lock is what tty_insert_flip_string() expects its caller to hold, and it makes
+	 * the check of `tty` and the delivery one step: a close cannot clear the pointer between them.
+	 * The push is queued, so the lock is not held across the wake-up. */
+	spin_lock_irqsave(&p->port.lock, flags);
+	live = p->port.tty != NULL;
+	if (live)
+		tty_insert_flip_string(&p->port, ev->data, ev->len);
+	spin_unlock_irqrestore(&p->port.lock, flags);
+	if (live)
+		tty_flip_buffer_push(&p->port);
 }
 
 /* ---- tty operations ----------------------------------------------------- */
@@ -141,6 +149,10 @@ static void uno_tty_free(struct uno_tty *u)
 {
 	int i;
 
+	/* A tty that is still open would otherwise keep pointing at ports freed with this device:
+	 * hang each one up first, so its holders see EOF and the port is quiet before it goes. */
+	for (i = 0; u->ports && i < UNO_TTY_PORTS; i++)
+		tty_port_tty_hangup(&u->ports[i].port, false);
 	if (u->driver) {
 		while (u->n_devs)	/* only the ttys that were registered */
 			tty_unregister_device(u->driver, --u->n_devs);
@@ -150,6 +162,8 @@ static void uno_tty_free(struct uno_tty *u)
 		u->driver = NULL;
 	}
 	for (i = 0; u->ports && i < UNO_TTY_PORTS; i++) {
+		/* every tty is gone, and the tap with it: no reader is on its way in any more */
+		tty_port_set_active(&u->ports[i].port, false);
 		tty_port_destroy(&u->ports[i].port);
 		u->ports[i].idx = 0;
 	}

@@ -376,11 +376,12 @@ static int uno_can_tx(struct uno_capture *uno, u8 channel, u32 id, bool ext, con
 
 	if (channel >= UNO_NUM_CAN || len > 8 || (id & ~(ext ? 0x1fffffffu : 0x7ffu)))
 		return -EINVAL;
-	if (!uno->can_hz)
+	bit_us = READ_ONCE(uno->can_hz);	/* read once: a rate change to 0 must not reach the division */
+	if (!bit_us)
 		return -ENETDOWN;
 	/* sixteen tries of a frame of at most 160 bits with its idle time, and as much again for
 	 * other nodes' frames in between; then the bus is not letting it out */
-	bit_us = 1000000 / uno->can_hz;
+	bit_us = 1000000 / bit_us;
 	return uno_tx(uno, UNO_SRC_CAN | channel << 8 | len << 16 | (ext ? UNO_FLAG_CAN_EXT << 24 : 0),
 		      id, data, len, 10 + 2 * 16 * 175 * bit_us / 1000);
 }
@@ -414,8 +415,8 @@ static ssize_t uno_write(struct file *file, const char __user *buf, size_t count
 	if (!ev.len)
 		return -EINVAL;
 	/* ten bit times a byte: 64 bytes take 5.6 ms at 115200 baud. Allow twice the record's time. */
-	ret = uno_tx(uno, UNO_SRC_UART | ev.channel << 8 | ev.len << 16, 0, ev.data, ev.len,
-		     20 + 2 * ev.len * 10 * 1000 / uno->uart_baud[ev.channel]);
+	/* the same path as the tty driver: one place that reads the rate once and refuses zero */
+	ret = uno_capture_uart_send(&uno->spi->dev, ev.channel, ev.data, ev.len);
 	return ret ? ret : count;
 }
 
@@ -1370,8 +1371,12 @@ static void uno_teardown(struct spi_device *spi)
 	int i;
 
 	/* first, while all it uses is still there: their drivers remove their taps and devices */
-	platform_device_unregister(uno->can);
-	platform_device_unregister(uno->tty);
+	/* a child that failed to register at probe is NULL: the board works without it, and
+	 * platform_device_unregister() does not check */
+	if (uno->can)
+		platform_device_unregister(uno->can);
+	if (uno->tty)
+		platform_device_unregister(uno->tty);
 	misc_deregister(&uno->misc);	/* no new opens; open fds keep their file */
 	ida_free(&uno_ida, uno->id);
 	/* Wake a reader blocked in read() and tell it the device is gone. misc_deregister()
@@ -1380,6 +1385,14 @@ static void uno_teardown(struct spi_device *spi)
 	 * Its file holds a reference: the structure and the queue stay until it is closed. */
 	WRITE_ONCE(uno->gone, true);
 	wake_up_interruptible_all(&uno->wq);
+	/* Drain what is already inside: a write() may be waiting out a record on its wire, and a
+	 * sysfs store or sensor transfer may hold the register lock. Taking and dropping each lock
+	 * waits for them; uno_tx() checks `gone` after taking tx_lock, so no later writer gets as far
+	 * as a register access before the interrupt, the adapters and the SPI device are torn down. */
+	mutex_lock(&uno->tx_lock);
+	mutex_unlock(&uno->tx_lock);
+	mutex_lock(&uno->lock);
+	mutex_unlock(&uno->lock);
 	/* stop the interrupt thread before anything it touches is torn down: it issues SPI
 	 * transfers and schedules the fault work, which uses the I2C adapters deleted below */
 	disable_irq(spi->irq);
@@ -1413,6 +1426,13 @@ static void uno_shutdown(struct spi_device *spi)
 {
 	struct uno_capture *uno = spi_get_drvdata(spi);
 
+	/* same as teardown: wait out a record on its wire and any register access in progress, and
+	 * turn later writers away, before the outputs are made safe */
+	WRITE_ONCE(uno->gone, true);
+	mutex_lock(&uno->tx_lock);
+	mutex_unlock(&uno->tx_lock);
+	mutex_lock(&uno->lock);
+	mutex_unlock(&uno->lock);
 	uno_stop(uno);
 	gpiod_set_value_cansleep(uno->power, 0);
 }

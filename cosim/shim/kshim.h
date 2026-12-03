@@ -122,6 +122,15 @@ static inline void mutex_init(struct mutex *m) { m->held = 0; }
 static inline void mutex_lock(struct mutex *m) { m->held++; }
 static inline void mutex_unlock(struct mutex *m) { m->held--; }
 static inline int mutex_lock_interruptible(struct mutex *m) { m->held++; return 0; }
+/* A spinlock is only bookkeeping here: one thread, so it cannot deadlock, and the checks stay
+ * about the code's shape rather than about real concurrency. */
+struct spinlock { int held; };
+typedef struct spinlock spinlock_t;
+static inline void spin_lock_init(spinlock_t *l) { l->held = 0; }
+static inline void spin_lock(spinlock_t *l) { l->held++; }
+static inline void spin_unlock(spinlock_t *l) { l->held--; }
+static inline unsigned long spin_lock_irqsave(spinlock_t *l, unsigned long f) { l->held++; return f; }
+static inline void spin_unlock_irqrestore(spinlock_t *l, unsigned long f) { (void)f; l->held--; }
 static inline void atomic_set(atomic_t *a, int v) { a->counter = v; }
 static inline int atomic_read(atomic_t *a) { return a->counter; }
 static inline void atomic_inc(atomic_t *a) { a->counter++; }
@@ -378,6 +387,7 @@ struct tty_driver {
 };
 struct tty_port {
 	struct tty_struct *tty;
+	spinlock_t lock;
 	u8 rx[4096];
 	unsigned int rx_len;
 };
@@ -395,7 +405,9 @@ static inline int tty_register_driver(struct tty_driver *d) { cosim_tty_driver =
 static inline void tty_unregister_driver(struct tty_driver *d) { }
 static inline struct device *tty_register_device(struct tty_driver *d, unsigned int idx, struct device *dev) { return dev; }
 static inline void tty_unregister_device(struct tty_driver *d, unsigned int idx) { }
-static inline void tty_port_init(struct tty_port *p) { memset(p, 0, sizeof(*p)); }
+static inline void tty_port_init(struct tty_port *p) { memset(p, 0, sizeof(*p)); spin_lock_init(&p->lock); }
+static inline void tty_port_set_active(struct tty_port *p, bool a) { if (!a) p->tty = NULL; }
+static inline void tty_port_tty_hangup(struct tty_port *p, bool check_clocal) { (void)check_clocal; p->tty = NULL; }
 static inline void tty_port_destroy(struct tty_port *p) { }
 static inline int tty_port_install(struct tty_port *p, struct tty_driver *d, struct tty_struct *t)
 { t->port = p; return 0; }

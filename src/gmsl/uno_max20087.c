@@ -269,7 +269,10 @@ static ssize_t faults_show(struct device *dev, struct device_attribute *attr, ch
 	mutex_lock(&priv->lock);
 	ret = max20087_status(priv);
 	faults = priv->faults;
-	priv->faults = 0;
+	/* only a successful read hands the faults over: the chip clears its register on read, so
+	 * faults already collected must survive a failed status read */
+	if (!ret)
+		priv->faults = 0;
 	mutex_unlock(&priv->lock);
 	if (ret)
 		return ret;
