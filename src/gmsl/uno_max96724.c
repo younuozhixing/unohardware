@@ -80,14 +80,22 @@ static const struct regmap_config max96724_regmap = {
 	.max_register = 0x1f17,
 };
 
-static unsigned int max96724_locked(struct max96724 *priv)
+/* Which links are locked, as a bit mask. A register read that fails is an error rather than
+ * "not locked": a dead I2C bus must not be reported as a coax link that is down. */
+static int max96724_locked(struct max96724 *priv, unsigned int *mask)
 {
-	unsigned int mask = 0, val, i;
+	unsigned int val, i;
+	int ret;
 
-	for (i = 0; i < MAX96724_LINKS; i++)
-		if (!regmap_read(priv->regmap, lock_reg[i], &val) && (val & LINK_LOCKED))
-			mask |= BIT(i);
-	return mask;
+	*mask = 0;
+	for (i = 0; i < MAX96724_LINKS; i++) {
+		ret = regmap_read(priv->regmap, lock_reg[i], &val);
+		if (ret)
+			return ret;
+		if (val & LINK_LOCKED)
+			*mask |= BIT(i);
+	}
+	return 0;
 }
 
 /* Route one video pipe's pixel data and its frame start / end to a CSI-2 controller. The camera
@@ -192,8 +200,11 @@ static int max96724_s_stream(struct v4l2_subdev *sd, int enable)
 	struct max96724 *priv = container_of(sd, struct max96724, sd);
 
 	if (enable) {
-		unsigned int locked = max96724_locked(priv);
+		unsigned int locked = 0;
+		int ret = max96724_locked(priv, &locked);
 
+		if (ret)
+			return ret;
 		if (!locked)
 			return -ENOLINK;
 		if (locked != priv->links)
@@ -251,8 +262,12 @@ static ssize_t links_locked_show(struct device *dev, struct device_attribute *at
 	/* v4l2_i2c_subdev_init() makes the client data the subdevice, not this structure */
 	struct v4l2_subdev *sd = i2c_get_clientdata(to_i2c_client(dev));
 	struct max96724 *priv = container_of(sd, struct max96724, sd);
+	unsigned int mask = 0;
+	int ret = max96724_locked(priv, &mask);
 
-	return sysfs_emit(buf, "%#x\n", max96724_locked(priv));
+	if (ret)		/* the bus failed, not the links: the caller must not read 0 as "none" */
+		return ret;
+	return sysfs_emit(buf, "%#x\n", mask);
 }
 static DEVICE_ATTR_RO(links_locked);
 
