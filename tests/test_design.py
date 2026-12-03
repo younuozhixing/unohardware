@@ -2478,6 +2478,23 @@ def test_capture_config_lines_are_level_shifted():
     assert both == ["Q1"]                                   # no other part bridges the two rails' nets
 
 
+def test_every_adapter_card_has_an_identity_type():
+    """The identity block (UNO_EEPROM_*) names a card by a number the driver turns back into a name.
+    A type with no number, two cards sharing one, or a number the driver cannot name would let a
+    card be reported as the wrong thing: each card's type constant has to be distinct, and the
+    driver has to name every one of them."""
+    hdr = open(os.path.join(model.ROOT, "src", "include", "uno_capture.h")).read()
+    types = {k: int(v) for k, v in re.findall(r"#define\s+(UNO_CARD_\w+)\s+(\d+)", hdr)}
+    cards = {"HDMI": adapters.hdmi, "GMSL4": adapters.gmsl, "GMSL12": adapters.gmsl12}
+    assert set(types) == {"UNO_CARD_" + k for k in cards}
+    numbers = list(types.values())
+    assert len(set(numbers)) == len(numbers) and 0 not in numbers
+    drv = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    for name in types:                                     # every number is one the driver names
+        assert f"[{name}] = " in drv, name
+    assert len(list(cards.values())) == len(types)
+
+
 def test_a_pair_side_that_runs_alone_gets_the_width_of_a_single_line(tmp_path):
     """route.size_pairs: a pair whose two sides run 2 mm apart at the class width reads about 20 % high;
     each stretch apart is widened to the width at which two lone lines make the pair's impedance, and
