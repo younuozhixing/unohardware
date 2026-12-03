@@ -45,7 +45,7 @@ Texas Instruments,https://www.ti.com,TPS563200DDCR,"Buck converter, 17 V in, 3 A
 Texas Instruments,https://www.ti.com,TPS62823DLCR,"Buck converter 3 A, adjustable",3,0,1,2,2,0,chosen,checked
 Texas Instruments,https://www.ti.com,TRSF3232EIRGTR,"RS-232 2T/2R, 1 Mbps",2,0,0,0,0,0,chosen,checked
 Vishay,https://www.vishay.com,SMBJ36A-E3/52,"TVS 36 V stand-off, clamps 58.1 V at 10.3 A, 600 W, unidirectional",0,0,0,1,0,0,chosen,checked
-Vishay,https://www.vishay.com,Si2342DS-T1-GE3,"N-MOSFET 8 V, 22 mOhm at 1.8 V gate drive, switches the fan",0,0,0,1,0,0,chosen,checked
+Vishay,https://www.vishay.com,Si2342DS-T1-GE3,"N-MOSFET 8 V, level shifter between a 1.8 V and a 3.3 V open-drain line",1,0,0,1,0,0,chosen,checked
 Vishay,https://www.vishay.com,SiS862ADN-T1-GE3,"N-MOSFET 60 V, 7.2 mOhm at 10 V, for the ideal diode",0,0,0,1,0,0,chosen,checked
 Winbond,https://www.winbond.com,W25Q128JVPIQ,"QSPI flash 128 Mbit, 3.3 V",1,0,0,0,0,0,chosen,checked
 XKB Connection,,U262-241N-4BV64,"USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",0,0,0,1,0,0,chosen,checked
@@ -61,4 +61,4 @@ not selected,,"capacitors, 0603",Passives (any qualified maker),4,2,2,4,2,6,spec
 not selected,,"capacitors, 0805",Passives (any qualified maker),0,0,0,6,0,0,specification only,values in each board's BOM
 not selected,,"capacitors, 1206",Passives (any qualified maker),0,0,0,6,0,0,specification only,values in each board's BOM
 not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,0,0,specification only,values in each board's BOM
-not selected,,"resistors, 0201",Passives (any qualified maker),106,17,17,25,45,1,specification only,values in each board's BOM
+not selected,,"resistors, 0201",Passives (any qualified maker),109,17,17,25,45,1,specification only,values in each board's BOM

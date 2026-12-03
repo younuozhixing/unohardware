@@ -2456,6 +2456,28 @@ def test_capture_camera_pins_keep_room_to_change_layer(design):
     assert route.VIA_IN_PAD_SPAN["uno_capture"] == "In3.Cu"
 
 
+def test_capture_config_lines_are_level_shifted():
+    """Found 3 Dec: CFG_PROGRAMN and CFG_DONE sit in a 3.3 V bank here but the module's GPIO_62 and
+    GPIO_63 are 1.8 V pins, and they were wired straight through J1. The balls now carry *_F nets:
+    PROGRAMN passes one N-FET with its gate on +1V8, DONE a 100 k / 100 k divider, and nothing else
+    joins the two voltages."""
+    b = capture.build()
+    assert capture.RESERVED["PT136B"] == "CFG_DONE_F"
+    assert capture.RESERVED["PT134B"] == "CFG_PROGRAMN_F"
+    assert {"CFG_PROGRAMN", "CFG_DONE"} <= set(capture.j1_pins())      # the module end keeps its names
+    q = next(p for p in b.parts if p.ref == "Q1")
+    assert q.key == "QLVL" and q.side == "bottom"
+    assert (q.pins["1"], q.pins["2"], q.pins["3"]) == ("+1V8", "CFG_PROGRAMN", "CFG_PROGRAMN_F")
+    two = [(p.pins["1"], p.pins["2"]) for p in b.parts if p.key in ("R", "C")]
+    assert ("CFG_PROGRAMN", "+1V8") in two                 # the module's line rests high when it is not driving
+    assert ("CFG_DONE_F", "CFG_DONE") in two and ("CFG_DONE", "GND") in two
+    divider = [p for p in b.parts if p.key == "R" and "100k" in p.value
+               and set(p.pins.values()) in ({"CFG_DONE_F", "CFG_DONE"}, {"CFG_DONE", "GND"})]
+    assert len(divider) == 2
+    both = [p.ref for p in b.parts if {"CFG_PROGRAMN", "CFG_PROGRAMN_F"} <= set(p.pins.values())]
+    assert both == ["Q1"]                                   # no other part bridges the two rails' nets
+
+
 def test_a_pair_side_that_runs_alone_gets_the_width_of_a_single_line(tmp_path):
     """route.size_pairs: a pair whose two sides run 2 mm apart at the class width reads about 20 % high;
     each stretch apart is widened to the width at which two lone lines make the pair's impedance, and

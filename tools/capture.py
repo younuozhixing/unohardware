@@ -37,7 +37,7 @@ if len(BALLS) != 256:
 BANK_V = {"0": 3.3, "1": 3.3, "2": 1.8, "6": 3.3, "7": 3.3, "3": 1.8, "4": 1.8, "5": 1.2}
 RESERVED = {  # configuration and JTAG pads
     "PT136A": "CFG_MCLK", "PT138A": "CFG_MCSN", "PT138B": "CFG_MOSI_D0", "PT140A": "CFG_MISO_D1",
-    "PT140B": "CFG_D2", "PT142A": "CFG_D3", "PT136B": "CFG_DONE", "PT134B": "CFG_PROGRAMN",
+    "PT140B": "CFG_D2", "PT142A": "CFG_D3", "PT136B": "CFG_DONE_F", "PT134B": "CFG_PROGRAMN_F",
     "PT134A": "CFG_INITN", "PR13A": "JTAG_TCK", "PR10B": "JTAG_TDO", "PR8B": "JTAG_TDI",
     "PR6B": "JTAG_TMS",
 }
@@ -595,9 +595,22 @@ def build():
           side="top", per_row=1, dy=0.9)
     b.two("C", "2.2u", "MAG_CRST", "GND", 2.2, 22.3, size="0603", rot=90, side="top")   # low-ESR X7R: 400 mA pulses
     b.row(9.2, 8.3, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+3V3", "GND"), ("C", "100n", "+3V3", "GND"),
-                     ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN", "+3V3"),
-                     ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE", "+3V3"),
+                     ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN_F", "+3V3"),
+                     ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE_F", "+3V3"),
                      ("R", "4.7k", "JTAG_EN", "+3V3")], side="top")       # JTAG_EN high: JTAG port enabled
+    # PROGRAMN and DONE are 3.3 V lines of the FPGA's configuration bank; the module's GPIO 62 and 63
+    # at the other end of J1 are 1.8 V pins (found 3 Dec: they were wired straight through).
+    #   PROGRAMN  one N-FET, gate on +1V8: the module pulls its side low and the FET pulls the FPGA's
+    #             side low; released, each side goes to its own rail. With this board off (+1V8 at
+    #             0 V) the FET is off and the module's pin sees 10 k to a dead rail, not 3.3 V.
+    #   DONE      only ever read by the module: two 100 k halve it to 1.6 V, above the 1.17 V a 1.8 V
+    #             input needs, and load the FPGA's 4.7 k pull-up by 2 %.
+    # They sit on the bottom side: the gap in the decoupling field east of J1 for the FET, and the
+    # clear band above the decoupling rows, north of the camera keep-out strip, for the resistors.
+    b.add("Q1", "QLVL", 23.1, 16.0, {1: "+1V8", 2: "CFG_PROGRAMN", 3: "CFG_PROGRAMN_F"}, rot=90,
+          side="bottom")
+    b.row(18.0, 10.85, [("R", "10k", "CFG_PROGRAMN", "+1V8"), ("R", "100k", "CFG_DONE_F", "CFG_DONE"),
+                        ("R", "100k", "CFG_DONE", "GND")], side="bottom", per_row=3)
     for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPI_MISO")):
         # one column between the FPGA and the VCAM band's run north, and the last above the FPGA
         # (they stood where that band now lies)

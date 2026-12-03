@@ -35,7 +35,7 @@ from model import BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, erro
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
 POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1",
-              "BUCK65", "L2u2", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN")
+              "BUCK65", "L2u2", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN", "QLVL")
 COLOR_KIND = {"capacitor": "passive", "resistor": "passive", "ferrite": "passive", "led": "passive",
               "connector": "conn", "copper": "conn"}
 

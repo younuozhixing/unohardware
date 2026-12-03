@@ -103,13 +103,14 @@ uno_capture,Bosch BMM350,1,2.2600,2.2600,DigiKey,2026-11-15,only the single-unit
 uno_capture,ECS-TXO-2016-33-250-TR,1,1.5686,1.5686,DigiKey,2026-11-16,pads 1 tri-state 2 GND 3 out 4 Vdd per ECS data sheet Rev.2019; 14588 in stock
 uno_capture,100n 0201,78,0.0139,1.0842,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_capture,TI TPS2553DRVR,1,0.6521,0.6521,DigiKey,2026-11-15,cut tape; reel 3000 $0.54
-uno_capture,100k 0201,29,0.0188,0.5452,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_capture,100k 0201,31,0.0188,0.5828,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,10u 0402,9,0.0580,0.5220,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_capture,Murata DFE201610P-R47M,3,0.1512,0.4536,DigiKey,2026-11-15,cut tape; reel 3000 $0.111
 uno_capture,4.7u 0402,7,0.0580,0.4060,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_capture,2.2k 0201,18,0.0188,0.3384,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,33R 0201,14,0.0188,0.2632,DigiKey,2026-11-15,typical price for a 0201 resistor
-uno_capture,10k 0201,12,0.0188,0.2256,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_capture,Vishay Si2342DS-T1-GE3,1,0.2500,0.2500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_capture,10k 0201,13,0.0188,0.2444,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,ams OSRAM LT QH9G-Q2OO-25-2Z4Y,1,0.2232,0.2232,JLCPCB,2026-11-30,"LCSC C7498943, 1469 in stock; the -5-R18 was the same bin on a 1.8k reel"
 uno_capture,1u 0402,3,0.0580,0.1740,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_capture,TI TLV75512PDQNR,1,0.1448,0.1448,DigiKey,2026-11-15,cut tape; reel 3000 $0.114

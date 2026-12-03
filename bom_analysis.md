@@ -29,9 +29,9 @@ One unit, at distributor prices looked up on 2026-11-15, 2026-11-16, 2026-11-23,
 
 | Board | Capture board | HDMI-cable adapter (ADP-H) | GMSL2 adapter (ADP-G) | Compute board | 12-camera GMSL2 adapter (ADP-G12) | Module frame |
 |---|---|---|---|---|---|---|
-| Cost of the parts on the BOM (USD) | 224.67 | 29.41 | 46.66 | 59.11 | 135.32 | 3.08 |
+| Cost of the parts on the BOM (USD) | 224.97 | 29.41 | 46.66 | 59.11 | 135.32 | 3.08 |
 
-One system is one capture board, one compute board and one adapter card: Camera on HDMI cable $316.27, Four GMSL2 cameras $333.52, Twelve GMSL2 cameras $422.18.
+One system is one capture board, one compute board and one adapter card: Camera on HDMI cable $316.58, Four GMSL2 cameras $333.82, Twelve GMSL2 cameras $422.48.
 
 Unpriced fitted lines: 0. `cost.csv` has every line.
 
@@ -39,7 +39,7 @@ Unpriced fitted lines: 0. `cost.csv` has every line.
 
 | Board | Line items | Placements fitted | Not fitted | of which passives | Lines not ready to order |
 |---|---|---|---|---|---|
-| Capture board | 42 | 243 | 30 | 194 | 1 |
+| Capture board | 43 | 247 | 30 | 197 | 1 |
 | HDMI-cable adapter (ADP-H) | 22 | 72 | 0 | 47 | 1 |
 | GMSL2 adapter (ADP-G) | 29 | 72 | 0 | 52 | 0 |
 | Compute board | 48 | 109 | 0 | 79 | 0 |
@@ -52,12 +52,12 @@ One system is one capture board, one compute board and one adapter card, plus th
 
 | Category | Capture board | HDMI-cable adapter (ADP-H) | GMSL2 adapter (ADP-G) | Compute board | 12-camera GMSL2 adapter (ADP-G12) | Module frame |
 |---|---|---|---|---|---|---|
-| ICs | 40 | 19 | 5 | 16 | 10 | 1 |
+| ICs | 41 | 19 | 5 | 16 | 10 | 1 |
 | Connectors | 4 | 5 | 5 | 9 | 13 | 2 |
 | Inductors | 3 | 1 | 9 | 5 | 26 | 0 |
 | Clock and LED | 2 | 0 | 1 | 0 | 3 | 0 |
 | Capacitors | 116 | 30 | 35 | 54 | 97 | 8 |
-| Resistors | 106 | 17 | 17 | 25 | 45 | 1 |
+| Resistors | 109 | 17 | 17 | 25 | 45 | 1 |
 | Ferrite beads | 2 | 0 | 0 | 0 | 0 | 0 |
 
 Smallest passive is 0201 on every board; the capture board also carries a 0.5 mm pitch BGA and a 0.4 mm pitch chip-scale part, so assembly needs a fine-pitch line and X-ray inspection.
@@ -71,9 +71,9 @@ Smallest passive is 0201 on every board; the capture board also carries a 0.5 mm
 | Hirose Electric | 5 | 2 | 1 | 5 | 5 | 13 | 2 |
 | Analog Devices | 3 | 0 | 0 | 2 | 0 | 6 | 0 |
 | Molex | 3 | 0 | 4 | 0 | 2 | 0 | 0 |
+| Vishay | 3 | 1 | 0 | 0 | 3 | 0 | 0 |
 | Abracon | 1 | 0 | 0 | 1 | 0 | 3 | 0 |
 | STMicroelectronics | 1 | 0 | 1 | 1 | 0 | 1 | 0 |
-| Vishay | 3 | 0 | 0 | 0 | 3 | 0 | 0 |
 | Coilcraft | 1 | 0 | 0 | 0 | 3 | 0 | 0 |
 | Amphenol | 1 | 2 | 0 | 0 | 0 | 0 | 0 |
 | TDK | 2 | 1 | 1 | 0 | 0 | 0 | 0 |

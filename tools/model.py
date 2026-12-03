@@ -44,7 +44,7 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines) and the large
           # capacitors (typical maxima).
           "BUCK65": 0.7, "L2u2": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
-          "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.15, "FAN_HDR": 2.15, "FFC18": 2.2, "QFAN": 1.12,
+          "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.15, "FAN_HDR": 2.15, "FFC18": 2.2, "QFAN": 1.12, "QLVL": 1.12,
           "0805": 1.45, "1206": 1.8}
 
 
@@ -212,6 +212,10 @@ CATALOG = {
               "by Mouser): 0.5 A per contact, 50 V, 2Q is top contact. The 18 contacts are alike and the drawing "
               "does not number them: the numbering is the footprint's, and the flex is to follow it. Neither "
               "document gives high-speed data; the PCIe pairs' loss through it is an open item of the flex"),
+    "QLVL": ("Vishay Si2342DS-T1-GE3", "N-MOSFET 8 V, level shifter between a 1.8 V and a 3.3 V open-drain line",
+             "Package_TO_SOT_SMD:SOT-23",
+             "Vishay data sheet 63302: threshold 0.35 to 0.8 V, so it is fully on with its gate at 1.8 V and its "
+             "source pulled low; gate to the low rail, source to the low side, drain to the high side"),
     "QFAN": ("Vishay Si2342DS-T1-GE3", "N-MOSFET 8 V, 22 mOhm at 1.8 V gate drive, switches the fan",
              "Package_TO_SOT_SMD:SOT-23",
              "Vishay data sheet 63302: 8 V, 0.022 Ohm max at 1.8 V gate drive, threshold 0.35 to 0.8 V; SOT-23 "
