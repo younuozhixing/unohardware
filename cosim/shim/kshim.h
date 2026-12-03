@@ -57,6 +57,7 @@ typedef struct { int counter; } atomic_t;
 #define WRITE_ONCE(x, v) ((x) = (v))
 #define IS_ERR(p) ((unsigned long)(p) >= (unsigned long)-4095)
 #define ERR_PTR(e) ((void *)(long)(e))
+#define PTR_ERR(p) ((long)(p))
 
 /* the simulated host is little endian, like the processor on the compute board */
 static inline u32 be32_to_cpu(u32 v) { return __builtin_bswap32(v); }
@@ -246,6 +247,13 @@ struct work_struct { void (*fn)(struct work_struct *); int pending; };
 #define INIT_WORK(w, f) do { (w)->fn = (f); (w)->pending = 0; } while (0)
 void schedule_work(struct work_struct *w);
 void cancel_work_sync(struct work_struct *w);
+
+/* ---- GPIO lines the device tree names: the harness owns them and models what they are wired to ---- */
+enum gpiod_flags { GPIOD_IN, GPIOD_OUT_LOW, GPIOD_OUT_HIGH };
+struct gpio_desc { const char *name; int value; };
+struct gpio_desc *devm_gpiod_get_optional(struct device *d, const char *name, enum gpiod_flags flags);
+void gpiod_set_value_cansleep(struct gpio_desc *g, int value);
+int gpiod_get_value_cansleep(const struct gpio_desc *g);
 
 /* ---- SPI ---- */
 #define SPI_MODE_0 0

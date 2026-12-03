@@ -13,6 +13,7 @@ Four out-of-tree kernel modules for the compute board's Linux, plus the register
 | `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, classic CAN |
 | `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter cards (4 and 12 cameras) |
 | `gmsl/uno_max20087.c` | MAX20087 camera power protector on the same cards: per-camera switch, current, voltage, faults |
+| `dts/unobox.dtso` | Device-tree overlay for the module: capture FPGA, USB-C controller, VBUS switch, PPS, fan. Generated; compiles; not tried |
 
 ## Build
 
@@ -84,6 +85,36 @@ What the hardware sets, and the driver says plainly:
 
 `make cosim` now builds `uno_can.c` with `uno_capture.c` and checks the whole path: frames sent into the FPGA logic's CAN pins come out as network frames on the right interface with the right identifier, length, data and timestamp; a second bit rate is refused; an interface that is down gets nothing; unbinding removes every interface.
 
+## Every active part, and what drives it (3 Dec)
+
+"Simulated" means the unmodified driver ran against the FPGA logic or a model of the chip (`make cosim`, `make gmsl-test`); nothing has run on a board.
+
+| Board | Part | Driven by | State |
+|---|---|---|---|
+| Capture | Lattice LFCPNX-100 FPGA | `rtl/` and `uno_capture` | simulated; not synthesised |
+| Capture | its supplies (3 x TPS62823, TLV75512) and configuration | `uno_capture`: `power-gpios`, `pgood-gpios`, `program-gpios`, `done-gpios` | simulated. Without these the board stays off: CAPT_PWR_EN is pulled low |
+| Capture | Winbond W25Q128 flash | the FPGA loads from it by itself | **no way to write a new image from Linux**; JTAG only |
+| Capture | 5 x TCAN1046 (ten CAN buses) | `uno_can`: `unocan0`-`unocan9`, send and receive | simulated; classic CAN, one bit rate for all ten |
+| Capture | 2 x TRSF3232 (UART 0-3), 4 x THVD1420 (UART 4-7, RS-485) | `uno_capture`: records in, `write()` out, driver enable by the FPGA | simulated; **115200 8N1 only, and not a tty** |
+| Capture | 4 x SN74LV8T245 (twelve ultrasonic sensors) | `uno_capture`: trigger generator, echo records | simulated |
+| Capture | TDK ICM-45686 and the IMU on J3 | `uno_capture`: `sensor_spi`, `imu_poll_ns`, raw records, `sensor_int` | simulated as raw bytes; **no IIO driver, no scaling** |
+| Capture | Bosch BMM350, BMP581 | I2C devices on the sensor bus | **need their own IIO drivers, which Linux 5.15 does not have** |
+| Capture | TPS2553 sensor supply, GPIO0-7, LED, PPS out | `uno_capture`: `sensor_power`, `status`, GPIO chip, `led`; `pps-gpio` | simulated |
+| GMSL2 cards | MAX96724 (1 or 3) | `uno_max96724` | against a register model |
+| GMSL2 cards | MAX20087 (1 or 3) | `uno_max20087` (hwmon) | against a register model |
+| All cards | ST M24C02 identity EEPROM | mainline `at24`, device created by `uno_capture` | not tried; **nothing reads the identity yet** |
+| HDMI card | TCA9546A multiplexer | mainline `pca954x`, device created by `uno_capture` | not tried |
+| HDMI card | 4 x SN65DPHY440, 4 x TPS2553 | none: strap-configured, always on | no software |
+| Cameras | GMSL2 serializers and image sensors; HDMI sources | none here | **camera drivers are the module BSP's and the camera maker's** |
+| Compute | onsemi FUSB302B, TPS2553 VBUS switch | mainline `fusb302`, `regulator-fixed` (`dts/unobox.dtso`) | not tried; address 0x22 to confirm against the data sheet |
+| Compute | fan (Q2) | mainline `pwm-fan` (`dts/unobox.dtso`) | not tried |
+| Compute | u-blox MAYA-W261 (NXP IW611) | the BSP's SDIO and UART; NXP's driver | **not in these sources** |
+| Compute | Axelera accelerator on J12 | Axelera's driver and SDK | not in these sources |
+| Compute | LM74700, 3 x LM65645, 2 x TPS62823 | none: no software interface | |
+| Module | IMDT IM-SOM-8553 | IMDT's BSP | |
+
+`dts/unobox.dtso` is generated from the module's pin table (`tools/som.py`) and compiles (`make dts`). Its GPIO numbers are the board's; its four controller labels are placeholders for the BSP's, which these sources do not have.
+
 ## What is missing
 
 1. **Synthesis and hardware.** `rtl/` implements the register map this driver speaks and is simulated against it, but it has not been synthesised for the device or run on a board. Nothing in these drivers has run on hardware.
@@ -109,23 +140,14 @@ Hardware changes since these drivers were written, and what they mean for softwa
 
 - **GMSL2 card:** coax now arrives on four U.FL receptacles; nothing changes for the driver. The MAX20087 power protector sits at 0x28 on camera bus 0 with a 272 mA limit per camera. It powers all outputs by default; `uno_max20087` adds switching, readback and faults (22 Nov).
 - **AI accelerator:** the Axelera Metis card on the module's second PCIe port uses Axelera's own driver and Voyager SDK. Nothing here drives it.
-- **Wi-Fi** moves from PCIe to USB; it uses the stock driver of whichever module is chosen.
-- **Fan:** 5 V, switched by a module GPIO (PWM). No driver here; use `pwm-fan` in the device tree.
+- **Wi-Fi and Bluetooth** are a u-blox MAYA-W261 on the module's SDIO and UART pads; it needs NXP's IW611 driver from the BSP.
+- **Fan:** 5 V, switched by the PWM of PM8550 GPIO11: `pwm-fan` in `dts/unobox.dtso`.
 - **12-camera card:** the driver now creates `uno_max96724` devices at 0x27, 0x2e and 0x4e, and `UNO_NUM_CAMERAS` is 12 (camera = 4 x CSI-2 port + virtual channel). `uno_max96724.c` sets each chip up in the merged, virtual-channel mode this card needs (21 Nov).
 - **FPGA logic:** `rtl/uno_core.v` implements this register map and is simulated against it (`make rtl`). `rtl/uno_regs.vh` is generated from `uno_capture.h`, so the two cannot drift apart.
 - **Cameras bypass the FPGA (13 Nov):** video arrives on the processor's own camera inputs, so it comes through Qualcomm's camera stack as DMA buffers, not through `uno_capture`. This driver still carries the sensors and the frame-sync records (`UNO_SRC_FRAME`, channel `UNO_FRAME_SYNC`) that give each frame its time. The 4-camera GMSL2 card is wired for the deserializer's merged-output mode too, which is now the driver's default (21 Nov).
 - **SPI in place of PCIe (13 Nov):** `uno_capture` is now an SPI driver. It reads the FPGA's record queue in bursts from a threaded interrupt and keeps up to 4096 records for user space; the GPIO chip and the two bit-banged I2C buses work through SPI register accesses, so camera I2C is slow (a few kHz). It binds to a device-tree node like this:
 
-```
-&spiN {
-	capture@0 {
-		compatible = "uno,capture-fpga";
-		reg = <0>;
-		spi-max-frequency = <5000000>;	/* the FPGA samples SCLK with its 25 MHz clock */
-		interrupts-extended = <&tlmm PIN IRQ_TYPE_LEVEL_LOW>;	/* HOST_IRQ_N */
-	};
-};
-```
+  The device-tree node is in `dts/unobox.dtso`, with the four lines that power the capture board and watch its FPGA configure.
 
   It compiles clean (`W=1`, sparse) against 5.15 and 6.8 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 63 checks).
 

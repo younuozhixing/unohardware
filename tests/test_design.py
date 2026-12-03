@@ -3483,3 +3483,24 @@ def test_a_searched_path_that_breaks_a_rule_is_removed_alone(monkeypatch):
     errors, left, boxed = route._close_all("x", Board(), "x.kicad_pcb", set(), quiet=True)
     assert drawn == ["N1", "N3"] and errors == {}
     assert [route._open_link(u)[0] for u in left] == ["N2"] and boxed == []
+
+
+def test_the_device_tree_overlay_names_the_boards_own_gpios():
+    """src/dts/unobox.dtso is generated from the module's pin table: every GPIO number in it is the
+    pad tools/som.py gives that signal, the driver asks for exactly the four lines the overlay
+    names, and the configuration line is open drain (it is pulled to 3.3 V; the module's pin is 1.8 V)."""
+    text = open(os.path.join(model.ROOT, "src", "dts", "unobox.dtso")).read()
+    driver = open(os.path.join(model.ROOT, "src", "kernel", "uno_capture.c")).read()
+    named = dict(re.findall(r"<&tlmm (\d+) [^>]*>;\s*/\* (\w+) \*/", text))
+    named = {signal: int(n) for n, signal in named.items()}
+    assert set(named) == {"HOST_IRQ_N", "CAPT_PWR_EN", "CAPT_PGOOD", "CFG_PROGRAMN", "CFG_DONE", "USBC_INT_N", "VBUS_EN"}
+    pads = {sig: name for _, (sig, name) in som.USED.items()}
+    for signal, n in named.items():
+        assert pads[signal].startswith(f"GPIO_{n:02d}"), (signal, n, pads[signal])
+    for line in ("power", "pgood", "program", "done"):
+        assert f'devm_gpiod_get_optional(dev, "{line}"' in driver and f"{line}-gpios" in text
+    assert re.search(r"program-gpios = <&tlmm \d+ \(GPIO_ACTIVE_LOW \| GPIO_OPEN_DRAIN\)>", text)
+    assert 'compatible = "uno,capture-fpga"' in text and '.compatible = "uno,capture-fpga"' in driver
+    # the board stays off unless the driver raises its enable, and it does so before the first transfer
+    probe = driver[driver.index("static int uno_probe"):]
+    assert probe.index("uno_power_on(uno)") < probe.index("uno_rd(uno, UNO_REG_ID)")

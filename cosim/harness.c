@@ -28,6 +28,8 @@ static void *irq_data;
 static int irq_off, irq_runs;
 static struct work_struct *works[8];	/* scheduled work, run in order by the pump */
 static int n_works;
+static int n_spi;			/* SPI transfers so far */
+static int fpga_dead;			/* the model's FPGA never configures: nothing to simulate */
 static struct i2c_adapter *adapters[4];
 static int n_adapters, n_clients;
 static char last_log[256];
@@ -147,6 +149,7 @@ static int n_wlog;
 
 int cosim_spi(const u8 *tx, unsigned int ntx, u8 *rx, unsigned int nrx)
 {
+	n_spi++;
 	if (ntx == 6 && !nrx && (tx[0] & UNO_SPI_WRITE) && n_wlog < (int)ARRAY_SIZE(wlog)) {
 		wlog[n_wlog].reg = (tx[0] & 0xf) << 8 | tx[1];
 		wlog[n_wlog++].val = (u32)tx[2] << 24 | tx[3] << 16 | tx[4] << 8 | tx[5];
@@ -174,6 +177,11 @@ void cosim_sleep_us(unsigned long us)
 {
 	unsigned long units = us > 2000 ? 500 : us * 25 / 100;	/* 100 clocks of 40 ns; long sleeps capped */
 	char c[3] = { 'W', units >> 8, units };
+
+	if (fpga_dead) {		/* waiting on a board that is not there costs no simulation */
+		jiffies += us >= 1000 ? us / 1000 : 1;
+		return;
+	}
 
 	if (!units)
 		c[2] = 1;
@@ -222,6 +230,46 @@ static void settle(unsigned long us)	/* let time pass with interrupts serviced *
 		while (cosim_irq_pump())
 			;
 	}
+}
+
+/* ---- the four lines of the capture board's supply and configuration ----
+ * power-good follows the enable; DONE comes up once the board has power and PROGRAMN is released,
+ * unless the model is told the FPGA never configures. */
+static struct gpio_desc g_power = { "power" }, g_pgood = { "pgood" }, g_program = { "program" }, g_done = { "done" };
+static int gpios_named, spi_at_power = -1, program_pulses;
+
+struct gpio_desc *devm_gpiod_get_optional(struct device *d, const char *name, enum gpiod_flags flags)
+{
+	struct gpio_desc *all[] = { &g_power, &g_pgood, &g_program, &g_done };
+	int i;
+
+	for (i = 0; gpios_named && i < 4; i++)
+		if (!strcmp(all[i]->name, name)) {
+			if (flags != GPIOD_IN)
+				all[i]->value = flags == GPIOD_OUT_HIGH;
+			return all[i];
+		}
+	return NULL;
+}
+
+void gpiod_set_value_cansleep(struct gpio_desc *g, int value)
+{
+	if (!g)
+		return;
+	if (g == &g_power && value && !g->value)
+		spi_at_power = n_spi;
+	if (g == &g_program && value && !g->value)
+		program_pulses++;
+	g->value = value;
+}
+
+int gpiod_get_value_cansleep(const struct gpio_desc *g)
+{
+	if (g == &g_pgood)
+		return g_power.value;
+	if (g == &g_done)
+		return g_power.value && !g_program.value && !fpga_dead;
+	return g->value;
 }
 
 /* ---- the kernel services the driver calls ---- */
@@ -526,9 +574,20 @@ int main(int argc, char **argv)
 		return 2;
 	}
 
+	printf("power and configuration\n");
+	gpios_named = 1; fpga_dead = 1;
+	ret = cosim_driver->probe(&spi);
+	CHECK(ret == -ETIMEDOUT && n_spi == 0, "an FPGA that never configures fails the probe before any transfer: %d", ret);
+	CHECK(program_pulses == 1, "after one more try through PROGRAMN");
+	cosim_devres_release();
+	CHECK(!g_power.value, "and the board is switched off again");
+	fpga_dead = 0; program_pulses = 0; spi_at_power = -1;
+
 	printf("probe\n");
 	ret = cosim_driver->probe(&spi);
 	CHECK(ret == 0, "probe returned %d", ret);
+	CHECK(g_power.value && spi_at_power == 0 && !g_program.value && !program_pulses,
+	      "the board is powered before the first transfer, and a good FPGA is not reloaded");
 	if (ret)
 		goto out;
 	CHECK(spi.max_speed_hz == UNO_SPI_MAX_HZ, "SPI clock clamped to %u Hz, got %u", UNO_SPI_MAX_HZ, spi.max_speed_hz);

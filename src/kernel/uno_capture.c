@@ -21,6 +21,7 @@
  */
 #include <linux/ctype.h>
 #include <linux/delay.h>
+#include <linux/gpio/consumer.h>
 #include <linux/gpio/driver.h>
 #include <linux/i2c.h>
 #include <linux/i2c-algo-bit.h>
@@ -78,6 +79,8 @@ struct uno_capture {
 	struct mutex queue_lock;	/* one reader of the queue at a time */
 	struct mutex tx_lock;		/* one record in the FPGA's transmit registers at a time */
 	u32 can_hz;			/* the CAN bit rate in force, 0 = off */
+	/* the capture board's supply and the FPGA's configuration, where the device tree names them */
+	struct gpio_desc *power, *pgood, *program, *done;
 	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
 	u32 overflow;			/* records lost because user space was too slow */
 	u32 bad;			/* records or queue levels that made no sense */
@@ -1023,6 +1026,81 @@ static void uno_sensor_bus(struct uno_capture *uno, bool add)
 	}
 }
 
+/* ---- power and configuration ------------------------------------------- */
+
+static int uno_wait_high(struct gpio_desc *line, unsigned int ms)
+{
+	unsigned long deadline = jiffies + msecs_to_jiffies(ms);
+
+	for (;;) {
+		if (gpiod_get_value_cansleep(line) > 0)
+			return 0;
+		if (!time_before(jiffies, deadline))
+			return -ETIMEDOUT;
+		usleep_range(1000, 2000);
+	}
+}
+
+static void uno_power_off(void *data)
+{
+	struct uno_capture *uno = data;
+
+	gpiod_set_value_cansleep(uno->power, 0);
+}
+
+/*
+ * The capture board's three converters are off until CAPT_PWR_EN is raised (100 k to ground on the
+ * board), and the FPGA then loads itself from its flash. Four optional lines in the device tree:
+ *   power-gpios    CAPT_PWR_EN, enables the converters
+ *   pgood-gpios    CAPT_PGOOD, high when all three are in regulation
+ *   program-gpios  CFG_PROGRAMN (active low, open drain): a pulse makes the FPGA load again
+ *   done-gpios     CFG_DONE, high when it has
+ * Without them the board is taken to be powered and configured by something else.
+ */
+static int uno_power_on(struct uno_capture *uno)
+{
+	struct device *dev = &uno->spi->dev;
+	int ret;
+
+	uno->power = devm_gpiod_get_optional(dev, "power", GPIOD_OUT_LOW);
+	if (IS_ERR(uno->power))
+		return PTR_ERR(uno->power);
+	uno->pgood = devm_gpiod_get_optional(dev, "pgood", GPIOD_IN);
+	if (IS_ERR(uno->pgood))
+		return PTR_ERR(uno->pgood);
+	uno->program = devm_gpiod_get_optional(dev, "program", GPIOD_OUT_LOW);	/* not asserted */
+	if (IS_ERR(uno->program))
+		return PTR_ERR(uno->program);
+	uno->done = devm_gpiod_get_optional(dev, "done", GPIOD_IN);
+	if (IS_ERR(uno->done))
+		return PTR_ERR(uno->done);
+
+	ret = devm_add_action_or_reset(dev, uno_power_off, uno);
+	if (ret)
+		return ret;
+	if (uno->power) {
+		gpiod_set_value_cansleep(uno->power, 1);
+		if (!uno->pgood)
+			msleep(20);
+		else if (uno_wait_high(uno->pgood, 100))
+			return dev_err_probe(dev, -ETIMEDOUT, "the capture board's supplies did not come up\n");
+	}
+	if (uno->done) {
+		ret = uno_wait_high(uno->done, 1000);
+		if (ret && uno->program) {	/* once more, from the top */
+			gpiod_set_value_cansleep(uno->program, 1);
+			usleep_range(1000, 2000);
+			gpiod_set_value_cansleep(uno->program, 0);
+			ret = uno_wait_high(uno->done, 1000);
+		}
+		if (ret)
+			return dev_err_probe(dev, ret, "the FPGA did not configure: CFG_DONE stays low\n");
+	} else if (uno->power) {
+		msleep(300);			/* no DONE line to watch: give the load its time */
+	}
+	return 0;
+}
+
 static int uno_probe(struct spi_device *spi)
 {
 	struct device *dev = &spi->dev;
@@ -1063,6 +1141,10 @@ static int uno_probe(struct spi_device *spi)
 	if (!spi->irq)
 		return dev_err_probe(dev, -EINVAL,
 				     "no interrupt: HOST_IRQ_N must be described\n");
+
+	ret = uno_power_on(uno);
+	if (ret)
+		return ret;
 
 	id = uno_rd(uno, UNO_REG_ID);
 	if (id != UNO_ID_MAGIC)
@@ -1193,7 +1275,10 @@ static void uno_remove(struct spi_device *spi)
 /* Power-off or reboot: only make the field outputs safe, do not tear the devices down. */
 static void uno_shutdown(struct spi_device *spi)
 {
-	uno_stop(spi_get_drvdata(spi));
+	struct uno_capture *uno = spi_get_drvdata(spi);
+
+	uno_stop(uno);
+	gpiod_set_value_cansleep(uno->power, 0);
 }
 
 static const struct of_device_id uno_of_ids[] = {

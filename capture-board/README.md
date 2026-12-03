@@ -100,6 +100,7 @@ Camera power (VCAM) passes through this board without being used: it arrives on 
 ## Open items
 
 1. **Routing.** 1031 connections; the CBG256 build is in its first route (2 Dec). The 0.5 mm package could not get below 10 of 1031 open, nine of them the FPGA's own balls. This is the hardest part of the design.
+1a. **CFG_PROGRAMN and CFG_DONE reach the module at 3.3 V (found 3 Dec).** Both are pulled up to +3V3 through 4.7 k here, as the FPGA's configuration bank needs, and run through J1 straight to the module's GPIO_62 and GPIO_63, which are 1.8 V pins. Nothing shifts the level. The driver treats PROGRAMN as open drain so the module never drives it high, but the pins still see 3.3 V through 4.7 k. To settle before this board is ordered: IMDT's limit for those pads, or a level shifter on each line (a dual N-FET pair on this board), or leave both lines off the connector and lose reload-from-Linux and the DONE check.
 2. **SerDes supply filtering.** One ferrite feeds all SerDes 1.0 V pins and one feeds all 1.8 V pins. Lattice's hardware checklist is reported to ask for a filter per PLL supply pin with its capacitors returned to the reference-return pin; I could not download the checklist to confirm.
 3. **Footprints to confirm against the manufacturer drawing:** FPGA pad size (0.25 mm assumed), barometer land sizes, TCXO pad order, ESD array.
 4. **CAN-FD core size.** Ten soft controllers plus PCIe and four CSI-2 receivers must fit; synthesize one first. A Bosch CAN-FD licence is needed for a product.
