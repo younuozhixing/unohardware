@@ -8,7 +8,7 @@ module uno_top_tb;
     always #5 clk = ~clk;                                    // 100 MHz in simulation only
 
     reg  spi_sclk = 0, spi_cs_n = 1, spi_mosi = 0; wire spi_miso, host_irq_n;
-    reg  [7:0]  uart_rxd = 8'hff; wire [7:0] uart_txd; reg [11:0] frame_start = 0, us_echo = 0;
+    reg  [7:0]  uart_rxd = 8'hff; wire [7:0] uart_txd; wire [3:0] rs485_de; reg [11:0] frame_start = 0, us_echo = 0;
 
     // The board's pads. This models the outside world: pull-ups on the I2C lines, an external driver
     // on GPIO, and nothing else driving them while the FPGA has its output enable on.
@@ -45,6 +45,20 @@ module uno_top_tb;
               .CLKS_PER_BIT_OVERRIDE(CLKS_PER_BIT), .PPS_TIMEOUT_OVERRIDE(2000)) dut (.*);
 
     integer checks = 0, failures = 0, got = 0, n0, k, b;
+    // what leaves on the transmit lines, heard by receivers like the board's own
+    integer txn = 0, txch = 0, de_low = 0; reg ok;
+    reg [7:0] txb [0:63];
+    wire [7:0] txv, txe; wire [63:0] txd_w;
+    genvar gt;
+    generate for (gt = 0; gt < 8; gt = gt + 1) begin : hear
+        uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_txd[gt]),
+            .valid(txv[gt]), .data(txd_w[8*gt +: 8]), .err(txe[gt]));
+        always @(posedge clk) if (txv[gt] && !txe[gt]) begin
+            if (txn < 64) txb[txn] = txd_w[8*gt +: 8];
+            txn = txn + 1; txch = gt;
+            if (gt >= 4 && rs485_de[gt - 4]) de_low = de_low + 1;   // counted while the driver is still on
+        end
+    end endgenerate
     reg [639:0] rec [0:63];
     reg [31:0]  q;
     reg [7:0]   in;
@@ -288,14 +302,31 @@ module uno_top_tb;
         wr(REG_IMU_POLL, 32'd1000000); rd(REG_IMU_POLL); check(q == 32'd1000000, "IMU poll period");
         wr(REG_IMU_POLL, 0);
 
-        // UART transmit: write a record to the TX registers, pulse TX_GO, check that busy reads back
-        wr(REG_TX_HDR, (3 << 16) | (2 << 8) | SRC_UART);  // len=3, channel=2, source=UART
-        wr(REG_TX_DATA, 32'h00636261);                    // "abc" in little-endian
-        wr(REG_TX_GO, 1);
-        rd(REG_TX_GO); check(q == 1, "TX_GO reads back 1 while the sequencer is active");
-        repeat (CLKS_PER_BIT * 10 * 4) @(posedge clk);    // wait for three bytes at 115200 baud
-        rd(REG_TX_GO); check(q == 0, "TX_GO reads back 0 after transmission completes");
-        check(uart_txd[2] == 1'b1, "UART channel 2 returns to idle after transmit");
+        // UART transmit: a record written to the TX registers leaves on its channel's line, every
+        // byte of it and in order (a receiver of the board's own kind listens to each line below)
+        check(uart_txd == 8'hff && rs485_de == 4'd0, "transmit lines idle high, RS-485 drivers off");
+        wr(REG_TX_HDR, (3 << 16) | (2 << 8) | SRC_UART);  // len 3, channel 2
+        wr(REG_TX_DATA, 32'h00636261);                    // "abc", byte 0 in bits 7:0
+        txn = 0; wr(REG_TX_GO, 1);
+        rd(REG_TX_GO); check(q == 1, "TX_GO reads 1 while the record is being sent");
+        repeat (CLKS_PER_BIT * 10 * 4) @(posedge clk);
+        rd(REG_TX_GO); check(q == 0, "TX_GO reads 0 when the last stop bit is out");
+        check(txn == 3 && txb[0] == 8'h61 && txb[1] == 8'h62 && txb[2] == 8'h63 && txch == 2,
+              "three bytes written arrive as the same three bytes on UART 2");
+        check(rs485_de == 4'd0, "an RS-232 channel never enables an RS-485 driver");
+        // 64 bytes on an RS-485 channel: the driver enable is up for the record and down after it
+        wr(REG_TX_HDR, (64 << 16) | (5 << 8) | SRC_UART);
+        for (k = 0; k < 16; k = k + 1) wr(REG_TX_DATA + 4 * k, 32'h04040404 * k + 32'h03020100);
+        txn = 0; wr(REG_TX_GO, 1); repeat (4) @(posedge clk);
+        check(rs485_de == 4'b0010, "UART 5's RS-485 driver is enabled while its record is sent");
+        de_low = 0;
+        repeat (CLKS_PER_BIT * 10 * 66) @(posedge clk);
+        ok = 1; for (k = 0; k < 64; k = k + 1) if (txb[k] !== k[7:0]) ok = 0;
+        check(txn == 64 && ok && txch == 5, "a full 64-byte record arrives whole and in order");
+        check(rs485_de == 4'd0 && de_low == 64, "the driver stayed enabled until the last stop bit");
+        // what is not a UART record does not start anything
+        wr(REG_TX_HDR, (1 << 16) | (0 << 8) | SRC_CAN); txn = 0; wr(REG_TX_GO, 1);
+        rd(REG_TX_GO); check(q == 0 && txn == 0, "a CAN record is not sent: there is no CAN transmitter");
 
         if (failures == 0) $display("PASS: %0d checks", checks);
         else $display("FAILED: %0d of %0d checks", failures, checks);

@@ -9,8 +9,9 @@
 //
 // Records wait in a queue here until the host reads them over SPI (uno_spi.v, joined in uno_top.v).
 //
-// Not implemented: CAN-FD (licensed IP), and the RS-485 driver enables.
-// UART transmit added 3 Dec 2026.
+// UART transmit: one record of up to 64 bytes at a time through REG_TX_*, 115200 8N1 like the
+// receivers, with the RS-485 driver enable of UART 4-7 held for the record.
+// Not implemented: CAN transmit and CAN-FD (licensed IP).
 `timescale 1ns/1ps
 module uno_core #(
     // The capture board's only clock is the 25 MHz TCXO on CLK25_TCXO (Y1, ball G1). The three
@@ -35,6 +36,8 @@ module uno_core #(
     // board pins
     input  wire [7:0]   uart_rxd,
     output wire [7:0]   uart_txd,      // UART transmit lines, idle high; driven by uno_uart_tx
+    output wire [3:0]   rs485_de,      // UART 4-7 are RS-485 half duplex: high drives the bus (and turns the
+                                       // receiver off, DE and RE# being one net), for exactly one record
     input  wire [9:0]   can_rxd,
     output wire [9:0]   can_txd,
     input  wire         imu0_miso,     // on-board ICM-45686
@@ -113,6 +116,7 @@ module uno_core #(
     reg        tx_go;
     reg        tx_active;          // the sequencer is feeding bytes of one record to a UART
     reg [6:0]  tx_pos;             // next byte of the record to hand to the UART
+    reg        tx_sent;            // a byte was handed over and the transmitter has not raised busy yet
     assign sens_en   = ctrl[0];
     assign can_stb_a = ctrl[1];
     assign can_stb_b = ctrl[2];
@@ -165,6 +169,7 @@ module uno_core #(
     end endgenerate
 
     // ---- UART transmitters ----
+    assign rs485_de = {4{tx_active}} & {tx_channel == 8'd7, tx_channel == 8'd6, tx_channel == 8'd5, tx_channel == 8'd4};
     reg [7:0]          tx_start;
     reg [8*NUART-1:0]  tx_data_r;
     wire [NUART-1:0]   tx_busy;
@@ -403,22 +408,27 @@ module uno_core #(
             imu_port <= 0; imu_write <= 0; imu_len <= 7'd0; imu_addr <= 0; imu_poll <= 0;
             imu_go_pulse <= 0; imu_tx_r[0] <= 0; imu_tx_r[1] <= 0;
             tx_source <= 0; tx_channel <= 0; tx_len <= 0; tx_id <= 0; tx_data_buf <= 0;
-            tx_go <= 0; tx_active <= 0; tx_pos <= 0; tx_start <= 0; tx_data_r <= 0;
+            tx_go <= 0; tx_active <= 0; tx_pos <= 0; tx_sent <= 0; tx_start <= 0; tx_data_r <= 0;
         end else begin
             imu_go_pulse <= 1'b0;
             tx_start <= 8'd0;
-            // UART transmit sequencer: when tx_go is pulsed, send tx_len bytes from tx_data_buf to the
-            // channel named in tx_source (which must be SRC_UART) and tx_channel. One byte per clock
-            // while that UART is not busy. The register read of REG_TX_GO returns 1 while active.
-            if (tx_go && !tx_active && tx_source == SRC_UART && tx_channel < NUART && tx_len <= 64) begin
-                tx_active <= 1'b1; tx_pos <= 0;
+            // UART transmit sequencer: TX_GO sends tx_len bytes of tx_data_buf on the UART tx_channel.
+            // A byte is handed over with a one-clock start pulse, and the next one waits until the
+            // transmitter has taken it (busy up) and finished it (busy down): the transmitter raises
+            // busy a clock after the pulse, so "not busy" alone would hand over two bytes at once and
+            // lose the second. tx_active stays up until the last stop bit is out, which is what
+            // REG_TX_GO reads and what holds an RS-485 driver enabled.
+            if (tx_go && !tx_active && tx_source == SRC_UART[7:0] && tx_channel < NUART && tx_len != 0 && tx_len <= 64) begin
+                tx_active <= 1'b1; tx_pos <= 0; tx_sent <= 1'b0;
             end else if (tx_active) begin
-                if (tx_pos < tx_len && !tx_busy[tx_channel]) begin
-                    tx_start[tx_channel] <= 1'b1;
-                    tx_data_r[8*tx_channel +: 8] <= tx_data_buf[8*tx_pos +: 8];
-                    tx_pos <= tx_pos + 1'b1;
-                end else if (tx_pos >= tx_len) begin
-                    tx_active <= 1'b0;
+                if (tx_sent) begin
+                    if (tx_busy[tx_channel[2:0]]) tx_sent <= 1'b0;
+                end else if (!tx_busy[tx_channel[2:0]]) begin
+                    if (tx_pos < tx_len) begin
+                        tx_start[tx_channel[2:0]] <= 1'b1;
+                        tx_data_r[8*tx_channel[2:0] +: 8] <= tx_data_buf[8*tx_pos +: 8];
+                        tx_pos <= tx_pos + 1'b1; tx_sent <= 1'b1;
+                    end else tx_active <= 1'b0;
                 end
             end
             tx_go <= 1'b0;

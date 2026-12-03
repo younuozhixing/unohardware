@@ -26,7 +26,10 @@ module uno_cosim_tb;
     always #20 clk = ~clk;                       // 25 MHz
 
     reg  spi_sclk = 0, spi_cs_n = 1, spi_mosi = 0; wire spi_miso, host_irq_n;
-    reg  [7:0] uart_rxd = 8'hff; reg [11:0] frame_start = 0; reg [11:0] us_echo = 0;
+    wire [7:0] uart_txd; wire [3:0] rs485_de;
+    // UART 1's transmit line is looped back to its receive line, so a record the driver writes
+    // comes back as records it reads. The other lines are driven by the harness alone.
+    reg  [7:0] uart_drv = 8'hff; wire [7:0] uart_rxd = uart_drv & (uart_txd | 8'b1111_1101); reg [11:0] frame_start = 0; reg [11:0] us_echo = 0;
     reg  [9:0] can_rxd = 10'h3ff; wire [9:0] can_txd;
     wire [7:0] gpio; reg [7:0] gpio_ext = 8'h00;
     assign (weak1, weak0) gpio = gpio_ext;
@@ -124,9 +127,9 @@ module uno_cosim_tb;
                 "W": begin n = get16(0); repeat (n * 100) @(posedge clk); $fwrite(rsp, "k\n"); end
                 "U": begin
                     ch = $fgetc(cmd); tx = $fgetc(cmd);
-                    uart_rxd[ch] = 0; repeat (UART_CLKS) @(posedge clk);
-                    for (k = 0; k < 8; k = k + 1) begin uart_rxd[ch] = tx[k]; repeat (UART_CLKS) @(posedge clk); end
-                    uart_rxd[ch] = 1; repeat (2 * UART_CLKS) @(posedge clk);
+                    uart_drv[ch] = 0; repeat (UART_CLKS) @(posedge clk);
+                    for (k = 0; k < 8; k = k + 1) begin uart_drv[ch] = tx[k]; repeat (UART_CLKS) @(posedge clk); end
+                    uart_drv[ch] = 1; repeat (2 * UART_CLKS) @(posedge clk);
                     $fwrite(rsp, "k\n");
                 end
                 "C": begin

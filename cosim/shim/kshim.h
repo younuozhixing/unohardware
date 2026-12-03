@@ -216,6 +216,8 @@ static inline unsigned long copy_from_user(void *to, const void *from, unsigned 
 #define O_NONBLOCK 04000
 #endif
 #define EPOLLIN 0x001
+#define EPOLLOUT 0x004
+#define EPOLLWRNORM 0x100
 #define EPOLLERR 0x008
 #define EPOLLHUP 0x010
 #define EPOLLRDNORM 0x040

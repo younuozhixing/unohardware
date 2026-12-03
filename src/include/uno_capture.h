@@ -69,10 +69,12 @@
 #define UNO_REG_EVT_CTRL	0x114		/* 1 = capture running */
 #define UNO_REG_EVT_DROPPED	0x118		/* records lost because the queue was full */
 
-/* Transmit: one record at a time. The register map reserves these, but rtl/uno_core.v does not
- * implement them yet, so write() returns -EOPNOTSUPP and the device never reports write-ready. */
+/* Transmit: one record at a time, and only to a UART: source UNO_SRC_UART, channel 0-7, 1 to 64
+ * bytes at 115200 8N1. UNO_REG_TX_GO reads 1 until the last stop bit is out. On channels 4-7 the
+ * RS-485 driver is enabled for exactly that long. Anything else written here is ignored: there is
+ * no CAN transmitter. */
 #define UNO_REG_TX_HDR		0x200		/* source | channel << 8 | len << 16 */
-#define UNO_REG_TX_ID		0x204
+#define UNO_REG_TX_ID		0x204		/* kept, not used by a UART record */
 #define UNO_REG_TX_DATA		0x210		/* 16 words, 64 bytes */
 #define UNO_REG_TX_GO		0x250		/* write 1 to send; reads 1 while busy */
 
@@ -95,6 +97,7 @@
 
 /* Record sources */
 #define UNO_SRC_UART		1		/* channel 0-7; data = received bytes */
+#define UNO_NUM_UART		8		/* 0-3 RS-232, 4-7 RS-485 half duplex */
 #define UNO_SRC_CAN		2		/* channel 0-9; id = CAN id, data = payload */
 #define UNO_SRC_ULTRASONIC	3		/* channel 0-11; id = echo time in ns */
 #define UNO_SRC_IMU		4		/* channel 0-1; data = raw sample */

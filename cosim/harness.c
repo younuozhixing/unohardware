@@ -548,8 +548,13 @@ int main(int argc, char **argv)
 	file.f_flags = O_NONBLOCK;
 	CHECK(misc->fops->read(&file, (char *)rec, sizeof(rec[0]), NULL) == -EAGAIN, "empty queue: read would block");
 	CHECK(misc->fops->read(&file, (char *)rec, 10, NULL) == -EINVAL, "a read smaller than a record is refused");
-	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "write is refused: no transmit path");
-	CHECK(misc->fops->poll(&file, NULL) == 0, "poll: nothing to read, never writable");
+	memset(&ev, 0, sizeof(ev)); ev.source = UNO_SRC_CAN; ev.len = 1;
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "a CAN record to send is refused: no CAN transmitter");
+	ev.source = UNO_SRC_UART; ev.channel = 8;
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EOPNOTSUPP, "so is a UART channel that does not exist");
+	ev.channel = 1; ev.len = 0;
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == -EINVAL, "and an empty record");
+	CHECK(misc->fops->poll(&file, NULL) == (EPOLLOUT | EPOLLWRNORM), "poll: nothing to read, writable");
 	settle(300);
 	drain();
 	nrec = 0;				/* GPIO edges from power-up are not part of any test */
@@ -559,7 +564,7 @@ int main(int argc, char **argv)
 	c[2] = 0xa5; sim(c, 3);
 	c[1] = 7; c[2] = 0x3c; sim(c, 3);
 	settle(200);
-	CHECK(misc->fops->poll(&file, NULL) == (EPOLLIN | EPOLLRDNORM), "poll reports records to read");
+	CHECK(misc->fops->poll(&file, NULL) == (EPOLLIN | EPOLLRDNORM | EPOLLOUT | EPOLLWRNORM), "poll reports records to read");
 	n0 = nrec; drain();
 	CHECK(count(n0, UNO_SRC_UART, 2) == 2 && count(n0, UNO_SRC_UART, 7) == 1, "three UART bytes on two channels: %d records",
 	      nrec - n0);
@@ -567,6 +572,18 @@ int main(int argc, char **argv)
 	CHECK(e && e->len == 1 && e->data[0] == 0x5a && e[1].data[0] == 0xa5, "UART bytes arrive in order with their data");
 	e = find(n0, UNO_SRC_UART, 7);
 	CHECK(e && e->data[0] == 0x3c && e->timestamp_ns > rec[n0].timestamp_ns, "the later byte carries the later timestamp");
+
+	printf("UART transmit\n");
+	/* UART 1's TXD is looped back to its RXD in the testbench: what write() sends must come back */
+	memset(&ev, 0, sizeof(ev)); ev.source = UNO_SRC_UART; ev.channel = 1; ev.len = 5;
+	memcpy(ev.data, "UNO\r\n", 5);
+	CHECK(misc->fops->write(&file, (char *)&ev, sizeof(ev), NULL) == sizeof(ev), "a UART record is sent, and write() returns when it is out");
+	settle(300);
+	n0 = nrec; drain();
+	CHECK(count(n0, UNO_SRC_UART, 1) == 5, "its five bytes come back on the looped line: %d records", count(n0, UNO_SRC_UART, 1));
+	e = find(n0, UNO_SRC_UART, 1);
+	CHECK(e && e[0].data[0] == 'U' && e[1].data[0] == 'N' && e[2].data[0] == 'O' && e[3].data[0] == '\r' &&
+	      e[4].data[0] == '\n' && !(e[0].flags | e[4].flags), "in order, with no framing error");
 
 	printf("blocking read\n");
 	c[0] = 'U'; c[1] = 0; c[2] = 0x42; sim(c, 3);

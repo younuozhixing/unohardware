@@ -51,6 +51,7 @@ localparam [31:0] REG_IMU_POLL = 32'h00000120;
 localparam [31:0] REG_IMU_RX = 32'h00000140;
 localparam [31:0] IMU_PORTS = 32'h00000002;
 localparam [31:0] SRC_UART = 32'h00000001;
+localparam [31:0] NUM_UART = 32'h00000008;
 localparam [31:0] SRC_CAN = 32'h00000002;
 localparam [31:0] SRC_ULTRASONIC = 32'h00000003;
 localparam [31:0] SRC_IMU = 32'h00000004;

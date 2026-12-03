@@ -844,7 +844,7 @@ def test_driver_checks_what_comes_off_the_wire():
 
 def test_driver_lifecycle_and_contracts():
     """Bugs found by review that the compiler cannot catch: a reader left asleep on freed memory,
-    a level-low interrupt re-entered for ever, and a transmit path the logic does not have."""
+    a level-low interrupt re-entered for ever, and a write() that claims more than the logic sends."""
     src = os.path.join(model.ROOT, "src")
     driver = open(os.path.join(src, "kernel", "uno_capture.c")).read()
     header = open(os.path.join(src, "include", "uno_capture.h")).read()
@@ -867,8 +867,12 @@ def test_driver_lifecycle_and_contracts():
     assert teardown.index("disable_irq(spi->irq)") < teardown.index("i2c_del_adapter")
     # a level-low IRQ with nothing to clear must not spin: bounded, then masked
     assert "disable_irq_nosync(irq)" in driver and "spurious" in driver
-    # write() refuses rather than silently dropping what it was given
-    assert "-EOPNOTSUPP" in driver and "EPOLLOUT" not in driver
+    # write() sends a UART record and nothing else: what the logic cannot send is refused, not
+    # dropped, and a record still in the FPGA when the wait ends is an error, not a success
+    write = driver[driver.index("static ssize_t uno_write"):driver.index("static __poll_t uno_poll")]
+    assert "-EOPNOTSUPP" in write and "-ETIMEDOUT" in write and "tx_lock" in write
+    assert "ev.source != UNO_SRC_UART" in write and "uno_uart_tx" in core and "rs485_de" in core
+    assert "EPOLLOUT" in driver
     # a record's channel must be inside its source's documented range
     assert "uno_channel_ok(ev->source, ev->channel)" in driver
     # the frame-sync register is reachable, so the feature the header documents can happen

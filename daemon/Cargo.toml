@@ -17,7 +17,7 @@ path = "src/main.rs"
 [dependencies]
 # The workspace facade of the middleware checkout. The path is a sibling of this repository;
 # change it if the checkout moves. `unomsg` is the only dependency the daemon needs.
-unomsg = { package = "unomsg-workspace", path = "../../unomsg-rs/crates/unomsg", version = "=8.0.4" }
+unomsg = { package = "unomsg-workspace", path = "../../unomsg-rs/crates/unomsg", version = "=9.0.1" }
 
 [profile.release]
 lto = true

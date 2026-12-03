@@ -322,8 +322,10 @@ def write_rtl_header():
 def rtl_port(net):
     """The port of rtl/uno_top.v a board net lands on, or None if the logic has no port for it yet.
     The constraint file binds by port name, so this must follow the top level, not the board net."""
-    if re.fullmatch(r"UART\d+_RXD", net):
-        return f"uart_rxd[{int(net[4])}]"
+    if re.fullmatch(r"UART\d+_(RXD|TXD)", net):
+        return f"uart_{net[6:].lower()}[{int(net[4])}]"
+    if re.fullmatch(r"RS485_DE[4-7]", net):
+        return f"rs485_de[{int(net[8]) - 4}]"
     if re.fullmatch(r"US\d+_ECHO", net):
         return f"us_echo[{int(net[2:].split('_')[0])}]"
     if re.fullmatch(r"US\d+_TRIG", net):

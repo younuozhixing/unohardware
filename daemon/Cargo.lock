@@ -300,7 +300,7 @@ dependencies = [
 
 [[package]]
 name = "unomsg-capnp"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "capnp",
  "unomsg-core",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "unomsg-core"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "async-trait",
  "bytes",
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "unomsg-log"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "anyhow",
  "bytes",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "unomsg-schema"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "capnp",
  "capnpc",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "unomsg-shm"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "bytes",
  "unomsg-core",
@@ -355,14 +355,14 @@ dependencies = [
 
 [[package]]
 name = "unomsg-shm-core"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "unomsg-workspace"
-version = "8.0.4"
+version = "9.0.1"
 dependencies = [
  "bytes",
  "serde",

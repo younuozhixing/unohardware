@@ -5,7 +5,7 @@
  * Provides
  *   /dev/uno_captureN   timestamped event records (UART, CAN, ultrasonic, IMU,
  *                       GPIO edges, frame sync); read() receives records. write()
- *                       returns -EOPNOTSUPP: the FPGA has no transmit path yet.
+ *                       sends one UART record (channel 0-7, up to 64 bytes).
  *   a GPIO chip         GPIO0-7 on connector J4
  *   two I2C adapters    camera I2C bus 0 and 1 on the adapter connector J2
  *   sysfs attributes    sensor power, fault and status
@@ -75,6 +75,7 @@ struct uno_capture {
 	wait_queue_head_t wq;
 	DECLARE_KFIFO_PTR(queue, struct uno_event);
 	struct mutex queue_lock;	/* one reader of the queue at a time */
+	struct mutex tx_lock;		/* one record in the FPGA's transmit registers at a time */
 	struct uno_event *burst;	/* UNO_BURST_RECORDS records, straight off the wire */
 	u32 overflow;			/* records lost because user space was too slow */
 	u32 bad;			/* records or queue levels that made no sense */
@@ -313,36 +314,55 @@ static ssize_t uno_read(struct file *file, char __user *buf, size_t count, loff_
 	return ret ? ret : copied;
 }
 
+/* One record to send. Only a UART has a transmitter: UNO_SRC_UART, channel 0-7, 1 to 64 bytes,
+ * sent at 115200 8N1 like the receivers; on channels 4-7 the FPGA holds the RS-485 driver enabled
+ * for the record. write() returns when the last stop bit is out, so two writers cannot interleave
+ * and a caller that closes the bus direction afterwards does not cut the record short. */
 static ssize_t uno_write(struct file *file, const char __user *buf, size_t count, loff_t *pos)
 {
 	struct uno_capture *uno = to_uno(file);
 	struct uno_event ev;
-	int i;
+	unsigned long deadline;
+	u32 busy = 1;
+	int i, ret;
 
 	if (count != sizeof(ev))
 		return -EINVAL;
 	if (copy_from_user(&ev, buf, sizeof(ev)))
 		return -EFAULT;
-	if (ev.len > UNO_DATA_MAX)
+	if (!ev.len || ev.len > UNO_DATA_MAX)
 		return -EINVAL;
-	/* Only UART transmit for now: source must be SRC_UART, channel 0-7, up to 64 bytes */
-	if (ev.source != UNO_SRC_UART || ev.channel >= 8)
+	/* CAN has no transmitter in the FPGA (uno_can counts such frames as dropped) and no other
+	 * source is something to send: refuse rather than lose the record without a trace */
+	if (ev.source != UNO_SRC_UART || ev.channel >= UNO_NUM_UART)
 		return -EOPNOTSUPP;
 
-	mutex_lock(&uno->lock);
-	uno_wr(uno, UNO_REG_TX_HDR, ev.source | (ev.channel << 8) | (ev.len << 16));
-	uno_wr(uno, UNO_REG_TX_ID, ev.id);
-	for (i = 0; i < (ev.len + 3) / 4; i++)
-		uno_wr(uno, UNO_REG_TX_DATA + 4 * i, ((u32 *)ev.data)[i]);
-	uno_wr(uno, UNO_REG_TX_GO, 1);
-	/* Poll for completion: the FPGA's byte sequencer reads busy while sending */
-	for (i = 0; i < 100; i++) {
-		if (!uno_rd(uno, UNO_REG_TX_GO))
-			break;
-		usleep_range(100, 200);
+	ret = mutex_lock_interruptible(&uno->tx_lock);
+	if (ret)
+		return ret;
+	if (READ_ONCE(uno->gone)) {
+		ret = -ENODEV;
+		goto out;
 	}
-	mutex_unlock(&uno->lock);
-	return count;
+	uno_wr(uno, UNO_REG_TX_HDR, ev.source | ev.channel << 8 | ev.len << 16);
+	for (i = 0; i < ev.len; i += 4)		/* byte 0 in bits 7:0, as the record is laid out */
+		uno_wr(uno, UNO_REG_TX_DATA + i, ev.data[i] | ev.data[i + 1] << 8 |
+		       ev.data[i + 2] << 16 | (u32)ev.data[i + 3] << 24);
+	uno_wr(uno, UNO_REG_TX_GO, 1);
+	/* ten bit times a byte at 115200 baud: 64 bytes take 5.6 ms. Allow ten times that, and
+	 * say so if the FPGA is still sending: success would claim bytes that never left. */
+	deadline = jiffies + msecs_to_jiffies(60);
+	for (;;) {
+		ret = uno_rd_chk(uno, UNO_REG_TX_GO, &busy);
+		if (ret || !(busy & 1) || !time_before(jiffies, deadline))
+			break;
+		usleep_range(200, 400);
+	}
+	if (!ret && (busy & 1))
+		ret = -ETIMEDOUT;
+out:
+	mutex_unlock(&uno->tx_lock);
+	return ret ? ret : count;
 }
 
 static __poll_t uno_poll(struct file *file, poll_table *wait)
@@ -352,8 +372,8 @@ static __poll_t uno_poll(struct file *file, poll_table *wait)
 	poll_wait(file, &uno->wq, wait);
 	if (READ_ONCE(uno->gone))
 		return EPOLLHUP | EPOLLERR;	/* unbound: the reader must stop, not block */
-	/* no transmit path in the FPGA yet, so the device is never ready for writing */
-	return kfifo_is_empty(&uno->queue) ? 0 : EPOLLIN | EPOLLRDNORM;
+	/* a record to send is taken at once and write() waits for it itself: always writable */
+	return EPOLLOUT | EPOLLWRNORM | (kfifo_is_empty(&uno->queue) ? 0 : EPOLLIN | EPOLLRDNORM);
 }
 
 static const struct file_operations uno_fops = {
@@ -932,6 +952,7 @@ static int uno_probe(struct spi_device *spi)
 	uno->spi = spi;
 	mutex_init(&uno->lock);
 	mutex_init(&uno->queue_lock);
+	mutex_init(&uno->tx_lock);
 	mutex_init(&uno->tap_lock);
 	init_waitqueue_head(&uno->wq);
 	INIT_WORK(&uno->fault_work, uno_fault_work);
