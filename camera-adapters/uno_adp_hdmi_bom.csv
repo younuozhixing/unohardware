@@ -1,24 +1,24 @@
-refs,qty,part,function,footprint,fit,source
-C1 C2 C3 C5 C7 C8 C9 C11 C13 C14 C15 C17 C19 C20 C21 C23 C25 C26,18,100n 0201,Capacitor,C_0201_0603Metric,,
-C4 C10 C16 C22,4,220n 0201,Capacitor,C_0201_0603Metric,,
-C6 C12 C18 C24,4,1u 0201,Capacitor,C_0201_0603Metric,,
-C27,1,10u 25V 0603,Capacitor,C_0603_1608Metric,,
-C28,1,22u 0603,Capacitor,C_0603_1608Metric,,
-C29,1,100n 0402,Capacitor,C_0402_1005Metric,,
-C30,1,100p 0201,Capacitor,C_0201_0603Metric,,
-D1 D2 D3 D4 D5 D6 D7 D8,8,TI TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",USON-10_2.5x1.0mm_P0.5mm,,KiCad symbol and footprint; TI data sheet not read
-J10 J11 J12 J13,4,Molex 46765-0001,"Micro-HDMI (type D) receptacle, SMT",HDMI_Micro-D_Molex_46765-0xxx,,"Molex SD-46765-001 rev D, sheet 4 (recommended PCB layout): contact pad row 6.05 mm from the board's front edge; this footprint places its pads 6.35 mm from the edge the socket faces, 0.30 mm further in"
-L20,1,Bourns SRP3012TA-3R3M,"Inductor 3.3 uH, 3.5x3.2x1.2 mm, 3.1 A saturation",Bourns_SRP3012TA,,"Bourns SRP3012TA data sheet: 3.3 uH +/-20 %, Isat 3.1 A (30 % drop), Irms 2.0 A, DCR 210 mOhm max, AEC-Q200; land from its Recommended Layout figure"
-P1,1,Hirose DF40C-80DP-0.4V(51),80-pin mezzanine plug,Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm,,KiCad library (Hirose drawing)
-R7 R8 R9 R10 R11 R12 R13 R14,8,2.2k 0201,Resistor,R_0201_0603Metric,,
-R3 R4 R5 R6,4,49.9k 0201,Resistor,R_0201_0603Metric,,
-R2 R15,2,10k 0201,Resistor,R_0201_0603Metric,,
-R1,1,0R 0201,Resistor,R_0201_0603Metric,,
-R16,1,554k 0201,Resistor,R_0201_0603Metric,,
-R17,1,100k 1% 0201,Resistor,R_0201_0603Metric,,
-TP1 TP2 TP3 TP9,4,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part
-U1 U2 U3 U4,4,TI SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm,,TI data sheet SLLSEO9D
-U10 U11 U12 U13,4,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553)
-U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)"
-U5,1,TI TCA9546APWR,4-channel I2C multiplexer,TSSOP-16_4.4x5mm_P0.65mm,,TI data sheet SCPS205B
-U20,1,TI TPS563200DDCR,"Buck converter, 17 V in, 3 A, fixed 650 kHz",SOT-23-6,,TI data sheet SLVSDB4C
+refs,qty,part,function,footprint,fit,source,mpn,lcsc,jlc_library,supply
+C1 C2 C3 C5 C7 C8 C9 C11 C13 C14 C15 C17 C19 C20 C21 C23 C25 C26,18,100n 0201,Capacitor,C_0201_0603Metric,,,Murata GRM033R61A104KE15D,C76934,Extended,嘉立创 stock
+C4 C10 C16 C22,4,220n 0201,Capacitor,C_0201_0603Metric,,,Samsung CL03A224KQ3NNNC,C318546,Extended,嘉立创 stock
+C6 C12 C18 C24,4,1u 0201,Capacitor,C_0201_0603Metric,,,Samsung CL03A105MQ3CSNC,C170152,Extended,嘉立创 stock
+C27,1,10u 25V 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A106MA8NRNC,C96446,Basic,嘉立创 stock
+C28,1,22u 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A226MQ8NRNC,C59461,Basic,嘉立创 stock
+C29,1,100n 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05B104KO5NNNC,C1525,Basic,嘉立创 stock
+C30,1,100p 0201,Capacitor,C_0201_0603Metric,,,FH 0201CG101J500NT,C62550,Extended,嘉立创 stock
+D1 D2 D3 D4 D5 D6 D7 D8,8,TI TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",USON-10_2.5x1.0mm_P0.5mm,,KiCad symbol and footprint; TI data sheet not read,TI TPD4E05U06DQAR,C138714,Extended,嘉立创 stock
+J10 J11 J12 J13,4,Molex 46765-0301,"Micro-HDMI (type D) receptacle, SMT",HDMI_Micro-D_Molex_46765-0xxx,,"LCSC C563877 (stocked; the 46765-0001 is out of stock, and the -0301 is the same series: confirm its height before the case is cut). Molex SD-46765-001 rev D, sheet 4 (recommended PCB layout): contact pad row 6.05 mm from the board's front edge; this footprint places its pads 6.35 mm from the edge the socket faces, 0.30 mm further in",Molex 46765-0301,C563877,Extended,嘉立创 stock
+L20,1,TDK SPM3012T-3R3M-LR,"Inductor 3.3 uH, 3.2x3.0x1.2 mm, 2.7 A saturation",TDK_SPM3012T,,"LCSC C307802 (3757 in stock); the Bourns SRP3012TA it replaces is at zero, and no stocked 3012 part shares its land (1.10 x 1.45 pads at 3.00 mm), so this one is drawn to TDK's: 1.10 x 1.80 pads at 2.60 mm. TDK SPM3012-LR data sheet: 3.3 uH +/-20 %, Isat 2.7 A (30 % drop), Irms 1.8 A, DCR 177 mOhm max, 1.2 mm high; it gives up 0.4 A of saturation and 210 mOhm max, AEC-Q200; land from its Recommended Layout figure",TDK SPM3012T-3R3M-LR,C307802,Extended,嘉立创 stock
+P1,1,Hirose DF40C-80DP-0.4V(51),80-pin mezzanine plug,Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm,,KiCad library (Hirose drawing),Hirose DF40C-80DP-0.4V(51),C294544,Extended,嘉立创 stock
+R7 R8 R9 R10 R11 R12 R13 R14,8,2.2k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF2201TEE,C473508,Extended,嘉立创 stock
+R3 R4 R5 R6,4,49.9k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4992TEE,C473512,Extended,嘉立创 stock
+R2 R15,2,10k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,嘉立创 stock
+R1,1,0R 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF0000TEE,C473473,Extended,嘉立创 stock
+R16,1,562k 0201,Resistor,R_0201_0603Metric,,,YAGEO RC0201FR-07562KL,C432225,Extended,嘉立创 stock
+R17,1,100k 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1003TEE,C270364,Extended,嘉立创 stock
+TP1 TP2 TP3 TP9,4,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part,,,,
+U1 U2 U3 U4,4,TI SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm,,TI data sheet SLLSEO9D,TI SN65DPHY440SSRHRR,C2652790,Extended,嘉立创 stock
+U10 U11 U12 U13,4,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553),TI TPS2553DRVR,C138719,Extended,嘉立创 stock
+U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)",ST M24C02-RMC6TG,C495258,Extended,嘉立创 stock
+U5,1,TI TCA9546APWR,4-channel I2C multiplexer,TSSOP-16_4.4x5mm_P0.65mm,,TI data sheet SCPS205B,TI TCA9546APWR,C201653,Extended,嘉立创 stock
+U20,1,TI TPS563200DDCR,"Buck converter, 17 V in, 3 A, fixed 650 kHz",SOT-23-6,,TI data sheet SLVSDB4C,TI TPS563200DDCR,C97253,Extended,嘉立创 stock

@@ -348,8 +348,10 @@ class View:
         if key not in self._class_w:
             thickness = pcbnew.ToMM(self.board.GetDesignSettings().GetBoardThickness())
             planes = PLANES.get(self.slug)
-            w = kicad.trace(target, self.layers, pair, self.stack.names[li], planes, thickness)
-            self._class_w[key] = w or kicad.trace(target, self.layers, pair, planes=planes, thickness=thickness)
+            floor = kicad.rules(self.slug, self.layers)[0] if self.slug else None
+            w = kicad.trace(target, self.layers, pair, self.stack.names[li], planes, thickness, floor)
+            self._class_w[key] = w or kicad.trace(target, self.layers, pair, planes=planes, thickness=thickness,
+                                                  floor=floor)
         return self._class_w[key]
 
     def line(self, li, w, up, down):
@@ -1354,13 +1356,14 @@ def width_table(slug, layers, thickness):
             continue
         pair = width[0] == "pair"
         for li, layer in enumerate(st.names):
-            w = None if layer in planes else kicad.trace(width[1], layers, pair, layer, planes, thickness)
+            w = None if layer in planes else kicad.trace(width[1], layers, pair, layer, planes, thickness,
+                                                         kicad.rules(slug, layers)[0])
             if not w:
                 continue
             z = kicad.layer_impedance(w, pair, st, li, idx)
             kind = st.line(li, w, *st.planes_beside(li, idx))[2]
             hj = z_hammerstad(w, h, er) * (2 * coupling_microstrip(gap, h) if pair else 1) if kind == "microstrip" else None
-            out.append((name, width[1], layer[:-3], kind, w, z, hj, abs(w - kicad.RULES[layers][0]) < 1e-9 and z < width[1] * 0.995))
+            out.append((name, width[1], layer[:-3], kind, w, z, hj, abs(w - kicad.rules(slug, layers)[0]) < 1e-9 and z < width[1] * 0.995))
     return out
 
 

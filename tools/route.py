@@ -377,6 +377,11 @@ JUMPERS = {
 # 0.075 mm, and a 0.45 mm via searched beside an FPGA ball on the capture board finds no room at all.
 
 
+def _slug(board):
+    """The board's name from its file: routed/uno_x.kicad_pcb -> uno_x."""
+    return os.path.basename(board.GetFileName())[:-10]
+
+
 class Rules(NamedTuple):
     clear: float
     track_w: float
@@ -724,22 +729,29 @@ def _fanout_fits(p, copper, edges, rules, areas=None):
     return all(_dist(shape, p) >= rules.via_d / 2 + rules.clear for shapes in foreign.values() for shape in shapes)
 
 
-# Fine-pitch arrays whose interior balls each get a via in the centre of the ball's own land, instead
-# of a dogbone: {board: [reference]}. On the capture board's 0.5 mm FPGA two neighbouring balls compete
-# for every diagonal gap, so the dogbones reach only about half the interior (audit.md). A via in each
-# land serves every ball, and its 0.25 mm land leaves 0.25 mm between two of them on the inner layers:
-# room for one 0.09 mm track at 0.075 mm clearance each side. The via is filled and capped (IPC-4761
-# type VII), so the ball is soldered onto a flat plated surface; that is a fabrication requirement.
-VIA_IN_PAD = {"uno_capture": ["U1"], "uno_som": ["U1"]}
+# Ball arrays whose interior balls are served before the router runs: {board: [reference]}. Dogbones
+# come first; a ball whose four diagonal squares are all blocked (a part under the array, a pad, the
+# supply copper) then takes a via in the centre of its own land. The 0.25 mm land leaves 0.25 mm
+# between two of them on the inner layers: room for one 0.09 mm track at 0.075 mm clearance each side.
+# The via is filled and capped (IPC-4761 type VII), so the ball is soldered onto a flat plated
+# surface; that is a fabrication requirement.
+# The module frame needs it for nearly every ball (0.5 mm pitch, gaps shared with the plugs' pins).
+# On the capture board the CBG256's 0.8 mm pitch gives most balls a dogbone, but its 14 x 14 mm array
+# now covers part of the bottom-side decoupling ring and J1's corner: whichever balls those parts box
+# in take the in-pad via instead.
+VIA_IN_PAD = {"uno_som": ["U1"], "uno_capture": ["U1"]}
 VIA_IN_PAD_SIZE = (0.25, 0.15)      # mm: land, drill. A 0.15 mm mechanical drill in a 1.0 mm board
-# The in-pad vias are blind, F.Cu to the layer named here, so the layers below the array stay open
-# for the tracks that cross under it (the capture board's CSI-2 lanes from J1 to J2). F.Cu to In3.Cu
-# reaches the GND plane on In1 and signal layers In2 and In3. The board is built 4 + 4 by sequential
-# lamination: the top four layers are drilled and plated as one sub-laminate. A ball whose net has
-# planes only below the span (+3V3, on In6) keeps a through via, or it would not reach its plane.
-# The module frame has its plugs under the module's pads, on the other side: a through via in a pad
-# of the two inner rows would come out in a plug's pad.
-VIA_IN_PAD_SPAN = {"uno_capture": "In3.Cu", "uno_som": "In3.Cu"}
+# A board here has its in-pad vias blind, F.Cu to the layer named, so the layers below the array stay
+# open for the tracks that cross under it. F.Cu to In3.Cu reaches the GND plane on In1 and signal
+# layers In2 and In3. The board is built 4 + 4 by sequential lamination: the top four layers are
+# drilled and plated as one sub-laminate. A ball whose net has planes only below the span (+3V3, on
+# In6) keeps a through via, or it would not reach its plane. The module frame has its plugs under the
+# module's pads, on the other side: a through via in a pad of the two inner rows would come out in a
+# plug's pad. The capture board needs the span for its in-pad vias only: a dogbone square escapes to
+# B.Cu, but the balls over J1's pads cannot (the via would come out on the connector), and neither
+# can the balls whose squares the bottom-side decoupling blocks. Stopping those at In3 keeps their
+# escape off B.Cu, which the CSI-2 lanes and J1's pins need there anyway.
+VIA_IN_PAD_SPAN = {"uno_som": "In3.Cu", "uno_capture": "In3.Cu"}
 # A board whose interior signal and supply balls get a through via in their own land (the board's
 # smallest via, 0.20 mm land and 0.10 mm drill, F.Cu to B.Cu, filled and capped) and no dogbones: every
 # ball then has its via at its own centre, on a 0.5 mm grid with one track's room between two of them on
@@ -757,7 +769,12 @@ def _power_like(net):
 
 
 def _array_grid(fp):
-    """(pads, xs, ys) of a fine-pitch ball array, or None when the footprint is not one."""
+    """(pads, xs, ys) of a fine-pitch ball array, or None when the footprint is not one.
+
+    0.8 mm is the loosest grid the dogbone scheme still holds on: the capture board's CBG256 has square
+    0.40 mm lands, so the centre of a four-ball square is 0.57 mm from each ball, and a 0.15 mm-drill
+    via there clears the lands. Every ball array on the boards is 0.4 to 0.8 mm; a footprint of
+    rectangular pads (a QFN or a connector) leaves no gap and is dropped below by the pad-size test."""
     pads = [p for p in fp.Pads() if p.GetNumber()]
     if len(pads) < 16:
         return None
@@ -767,8 +784,8 @@ def _array_grid(fp):
         return None
     px = min(b - a for a, b in zip(xs, xs[1:]))
     py = min(b - a for a, b in zip(ys, ys[1:]))
-    if not (0 < px <= 0.65 and 0 < py <= 0.65):
-        return None                              # not a fine-pitch array: a row of pads, or a connector
+    if not (0 < px <= 0.81 and 0 < py <= 0.81):
+        return None                              # not a ball array: a row of pads, or a connector
     return pads, xs, ys
 
 
@@ -824,7 +841,7 @@ def via_in_pad(board, slug, size=VIA_IN_PAD_SIZE, skip=(), nets=None, through=Fa
     return done, blocked
 
 
-UNDER_PAD_THROUGH = ("uno_capture",)     # boards with capacitors under the array whose pads stand on balls of their own net
+UNDER_PAD_THROUGH = ()     # boards with capacitors under the array whose pads stand on balls of their own net
 
 
 def in_pad_refs(board, slug):
@@ -1028,7 +1045,9 @@ ESCAPES = {"uno_capture": _capture_escapes(),
            # J5's pin 63 (a camera lane) lies over the 3.8 V inductor's output pad on the other side, where no
            # through via of another net can stand: its via goes below the pad, 3.5 mm down a stub (ESCAPE_FAR).
            # Left to the router the pin was open on two of the runs of 25 Nov.
-           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "J5": "63"},
+           # The receptacle's CC1, TX1- and D+ contacts and the I2C pull-up beside it were the five links left
+           # open on the route of 30 Nov (a different handful on each of three runs, always at J7).
+           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "J5": "63", "J7": "A3 A6 B5"},
            # The protector's I2C data pin faces the deserializer across 1.2 mm; the router closed that channel (25 Nov).
            # So did the track to its fourth camera's supply pin, on the side that faces the coax filters.
            "uno_adp_gmsl": {"U2": "13 19"},
@@ -1036,7 +1055,8 @@ ESCAPES = {"uno_capture": _capture_escapes(),
            # The camera pairs' pins of plug P2 are its inner row, under the module's pad rows: each gets its
            # via in a gap between the module's pads first. Left to the router, one of them was open on
            # five of the runs of 25 Nov, a different one each time.
-           "uno_som": {"U1": "33", "P2": " ".join(str(n) for i in range(12) for n in (6 * i + 3, 6 * i + 5))}}
+           # 30 and 40 are the SPI clock and the interrupt, open on 2 Dec
+           "uno_som": {"U1": "33", "P2": " ".join(str(n) for i in range(12) for n in (6 * i + 3, 6 * i + 5)) + " 30 40"}}
 
 
 ESCAPE_FAR = 4.0              # mm an escape via may stand from its pin when no spot beside the pin is free
@@ -1527,6 +1547,26 @@ def _route(slug, minutes):
     dsn, ses = dst[:-10] + ".dsn", dst[:-10] + ".ses"
     board = pcbnew.LoadBoard(src)
     add_planes(board, planes)
+    # The pads the generator kept clear under (kicad.RESERVED): a through via in each, now that no
+    # other net's track passes under it; filled and capped, locked for the autorouter.
+    for ref_pad in kicad.RESERVED.get(slug, []):
+        ref, number = ref_pad.split(".")
+        fp = board.FindFootprintByReference(ref)
+        pad = next((p for p in fp.Pads() if p.GetNumber() == number), None) if fp else None
+        if pad is None or any(t.Type() == pcbnew.PCB_VIA_T and (t.GetPosition() - pad.GetPosition()).EuclideanNorm() < 1000
+                              for t in board.GetTracks()):
+            continue
+        vr = rules_for(board)._replace(via_d=0.25, via_drill=0.15)
+        via = _pad_via(board, pad, vr, pcbnew.B_Cu, set(board.GetEnabledLayers().CuStack()))
+        if via:
+            # The no-track area that kept the spot free has done its work. Left in, it closes the layers
+            # under the pad to every later track: plug pins of the module frame and the receptacle
+            # contacts of the compute board stayed open behind such areas until 2 Dec.
+            for zone in [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowTracks() and not z.GetDoNotAllowVias()
+                         and (z.GetBoundingBox().GetCenter() - pad.GetPosition()).EuclideanNorm() < 50000
+                         and z.GetBoundingBox().GetWidth() < 800000]:
+                board.Remove(zone)
+        print(f"{slug}: {ref}.{number} [{pad.GetNetname()}]: " + ("via in the pad" if via else "NO ROOM for a via in the pad"))
     # Dogbones first, and a via in the pad only for the balls no dogbone reaches: every in-pad via
     # fills F.Cu to In3.Cu under the array, and with one in all 161 interior balls the router left
     # 172 connections open elsewhere on the board (22 Nov), against 126 with dogbones alone.
@@ -1534,14 +1574,18 @@ def _route(slug, minutes):
     if slug in PLANE_BALLS_IN_PAD:
         first, _ = via_in_pad(board, slug, nets={net for net in planes.values() if net not in _deep_nets(board, slug, planes)})
         print(f"{slug}: {len(first)} balls of the plane nets given a blind via in their land, before the dogbones")
+    # Supply copper before the fanout: on the capture board the VCAM vias stand in the middle of the
+    # CBG256's four-ball squares, where a dogbone also wants to go, and supply_copper() only checks
+    # pads, not vias, so fanning out first put a 0.25 mm dogbone and a 0.45 mm supply via at the same
+    # point (2 Dec). Freerouting skipped the pair and hung; laid first, the fanout sees them.
+    joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
+    if joined:
+        print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
     in_pad, blocked, pushed = _fanout_stage(board, slug, first)
     if in_pad or blocked:
         print(f"{slug}: {len(in_pad)} filled and capped vias in ball lands"
               + (" (signal and supply balls through F.Cu to B.Cu, ground balls blind)" if slug in VIA_IN_PAD_THROUGH else "")
               + f", {len(pushed)} dogbones, {len(blocked)} balls where an in-pad via does not fit")
-    joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}
-    if joined:
-        print(f"{slug}: supply copper laid; it connects {len(joined)} pads the router is not asked to reach")
     escaped = escape(board, slug, rules_for(board))          # after the supply copper: an escape via keeps out of its strips
     if escaped:
         print(f"{slug}: {escaped} escape vias placed before routing")
@@ -1734,7 +1778,8 @@ def class_widths(board, slug):
     """{net class: {layer id: mm}}: the width each impedance class needs on each signal layer of this
     board (kicad.class_widths, from the stack-up and the board's planes)."""
     thickness = pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness())
-    by = kicad.class_widths(board.GetCopperLayerCount(), thickness, BOARDS[slug][1])
+    by = kicad.class_widths(board.GetCopperLayerCount(), thickness, BOARDS[slug][1],
+                            kicad.rules(slug, board.GetCopperLayerCount())[0])
     return {cls: {board.GetLayerID(layer): w for layer, w in widths.items()} for cls, widths in by.items()}
 
 
@@ -1803,13 +1848,130 @@ def rule_errors(path):
     return kinds
 
 
+def _ends_at(board, net, p):
+    """The tracks of `net` with an end on the point p (a VECTOR2I or an (x, y) tuple in nm)."""
+    q = p if isinstance(p, tuple) else (p.x, p.y)
+    return [t for t in board.GetTracks()
+            if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname() == net
+            and ((t.GetStart().x, t.GetStart().y) == q or (t.GetEnd().x, t.GetEnd().y) == q)]
+
+
+def repair_holes(board):
+    """Nudge vias whose drills sit closer than 嘉立创's 0.2 mm to their neighbour's. The searches place
+    every via against copper clearance and the via rules, but the autorouter places its own against
+    copper only, so a stitch via can end up beside one of its: the pairs are mostly under 0.2 mm by
+    0.002 to 0.02 mm. The via with fewer tracks on it is moved to the nearest point on a fan of
+    angles round the other at which the board's own via search (via_fits) finds it legal, its track
+    ends moving with it. Returns how many moved; the caller's rule check decides whether they stand."""
+    vias = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_VIA_T]
+    edge = board.GetBoardEdgesBoundingBox()
+    x0, y0 = edge.GetLeft() / 1e6 + 0.3, edge.GetTop() / 1e6 + 0.3
+    x1, y1 = edge.GetRight() / 1e6 - 0.3, edge.GetBottom() / 1e6 - 0.3
+    rules = rules_for(board)
+    moved = 0
+    for _ in range(400):
+        fixed = False
+        for i, a in enumerate(vias):
+            for b in vias[i + 1:]:
+                ra, rb = pcbnew.ToMM(a.GetDrillValue()) / 2, pcbnew.ToMM(b.GetDrillValue()) / 2
+                pa = (a.GetPosition().x / 1e6, a.GetPosition().y / 1e6)
+                pb = (b.GetPosition().x / 1e6, b.GetPosition().y / 1e6)
+                d = math.hypot(pa[0] - pb[0], pa[1] - pb[1])
+                need = ra + rb + kicad.HOLE_TO_HOLE + 0.002
+                if d >= need - 1e-9 or d < 1e-9:
+                    continue
+                ux, uy = (pb[0] - pa[0]) / d, (pb[1] - pa[1]) / d
+                na = len(_ends_at(board, a.GetNetname(), a.GetPosition()))
+                nb = len(_ends_at(board, b.GetNetname(), b.GetPosition()))
+                if na > nb or (na == nb and a.GetNetname() != "GND"):
+                    ux, uy, mover, other = -ux, -uy, b, pa     # move b away from a
+                else:
+                    mover, other = a, pb
+                old = (mover.GetPosition().x, mover.GetPosition().y)
+                land = pcbnew.ToMM(mover.GetWidth(pcbnew.F_Cu))
+                mine = rules._replace(via_d=land, via_drill=pcbnew.ToMM(mover.GetDrillValue()), hole_to_hole=0.0)
+                ok = None
+                for step in (0.0, 0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.2, 0.3):
+                    for turn in (0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90, 120, -120, 180):
+                        ang = math.radians(turn)
+                        cx = ux * math.cos(ang) - uy * math.sin(ang)
+                        cy = ux * math.sin(ang) + uy * math.cos(ang)
+                        t = (other[0] + cx * (need + step), other[1] + cy * (need + step))
+                        if not (x0 < t[0] < x1 and y0 < t[1] < y1):
+                            continue
+                        close = any(c is not mover and math.hypot(
+                            t[0] - c.GetPosition().x / 1e6, t[1] - c.GetPosition().y / 1e6)
+                            < pcbnew.ToMM(mover.GetDrillValue()) / 2 + pcbnew.ToMM(c.GetDrillValue()) / 2
+                            + kicad.HOLE_TO_HOLE + 0.002 for c in vias)
+                        if close:
+                            continue
+                        box = (t[0] - 0.4, t[1] - 0.4, t[0] + 0.4, t[1] + 0.4)
+                        if not via_fits(t, _copper(board, mover.GetNetname(), box, mine), (x0, y0, x1, y1), mine):
+                            continue
+                        # the tracks that moved with it must still fit: retest each without the old one
+                        mine_tracks = _ends_at(board, mover.GetNetname(), old)
+                        for tr in mine_tracks:
+                            board.Remove(tr)
+                        fits = True
+                        for tr in mine_tracks:
+                            far = (tr.GetEnd().x, tr.GetEnd().y) if (tr.GetStart().x, tr.GetStart().y) == old \
+                                else (tr.GetStart().x, tr.GetStart().y)
+                            bx0, by0 = min(t[0], far[0] / 1e6) - 0.4, min(t[1], far[1] / 1e6) - 0.4
+                            bx1, by1 = max(t[0], far[0] / 1e6) + 0.4, max(t[1], far[1] / 1e6) + 0.4
+                            if not track_fits((far[0] / 1e6, far[1] / 1e6), t, tr.GetLayer(),
+                                              _copper(board, mover.GetNetname(), (bx0, by0, bx1, by1), mine),
+                                              mine):
+                                fits = False
+                                break
+                        for tr in mine_tracks:
+                            board.Add(tr)
+                        if fits:
+                            ok = t
+                            break
+                    if ok is not None:
+                        break
+                if ok is None:
+                    continue
+                pt = pcbnew.VECTOR2I(pcbnew.FromMM(ok[0]), pcbnew.FromMM(ok[1]))
+                for t in _ends_at(board, mover.GetNetname(), old):
+                    if (t.GetStart().x, t.GetStart().y) == (old[0], old[1]):
+                        t.SetStart(pt)
+                    else:
+                        t.SetEnd(pt)
+                mover.SetPosition(pt)
+                moved += 1
+                fixed = True
+                break
+            if fixed:
+                break
+        if not fixed:
+            break
+    return moved
+
+
+def drop_free_islands(board):
+    """Remove fill that connects to nothing. A pour is filled with its islands kept
+    (ISLAND_REMOVAL_MODE_NEVER) while the router may still reach them; by the end, a piece no pad, via
+    or track of its net touches is floating copper, and the rule check counts it as an error. Refilling
+    with the mode on ALWAYS drops those pieces and leaves every connected area as it was."""
+    changed = False
+    for z in board.Zones():
+        if z.GetIslandRemovalMode() == pcbnew.ISLAND_REMOVAL_MODE_NEVER:
+            z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+            changed = True
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())     # refilled under ALWAYS: what connects to nothing goes
+    board.BuildConnectivity()
+    return changed
+
+
 def refresh_minimums(board):
     """Lower the board's minimum via to what kicad.py draws the boards with. A minimum only grows
     stricter, so lowering it cannot make copper already on the board illegal; it lets the stitch
     search use the small via a fine-pitched part leaves room for. Kept in step here because a
     routed copy carries its own copy of the rules from the day it was made."""
-    track, clearance, via, drill, hole = kicad.RULES[board.GetCopperLayerCount()]
-    smallest = kicad.VIA_MIN[board.GetCopperLayerCount()]
+    slug = os.path.basename(board.GetFileName())[:-10]
+    track, clearance, via, drill, hole = kicad.rules(slug, board.GetCopperLayerCount())
+    smallest = kicad.via_min(slug, board.GetCopperLayerCount())
     ds = board.GetDesignSettings()
     ds.m_ViasMinSize = pcbnew.FromMM(smallest)
     ds.m_MinThroughDrill = pcbnew.FromMM(drill)
@@ -2436,6 +2598,13 @@ def finish(slug, board, dst, planes, fresh=False):
         print(f"{slug}: {len(sized)} pairs given the width their sides' distance asks for, stretch by stretch: "
               f"{sum(r[1] for r in sized):.1f} mm changed, {sum(r[2] for r in sized):.1f} mm found no room to widen: "
               + ", ".join(r[0] for r in sized if r[2] >= 1.0), flush=True)
+    if repair_holes(board):
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+        pcbnew.SaveBoard(dst, board)
+        print(f"{slug}: vias nudged clear of their neighbours' holes", flush=True)
+    if drop_free_islands(board):
+        pcbnew.SaveBoard(dst, board)
+        print(f"{slug}: floating fill islands dropped", flush=True)
     kinds = rule_errors(dst)
     board.BuildConnectivity()
     left = board.GetConnectivity().GetUnconnectedCount(False)
@@ -2749,6 +2918,8 @@ def couple_pairs(board, slug, dst, planes, lock=False):
     for base in sorted({n[:-2] for n in _pair_nets(board)}, key=order):
         if tune_pairs.single_ended(board, base):
             continue                                  # a coax input and its termination, not a pair
+        if os.environ.get("ROUTE_ONLY_PAIR") and base not in os.environ["ROUTE_ONLY_PAIR"].split(","):
+            continue                                  # one pair of a routed board laid again, the others left alone
         nets = (base + "_P", base + "_N")
         width = widths.get(board.FindNet(nets[0]).GetNetClassName())
         pads = [[p for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == n and p.GetNumber()] for n in nets]
@@ -2901,7 +3072,7 @@ def size_pairs(board, slug, dst, only=None):
     stack = Stack(count, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()))
     index = {board.GetLayerID(n): i for i, n in enumerate(stack.names)}
     plane_idx = {stack.names.index(n) for n in planes}
-    floor = kicad.RULES[count][0]
+    floor = kicad.rules(_slug(board), count)[0]
     rules, edges, areas = rules_for(board), board_edges(board), keepouts(board)
     errors, opened = _save_checked(board, dst)
     out = []

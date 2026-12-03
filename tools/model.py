@@ -38,12 +38,12 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
           "BUCK12": 1.2, "L3u3": 1.2, "DF40_S15": 1.5,
-          # compute board. Data-sheet maxima: LM656x5 0.7, XGL5020 2.1, SF-2410FP 2.16 + 0.20, SMBJ 2.44,
+          # compute board. Data-sheet maxima: LM656x5 0.7, XGL4020 2.1, 2410 fuse 2.16 + 0.20, SMBJ 2.44,
           # PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16 (GCT drawing), Pico-Lock
           # 2 + 0.15 (Molex 5040500000-SD), F32Q 2.00 + 0.20 general tolerance (Amphenol A-S0200).
           # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines) and the large
           # capacitors (typical maxima).
-          "BUCK65": 0.7, "L2u2": 2.1, "L3u3X": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
+          "BUCK65": 0.7, "L2u2": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
           "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.15, "FAN_HDR": 2.15, "FFC18": 2.2, "QFAN": 1.12,
           "0805": 1.45, "1206": 1.8}
 
@@ -56,10 +56,13 @@ def height(part):
 # Footprints are "Library:Name" from the stock KiCad libraries, or "uno:Name"
 # for the two land patterns built in tools/kicad.py.
 CATALOG = {
-    "FPGA": ("Lattice LFCPNX-100-9ASG256I", "FPGA, 256-ball 9x9 mm, 0.5 mm pitch",
-             "uno:Lattice_ASG256_9x9mm_P0.5mm",
-             "Lattice TN1074 (FPGA-TN-02024-5.3) Table 3.1: 0.300 mm NSMD land for the 256-ball "
-             "FOWLP; pinout from FPGA-SC-02022, which is the ball map, not a land drawing"),
+    "FPGA": ("Lattice LFCPNX-100-9CBG256I", "FPGA, 256-ball 14x14 mm, 0.8 mm pitch",
+             "uno:Lattice_CBG256_14x14mm_P0.8mm",
+             "Vendor pinout FPGA-SC-02022 rev 0.9: the CBG256 column carries the same pads, functions "
+             "and banks as the ASG256, so the pin plan moved over unchanged; ball names and pitch differ. "
+             "The 0.40 mm NSMD land is the usual 0.8 mm-pitch CABGA land, to confirm against Lattice's "
+             "package drawing. Chosen 2 Dec: at 0.5 mm pitch no track fits between ball lands and the "
+             "board would not route"),
     "FLASH": ("Winbond W25Q128JVPIQ", "QSPI flash 128 Mbit, 3.3 V",
               "Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm", "Winbond data sheet rev I"),
     "TCXO": ("ECS-TXO-2016-33-250-TR", "25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",
@@ -113,9 +116,12 @@ CATALOG = {
                "Connector_Hirose_DF40:Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm", "KiCad library (Hirose drawing)"),
     "BUCK12": ("TI TPS563200DDCR", "Buck converter, 17 V in, 3 A, fixed 650 kHz",
                "Package_TO_SOT_SMD:SOT-23-6", "TI data sheet SLVSDB4C"),
-    "L3u3": ("Bourns SRP3012TA-3R3M", "Inductor 3.3 uH, 3.5x3.2x1.2 mm, 3.1 A saturation",
-             "uno:Bourns_SRP3012TA",
-             "Bourns SRP3012TA data sheet: 3.3 uH +/-20 %, Isat 3.1 A (30 % drop), Irms 2.0 A, DCR "
+    "L3u3": ("TDK SPM3012T-3R3M-LR", "Inductor 3.3 uH, 3.2x3.0x1.2 mm, 2.7 A saturation",
+             "uno:TDK_SPM3012T",
+             "LCSC C307802 (3757 in stock); the Bourns SRP3012TA it replaces is at zero, and no stocked "
+             "3012 part shares its land (1.10 x 1.45 pads at 3.00 mm), so this one is drawn to TDK's: "
+             "1.10 x 1.80 pads at 2.60 mm. TDK SPM3012-LR data sheet: 3.3 uH +/-20 %, Isat 2.7 A (30 % "
+             "drop), Irms 1.8 A, DCR 177 mOhm max, 1.2 mm high; it gives up 0.4 A of saturation and "
              "210 mOhm max, AEC-Q200; land from its Recommended Layout figure"),
     "FFC60": ("Amphenol F32Q-1A7H1-11060", "60-pin 0.5 mm flat-cable connector",
               "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal",
@@ -126,18 +132,23 @@ CATALOG = {
                "TI data sheet SNVSCH2A (LM656x5-Q1): pin functions Table 5-1, ratings 6.1 and 6.3 (VIN 72 V abs, "
                "65 V operating; BIAS 3.3 to 30 V), land pattern drawing 4228518/C drawn as "
                "uno:Texas_RZT0020A_WQFN-20; 0.7 mm high"),
-    "L2u2": ("Coilcraft XGL5020-222MEC", "Inductor 2.2 uH, 5.3 x 5.5 x 2.1 mm, 16.3 mOhm",
-             "Inductor_SMD:L_Coilcraft_XAL5020-XXX",
-             "Coilcraft Doc 1620-1 (XGL5020): Isat 5.4 A at a 20 % drop and 7.6 A at 30 %, Irms 7.8 A for a "
-             "20 C rise, DCR 18.8 mOhm max; its land (1.18 x 4.7 pads, 3.31 apart) is the stock XAL5020 pattern"),
-    "L3u3X": ("Coilcraft XGL5020-332MEC", "Inductor 3.3 uH, 5.3 x 5.5 x 2.1 mm, 23.4 mOhm",
-              "Inductor_SMD:L_Coilcraft_XAL5020-XXX",
-              "Coilcraft Doc 1620-1 (XGL5020): Isat 4.5 A at a 20 % drop and 6.5 A at 30 %, Irms 6.8 A for a "
-              "20 C rise, DCR 27.0 mOhm max; land as the stock XAL5020 pattern"),
-    "FUSE7": ("Bourns SF-2410FP700W-2", "Fuse 7 A fast, 125 V DC, 2410",
+    "L2u2": ("Coilcraft XGL4020-222MEC", "Inductor 2.2 uH, 4.0 x 4.0 x 2.1 mm, 21.5 mOhm",
+             "Inductor_SMD:L_Coilcraft_XxL4020",
+             "LCSC C6012410 (1463 in stock); the XGL5020 parts this board was drawn with are at zero, and the "
+             "stocked XAL5030 on their land is 3.1 mm high, which the 4.0 mm gap to the capture board does not "
+             "take. Coilcraft Doc 1529-1 (XGL4020, rev 02/19/26): Isat 4.4 A at a 20 % drop and 6.2 A at 30 %, "
+             "Irms 6.7 A for a 20 C rise, DCR 21.5 mOhm max, 2.10 mm high max; its land (0.98 x 3.4 pads, 2.37 "
+             "apart) is the stock XxL4020 pattern. Peak current at full budget from 24 V: +5V 4.7 A, VCAM "
+             "5.1 A, VPH_PWR 4.4 A, each past the 20 % point and inside the 30 % one, where the XGL5020 "
+             "(5.4 and 7.6 A) kept them under 20 %; the converter's own limit, 6.6 A typical, is above the "
+             "30 % point, so a shorted output takes the inductor past it. The 3.3 uH of this size saturates "
+             "at 4.8 A, under VCAM's peak, which is why VCAM carries this part at 2.1 MHz"),
+    "FUSE7": ("Littelfuse 0451007.MRL", "Fuse 7 A fast, 125 V AC/DC, 2410",
               "uno:Bourns_SF-2410FP",
-              "Bourns SF-2410FP-W data sheet: 7 A, 125 V DC, interrupts 50 A, 9.4 mOhm, I2t 14.34 A2s; land from "
-              "its Recommended Pad Layout (3.00 x 3.15 pads, 8.60 over both)"),
+              "LCSC C99548 (6269 in stock); the Bourns it replaces is at zero. Littelfuse 0451 data sheet: "
+              "7 A, 125 V AC/DC, interrupts 50 A at 125 V, 8.7 mOhm; its recommended land (1.96 x 3.15 pads "
+              "at 4.90 mm) is smaller than the Bourns land this footprint draws (3.00 x 3.15 at 5.60), so "
+              "the terminals cap fully on copper and no board change is needed"),
     "TVS36": ("Vishay SMBJ36A-E3/52", "TVS 36 V stand-off, clamps 58.1 V at 10.3 A, 600 W, unidirectional",
               "Diode_SMD:D_SMB",
               "Vishay data sheet 88392 (SMBJ): 36 V stand-off, breakdown 40.0 to 44.2 V, 58.1 V at 10.3 A, body "
@@ -159,9 +170,15 @@ CATALOG = {
              "u-blox data sheet UBX-22009721 R07: pins Table 20 and Figure 15, land Figure 16 drawn as "
              "uno:ublox_MAYA-W2, 3V3 3.14 to 3.46 V at 400 mA peak and 1V8 1.71 to 1.89 V at 1 A peak; the land "
              "is mirror-symmetric, so column 1 on the right rests on both figures being top views, as they are labelled"),
-    "USBC": ("GCT USB4080-03-A", "USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",
+    "USBC": ("XKB U262-241N-4BV64", "USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",
              "uno:GCT_USB4080",
-             "GCT drawing USB4080 rev A4 (14/10/24): pin table, 8.94 mm shell width and 3.16 mm height on sheet 1, "
+             "LCSC C388660 (847 in stock); the GCT USB4080-03-A it replaces is at zero. XKB drawing "
+             "U262-24XN-4BV64: the land repeats the GCT one (0.50 pitch, 5.50 mm A1-A12, 0.95/0.85 rows "
+             "spanning 2.25, shell slots 8.64 mm apart at 4.55, L-slots 0.60 x 1.60 with a 1.20 foot), "
+             "3.16 mm high and 8.94 mm wide as the GCT; its pegs are 0.50 mm in the footprint's 0.55 mm "
+             "holes. Rated 20 V DC, 5 A over the VBUS contacts, against the GCT's 48 V; the drawing states "
+             "no data rate, so a Gen 2 claim is not in hand. GCT drawing USB4080 rev A4 (14/10/24): pin "
+             "table, 8.94 mm shell width and 3.16 mm height on sheet 1, "
              "land on sheet 2 drawn as uno:GCT_USB4080; 5 A over the four VBUS contacts, 20 000 cycles, shell is "
              "ground (current ratings, sheet 1); the shell's 1.05 mm overhang past the board edge is 7.25 (sheet 1 "
              "side view, shell front to the rear stake centres) less 6.20 (sheet 2, rear stake centres to the "
@@ -182,8 +199,11 @@ CATALOG = {
                 "(circuit 1 where the KiCad footprint has pad 1, nails within 0.01 mm); Molex PS-504051-001 "
                 "rev K sheet 2: 3.5 A per contact for 2 circuits on AWG 24; mates with housing 504051-0201 "
                 "(order chart of 5040510000-SD rev B) and crimp 504052-0098"),
-    "FFC18": ("Amphenol F32Q-1A7H1-11018", "18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",
-              "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11018_1x18-1MP_P0.5mm_Horizontal",
+    "FFC18": ("TE 1-1734839-8", "18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",
+              "Connector_FFC-FPC:TE_1-1734839-8_1x18-1MP_P0.5mm_Horizontal",
+              "LCSC C5272853 (1487 in stock); the Amphenol 18-pin it replaces is at zero. The stock KiCad "
+              "TE footprint's 18 signal pads are the Amphenol's (0.30 x 1.10 at 0.5 pitch), so J12's signal "
+              "copper is unchanged; the two shell pads move with TE's land. "
               "Amphenol Aorora drawing A-S0200 rev D (2020-08-12; F32Q/F32T, upper contact; copy hosted by "
               "LCSC), sheet 1: the order code from its part-number legend (2Q with logo, 7H gold, 110 + "
               "positions) and the 18-way row of its dimension list, 2.00 mm high (+/-0.20 general tolerance), "
@@ -199,12 +219,15 @@ CATALOG = {
     "TP": ("test pad 1.0 mm", "Test / solder pad", "TestPoint:TestPoint_Pad_D1.0mm", "no part"),
     "PAD2": ("solder pad 2.0 mm", "Wire solder pad", "TestPoint:TestPoint_Pad_D2.0mm", "no part"),
     "TP08": ("test pad 0.8 mm", "Test pad", "uno:TestPad_D0.8mm", "no part"),
-    "LED": ("ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18", "Status LED, green, 0402",
+    "LED": ("ams OSRAM LT QH9G-Q2OO-25-2Z4Y", "Status LED, green, 0402",
             "LED_SMD:LED_0402_1005Metric",
-            "ams OSRAM data sheet: 530 nm green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"),
-    "HDMI_D": ("Molex 46765-0001", "Micro-HDMI (type D) receptacle, SMT",
+            "LCSC C7498943 (stocked); the -5-R18 is the same bin on a 1.8k reel. ams OSRAM data sheet: 530 nm "
+            "green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"),
+    "HDMI_D": ("Molex 46765-0301", "Micro-HDMI (type D) receptacle, SMT",
                "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx",
-               "Molex SD-46765-001 rev D, sheet 4 (recommended PCB layout): contact pad row 6.05 mm "
+               "LCSC C563877 (stocked; the 46765-0001 is out of stock, and the -0301 is the same series: "
+               "confirm its height before the case is cut). Molex SD-46765-001 rev D, sheet 4 "
+               "(recommended PCB layout): contact pad row 6.05 mm "
                "from the board's front edge; this footprint places its pads 6.35 mm from the edge the "
                "socket faces, 0.30 mm further in"),
     "RETIMER": ("TI SN65DPHY440SSRHRR", "MIPI D-PHY retimer, 1.5 Gbps per lane",
@@ -235,13 +258,15 @@ CATALOG = {
                 "uno:ADI_MAX20087_TQFN-20",
                 "ADI 90-0409 Rev E land, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x2A with ADDR low, "
                 "0x2B with it high (data sheet 19-100154 Table 1)"),
-    "XTAL25": ("Abracon ABM11-25.000MHZ-D2X-T3", "Deserializer reference, 25 MHz, CL 10 pF",
+    "XTAL25": ("Abracon ABM11-25.000MHZ-D2X-T", "Deserializer reference, 25 MHz, CL 10 pF",
                "Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm",
+               "LCSC C6455117 (stocked); the -T3 of the data sheet is the same crystal on a 3k reel. "
                "Abracon data sheet: CL 10 pF, +/-20 ppm, ESR 100 ohm; the board's 12 pF load caps give "
                "CL about 9 pF with 3 pF stray, 1 pF low: inside the deserializer's reference tolerance"),
     # ADI GMSL2 hardware design guide, Table 5, circuit M-2L-300-01 (300 mA): L1 on the coax line, then L2 || 1.5 k
-    "L_POC1": ("Murata LQW18CNR65J00D", "PoC filter L1, 650 nH, 430 mA, 0603",
-               "Inductor_SMD:L_0603_1608Metric", "ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series"),
+    "L_POC1": ("Murata LQW18CNR65J0ZD", "PoC filter L1, 650 nH, 430 mA, 0603",
+               "Inductor_SMD:L_0603_1608Metric", "LCSC C1857960 (stocked); the -J00D of the series is not listed, "
+               "the -J0ZD is the same 650 nH 0603. ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series"),
     "L_POC": ("Murata LQW32FT470M0HL", "PoC filter L2, 47 uH, 300 mA (L change), 1210",
               "Inductor_SMD:L_1210_3225Metric",
               "Murata JELF243A-9147G: 300 mA is the inductance-change limit (+/-30 %) and coincides "

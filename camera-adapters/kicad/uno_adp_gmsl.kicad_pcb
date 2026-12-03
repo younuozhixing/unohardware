@@ -3883,7 +3883,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -6403,7 +6403,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -6940,7 +6940,7 @@
 				)
 			)
 		)
-		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T3"
+		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T"
 			(at 0 2 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -9285,7 +9285,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -9433,7 +9433,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)

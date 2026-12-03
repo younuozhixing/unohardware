@@ -12,6 +12,7 @@ open_pins.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index
 
 It exits non-zero if any design check or KiCad's own rule check fails.
 """
+import base64
 import csv
 import json
 import math
@@ -28,12 +29,13 @@ import case
 import compute
 import som
 import kicad
+import lcsc as lcscmod
 import route
-from model import BW, CATALOG, EDGE_KEEP, PCB, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
+from model import BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
 POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1",
-              "BUCK65", "L2u2", "L3u3X", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN")
+              "BUCK65", "L2u2", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN")
 COLOR_KIND = {"capacitor": "passive", "resistor": "passive", "ferrite": "passive", "led": "passive",
               "connector": "conn", "copper": "conn"}
 
@@ -189,7 +191,9 @@ def viewer_bom(boards):
                              cls=r["cls"], vendor=bommod.vendor(r["part"]), risk=bommod.risk(r),
                              usd=None if unit is None else f"{unit:.4f}",
                              ext=None if unit is None or r["dnp"] else f"{unit * r['qty']:.2f}",
-                             typical=typical, note=(p["note"] if p else "")))
+                             typical=typical, note=(p["note"] if p else ""),
+                             mpn=r["mpn"], lcsc=r["lcsc"], library=r["library"], stock=r["stock"],
+                             supply=r["supply"], supply_note=r.get("supply_note", "")))
             if r["dnp"] or r["cls"] in ("capacitor", "resistor", "ferrite"):
                 continue
             v = vend.setdefault(bommod.vendor(r["part"]),
@@ -203,9 +207,65 @@ def viewer_bom(boards):
                     total=sum(n for n in v["qty"].values()),
                     names=sorted(v["parts"])) for v in vend.values()]
     vendors.sort(key=lambda v: (v["vendor"] == bommod.NONE, -v["total"]))
-    return dict(boards=out, vendors=vendors,
+    jlc = lcscmod.load()
+    return dict(boards=out, vendors=vendors, build=lcscmod.BUILD,
+                stock_date=max((r["date"] for r in jlc.values() if r["date"]), default=""),
                 planned=[dict(function=f, need=n, vendor=bommod.VENDORS.get(w, (w,))[0])
                          for f, n, w in compute.EXTERNAL])
+
+
+# What stands between a board and an order, where it is a decision or a known cause and not just a count
+# of open connections. Shown in the viewer's order tab beside the routing state; a board not named has none.
+ORDER_NOTES = {
+    "uno_som": "The module's PCIe wake pad (PCIE1_WAKE_N) is left open, by decision: the accelerator cannot wake "
+               "the module over PCIe.",
+    "uno_capture": "Held: the full route at 嘉立创's drills is not complete, and a few via pairs stand closer than "
+                   "its 0.2 mm between holes. Every stack needs this board.",
+}
+
+
+def lceda_verdicts():
+    """{board: (verdict, current)} from the 嘉立创EDA cross-check reports (make lceda). `current` says the
+    report is newer than the routed board it was made from: an older one says nothing about today's copper."""
+    out = {}
+    for slug in ("uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_compute", "uno_adp_gmsl12", "uno_som"):
+        report = os.path.join(ROOT, "lceda_report", slug + ".json")
+        routed = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+        if os.path.exists(report) and os.path.exists(routed):
+            out[slug] = (json.load(open(report)).get("verdict", ""), os.path.getmtime(report) >= os.path.getmtime(routed))
+    return out
+
+
+def viewer_jlc(boards):
+    """What 嘉立创 is asked to make, board by board: the build and the limits it is drawn to, the
+    service that takes it, and how its fitted BOM lines stand in 嘉立创's parts library. From the
+    same rules the boards are written with and the same bom_lines() the order files are."""
+    out, checked = [], lceda_verdicts()
+    for b in boards:
+        track, clearance, via, drill, _ = kicad.rules(b.slug, b.layers)
+        lines = [r for r in bom_lines(b) if not r["dnp"] and r["cls"] != "copper"]
+        count = {s: sum(1 for r in lines if r["supply"] == s) for s in ("stock", "thin", "short", "consign")}
+        out.append(dict(
+            slug=b.slug, name=b.name, folder=b.folder, layers=b.layers, thickness=PCB[b.slug], size=f"{b.w:g} x {b.h:g}",
+            track=track, clearance=clearance, via=kicad.via_min(b.slug, b.layers), drill=drill,
+            hdi=b.slug in kicad.BOARD_RULES, lines=len(lines), placements=sum(r["qty"] for r in lines),
+            sides=sorted({p.side for p in b.parts if p.key != "FID"}),
+            basic=sum(1 for r in lines if r["library"] == "Basic"), count=count,
+            note=ORDER_NOTES.get(b.slug, ""), lceda=checked.get(b.slug, ("", False))[0],
+            lceda_current=checked.get(b.slug, ("", False))[1],
+            attention=[dict(part=r["part"], mpn=r["mpn"], lcsc=r["lcsc"], stock=r["stock"], qty=r["qty"],
+                            supply=r["supply"], note=r.get("supply_note", "")) for r in lines if r["supply"] != "stock"]))
+    # Stacks that can be ordered today: a stack is capture + compute + module frame + one adapter card.
+    rel = os.path.join(ROOT, "fab", "release")
+    released = {d for d in (os.listdir(rel) if os.path.isdir(rel) else [])
+                if os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))}
+    core = ("uno_capture", "uno_compute", "uno_som")
+    stacks = [dict(name=name, card=card, cameras=cams, boards=list(core) + [card],
+                   missing=[s for s in list(core) + [card] if s not in released])
+              for name, card, cams in (("4 GMSL2 cameras", "uno_adp_gmsl", 4), ("4 MIPI cameras on micro-HDMI", "uno_adp_hdmi", 4),
+                                       ("12 GMSL2 cameras, one box", "uno_adp_gmsl12", 12))]
+    return dict(boards=out, build=lcscmod.BUILD, thin=lcscmod.THIN_BUILDS, stacks=stacks,
+                date=max((r["date"] for r in lcscmod.load().values() if r["date"]), default=""))
 
 
 def viewer_sources():
@@ -320,7 +380,7 @@ def natural(ref):
 def bom_lines(b):
     """The board's BOM as rows, one per distinct value, footprint and fit — the same grouping and
     order as the written _bom.csv, so the viewer's table and the file cannot disagree."""
-    groups = {}
+    groups, jlc = {}, lcscmod.load()
     for p in b.parts:
         if p.key != "FID":
             groups.setdefault((p.value, p.fp, p.dnp), []).append(p)
@@ -329,18 +389,50 @@ def bom_lines(b):
         _, function, _, source = CATALOG.get(parts[0].key, ("", {"C": "Capacitor", "R": "Resistor",
                                                                  "FB": "Ferrite bead"}.get(parts[0].key), "", ""))
         refs = sorted((p.ref for p in parts), key=natural)
-        rows.append(dict(refs=refs, qty=len(parts), part=value, function=function,
-                         footprint=fp.split(":")[1], dnp=dnp, source=source, key=parts[0].key, fp=fp,
-                         cls=part_class(parts[0].key, fp)))
+        cls = part_class(parts[0].key, fp)
+        row = dict(refs=refs, qty=len(parts), part=value, function=function,
+                   footprint=fp.split(":")[1], dnp=dnp, source=source, key=parts[0].key, fp=fp, cls=cls,
+                   mpn="", lcsc="", library="", stock=None, supply="")
+        if cls != "copper":
+            j = jlc.get(value)
+            if j is None:
+                err(f"{b.slug}: {value} has no row in tools/lcsc.csv, so 嘉立创 cannot be told what to place")
+            else:
+                row.update(mpn=j["mpn"], lcsc=j["lcsc"], library=j["library"], stock=j["stock"],
+                           supply=lcscmod.state(j, len(parts)), supply_note=j["note"], stock_date=j["date"])
+        rows.append(row)
     rows.sort(key=lambda r: (natural(r["refs"][0])[0], -r["qty"]))
     return rows
 
 
 def write_bom(b):
     rows = [[" ".join(r["refs"]), r["qty"], r["part"], r["function"], r["footprint"],
-             "not fitted by default" if r["dnp"] else "", r["source"]] for r in bom_lines(b)]
+             "not fitted by default" if r["dnp"] else "", r["source"], r["mpn"], r["lcsc"], r["library"],
+             {"": "", "consign": "consigned"}.get(r["supply"], "嘉立创 stock")] for r in bom_lines(b)]
     table(os.path.join(ROOT, b.folder, b.slug + "_bom.csv"),
-          ["refs", "qty", "part", "function", "footprint", "fit", "source"], rows)
+          ["refs", "qty", "part", "function", "footprint", "fit", "source", "mpn", "lcsc", "jlc_library",
+           "supply"], rows)
+
+
+def jlc_bom_rows(b):
+    """The fitted, bought lines of the board as 嘉立创's SMT order form reads them: one row per part
+    number, designators separated by commas. Copper-only pads and lines not fitted are left out, so
+    every designator here has a row in the placement file and the reverse. A consigned line keeps
+    its row with an empty part number: 嘉立创 matches it to the stock sent in."""
+    return [[r["mpn"] or r["part"], ",".join(r["refs"]), r["footprint"], r["lcsc"]]
+            for r in bom_lines(b) if not r["dnp"] and r["cls"] != "copper"]
+
+
+def write_jlc(b):
+    """<board>_JLC_BOM.csv and <board>_JLC_CPL.csv beside the board's own BOM and position file:
+    the two files 嘉立创's SMT order takes. Positions are those of the placed board; `make release`
+    writes the same pair from the routed one."""
+    rows = jlc_bom_rows(b)
+    base = os.path.join(ROOT, b.folder, b.slug)
+    table(base + "_JLC_BOM.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], rows)
+    pos = base + "_pos.csv"
+    if os.path.exists(pos):
+        kicad.jlc_cpl(pos, base + "_JLC_CPL.csv", {ref for r in rows for ref in r[1].split(",")})
 
 
 def write_nets(b):
@@ -410,7 +502,7 @@ def viewer_board(b):
         parts.append(dict(ref=text, side=side, x=x, y=y, w=w, h=h, label=text.split(": ")[-1], what=text, kind="zone",
                           z=case.MODULE_H if " module, " in text and side == "top" else 0))
     return dict(name=b.name, w=b.w, h=b.h, slug=b.slug, folder=b.folder, parts=parts, ports=viewer_ports(b),
-                thickness=PCB[b.slug], flipped=b.flipped)
+                thickness=PCB[b.slug], flipped=b.flipped, layers=b.layers)
 
 
 PORT_NAMES = {
@@ -516,11 +608,12 @@ def stack_rows(z, size, boards):
         (f"Module frame PCB ({PCB['uno_som']:g} mm), open under the module", "Module frame", 0.0, BW, z["som"], som_top,
          "#6fae63"),
         (f"Mezzanine J5 / P2 and J6 / P3 ({case.GAP_FRAME:g} mm)", "J5", *span(cmp_, "J5"), cmp_top, z["som"], "#f7d9b0"),
-        ("Compute board PCB (1.2 mm): power stage and ports", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
+        (f"Compute board PCB ({PCB['uno_compute']:g} mm): power stage and ports", "Compute board", 0.0, BW, z["cmp"], cmp_top, "#6fae63"),
         (f"Mezzanine J1 / P1 ({case.GAP_COMPUTE:g} mm)", "J1", *span(cap, "J1"), cap_top, z["cmp"], "#f7d9b0"),
-        ("Capture board PCB (1.0 mm)", "Capture board", 0.0, BW, z["cap"], cap_top, "#6fae63"),
-        (f"Mezzanine J2 / P1 ({case.GAP_ADAPTER:g} mm)", "J2", *span(cap, "J2"), z["adp"] + 1.0, z["cap"], "#f7d9b0"),
-        ("Camera adapter PCB (1.0 mm)", "Camera adapter", 0.0, BW, z["adp"], z["adp"] + 1.0, "#6fae63"),
+        (f"Capture board PCB ({PCB['uno_capture']:g} mm)", "Capture board", 0.0, BW, z["cap"], cap_top, "#6fae63"),
+        (f"Mezzanine J2 / P1 ({case.GAP_ADAPTER:g} mm)", "J2", *span(cap, "J2"), z["adp"] + PCB["uno_adp_hdmi"], z["cap"], "#f7d9b0"),
+        (f"Camera adapter PCB ({PCB['uno_adp_hdmi']:g} mm)", "Camera adapter", 0.0, BW, z["adp"],
+         z["adp"] + PCB["uno_adp_hdmi"], "#6fae63"),
         ("Micro-HDMI sockets (3.2 mm, estimate)", "HDMI", hdmi_x, hdmi_w, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
         ("Micro-HDMI sockets, other end", "HDMI", BW - hdmi_x - hdmi_w, hdmi_w, z["adp"] - 3.2, z["adp"], "#f7d9b0"),
         ("Case floor (1.6 mm)", "Floor", -case.C - case.WALL_END, size["length"], 0.0, case.FLOOR, "#d9d4c7"))
@@ -543,18 +636,19 @@ def main():
         open_pins += [[b.slug, p.ref, p.value, pin, why] for p in b.parts for pin, why in sorted(p.nc.items())]
         write_bom(b)
         write_nets(b)
-        if b.slug in route.VIA_IN_PAD:
-            # Every netted interior ball of the fine-pitch array must have a via before the router runs
-            # (tools/route.py, _fanout_stage); one without has no copper off its own layer and no
-            # search can close its connection afterwards.
-            gaps = route.fanout_gaps(b.slug, path)
-            if gaps:
-                err(f"{b.slug}: {len(gaps)} interior FPGA balls with no via and no way out: {' '.join(gaps)}")
+        # Every netted interior ball of a ball array must have a way off its own layer before the
+        # router runs (tools/route.py, _fanout_stage); one without has no copper off that layer and no
+        # search can close its connection afterwards. Checked on every board: a board that leaves
+        # VIA_IN_PAD still has an array, and gating the check on that table once hid 26 such balls.
+        gaps = route.fanout_gaps(b.slug, path)
+        if gaps:
+            err(f"{b.slug}: {len(gaps)} interior FPGA balls with no via and no way out: {' '.join(gaps)}")
         kinds, unrouted = kicad.check(path), b.unrouted
         for kind, n in kinds.items():
             err(f"{b.slug}: KiCad rule check reports {n} x {kind}")
         kicad.render(path)
         kicad.positions(path)
+        write_jlc(b)
         fab_out = kicad.fab(path, b.layers)
         print(f"  fabrication files: {os.path.relpath(fab_out, ROOT)}/")
         fitted = [p for p in b.parts if p.key != "FID"]
@@ -609,10 +703,16 @@ def main():
     data["sources"] = viewer_sources()
     data["bom"] = viewer_bom(boards)
     data["case_ai"] = ai
+    data["jlc"] = viewer_jlc(boards)
+    data["revision"] = REVISION
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    # The company mark travels inside the page: the viewer is one file, and `make site` copies only
+    # the page and the pictures it names, so a sibling file would not reach the host.
+    mark = base64.b64encode(open(os.path.join(ROOT, "flyer", "assets", "logo_mark.png"), "rb").read()).decode()
     os.makedirs(os.path.join(ROOT, "viewer"), exist_ok=True)
     with open(os.path.join(ROOT, "viewer", "index.html"), "w", encoding="utf-8") as f:
-        f.write(template.replace("/*DATA*/", json.dumps(data)))
+        f.write(template.replace("/*DATA*/", json.dumps(data))
+                        .replace("__LOGO__", "data:image/png;base64," + mark))
 
     for note in sorted(kicad.NARROW):                # not errors: the fabricator's minimum stands, the class gets it
         print("impedance width at the minimum track:", note)

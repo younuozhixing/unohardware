@@ -2,21 +2,25 @@ part,usd,break,source,date,note
 ADI MAX96724GTN/VY+,29.29,100,DigiKey,2026-11-15,tray; 260 $28.27; 10 wk lead
 ADI MAX20087ATPA/VY+,3.7735,100,DigiKey,2026-11-15,tray; 490 $3.487; 2585 in stock
 ADI MAX20087ATPB/VY+,4.26,100,DigiKey,2026-11-15,tray; 490 $3.94
+Abracon ABM11-25.000MHZ-D2X-T,1.3191,100,JLCPCB,2026-11-30,"LCSC C6455117, 1590 in stock; the same crystal as the -T3 on a cut reel"
 Amphenol F32Q-1A7H1-11060,1.9864,100,DigiKey,2026-11-15,cut tape; reel 1800 $1.62
 Bosch BMM350,2.26,1,DigiKey,2026-11-15,only the single-unit price is published
 Bosch BMP581,3.55,1,DigiKey,2026-11-15,only the single-unit price is published
-Bourns SRP3012TA-3R3M,0.6357,100,DigiKey,2026-11-16,Isat 3.1 A Irms 2.0 A DCR 210 mOhm; AEC-Q200; 38 in stock, 16 wk lead
+Coilcraft XGL4020-222MEC,3.8276,100,JLCPCB,2026-11-30,"LCSC C6012410, 1463 in stock; replaces the XGL5020-222 (zero)"
 Hirose DF40C-80DP-0.4V(51),1.395,100,DigiKey,2026-11-15,cut tape; 47k in stock
 Hirose DF40HC(3.0)-80DS-0.4V(51),2.2628,100,DigiKey,2026-11-15,cut tape; reel 3000 $1.78
 Hirose DF40HC(4.0)-80DS-0.4V(51),2.3748,100,DigiKey,2026-11-15,cut tape; reel 2000 $1.92
 Hirose U.FL-R-SMT-1(10),1.2038,100,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
-Lattice LFCPNX-100-9ASG256I,167.25,1,DigiKey,2026-11-15,no volume break published; 0 in stock, 260 due 2027-06
-Molex 46765-0001,2.2706,100,DigiKey,2026-11-15,cut tape; reel 1000 $1.93
+Lattice LFCPNX-100-9CBG256I,167.25,1,estimate,2026-12-02,NOT FOUND at DigiKey for the CBG256; the ASG256 variant was 167.25 with none in stock, quoted as a placeholder
+Littelfuse 0451007.MRL,0.1818,150,JLCPCB,2026-11-30,"LCSC C99548, 6269 in stock; replaces the SF-2410FP700W-2 (zero)"
+Molex 46765-0301,1.4503,100,JLCPCB,2026-11-30,"LCSC C563877, 2123 in stock; replaces the out-of-stock 46765-0001"
 Murata DFE201610P-R47M,0.1512,100,DigiKey,2026-11-15,cut tape; reel 3000 $0.111
-Murata LQW18CNR65J00D,0.37,1,DigiKey,2026-11-15,only the single-unit price is published
+Murata LQW18CNR65J0ZD,0.1052,100,JLCPCB,2026-11-30,"LCSC C1857960, 1350 in stock; same 650 nH 0603 as the -J00D"
 Murata LQW32FT470M0HL,0.707,100,DigiKey,2026-11-15,cut tape; reel 1500 $0.546
 ST M24C02-RMC6TG,0.2294,100,DigiKey,2026-11-15,out of stock; 5000 due 2027-04
 TDK ICM-45686,3.9747,100,DigiKey,2026-11-15,out of stock; 4256 due 2027-07
+TDK SPM3012T-3R3M-LR,0.1951,150,JLCPCB,2026-11-30,"LCSC C307802, 3757 in stock; replaces the SRP3012TA-3R3M (zero)"
+TE 1-1734839-8,0.8909,30,JLCPCB,2026-11-30,"LCSC C5272853, 1487 in stock; replaces the Amphenol F32Q-1A7H1-11018 (zero)"
 TI ESD2CAN24DCKRQ1,0.3387,100,DigiKey,2026-11-15,out of stock; 2862 due 2026-11-30
 TI SN65DPHY440SSRHRR,3.5278,100,DigiKey,2026-11-15,cut tape; reel 3000 $3.06
 TI SN74LV8T245RKSR,0.7619,100,DigiKey,2026-11-15,cut tape; reel 3000 $0.635
@@ -32,8 +36,8 @@ TI TPS62823DLCR,0.9906,100,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
 TI TRSF3232EIRGTR,1.5092,100,DigiKey,2026-11-15,cut tape; reel 3000 $1.28
 Winbond W25Q128JVPIQ,5.401,100,DigiKey,2026-11-15,tube; reel 1000 $4.969; 82k in stock
 ECS-TXO-2016-33-250-TR,1.5686,100,DigiKey,2026-11-16,pads 1 tri-state 2 GND 3 out 4 Vdd per ECS data sheet Rev.2019; 14588 in stock
-Abracon ABM11-25.000MHZ-D2X-T3,1.0397,100,DigiKey,2026-11-16,CL 10 pF +/-20 ppm ESR 100 ohm; 23678 in stock
-ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18,0.1913,100,DigiKey,2026-11-16,530 nm Vf 2.85 V at the 5 mA test current; 51998 in stock
+XKB U262-241N-4BV64,0.4381,100,JLCPCB,2026-11-30,"LCSC C388660, 847 in stock; replaces the GCT USB4080-03-A (zero)"
+ams OSRAM LT QH9G-Q2OO-25-2Z4Y,0.2232,100,JLCPCB,2026-11-30,"LCSC C7498943, 1469 in stock; the -5-R18 was the same bin on a 1.8k reel"
 resistor 0201,0.0188,100,DigiKey,2026-11-15,Yageo RC0201FR; reel 10k $0.0072
 capacitor 0201,0.0139,100,DigiKey,2026-11-15,Murata GRM033; reel 15k $0.0049
 capacitor 0402,0.058,100,DigiKey,2026-11-15,Murata GRM155R60J106ME15D 10u; reel 10k $0.027
@@ -41,18 +45,13 @@ capacitor 0603,0.0407,100,DigiKey,2026-11-15,Murata GRM188R60J106ME47D 10u; reel
 ferrite 0402,0.045,100,DigiKey,2026-11-15,Murata BLM15AG121SN1D; reel 10k $0.0188
 TI LM65645SRZTRQ1,4.68,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $3.12
 TI LM74700QDBVRQ1,2.095,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $1.132
-Coilcraft XGL5020-222MEC,1.50,100,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
-Coilcraft XGL5020-332MEC,1.50,100,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
-Bourns SF-2410FP700W-2,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 Vishay SMBJ36A-E3/52,0.15,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 Vishay SiS862ADN-T1-GE3,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 Vishay Si2342DS-T1-GE3,0.25,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 onsemi FUSB302BMPX,0.70,100,estimate,2026-11-23,PLACEHOLDER: price not found for this order code (onsemi.com lists $0.6976 on the FUSB302B page without naming the code); to be quoted
 u-blox MAYA-W261-00B,12.00,100,estimate,2026-11-23,PLACEHOLDER: price not found; sold on reels of 500; a round figure to be quoted
-GCT USB4080-03-A,1.20,100,estimate,2026-11-23,PLACEHOLDER: price not found (gct.co quotes on request); a round figure to be quoted
 Molex 504050-0491,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 Molex 504050-0291,0.45,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
-Amphenol F32Q-1A7H1-11018,0.80,100,estimate,2026-11-23,PLACEHOLDER: price not found; the order code is to confirm; a round figure to be quoted
 Hirose DF40C-80DS-0.4V(51),1.40,100,estimate,2026-11-23,PLACEHOLDER: price not found; set at the mating plug's DigiKey price
 IMDT IM-SOM-8553,0.00,1,estimate,2026-11-23,PLACEHOLDER: price not found; IMDT publishes none and the module is not in any total here
 capacitor 0805,0.10,100,estimate,2026-11-23,PLACEHOLDER: price not found; 22 to 47 uF parts; a round figure to be quoted

@@ -3,10 +3,10 @@ uno_adp_gmsl,ADI MAX96724GTN/VY+,1,29.2900,29.2900,DigiKey,2026-11-15,tray; 260 
 uno_adp_gmsl,Hirose U.FL-R-SMT-1(10),4,1.2038,4.8152,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
 uno_adp_gmsl,ADI MAX20087ATPA/VY+,1,3.7735,3.7735,DigiKey,2026-11-15,tray; 490 $3.487; 2585 in stock
 uno_adp_gmsl,Murata LQW32FT470M0HL,4,0.7070,2.8280,DigiKey,2026-11-15,cut tape; reel 1500 $0.546
-uno_adp_gmsl,Murata LQW18CNR65J00D,4,0.3700,1.4800,DigiKey,2026-11-15,only the single-unit price is published
 uno_adp_gmsl,Hirose DF40C-80DP-0.4V(51),1,1.3950,1.3950,DigiKey,2026-11-15,cut tape; 47k in stock
-uno_adp_gmsl,Abracon ABM11-25.000MHZ-D2X-T3,1,1.0397,1.0397,DigiKey,2026-11-16,CL 10 pF +/-20 ppm ESR 100 ohm; 23678 in stock
+uno_adp_gmsl,Abracon ABM11-25.000MHZ-D2X-T,1,1.3191,1.3191,JLCPCB,2026-11-30,"LCSC C6455117, 1590 in stock; the same crystal as the -T3 on a cut reel"
 uno_adp_gmsl,TI TPS62823DLCR,1,0.9906,0.9906,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
+uno_adp_gmsl,Murata LQW18CNR65J0ZD,4,0.1052,0.4208,JLCPCB,2026-11-30,"LCSC C1857960, 1350 in stock; same 650 nH 0603 as the -J00D"
 uno_adp_gmsl,100n 50V 0402,4,0.0580,0.2320,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_adp_gmsl,10u 0402,4,0.0580,0.2320,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_adp_gmsl,ST M24C02-RMC6TG,1,0.2294,0.2294,DigiKey,2026-11-15,out of stock; 5000 due 2027-04
@@ -32,11 +32,11 @@ uno_adp_gmsl12,ADI MAX96724GTN/VY+,3,29.2900,87.8700,DigiKey,2026-11-15,tray; 26
 uno_adp_gmsl12,Hirose U.FL-R-SMT-1(10),12,1.2038,14.4456,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
 uno_adp_gmsl12,Murata LQW32FT470M0HL,12,0.7070,8.4840,DigiKey,2026-11-15,cut tape; reel 1500 $0.546
 uno_adp_gmsl12,ADI MAX20087ATPA/VY+,2,3.7735,7.5470,DigiKey,2026-11-15,tray; 490 $3.487; 2585 in stock
-uno_adp_gmsl12,Murata LQW18CNR65J00D,12,0.3700,4.4400,DigiKey,2026-11-15,only the single-unit price is published
 uno_adp_gmsl12,ADI MAX20087ATPB/VY+,1,4.2600,4.2600,DigiKey,2026-11-15,tray; 490 $3.94
-uno_adp_gmsl12,Abracon ABM11-25.000MHZ-D2X-T3,3,1.0397,3.1191,DigiKey,2026-11-16,CL 10 pF +/-20 ppm ESR 100 ohm; 23678 in stock
+uno_adp_gmsl12,Abracon ABM11-25.000MHZ-D2X-T,3,1.3191,3.9573,JLCPCB,2026-11-30,"LCSC C6455117, 1590 in stock; the same crystal as the -T3 on a cut reel"
 uno_adp_gmsl12,TI TPS62823DLCR,2,0.9906,1.9812,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
 uno_adp_gmsl12,Hirose DF40C-80DP-0.4V(51),1,1.3950,1.3950,DigiKey,2026-11-15,cut tape; 47k in stock
+uno_adp_gmsl12,Murata LQW18CNR65J0ZD,12,0.1052,1.2624,JLCPCB,2026-11-30,"LCSC C1857960, 1350 in stock; same 650 nH 0603 as the -J00D"
 uno_adp_gmsl12,100n 50V 0402,12,0.0580,0.6960,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_adp_gmsl12,100n 0201,48,0.0139,0.6672,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_adp_gmsl12,10u 0402,10,0.0580,0.5800,DigiKey,2026-11-15,typical price for a 0402 capacitor
@@ -64,15 +64,15 @@ uno_adp_gmsl12,66.5k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a
 uno_adp_gmsl12,68.1k 1% 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_gmsl12,80.6k 1% 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,TI SN65DPHY440SSRHRR,4,3.5278,14.1112,DigiKey,2026-11-15,cut tape; reel 3000 $3.06
-uno_adp_hdmi,Molex 46765-0001,4,2.2706,9.0824,DigiKey,2026-11-15,cut tape; reel 1000 $1.93
+uno_adp_hdmi,Molex 46765-0301,4,1.4503,5.8012,JLCPCB,2026-11-30,"LCSC C563877, 2123 in stock; replaces the out-of-stock 46765-0001"
 uno_adp_hdmi,TI TPD4E05U06DQAR,8,0.3432,2.7456,DigiKey,2026-11-15,out of stock; 3000 due 2026-12-28
 uno_adp_hdmi,TI TPS2553DRVR,4,0.6521,2.6084,DigiKey,2026-11-15,cut tape; reel 3000 $0.54
 uno_adp_hdmi,Hirose DF40C-80DP-0.4V(51),1,1.3950,1.3950,DigiKey,2026-11-15,cut tape; 47k in stock
 uno_adp_hdmi,TI TCA9546APWR,1,0.7746,0.7746,DigiKey,2026-11-15,cut tape; reel 2000 $0.655
 uno_adp_hdmi,TI TPS563200DDCR,1,0.7162,0.7162,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
-uno_adp_hdmi,Bourns SRP3012TA-3R3M,1,0.6357,0.6357,DigiKey,2026-11-16,Isat 3.1 A Irms 2.0 A DCR 210 mOhm; AEC-Q200; 38 in stock
 uno_adp_hdmi,100n 0201,18,0.0139,0.2502,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_adp_hdmi,ST M24C02-RMC6TG,1,0.2294,0.2294,DigiKey,2026-11-15,out of stock; 5000 due 2027-04
+uno_adp_hdmi,TDK SPM3012T-3R3M-LR,1,0.1951,0.1951,JLCPCB,2026-11-30,"LCSC C307802, 3757 in stock; replaces the SRP3012TA-3R3M (zero)"
 uno_adp_hdmi,2.2k 0201,8,0.0188,0.1504,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,49.9k 0201,4,0.0188,0.0752,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,100n 0402,1,0.0580,0.0580,DigiKey,2026-11-15,typical price for a 0402 capacitor
@@ -83,9 +83,9 @@ uno_adp_hdmi,22u 0603,1,0.0407,0.0407,DigiKey,2026-11-15,typical price for a 060
 uno_adp_hdmi,10k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,0R 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,100k 1% 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
-uno_adp_hdmi,554k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_adp_hdmi,562k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_adp_hdmi,100p 0201,1,0.0139,0.0139,DigiKey,2026-11-15,typical price for a 0201 capacitor
-uno_capture,Lattice LFCPNX-100-9ASG256I,1,167.2500,167.2500,DigiKey,2026-11-15,no volume break published; 0 in stock
+uno_capture,Lattice LFCPNX-100-9CBG256I,1,167.2500,167.2500,estimate,2026-12-02,NOT FOUND at DigiKey for the CBG256; the ASG256 variant was 167.25 with none in stock
 uno_capture,TI TCAN1046AVDYYRQ1,5,1.3729,6.8645,DigiKey,2026-11-15,cut tape; reel 3000 $1.163
 uno_capture,Winbond W25Q128JVPIQ,1,5.4010,5.4010,DigiKey,2026-11-15,tube; reel 1000 $4.969; 82k in stock
 uno_capture,TDK ICM-45686,1,3.9747,3.9747,DigiKey,2026-11-15,out of stock; 4256 due 2027-07
@@ -110,7 +110,7 @@ uno_capture,4.7u 0402,7,0.0580,0.4060,DigiKey,2026-11-15,typical price for a 040
 uno_capture,2.2k 0201,18,0.0188,0.3384,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,33R 0201,14,0.0188,0.2632,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_capture,10k 0201,12,0.0188,0.2256,DigiKey,2026-11-15,typical price for a 0201 resistor
-uno_capture,ams OSRAM LT QH9G-Q2OO-25-2Z4Y-5-R18,1,0.1913,0.1913,DigiKey,2026-11-16,530 nm Vf 2.85 V at the 5 mA test current; 51998 in stock
+uno_capture,ams OSRAM LT QH9G-Q2OO-25-2Z4Y,1,0.2232,0.2232,JLCPCB,2026-11-30,"LCSC C7498943, 1469 in stock; the -5-R18 was the same bin on a 1.8k reel"
 uno_capture,1u 0402,3,0.0580,0.1740,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_capture,TI TLV75512PDQNR,1,0.1448,0.1448,DigiKey,2026-11-15,cut tape; reel 3000 $0.114
 uno_capture,10u 0603,3,0.0407,0.1221,DigiKey,2026-11-15,typical price for a 0603 capacitor
@@ -127,24 +127,22 @@ uno_capture,453k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 020
 uno_capture,66.5k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,TI LM65645SRZTRQ1,3,4.6800,14.0400,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $3.12
 uno_compute,u-blox MAYA-W261-00B,1,12.0000,12.0000,estimate,2026-11-23,PLACEHOLDER: price not found; sold on reels of 500; a round figure to be quoted
-uno_compute,Coilcraft XGL5020-222MEC,2,1.5000,3.0000,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
+uno_compute,Coilcraft XGL4020-222MEC,3,3.8276,11.4828,JLCPCB,2026-11-30,"LCSC C6012410, 1463 in stock; replaces the XGL5020-222 (zero)"
 uno_compute,Hirose DF40C-80DS-0.4V(51),2,1.4000,2.8000,estimate,2026-11-23,PLACEHOLDER: price not found; set at the mating plug's DigiKey price
 uno_compute,Hirose U.FL-R-SMT-1(10),2,1.2038,2.4076,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
 uno_compute,TI LM74700QDBVRQ1,1,2.0950,2.0950,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $1.132
 uno_compute,TI TPS62823DLCR,2,0.9906,1.9812,DigiKey,2026-11-15,out of stock; 3000 due 2027-01
 uno_compute,4.7u 100V 1206,6,0.3000,1.8000,estimate,2026-11-23,typical price for a 1206 capacitor
-uno_compute,Coilcraft XGL5020-332MEC,1,1.5000,1.5000,estimate,2026-11-23,PLACEHOLDER: price not found (distributor pages blocked from this network); a round figure to be quoted
 uno_compute,Hirose DF40C-80DP-0.4V(51),1,1.3950,1.3950,DigiKey,2026-11-15,cut tape; 47k in stock
-uno_compute,GCT USB4080-03-A,1,1.2000,1.2000,estimate,2026-11-23,PLACEHOLDER: price not found (gct.co quotes on request); a round figure to be quoted
 uno_compute,TI TPD4E05U06DQAR,3,0.3432,1.0296,DigiKey,2026-11-15,out of stock; 3000 due 2026-12-28
-uno_compute,Amphenol F32Q-1A7H1-11018,1,0.8000,0.8000,estimate,2026-11-23,PLACEHOLDER: price not found; the order code is to confirm; a round figure to be quoted
+uno_compute,TE 1-1734839-8,1,0.8909,0.8909,JLCPCB,2026-11-30,"LCSC C5272853, 1487 in stock; replaces the Amphenol F32Q-1A7H1-11018 (zero)"
 uno_compute,onsemi FUSB302BMPX,1,0.7000,0.7000,estimate,2026-11-23,PLACEHOLDER: price not found for this order code (onsemi.com lists $0.6976 on the FUSB302B page without naming the code); to be quoted
 uno_compute,TI TPS2553DRVR,1,0.6521,0.6521,DigiKey,2026-11-15,cut tape; reel 3000 $0.54
-uno_compute,Bourns SF-2410FP700W-2,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 uno_compute,Molex 504050-0491,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 uno_compute,Vishay SiS862ADN-T1-GE3,1,0.6000,0.6000,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 uno_compute,1u 0402,10,0.0580,0.5800,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_compute,Molex 504050-0291,1,0.4500,0.4500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
+uno_compute,XKB U262-241N-4BV64,1,0.4381,0.4381,JLCPCB,2026-11-30,"LCSC C388660, 847 in stock; replaces the GCT USB4080-03-A (zero)"
 uno_compute,100n 100V 0402,6,0.0580,0.3480,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_compute,Murata DFE201610P-R47M,2,0.1512,0.3024,DigiKey,2026-11-15,cut tape; reel 3000 $0.111
 uno_compute,10u 0402,5,0.0580,0.2900,DigiKey,2026-11-15,typical price for a 0402 capacitor
@@ -152,6 +150,7 @@ uno_compute,Vishay Si2342DS-T1-GE3,1,0.2500,0.2500,estimate,2026-11-23,PLACEHOLD
 uno_compute,22u 10V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
 uno_compute,22u 25V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
 uno_compute,47u 6.3V 0805,2,0.1000,0.2000,estimate,2026-11-23,typical price for a 0805 capacitor
+uno_compute,Littelfuse 0451007.MRL,1,0.1818,0.1818,JLCPCB,2026-11-30,"LCSC C99548, 6269 in stock; replaces the SF-2410FP700W-2 (zero)"
 uno_compute,100n 0402,3,0.0580,0.1740,DigiKey,2026-11-15,typical price for a 0402 capacitor
 uno_compute,Vishay SMBJ36A-E3/52,1,0.1500,0.1500,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 uno_compute,100n 0201,7,0.0139,0.0973,DigiKey,2026-11-15,typical price for a 0201 capacitor
@@ -165,16 +164,15 @@ uno_compute,22n 100V 0603,1,0.0407,0.0407,DigiKey,2026-11-15,typical price for a
 uno_compute,100k 1% 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,15.8k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,2.2k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
+uno_compute,7.15k 0201,2,0.0188,0.0376,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,10p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_compute,120p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
 uno_compute,330p 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor
-uno_compute,10.2k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,15k 1% 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,1k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,200k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,26.7k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_compute,453k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
-uno_compute,7.15k 0201,1,0.0188,0.0188,DigiKey,2026-11-15,typical price for a 0201 resistor
 uno_som,Hirose DF40C-80DP-0.4V(51),2,1.3950,2.7900,DigiKey,2026-11-15,cut tape; 47k in stock
 uno_som,22u 0603,6,0.0407,0.2442,DigiKey,2026-11-15,typical price for a 0603 capacitor
 uno_som,100n 0201,2,0.0139,0.0278,DigiKey,2026-11-15,typical price for a 0201 capacitor

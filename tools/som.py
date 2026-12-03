@@ -33,7 +33,10 @@ USED = {
     "194": ("PCIE_REFCLK_P", "PCIE1_REFCLK_P"), "195": ("PCIE_REFCLK_N", "PCIE1_REFCLK_M"),
     "197": ("PCIE_RX_P", "PCIE1_RX0_P"), "196": ("PCIE_RX_N", "PCIE1_RX0_M"),
     "A9": ("PCIE_RST_N", "PCIE1_RESET_N"), "A10": ("PCIE_CLKREQ_N", "PCIE1_CLK_REQ_N"),
-    "A192": ("PCIE_WAKE_N", "PCIE1_WAKE_N"),
+    # PCIE1_WAKE_N (pad A192) is left open (2 Dec, a decision): it was the frame's one connection no
+    # route closed, in the strip between the module's ball rows and plug P2, and every way found for it
+    # opened two to four others. The accelerator cannot wake the module over PCIe; reset, clock request,
+    # clock and both lanes are connected, and the compute board keeps the line's pull-up to plug pin 26.
     # the module's one USB port: both SuperSpeed lanes (it swaps them for the plug's orientation)
     "77": ("USB0_SS_RX0_P", "USB0_SS_RX0_P"), "76": ("USB0_SS_RX0_N", "USB0_SS_RX0_M"),
     "75": ("USB0_SS_RX1_P", "USB0_SS_RX1_P"), "74": ("USB0_SS_RX1_N", "USB0_SS_RX1_M"),
@@ -119,6 +122,8 @@ def why_open(pad, signal):
         return "must float while the module boots, or it enters fastboot (IMDT integration guide 3.1, pin map)"
     if signal == "NC":
         return "no connection on the module (IMDT pin map)"
+    if signal == "PCIE1_WAKE_N":
+        return "PCIe wake not connected on the frame, by decision (2 Dec): no room for it between the ball rows and plug P2"
     if signal.startswith("SM_JTAG"):
         return "JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)"
     if "BOOT" in signal:
@@ -129,7 +134,7 @@ def why_open(pad, signal):
 
 
 PLUG_ROW, PLUG_PITCH, PLUG_PAD = 1.355, 0.4, (0.23, 0.66)     # DF40C-80DP land pattern: row offset, pitch, pad
-FRAME_VIA = (0.25, 0.1)          # the frame's own via: land and drill
+FRAME_VIA = (0.25, 0.15)         # the frame's own via: land and drill
 
 
 def _pin_xy(ref, n):
@@ -205,7 +210,9 @@ def build():
     # Supply capacitors in the four corners of the ring, beside the plugs: with the compute board's
     # buck 1.5 mm away IMDT asks for 35 uF of ceramic after derating (integration guide 2.1); the
     # rest of it is at the buck's output.
-    for x, y in ((3.2, 2.4), (6.6, 2.4), (11.6, 31.6), (8.2, 31.6), (36.8, 31.6), (3.2, 31.6)):
+    # The third and fourth stood at x = 11.6 and 8.2: the third's ground pad lay under the module's
+    # PCIE_RX_N ball (pad 196, x = 12.5), which then had no via of its own and was open on 30 Nov.
+    for x, y in ((3.2, 2.4), (6.6, 2.4), (10.8, 31.6), (7.6, 31.6), (36.8, 31.6), (3.2, 31.6)):
         b.two("C", "22u", "VPH_PWR", "GND", x, y, size="0603", side="bottom")
     b.row(9.6, 1.3, [("C", "100n", "VPH_PWR", "GND"), ("R", "10k", "AUTO_PON", "GND"),
                      ("C", "100n", "+1V8_SOM", "GND")], side="bottom", per_row=1, dy=1.1)

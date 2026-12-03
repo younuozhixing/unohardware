@@ -37,18 +37,19 @@ What the design uses of the module:
 | Function | Part | Source of pins and land |
 |---|---|---|
 | Battery input, 18 to 36 V | Molex 504050-0491 (J8), two contacts per pole | **to confirm**, see below |
-| Fuse | Bourns SF-2410FP700W-2, 7 A fast | Bourns data sheet |
+| Fuse | Littelfuse 0451007.MRL, 7 A fast, 125 V (立创 C99548), on the Bourns SF-2410FP land it replaced | Littelfuse 0451 data sheet; the land is the Bourns one, larger than Littelfuse asks |
 | Reverse-battery protection | TI LM74700-Q1 ideal-diode controller with a Vishay SiS862ADN (60 V, 7.2 mOhm) | TI and Vishay data sheets |
 | Transient clamp | Vishay SMBJ36A, 36 V stand-off | Vishay data sheet |
-| Three bucks from the battery | TI LM65645-Q1, 65 V in, 4.5 A, one each for VCAM 12 V, +5V and VPH_PWR 3.8 V | TI data sheet SNVSCH2A and its land drawing |
+| Three bucks from the battery | TI LM65645-Q1, 65 V in, 4.5 A, one each for VCAM 12 V (2.1 MHz), +5V and VPH_PWR 3.8 V (1 MHz) | TI data sheet SNVSCH2A and its land drawing |
+| Their inductors | 3 x Coilcraft XGL4020-222MEC, 2.2 uH, 4.0 x 4.0 x 2.1 mm (立创 C6012410) | Coilcraft Doc 1529-1; KiCad's stock XxL4020 land. Replaces the XGL5020 (zero stock at 嘉立创); peaks at full budget are 4.4 to 5.1 A, past the part's 20 % saturation point (4.4 A) and inside its 30 % one (6.2 A) |
 | Radio supplies | 2 x TI TPS62823 from +5V: 3.3 V and 1.8 V | TI data sheet |
 | Wi-Fi 6 / Bluetooth | u-blox MAYA-W261-00B (NXP IW611), on SDIO and a UART | u-blox data sheet UBX-22009721 R07 |
 | Antennas | 2 x Hirose U.FL-R-SMT-1 (J10 Wi-Fi, J11 Bluetooth) | Hirose spec sheet |
-| USB Type-C, one port | GCT USB4080-03-A, top mount, 3.16 mm high | GCT drawing rev A4. The shell's 1.05 mm overhang past the board edge is 7.25 mm (sheet 1) less 6.20 mm (sheet 2) |
+| USB Type-C, one port | XKB U262-241N-4BV64 (立创 C388660) on the GCT USB4080 land it repeats, top mount, 3.16 mm high; rated 20 V DC where the GCT is 48 V, and its drawing states no data rate | XKB drawing U262-24XN-4BV64; GCT drawing rev A4. The shell's 1.05 mm overhang past the board edge is 7.25 mm (sheet 1) less 6.20 mm (sheet 2) |
 | USB-C port controller | onsemi FUSB302B | onsemi data sheet |
 | VBUS out | TI TPS2553, limited to 1.5 A | TI data sheet |
 | ESD on the USB pairs | 3 x TI TPD4E05U06 | KiCad symbol and footprint; **the TI data sheet was not read** |
-| PCIe to the accelerator | Amphenol F32Q-1A7H1-11018, 18-way 0.5 mm flat-cable connector (J12), top contact, 2.0 mm | Amphenol drawing A-S0200 rev D, data sheet AORORAF32R32Q0719EA4 |
+| PCIe to the accelerator | TE 1-1734839-8, 18-way 0.5 mm flat-cable connector (J12), top contact, 2.05 mm (立创 C5272853); replaces the Amphenol F32Q-1A7H1-11018, which 嘉立创 does not stock | KiCad's stock TE footprint: the same 18 contact pads on the same row, larger shell pads. TE's drawing has not been read here: the contact side and height are from 嘉立创's listing |
 | Fan header | Molex 504050-0291 (J9), switched by a Vishay Si2342DS | Molex drawing 5040500000-SD rev B, spec PS-504051-001 rev K |
 | To the capture board | Hirose DF40C-80DP-0.4V(51) (P1), 4.0 mm | KiCad library (Hirose drawing) |
 | To the module frame | 2 x Hirose DF40C-80DS-0.4V(51) (J5, J6), 1.5 mm | KiCad library (Hirose drawing) |
@@ -77,8 +78,8 @@ An **Axelera Metis M.2 2280 card** (214 TOPS INT8, 3.5 to 9 W, 10 W design power
 
 | Board | Parts | Nets | Connections | Routed | Pairs inside 0.15 mm | Release gate |
 |---|---|---|---|---|---|---|
-| `uno_compute` | 109 | 114 | 514 | 0 open, no rule-check error | 22 of 22 | **released** (routed again 26 Nov): no audit FAIL, 255 WARN; BOM complete |
-| `uno_som` | 19 | 81 | 285 | 0 open, no rule-check error | 20 of 20 | **released** (25 Nov): no audit FAIL, 140 WARN; BOM complete |
+| `uno_compute` | 109 | 114 | 514 | 0 open (2 Dec), no rule-check error | 22 of 22 | **released**: no audit FAIL, 207 WARN; 嘉立创EDA agrees |
+| `uno_som` | 19 | 81 | 284 | 0 open (2 Dec), no rule-check error | 20 of 20 | **released**: no audit FAIL, 191 WARN; 嘉立创EDA agrees; PCIE1_WAKE_N open by decision |
 
 Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew, the DFM limits (assumed fabricator capabilities, not a quotation) and, since 25 Nov, that the signal- and power-integrity audit (`make si`, `../si_report.md`) finds no FAIL. Both boards pass it as routed on 25 Nov with the plane layers closed to signal tracks. What that took after the first attempt of that day (5 and 1 connections open, 9 and 1 audit FAILs):
 
@@ -108,6 +109,7 @@ The three connectors that blocked assembly are now checked against the manufactu
 4. **ESD arrays.** The TPD4E05U06 data sheet was not read.
 5. **Accelerator carrier and PCIe flex:** not designed. The antennas are not selected.
 6. **Software.** IMDT's Linux release has not been read: camera inputs, SPI, the PCIe root port, and how many cameras the image pipeline runs at once are all unconfirmed.
+7. **Twelve cameras at once (checked 1 Dec, not confirmed).** The requirement is up to twelve. Thundercomm and Lantronix list this processor at five concurrent cameras (three image processors and two lite ones); that counts cameras with processed output. The mainline Linux resources for it count 17 raw outputs behind them (3 on each of the three full front ends, 4 on each of the two lite), and Qualcomm's own RB8 and RB4 boards run one MAX96724 per camera port with four cameras on virtual channels, as the 12-camera card does, but on other processors. So twelve raw streams look possible in the hardware, with at most a few of them through the image processor and the rest debayered on the GPU; whether IMDT's release splits four virtual channels per port into separate streams is the question to put to IMDT before the 12-camera card is built. As it would be asked: *on the IM-SOM-8553 with your current Linux release, can three CSI-2 ports each receive four 1080p30 RAW10 streams on virtual channels 0 to 3 (one MAX96724 per port, 2 lanes at 1.35 Gbit/s) and deliver all twelve as separate streams at once; which of them can go through the image processor; and is there a per-port or total limit?* IMDT's own pages say "up to 20 cameras" on eight 4-lane ports and sell the kit with up to five; neither says how many stream at once. **Chosen as the way to twelve that does not wait for IMDT (2 Dec):** more than one box, and the cards may be mixed: three stacks with the 4-camera GMSL2 card, or GMSL2 stacks beside stacks with the 4-camera MIPI (micro-HDMI) card, for example 8 GMSL2 + 4 MIPI. One stack takes one adapter card, so a mix is a mix of stacks, not of inputs on one card. Both cards are released; the 12-camera card is then an option for one box, not a requirement. Twelve cameras may be spread over several capture boards, each in its own stack with its own module, on the released 4-camera cards: three stacks of four cameras stay inside the five the vendors list, and the capture boards' PPS input ties their clocks together. It costs two more modules, FPGAs and cases. Second fallback, a respin: the module's second PCIe port (PCIE0, two lanes, every pad open on this carrier) to the FPGA's hard PCIe block at Gen 3: 15.8 Gbit/s for 7.5 Gbit/s of twelve 1080p30 RAW10 cameras. It needs the FPGA's camera receivers (1.5 Gbit/s per lane at most, 1.35 needed), a PCIe endpoint with DMA, a driver, and five pairs across three boards, none of which exist. Gen 4 is not available on that link: the FPGA's block and SerDes stop at Gen 3.
 7. **Nothing is built or measured.** Power, temperature and the pairs' signal integrity are estimates or vendor figures.
 8. **Price and lead time** of the module: IMDT publishes neither.
 

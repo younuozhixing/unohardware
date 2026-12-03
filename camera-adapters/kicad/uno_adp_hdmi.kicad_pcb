@@ -5840,7 +5840,7 @@
 				)
 			)
 		)
-		(property "Value" "Molex 46765-0001"
+		(property "Value" "Molex 46765-0301"
 			(at 0 3.6 270)
 			(layer "F.Fab")
 			(hide yes)
@@ -6340,7 +6340,7 @@
 				)
 			)
 		)
-		(property "Value" "Molex 46765-0001"
+		(property "Value" "Molex 46765-0301"
 			(at 0 3.6 270)
 			(layer "F.Fab")
 			(hide yes)
@@ -8286,7 +8286,7 @@
 				)
 			)
 		)
-		(property "Value" "Molex 46765-0001"
+		(property "Value" "Molex 46765-0301"
 			(at 0 3.6 90)
 			(layer "F.Fab")
 			(hide yes)
@@ -9882,7 +9882,7 @@
 				)
 			)
 		)
-		(property "Value" "Molex 46765-0001"
+		(property "Value" "Molex 46765-0301"
 			(at 0 3.6 90)
 			(layer "F.Fab")
 			(hide yes)
@@ -15715,7 +15715,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "554k 0201"
+		(property "Value" "562k 0201"
 			(at 0 -1.05 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -17400,7 +17400,7 @@
 			)
 		)
 	)
-	(footprint "uno:Bourns_SRP3012TA"
+	(footprint "uno:TDK_SPM3012T"
 		(layer "B.Cu")
 		(uuid "d3ec0127-5fdd-4dc3-80c5-18fe2f585ad8")
 		(at 122.6 120.2)
@@ -17416,7 +17416,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Bourns SRP3012TA-3R3M"
+		(property "Value" "TDK SPM3012T-3R3M-LR"
 			(at 0 0 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -17454,8 +17454,8 @@
 		)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_rect
-			(start -2.049999 1.8)
-			(end 2.049999 -1.8)
+			(start -2.1 1.15)
+			(end 2.1 -1.15)
 			(stroke
 				(width 0.05)
 				(type default)
@@ -17465,8 +17465,8 @@
 			(uuid "366c5aa4-fc4b-48a8-876f-c05458cd9eea")
 		)
 		(fp_rect
-			(start -2.049999 1.8)
-			(end 2.049999 -1.8)
+			(start -2.1 1.15)
+			(end 2.1 -1.15)
 			(stroke
 				(width 0.05)
 				(type default)
@@ -17476,16 +17476,16 @@
 			(uuid "0d83bb95-e2dc-46e2-829d-b706d426181c")
 		)
 		(pad "1" smd rect
-			(at -1.5 0)
-			(size 1.1 1.45)
+			(at -1.3 0)
+			(size 1.1 1.8)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(net "+5V_CAM_SW")
 			(thermal_bridge_angle 45)
 			(uuid "eb797c9b-f8bb-419d-886a-eb440d822d30")
 		)
 		(pad "2" smd rect
-			(at 1.5 0)
-			(size 1.1 1.45)
+			(at 1.3 0)
+			(size 1.1 1.8)
 			(layers "B.Cu" "B.Mask" "B.Paste")
 			(net "+5V_CAM")
 			(thermal_bridge_angle 45)

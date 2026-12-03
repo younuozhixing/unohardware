@@ -679,8 +679,10 @@ def find_pair(board, nets, a, b, width, gap, rules, plane_layers, helpers, reach
 
 
 def pair_pitch(rules):
-    """Centre to centre of the two vias of a pair's layer change: their lands a clearance apart."""
-    return rules.via_d + rules.clear + 2 * MARGIN
+    """Centre to centre of the two vias of a pair's layer change: their lands a clearance apart, and
+    their drills at least 0.21 mm apart edge to edge (嘉立创's hole spacing is 0.20 mm; at 0.345 mm
+    with 0.15 mm drills it was 0.195 mm, and every coupled camera pair of the capture board broke it)."""
+    return max(rules.via_d + rules.clear + 2 * MARGIN, rules.via_drill + 0.21)
 
 
 def _offset(pts, d):

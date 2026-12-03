@@ -93,13 +93,14 @@ if INPUT_A > 2 * CONTACT_A or INPUT_A > FUSE_A:
 VIA = (0.45, 0.2)                   # mm: land and drill of the supply vias; filled and capped where they sit in a pad
 
 
-def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, -1.2, -0.6, 0.0, 0.6, 1.2, 1.8),
-          dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(3.195, -1.9),
+def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.38, -0.92, -0.46, 0.0, 0.46, 0.92, 1.38),
+          dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(4.135, -1.4),
           cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95)), vias_x=(6.505,)):
     """One LM65645 buck on the underside, drawn for s = 1 with the inductor to the right of the
     converter and turned half a turn for s = -1. From the centre of the converter: its two input
     capacitors above and below it (VIN at the corner pins, PGND at the middle of each end, as the
-    data sheet lays it out), the inductor 4.85 mm along, two output capacitors beyond it; on the top
+    data sheet lays it out), the inductor 5.32 mm along (its far pad at 6.505, under the rail's vias), two
+    output capacitors beyond it; on the top
     side, the small parts round the control pins. Vout = 0.8 V x (1 + 100k / fb_bottom); with no
     fb_bottom the converter's fixed 5 V is selected (FB to VCC). rt sets the frequency:
     f[MHz] = 16.4 / (rt[k] + 0.633)."""
@@ -116,7 +117,9 @@ def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, 
           rot=rot, side="bottom",
           nc={"1 8 10 12 16 18": "no connection: leave floating (data sheet Table 5-1)",
               "2": "open-drain power-good flag, not read: left open"})
-    b.add(ell, l_key, *P(4.85, 0), {1: sw, 2: rail}, rot=rot, side="bottom")
+    # XGL4020 land: 0.98 x 3.4 pads at +/-1.185. The vias in a pad are 0.45 mm lands, so they stay within
+    # 1.475 mm of its centre line: seven at 0.46 mm pitch, where the 4.7 mm pad of the XGL5020 took 0.6 mm.
+    b.add(ell, l_key, *P(5.32, 0), {1: sw, 2: rail}, rot=rot, side="bottom")
     for k, sy in enumerate((1, -1)):                       # input capacitors: ground on the left pad, VIN on the right
         x, y = P(-0.6, sy * 3.40)
         b.two("C", "4.7u 100V", "GND", "VBAT_P", x, y, size="1206", rot=rot, side="bottom")
@@ -128,8 +131,12 @@ def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.8, 
         b.vias += [("GND",) + P(-2.075 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
         b.vias += [("VBAT_P",) + P(0.875 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
     b.vias += [("GND",) + P(-0.075, y) for y in dap]       # under the exposed pad, into the ground planes
+    # The converter's output-sense pin (20) lies between the two input-capacitor areas on this side, and
+    # the autorouter left it open on the 12 V and 3.8 V rails run after run (30 Nov, twice). A via in its
+    # pad, filled and capped, lets it leave on an inner layer.
+    b.vias += [(rail,) + P(-0.55, -1.7) + (0.25, 0.15)]
     # switch node: both SW pins to the inductor, and one via (in the inductor's pad) for the bootstrap capacitor
-    b.pours += [("B.Cu", sw) + R(0.90, -0.125, 3.785, 0.625)]
+    b.pours += [("B.Cu", sw) + R(0.90, -0.125, 4.135, 0.625)]
     b.vias += [(sw,) + P(*sw_via)]
     # output: vias in the inductor's far pad into the rail's plane, and two capacitors beyond it
     b.vias += [(rail,) + P(x, y) for x in vias_x for y in vias_l]
@@ -205,10 +212,13 @@ def build():
 
     # ---- the three rails ----
     _cell(b, 2, "+5V", 35.82, 12.35, -1, "L2u2", "15.8k", None, grp=(4.4, 0.6), cout="22u 10V")
-    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L3u3X", "10.2k", "7.15k", grp=(2.3, 1.7), cout="22u 25V")
+    # VCAM runs at 2.1 MHz (RT 7.15k) on the same 2.2 uH part as the other two: at 18 V in its duty is
+    # 67 %, and above 50 % TI asks for L >= 0.29 x Vout / Fsw (SNVSCH2A, Equation 9), 1.65 uH at 2.1 MHz
+    # against 1.76 uH at the part's -20 %. Ripple is 1.3 A at 24 V, 29 % of the converter's 4.5 A.
+    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L2u2", "7.15k", "7.15k", grp=(2.3, 1.7), cout="22u 25V")
     _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
-          vias_l=(0.0, 0.6, 1.2, 1.8), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
-          sw_via=(3.195, 1.9), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
+          vias_l=(0.0, 0.46, 0.92, 1.38), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
+          sw_via=(4.135, 1.4), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
           vias_x=(6.255, 6.755))        # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
     # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
     # The camera supply's area is 1.4 and 1.6 mm taller where it passes under its own converter: the three
@@ -225,7 +235,7 @@ def build():
     # and J6 under one area on the top side, and a row of vias beside each into the In2 area.
     b.pours += [("B.Cu", "VCAM", 15.185, 18.315, 18.215, 21.685), ("B.Cu", "VCAM", 19.05, 27.75, 20.35, 28.85)]
     b.vias += [("VCAM", x, y) for x in (15.6, 16.3, 17.0, 17.7) for y in (19.5, 20.5)]
-    b.vias += [("VCAM", x, 28.3, 0.25, 0.1) for x in (19.2, 19.7, 20.2)]
+    b.vias += [("VCAM", x, 28.3, 0.25, 0.15) for x in (19.2, 19.7, 20.2)]
     b.pours += [("F.Cu", "VPH_PWR", 24.7, 3.64, 29.3, 5.2),
                 ("F.Cu", "VPH_PWR", 29.5, 31.7, 32.9, 33.44), ("F.Cu", "VPH_PWR", 31.9, 29.66, 32.9, 31.7)]
     b.vias += [("VPH_PWR", x, 4.85) for x in (25.0, 25.8, 26.6, 27.4, 28.2, 29.0)]
@@ -257,10 +267,19 @@ def build():
           side="top", per_row=1, dy=-0.8)
     b.row(11.9, 10.6, [("C", "330p", "USBC_CC1", "GND"), ("C", "330p", "USBC_CC2", "GND")], side="top", per_row=1, dy=-0.8)
     b.two("C", "1u", "+3V3", "GND", 5.2, 8.6, size="0402", side="top")
-    b.row(5.0, 9.6, [("C", "100n", "+3V3", "GND"), ("C", "100n", "+5V", "GND")], side="top", per_row=1, dy=0.9)
+    b.two("C", "100n", "+3V3", "GND", 5.0, 9.6, side="top")
+    # The controller's 5 V 100 nF stood at (5.0, 10.5), its ground pad over the receptacle's B6 contact on
+    # the other side: the via that joins the two D+ contacts (B6 to A6, kicad.RESERVED) had no room in
+    # the pad, and D+ was open on every route of 30 Nov and 1 Dec. It stands 2.2 mm further in now; the
+    # 10 uF beside the controller is unchanged.
+    b.two("C", "100n", "+5V", "GND", 7.2, 10.5, side="top")
     b.two("C", "10u", "+5V", "GND", 5.2, 11.5, size="0402", side="top")
-    b.row(7.2, 8.9, [("R", "2.2k", "I2C_SCL", "+1V8_SOM"), ("R", "2.2k", "I2C_SDA", "+1V8_SOM"),
-                     ("R", "10k", "USBC_INT_N", "+1V8_SOM")], side="top", per_row=1, dy=0.8)
+    # The three pull-ups stood at x = 7.2, y = 8.9 to 10.5: straight over the receptacle's A-row contacts
+    # (x = 6.82 on the other side), in the one millimetre between that row and the radio module where
+    # seven signals have to come up through vias. The via reserved in R9's pad came down in contact A5,
+    # another net, so I2C_SDA, CC1 and TX1- stayed open. They stand past the end of the contact rows now.
+    b.row(7.9, 13.3, [("R", "2.2k", "I2C_SCL", "+1V8_SOM"), ("R", "2.2k", "I2C_SDA", "+1V8_SOM"),
+                      ("R", "10k", "USBC_INT_N", "+1V8_SOM")], side="top", per_row=1, dy=0.8)
     b.row(5.0, 12.4, [("R", "15k 1%", "USBC_ILIM", "GND"), ("R", "100k", "VBUS_EN", "GND")], side="top")
     b.two("C", "1u", "+5V", "GND", 7.2, 11.5, size="0402", side="top")
     b.two("C", "10u 10V", "VBUS", "GND", 2.71, 3.95, size="0603", side="top")
@@ -324,7 +343,10 @@ def build():
     # ---- AI accelerator link and fan ----
     ffc = ["GND", "PCIE_TX_P", "PCIE_TX_N", "GND", "PCIE_REFCLK_P", "PCIE_REFCLK_N", "GND", "PCIE_RX_P", "PCIE_RX_N",
            "GND", "PCIE_RST_N", "PCIE_CLKREQ_N", "PCIE_WAKE_N", "GND", "VCAM", "VCAM", "VCAM", "GND"]
-    b.add("J12", "FFC18", 16.45, 31.2, pinmap(ffc, MP="GND"), side="bottom")
+    # The TE footprint's origin is 1.55 mm nearer its contact row than the Amphenol one it replaced
+    # (row at -1.35 against -2.90), so the part sits 1.55 mm further in: the contacts stay on the
+    # row at y = 28.3 the VCAM vias are drilled in, and the body ends 0.10 mm inside the long edge.
+    b.add("J12", "FFC18", 16.45, 29.65, pinmap(ffc, MP="GND"), side="bottom")
     b.row(10.0, 28.0, [("R", "10k", "PCIE_CLKREQ_N", "+1V8_SOM"), ("R", "10k", "PCIE_WAKE_N", "+1V8_SOM"),
                        ("C", "100n", "+1V8_SOM", "GND")], side="top")
     b.add("J9", "FAN_HDR", 3.85, 27.05, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")

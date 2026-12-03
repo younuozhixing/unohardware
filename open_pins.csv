@@ -1,60 +1,60 @@
 board,ref,part,pin,why_it_is_open
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A11,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A12,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A14,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A15,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A2,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A5,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A6,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A8,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,A9,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B1,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B2,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,B3,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C1,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C11,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C13,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C14,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C2,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C5,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C6,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C8,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,C9,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,D10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,E10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,J12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,K16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,L16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,M16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,N16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,P16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,R16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9ASG256I,T12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A12,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A14,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A15,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A9,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B1,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B13,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B3,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B7,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C14,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D1,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D2,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,E10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T14,unused user I/O
 uno_capture,Y1,ECS-TXO-2016-33-250-TR,1,enable / no-connect pad of the oscillator; confirm when the part is chosen
 uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
 uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)
@@ -73,11 +73,11 @@ uno_capture,U11,TI SN74LV8T245RKSR,11,output of an unused channel
 uno_capture,U11,TI SN74LV8T245RKSR,12,output of an unused channel
 uno_capture,D15,TI TPD8E003DQDR,7,spare protection channel
 uno_capture,D15,TI TPD8E003DQDR,8,spare protection channel
-uno_adp_hdmi,J10,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J10,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J10,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J10,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J10,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
 uno_adp_hdmi,D1,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D1,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D1,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
@@ -94,11 +94,11 @@ uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave o
 uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
 uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
 uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
-uno_adp_hdmi,J11,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J11,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J11,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J11,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J11,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
 uno_adp_hdmi,D3,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D3,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D3,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
@@ -115,11 +115,11 @@ uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave o
 uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
 uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
 uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
-uno_adp_hdmi,J12,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J12,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J12,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J12,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J12,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
 uno_adp_hdmi,D5,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D5,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D5,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
@@ -136,11 +136,11 @@ uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave o
 uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
 uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
 uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
-uno_adp_hdmi,J13,Molex 46765-0001,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J13,Molex 46765-0001,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J13,Molex 46765-0001,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J13,Molex 46765-0001,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
-uno_adp_hdmi,J13,Molex 46765-0001,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
 uno_adp_hdmi,D7,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D7,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
 uno_adp_hdmi,D7,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
@@ -203,8 +203,8 @@ uno_compute,U4,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Ta
 uno_compute,U4,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
 uno_compute,U4,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
 uno_compute,U4,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
-uno_compute,J7,GCT USB4080-03-A,A8,SBU: no DisplayPort alternate mode in this revision
-uno_compute,J7,GCT USB4080-03-A,B8,SBU: no DisplayPort alternate mode in this revision
+uno_compute,J7,XKB U262-241N-4BV64,A8,SBU: no DisplayPort alternate mode in this revision
+uno_compute,J7,XKB U262-241N-4BV64,B8,SBU: no DisplayPort alternate mode in this revision
 uno_compute,U21,TI TPS2553DRVR,3,open-drain fault flag: no module pin is assigned to read it
 uno_compute,D2,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
 uno_compute,D2,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
@@ -550,6 +550,7 @@ uno_som,U1,IMDT IM-SOM-8553,A189,module signal not used on this carrier
 uno_som,U1,IMDT IM-SOM-8553,A19,module signal not used on this carrier
 uno_som,U1,IMDT IM-SOM-8553,A190,module signal not used on this carrier
 uno_som,U1,IMDT IM-SOM-8553,A191,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A192,"PCIe wake not connected on the frame, by decision (2 Dec): no room for it between the ball rows and plug P2"
 uno_som,U1,IMDT IM-SOM-8553,A198,module signal not used on this carrier
 uno_som,U1,IMDT IM-SOM-8553,A199,module signal not used on this carrier
 uno_som,U1,IMDT IM-SOM-8553,A20,module signal not used on this carrier

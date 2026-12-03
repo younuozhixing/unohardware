@@ -1,4 +1,5 @@
 """Write a Board (tools/model.py) as a KiCad project, then check and render it with kicad-cli."""
+import csv
 import json
 import os
 import shutil
@@ -26,14 +27,49 @@ def _kicad():
 CLI, LIBS = _kicad()
 MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
-# minimum track / clearance / via / drill / hole-to-copper (mm): HDI for the 0.5 mm BGA, standard otherwise.
-# Hole-to-copper is the via's annular ring plus the clearance, rounded down: assumed fabricator capability.
-RULES = {10: (0.075, 0.075, 0.25, 0.1, 0.125), 8: (0.075, 0.075, 0.25, 0.1, 0.125), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
-# The smallest via the rules allow, which is below the default netclass where a fine-pitch array
-# leaves no room for anything larger. Lattice's own breakout of the 256-ball 0.5 mm FOWLP this board
-# carries uses a 0.20 mm via on a 0.10 mm drill (FPGA-TN-02024-5.3, §4.6.1, the ASG256 example);
-# with 0.25 mm as the floor no via fits between two 0.30 mm lands and the interior balls are stranded.
-VIA_MIN = {10: 0.20, 8: 0.20, 4: 0.30}
+# minimum track / clearance / via / drill / hole-to-copper (mm), from 嘉立创's published capability
+# (jlc.com/portal/vtechnology.html, read 29 Nov 2026): multilayer track and space 0.09 mm, smallest via
+# 0.15 mm drill in a 0.25 mm land (the land at least 0.1 mm over the drill), plugged and capped vias
+# 0.15 to 0.55 mm. The 0.10 mm drill the boards had is offered only to 1.0 mm thickness and cannot be
+# plugged, so no board uses it. Hole-to-copper is the via's 0.05 mm ring plus the clearance.
+# The default via is 0.28 mm, not the 0.25 mm minimum: the autorouter knows copper clearance and no
+# hole spacing, and two 0.25 mm vias at 0.09 mm leave 0.19 mm between their drills, under 嘉立创's 0.2 mm.
+RULES = {10: (0.09, 0.09, 0.28, 0.15, 0.14), 8: (0.09, 0.09, 0.28, 0.15, 0.14), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+THROUGH_DRILL = 0.15      # mm: the smallest hole 嘉立创 drills through, on any multilayer board
+# The smallest via the rules allow. On the 8- and 10-layer boards it is the default via: 嘉立创 makes
+# nothing smaller than 0.25 mm on a 0.15 mm drill.
+VIA_MIN = {10: 0.25, 8: 0.25, 4: 0.30}
+# The boards that keep the fine geometry, on 嘉立创's HDI service (read again 30 Nov 2026): 3/3 mil track
+# and space as standard and 2.7/2.7 mil at the extreme, so the 0.075 mm here is 1.2 um under its standard
+# 0.0762 mm and inside the extreme; blind vias laser-drilled 0.075 to 0.15 mm and plated shut, on boards
+# of one to three build-up steps. Both boards carry blind F.Cu-In3 vias (the capture board's 0.5 mm FPGA
+# is broken out through them), 0.15 mm in a 0.25 mm land: three dielectrics deep, so three stacked laser
+# vias, a third-order board. Through vias are 0.25 mm land on a 0.15 mm drill as everywhere else (the
+# fan-out of the 0.5 mm FPGA still reaches every ball at that size, checked 30 Nov). Hole-to-copper is
+# the 0.05 mm ring plus the 0.075 mm clearance.
+HDI = (0.075, 0.075, 0.25, 0.15, 0.125)
+# The module frame has no 0.5 mm array: its 0.6 mm BGA and 0.4 mm plugs take a 0.28 mm via on a 0.15 mm drill, so
+# its through vias are ones 嘉立创 drills and the autorouter's drills keep 0.2 mm apart (0.28 + 0.075 - 0.15).
+SOM = (0.075, 0.075, 0.28, 0.15, 0.125)
+BOARD_RULES = {"uno_capture": HDI, "uno_som": SOM}
+BOARD_VIA_MIN = {"uno_capture": 0.25, "uno_som": 0.25}
+
+
+def rules(name, layers):
+    """(track, clearance, via, drill, hole-to-copper) of one board: its own profile, else the layer count's."""
+    return BOARD_RULES.get(name, RULES[layers])
+
+
+def via_min(name, layers):
+    return BOARD_VIA_MIN.get(name, VIA_MIN[layers])
+
+
+# Drilled hole edge to drilled hole edge, mm: 嘉立创's minimum between two vias. It is an error, as is
+# copper fill connected to nothing: KiCad's own default for both is a warning, and the release gate
+# counts errors, so 80 pairs of holes under the old 0.25 mm went out unseen.
+HOLE_TO_HOLE = 0.2
+ERRORS = ("hole_to_hole", "isolated_copper")
+
 CUTOUT_KEEP = 0.35                          # mm of board round an opening that carries no track and no via
 
 
@@ -64,16 +100,16 @@ def _outline(fp, w, h):
         fp.Add(s)
 
 
-def lattice_asg256(board):
-    """16 x 16 balls at 0.5 mm pitch, 0.30 mm non-solder-mask-defined lands, 9 x 9 mm body.
+def lattice_cbg256(board):
+    """16 x 16 balls at 0.8 mm pitch, 0.40 mm NSMD lands, 14 x 14 mm body (CBG256).
 
-    Lattice TN1074 (FPGA-TN-02024-5.3), Tables 3.1 and 3.2, gives a 0.300 mm NSMD PCB land for the
-    256-ball FOWLP in this family; the package ball is 0.300 mm nominal (FPGA-DS-02053-8.1)."""
+    The ball names and grid are the vendor pinout file's; the 0.40 mm land is the usual 0.8 mm-pitch
+    CABGA land and is to confirm against Lattice's package drawing for this part before an order."""
     fp = pcbnew.FOOTPRINT(board)
     for r, row in enumerate("ABCDEFGHJKLMNPRT"):
         for c in range(1, 17):
-            _pad(fp, f"{row}{c}", (c - 8.5) * 0.5, (r - 7.5) * 0.5, 0.30, 0.30, pcbnew.PAD_SHAPE_CIRCLE)
-    _outline(fp, 9.5, 9.5)
+            _pad(fp, f"{row}{c}", (c - 8.5) * 0.8, (r - 7.5) * 0.8, 0.40, 0.40, pcbnew.PAD_SHAPE_CIRCLE)
+    _outline(fp, 14.5, 14.5)
     return fp
 
 
@@ -172,6 +208,17 @@ def bourns_srp3012ta(board):
     _pad(fp, "1", -1.50, 0, 1.10, 1.45, pcbnew.PAD_SHAPE_RECT)
     _pad(fp, "2", 1.50, 0, 1.10, 1.45, pcbnew.PAD_SHAPE_RECT)
     _outline(fp, 4.1, 3.6)
+    return fp
+
+
+def tdk_spm3012t(board):
+    """TDK SPM3012T land pattern, data sheet SPM3012-LR sheet 3 "Recommended Land Pattern": two
+    1.10 x 1.80 mm pads at 2.60 mm centres (1.50 mm of bare board between them, 3.70 over both).
+    Body 3.2 x 3.0 x 1.2 mm."""
+    fp = pcbnew.FOOTPRINT(board)
+    _pad(fp, "1", -1.30, 0, 1.10, 1.80, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "2", 1.30, 0, 1.10, 1.80, pcbnew.PAD_SHAPE_RECT)
+    _outline(fp, 4.2, 2.3)
     return fp
 
 
@@ -352,11 +399,12 @@ def _no_silk(lib, name):
 
 CUSTOM = {"Texas_RZT0020A_WQFN-20": texas_rzt0020a, "Bourns_SF-2410FP": bourns_sf2410,
           "ublox_MAYA-W2": ublox_maya_w2, "GCT_USB4080": gct_usb4080,
-          "Bourns_SRP3012TA": bourns_srp3012ta, "IMDT_SOM_BGA504": imdt_som_bga504, "TestPad_D0.8mm": test_pad_d08,
+          "Bourns_SRP3012TA": bourns_srp3012ta, "TDK_SPM3012T": tdk_spm3012t,
+          "IMDT_SOM_BGA504": imdt_som_bga504, "TestPad_D0.8mm": test_pad_d08,
           "Hirose_DF40C-80DP-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm"),
           "Hirose_DF40C-80DS-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DS-0.4V_2x40_P0.4mm"),
           "Bosch_BMP581_LGA-10": bosch_bmp581,
-          "Lattice_ASG256_9x9mm_P0.5mm": lattice_asg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
+          "Lattice_CBG256_14x14mm_P0.8mm": lattice_cbg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
           "ST_UFDFPN8_2x3mm": st_ufdfpn8,
           "ADI_MAX96724_TQFN-56": adi_max96724, "ADI_MAX20087_TQFN-20": adi_max20087}
 
@@ -367,7 +415,12 @@ CUSTOM = {"Texas_RZT0020A_WQFN-20": texas_rzt0020a, "Bourns_SF-2410FP": bourns_s
 FOOTPRINT_RULES = {
     "uno:GCT_USB4080": '''(rule "USB-C shell stakes: two plated slots drawn overlapping make one L-shaped slot (GCT drawing USB4080)"
   (condition "A.memberOfFootprint('uno:GCT_USB4080') && A.Pad_Number == 'SH'")
-  (constraint annular_width (min 0mm)))''',
+  (constraint annular_width (min 0mm)))
+# GCT's own land pattern (drawing USB4080) puts a locating peg hole 0.136 mm from a shell stake's
+# land; 嘉立创 asks 0.45 mm between plug-in holes, so this is a question for them on the order.
+(rule "USB-C: peg hole 0.136 mm from the shell stake"
+  (condition "A.memberOfFootprint('uno:GCT_USB4080') && B.memberOfFootprint('uno:GCT_USB4080')")
+  (constraint hole_clearance (min 0.13mm)))''',
 }
 
 
@@ -492,6 +545,52 @@ def _cutout(board, b, x, y, w, h, r=0.4):
     board.Add(keep)
 
 
+# Pads whose escape a rerouted board needs kept clear: {board: [ref.pad]}. On the module frame the
+# SOM's outer-ring balls have tracks of other nets passing under them on the inner layers, so no via
+# fits in the ball; a no-track rule area under each, on the inner layers, keeps the autorouter's copper
+# out and lets the route put a via in the ball itself (30 Nov).
+# (2 Dec: a via in every camera, PCIe and USB ball of the two rows over the plugs, 38 of them, was tried and
+# ended 20 open against 5: the vias close the plugs' own ground pins in. The balls below are the ones that
+# were open on a route and had room.)
+RESERVED = {"uno_som": ["U1.79", "U1.80", "U1.165", "U1.172", "U1.B24", "U1.82", "U1.88", "U1.164", "U1.185", "U1.196",
+                        "U1.77", "U1.181", "U1.182"],
+            "uno_compute": ["J7.A5", "J7.B5", "J7.B6"],              # USB-C CC1, CC2 and D+: contacts 0.3 mm wide
+            "uno_adp_gmsl12": ["C88.1", "U5.20"]}
+
+
+def _reserved(board, b):
+    """A no-track area on the inner layers under every pad of RESERVED, 0.7 mm square: another net's
+    track may not pass under the ball, so a via can stand in it."""
+    for ref_pad in RESERVED.get(b.slug, []):
+        ref, number = ref_pad.split(".")
+        fp = board.FindFootprintByReference(ref)
+        pad = next((p for p in fp.Pads() if p.GetNumber() == number), None) if fp else None
+        if pad is None:
+            raise SystemExit(f"{b.slug}: RESERVED names {ref_pad}, which the board does not have")
+        cx, cy = pad.GetPosition().x, pad.GetPosition().y
+        r = MM(0.35)
+        # every layer but the pad's own: a through via in the pad meets the others, and the pad's
+        # own layer must stay free for the track that leaves it
+        # (pad.GetLayer() is F.Cu for a pad of a part on the underside too: until 2 Dec the area of such a
+        # pad lay on B.Cu, over the pad itself, and no track could leave it. That, not the neighbours'
+        # copper, kept the USB-C contacts of the compute board and four pads of the 12-camera card open.)
+        ls = pcbnew.LSET.AllCuMask(b.layers)
+        ls.RemoveLayer(pad.GetLayerSet().CuStack()[0])
+        keep = pcbnew.ZONE(board)
+        keep.SetIsRuleArea(True)
+        keep.SetDoNotAllowTracks(True)
+        keep.SetDoNotAllowVias(False)
+        keep.SetDoNotAllowZoneFills(False)
+        keep.SetDoNotAllowPads(False)
+        keep.SetDoNotAllowFootprints(False)
+        keep.SetLayerSet(ls)
+        o = keep.Outline()
+        o.NewOutline()
+        for dx, dy in ((-r, -r), (r, -r), (r, r), (-r, r)):
+            o.Append(cx + dx, cy + dy)
+        board.Add(keep)
+
+
 def _text(board, b, x, y, text, size=1.0, layer=pcbnew.Cmts_User):
     t = pcbnew.PCB_TEXT(board)
     t.SetText(text)
@@ -536,21 +635,24 @@ def write(b, placed):
     pcbnew.KIID.SeedGenerator(sum(map(ord, b.slug)))    # same identifiers on every run: no spurious diffs
     board = pcbnew.NewBoard(path)
     board.SetCopperLayerCount(b.layers)
-    track, clearance, via, drill, hole = RULES[b.layers]
-    smallest = VIA_MIN[b.layers]
+    track, clearance, via, drill, hole = rules(b.slug, b.layers)
+    smallest = via_min(b.slug, b.layers)
     ds = board.GetDesignSettings()
     ds.SetBoardThickness(MM(b.thickness))
     ds.m_TrackMinWidth, ds.m_MinClearance = MM(track), MM(clearance)
     ds.m_ViasMinSize, ds.m_MinThroughDrill = MM(smallest), MM(drill)
     ds.m_CopperEdgeClearance = MM(0.25)
     ds.m_HoleClearance = MM(hole)
+    ds.m_HoleToHoleMin = MM(HOLE_TO_HOLE)
     ds.m_ViasMinAnnularWidth = MM((smallest - drill) / 2)
     ds.SetAuxOrigin(pcbnew.VECTOR2I(MM(OX), MM(OY + b.h)))      # placement files count from the lower-left corner
     nc = ds.m_NetSettings.GetDefaultNetclass()
     nc.SetClearance(MM(clearance))
     nc.SetTrackWidth(MM(max(track, 0.09)))
     nc.SetViaDiameter(MM(via))
-    nc.SetViaDrill(MM(drill))
+    # A through via, every one the autorouter lays: 嘉立创 drills nothing through under 0.15 mm, whatever
+    # the board's blind vias are made with.
+    nc.SetViaDrill(MM(max(drill, THROUGH_DRILL)))
 
     title = board.GetTitleBlock()
     title.SetTitle(f"UNO {b.name}")
@@ -631,10 +733,11 @@ def write(b, placed):
 
     board.BuildConnectivity()
     b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
+    _reserved(board, b)                          # after the parts: it looks them up by reference
     pcbnew.SaveBoard(path, board)
     _stackup(path, b.layers, b.thickness)
     planes = PLANES.get(b.slug)
-    write_rules(path, [p.fp for p in b.parts], width_rules(b.layers, b.thickness, planes) if planes else ())
+    write_rules(path, [p.fp for p in b.parts], width_rules(b.layers, b.thickness, planes, rules(b.slug, b.layers)[0]) if planes else ())
     _net_classes(path[:-10] + ".kicad_pro", b.layers, planes, b.thickness)
     with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
         f.write(LIB_TABLE)
@@ -674,7 +777,7 @@ def layer_impedance(w, ohms_pair, stack, li, planes):
     return 2 * z * (coupling_stripline(gap, hb) if kind == "stripline" else coupling_microstrip(gap, hb))
 
 
-def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
+def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None, floor=None):
     """Track width in mm for a single-ended or differential impedance on one copper layer, with the
     35 um copper of model.stackup: an outer layer is a microstrip over the plane under it, an inner
     layer a stripline (offset where its two planes are not equally far) or, with a plane on one side
@@ -694,11 +797,12 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
         # B.Cu, below In4): what is routed on the layers between sets the impedance, not a width.
         return None
     need = _solve(lambda w: layer_impedance(w, pair, stack, li, plane_idx), ohms)
-    w = max(need, RULES[layers][0])
-    if need < RULES[layers][0]:
+    floor = RULES[layers][0] if floor is None else floor
+    w = max(need, floor)
+    if need < floor:
         z = layer_impedance(w, pair, stack, li, plane_idx)
         NARROW.add(f"{layers}-layer {thickness or 1.0:g} mm, {ohms} ohm {'pair' if pair else 'line'} on {layer}: needs "
-                   f"{need:.3f} mm, below the {RULES[layers][0]:g} mm minimum; {w:g} mm gives {z:.0f} ohm")
+                   f"{need:.3f} mm, below the {floor:g} mm minimum; {w:g} mm gives {z:.0f} ohm")
     return round(w, 3)
 
 
@@ -707,30 +811,32 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None):
 NARROW = set()
 
 
-def class_widths(layers, thickness, planes):
+def class_widths(layers, thickness, planes, floor=None):
     """{class name: {signal layer: width}} for the impedance classes, from trace(); no entry for a
     layer where the class has no reference plane."""
     names = Stack(layers, thickness).names
     out = {}
     for name, _, width in CLASSES:
         if isinstance(width, tuple):
-            ws = {n: trace(width[1], layers, width[0] == "pair", n, planes, thickness) for n in names if n not in planes}
+            ws = {n: trace(width[1], layers, width[0] == "pair", n, planes, thickness, floor)
+                  for n in names if n not in planes}
             out[name] = {n: w for n, w in ws.items() if w}
     return out
 
 
-def width_rules(layers, thickness, planes):
+def width_rules(layers, thickness, planes, floor=None):
     """KiCad custom rules (.kicad_dru text) holding the impedance classes' width per layer: a net
     class holds one width (the outer layers'), so every signal layer gets a layer rule. The rule
     sets the width KiCad's own router takes (opt) and keeps the fabricator's minimum as the floor,
     so a neck at a fine-pitch pad stays legal and is reported by tools/si_audit.py rather than by the
     rule check. tools/route.py gives the autorouter the same widths."""
     out = []
-    for cls, by in class_widths(layers, thickness, planes).items():
+    floor = RULES[layers][0] if floor is None else floor
+    for cls, by in class_widths(layers, thickness, planes, floor).items():
         for layer, w in by.items():
             out.append(f'(rule "{cls} on {layer}: {w:g} mm for its impedance over this stack-up"\n'
                        f'  (condition "A.NetClass == \'{cls}\' && A.Layer == \'{layer}\'")\n'
-                       f'  (constraint track_width (min {RULES[layers][0]:g}mm) (opt {w:g}mm)))')
+                       f'  (constraint track_width (min {floor:g}mm) (opt {w:g}mm)))')
     return out
 
 
@@ -753,6 +859,8 @@ def _net_classes(pro, layers, planes=None, thickness=None):
             cls["track_width"] = trace(width[1], layers, planes=planes, thickness=thickness)
         settings["classes"].append(cls)
         settings["netclass_patterns"] += [dict(netclass=name, pattern=p) for p in patterns]
+    for rule in ERRORS:
+        project["board"]["design_settings"]["rule_severities"][rule] = "error"
     json.dump(project, open(pro, "w"), indent=2)
 
 
@@ -881,6 +989,12 @@ def fab_release(slug, routed_pcb, layers):
     subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
                     "--use-drill-file-origin", "-o", os.path.join(out, slug + "_pos.csv"), routed_pcb],
                    check=True, capture_output=True)
+    # 嘉立创's SMT service takes its own column names, in the board's own frame measured from its
+    # lower-left corner (the drill/place origin), where the gerbers are drawn about the page origin.
+    subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
+                    "--use-drill-file-origin", "-o", os.path.join(out, slug + "_JLC_CPL.csv"), routed_pcb],
+                   check=True, capture_output=True)
+    _jlc_cpl(os.path.join(out, slug + "_JLC_CPL.csv"))
     report = os.path.join(out, "drc.json")
     subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", report, routed_pcb],
                    check=True, capture_output=True)
@@ -890,6 +1004,43 @@ def fab_release(slug, routed_pcb, layers):
     subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + slug + ".tgz", routed_pcb],
                    check=False, capture_output=True)
     return out
+
+
+def jlc_cpl(pos, out, keep=None):
+    """KiCad's position file `pos` as 嘉立创's placement file `out`: Designator, Mid X, Mid Y, Layer,
+    Rotation. `keep` is the set of designators on the order's BOM; a fiducial or a bare test pad is
+    copper, has no BOM line, and a row for it would be a part 嘉立创 cannot find. Returns the rows.
+
+    Rotation is KiCad's: the footprint's angle, anticlockwise seen from the top of the board, zero
+    being the footprint as its library draws it. 嘉立创 turns a part from the way it lies in its own
+    library, which for some packages is a quarter or half turn from KiCad's drawing, so its order
+    page shows every part on the board before the order is paid: that preview is the check, and
+    ROTATION is where a correction found there is written down so the next order carries it."""
+    with open(pos, newline="") as f:
+        rows = list(csv.DictReader(f))
+    written = []
+    with open(out, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+        for r in rows:
+            if keep is not None and r["Ref"] not in keep:
+                continue
+            turn = ROTATION.get(r["Package"], 0)
+            rot = r["Rot"] if not turn else f"{(float(r['Rot']) + (turn if r['Side'] == 'top' else -turn)) % 360:.6f}"
+            written.append([r["Ref"], r["PosX"], r["PosY"], r["Side"].capitalize(), rot])
+        w.writerows(written)
+    return written
+
+
+# Footprint name -> degrees to add on the top side (subtracted on the bottom) so the part lands
+# the way 嘉立创's library holds it. Empty: no order has been previewed yet, and a guessed turn is
+# no better than none. Fill it from 嘉立创's placement preview.
+ROTATION = {}
+
+
+def _jlc_cpl(path):
+    """A position file rewritten in place in 嘉立创's column names."""
+    jlc_cpl(path, path)
 
 
 def _stackup(path, layers, thickness):

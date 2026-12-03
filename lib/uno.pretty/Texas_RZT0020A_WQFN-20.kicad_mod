@@ -6,7 +6,7 @@
 	(property "Reference" "REF**"
 		(at 0 0 0)
 		(layer "F.SilkS")
-		(uuid "e8cc932e-a44f-4634-be67-9fc3159df6cf")
+		(uuid "b2a385e1-4965-4b71-b28e-1786d5bcd16d")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -16,7 +16,7 @@
 	(property "Value" "Texas_RZT0020A_WQFN-20"
 		(at 0 0 0)
 		(layer "F.Fab")
-		(uuid "aa02492a-4355-4e04-bfb3-f8522a99fa09")
+		(uuid "c355bdb4-2510-451c-936b-ab269b4172fc")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -27,7 +27,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "c323c6de-799d-4b68-90d6-58925de6e937")
+		(uuid "f28fba6f-5918-4ac9-b99b-0fe47847339b")
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -38,7 +38,7 @@
 		(at 0 0 0)
 		(layer "F.Fab")
 		(hide yes)
-		(uuid "1e7cb041-2cdd-4dc9-8b4f-86ec4f54a406")
+		(uuid "50a9e628-8366-4712-a73d-601eeb312826")
 		(effects
 			(font
 				(size 1.27 1.27)

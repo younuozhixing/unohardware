@@ -7,8 +7,16 @@ from model import ADP_H, ADP_Y0, BH, BW, PCB, ROOT, Board, err, pairs, pinmap, r
 PINOUT = os.path.join(ROOT, "vendor", "lattice_FPGA-SC-02022_certuspro-nx-100k_pinout.csv")
 
 
-# ---- FPGA pin plan (LFCPNX-100, ASG256) -----------------------------------
-def load_pinout(package="ASG256"):
+# ---- FPGA pin plan (LFCPNX-100) -------------------------------------------
+# Package: the CBG256 (14 x 14 mm, 0.8 mm pitch) rather than the ASG256 (9 x 9 mm, 0.5 mm). Same die and
+# the same pads, functions and banks (checked against the vendor pinout file, 2 Dec); the ball names and
+# the pitch differ. At 0.5 mm the channel between two ball lands is 0.20 mm and takes no track, so the
+# array's interior balls could only leave through blind vias to In3 and the board would not route; at
+# 0.8 mm the channel is 0.40 mm, a 0.075 mm track and its clearance fit, and the balls may take through vias.
+PACKAGE = "CBG256"
+
+
+def load_pinout(package=PACKAGE):
     """Vendor file -> ([(function, ball)] for all 256 balls, {pad: details} for user I/O)."""
     rows = [r for r in csv.reader(open(PINOUT, encoding="utf-8"))
             if r and not r[0].startswith("#") and any(x.strip() for x in r)]
@@ -38,7 +46,7 @@ ALLOC = {}  # pad -> (net, io_standard, note)
 
 def put(pad, net, std, note=""):
     if pad not in PADS:
-        err(f"FPGA: pad {pad} not in the ASG256 package")
+        err(f"FPGA: pad {pad} not in the {PACKAGE} package")
     elif pad in ALLOC or pad in RESERVED:
         err(f"FPGA: pad {pad} allocated twice ({net})")
     else:
@@ -80,6 +88,7 @@ pair("PB36", "ADP_SPARE1", "SLVS/LVCMOS12H", "spare to J2")
 # the camera pairs, the clock, the configuration and JTAG pads and the link to the compute board
 # (PPS, SPI) are not in any pool and stay where they were.
 U1_XY = (21.0, 17.0)                     # top side, rotated 90 degrees: ball rows along x, columns along y
+BALL_PITCH = 0.8                         # the CBG256's 0.8 mm grid (the ASG256 was 0.5 mm)
 BALL_ROWS = "ABCDEFGHJKLMNPRT"
 CAN_XY = (2.65, 4.65, 2.75)              # the five CAN transceivers: first x, pitch, y (bottom side)
 BUF_Y = 31.6                             # the four ultrasonic buffers (bottom side), and their centres:
@@ -90,7 +99,7 @@ RS232_X, RS485_X = (27.6, 32.2), (27.0, 2.7)
 def ball_xy(ball):
     """Centre of an FPGA ball on the board."""
     r, c = BALL_ROWS.index(ball[0]), int(ball[1:])
-    return U1_XY[0] + (r - 7.5) * 0.5, U1_XY[1] + (c - 8.5) * 0.5
+    return U1_XY[0] + (r - 7.5) * BALL_PITCH, U1_XY[1] + (c - 8.5) * BALL_PITCH
 
 
 def toward(net):
@@ -457,8 +466,14 @@ def supply_copper():
     j1 = _span(df40_pads("J1", "VCAM"))
     patch = (j1[0], j1[1] - 0.9, j1[2], j1[3])
     pours += [("B.Cu", "VCAM") + patch]
-    left = (patch[0] + 0.25, j1[1] + DF40_PAD[1] + 0.3, 16.75, j1[3] - DF40_PAD[1] - 0.3)   # 16.75: clear of the FPGA's outer balls on F.Cu
-    spots = _grid(*left[::2], *left[1::2], pitch=0.8) + _grid(patch[0] + 0.3, patch[2] - 0.2, j1[1] - 0.55, j1[1] - 0.55, pitch=0.8)
+    # The pins lie under the CBG256's first five ball columns (the 14 mm array reaches x = 15.0 on
+    # F.Cu), so each via stands in the centre of a four-ball square, 0.4 mm from every ball, where a
+    # 0.25 mm land keeps 0.28 mm to the nearest square pad edge. The centres are on a 1.6 mm lattice,
+    # so each ball inside the patch keeps two of its four squares for its own dogbone.
+    left = (U1_XY[0] - 7.5 * BALL_PITCH, 11.0)     # the array's first ball centre (column A, row 1)
+    spots = [(round(left[0] + 0.4 + 0.8 * i, 3), round(left[1] + 0.4 + 1.6 * j, 3))
+             for j in range(3) for i in range(4)]
+    spots = [(x, y) for x, y in spots if patch[0] < x < patch[2] and patch[1] < y < patch[3]]
     vias += [("VCAM", x, y) for x, y in spots]
     pours += [(POWER_LAYER, "VCAM", patch[0], VCAM_BAND[0], 16.85, j1[3] - DF40_PAD[1]),
               (POWER_LAYER, "VCAM", patch[0], VCAM_BAND[0], VCAM_RISER[1], VCAM_BAND[1])]
@@ -532,32 +547,12 @@ CAP_0201_HALF = 0.765                    # half the courtyard box of a 0201 turn
 
 
 def diagonal_caps():
-    """[(supply ball, ground ball)] one diagonal step apart, both off the outer ring, each ball used
-    once, clear of J1 and of each other."""
-    net = {ball: ball_net(fn) for fn, ball in BALLS}
-    at = {(BALL_ROWS.index(b[0]), int(b[1:])): b for b in net}
-    inner = lambda r, c: 0 < r < 15 and 1 < c < 16
-    used, out, centres = set(), [], []
-    for rail in DIAGONAL_RAILS:
-        for (r, c), ball in sorted(at.items()):
-            if net[ball] != rail or ball in used or not inner(r, c):
-                continue
-            for dr, dc in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-                gnd = at.get((r + dr, c + dc))
-                if not gnd or net[gnd] != "GND" or gnd in used or not inner(r + dr, c + dc):
-                    continue
-                (x0, y0), (x1, y1) = ball_xy(ball), ball_xy(gnd)
-                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-                h = CAP_0201_HALF
-                if mx - h < J1_BOX[2] and mx + h > J1_BOX[0] and my - h < J1_BOX[3] and my + h > J1_BOX[1]:
-                    continue
-                if any(abs(mx - x) < 2 * h and abs(my - y) < 2 * h for x, y in centres):
-                    continue
-                out.append((ball, gnd))
-                used |= {ball, gnd}
-                centres.append((mx, my))
-                break
-    return out
+    """[]: nothing sits under the array in this package.
+
+    In the ASG256 (0.5 mm) a 0201 turned 45 degrees could span a diagonal pair of a supply ball and a
+    ground ball, 0.71 mm apart. In the CBG256 the same diagonal is 1.13 mm, too far for a 0201; the
+    three capacitors that scheme gave stand in the ring below the array instead (build())."""
+    return []
 
 
 def diagonal_rot(supply, gnd):
@@ -580,7 +575,7 @@ def build():
     b.add("J4", "FFC60", BW / 2, BH - 2.79, pinmap(j4_pins(), MP="GND"), rot=180)
     b.add("U2", "FLASH", 10.2, 21.0, {1: "CFG_MCSN", 2: "CFG_MISO_D1", 3: "CFG_D2", 4: "GND",
                                       5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_D3", 8: "+3V3", 9: "GND"})
-    b.add("Y1", "TCXO", 13.0, 10.9, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
+    b.add("Y1", "TCXO", 24.3, 8.2, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
           nc={1: "enable / no-connect pad of the oscillator; confirm when the part is chosen"})
     # The three sensors stood on the top side right over J1's camera pins (the IMU at y = 15.6, the
     # barometer at 11.2), so the twelve pairs had nowhere beside their pins to change layer and ran
@@ -606,7 +601,11 @@ def build():
     for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPI_MISO")):
         # one column between the FPGA and the VCAM band's run north, and the last above the FPGA
         # (they stood where that band now lies)
-        b.add(f"TP{i + 1}", "TP", *((26.85, 13.25 + i * 2.06) if i < 6 else (24.6, 23.0)), {1: net})
+        # the array grew to 14 x 14 mm with the CBG256 package, and J3's and J4's courtyards hold the
+        # strips above and below it: the column stands in the 5.6 mm channel between the array and J2,
+        # which tracks may still cross on the inner layers, and the seventh pad in the band above the
+        # array beside the oscillator
+        b.add(f"TP{i + 1}", "TP", *((32.35, 10.8 + i * 2.3) if i < 6 else (27.0, 8.2)), {1: net})
     b.add("D20", "LED", 32.5, 25.0, {1: "GND", 2: "LED_A"})      # right of its resistor row, clear of the VCAM band
     b.row(27.5, 25.0, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
                        ("R", "2.2k", "CAM_I2C0_SDA", "+3V3")], side="top")
@@ -685,10 +684,11 @@ def build():
     b.caps(4.6, 24.85, ["+3V3"] * 6 + ["+1V2"] * 4 + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4,
            per_row=9, side="top")
     b.caps(11.5, 23.0, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
-    for supply, gnd in diagonal_caps():
-        (x0, y0), (x1, y1) = ball_xy(supply), ball_xy(gnd)
-        b.two("C", "100n", ball_net(dict((v, k) for k, v in BALLS)[supply]), "GND",
-              (x0 + x1) / 2, (y0 + y1) / 2, rot=diagonal_rot(supply, gnd))
+    # No capacitor stands under the array in the CBG256 package: a diagonal pair of balls is 1.13 mm
+    # apart, too far for an 0201 to span, and the grid's vias leave no other room. The three 0201s the
+    # diagonal scheme gave the ASG256's array sit in the ring below it instead.
+    for i, rail in enumerate(("+1V0", "+1V8", "+3V3")):
+        b.two("C", "100n", rail, "GND", 29.6, 13.0 + i * 1.0, side="top")
     # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
     can_tx = [f"CAN{i}_TXD" for i in range(10)]
     b.row(2.0, 20.4, [("R", "2.2k", n, "+1V8") for n in can_tx[:8]], per_row=8)
@@ -779,7 +779,7 @@ def build():
                 over_j4 = J4_X[0] < c < J4_X[1]
                 b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
-    b.fiducials("top", [(2.5, 8.6), (22.2, 23.0), (2.5, 25.5)])
+    b.fiducials("top", [(2.5, 8.6), (32.5, 8.9), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
     b.pours, b.vias, b.no_vias = supply_copper()
     b.floods = supply_floods()

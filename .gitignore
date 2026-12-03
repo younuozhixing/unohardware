@@ -13,3 +13,5 @@ routed/*.pair-test.kicad_pcb
 daemon/target
 routed/*.lock
 cosim/build/
+lceda/
+.claude/settings.local.json

@@ -37,12 +37,15 @@ import pcbnew
 import kicad
 from model import PLANES, ROOT, stackup
 
-# ---- assumed fabricator capability -------------------------------------------------------------
-# A 0.5 mm-pitch BGA needs HDI, so these are HDI numbers, not the looser ones a 2-layer board
-# gets away with. Confirm with the chosen fabricator before ordering.
+# ---- 嘉立创's published capability -------------------------------------------------------------
+# jlc.com/portal/vtechnology.html, read 29 Nov 2026: a drilled hole is 0.15 mm at the smallest on any
+# multilayer board, a via's land at least 0.1 mm over its drill (0.05 mm ring), and a hole 6.3 mm at the
+# largest. The capture board and the module frame are built on its HDI service, whose laser-drilled
+# blind vias go down to 0.075 mm; a through hole is 0.15 mm there too.
 MIN_ANNULAR = 0.050       # mm of copper around a drilled hole, every via and plated pad
-MIN_DRILL = 0.100         # mm
-MAX_DRILL = 6.350         # mm
+MIN_DRILL = 0.150         # mm: a through hole, plated pad or unplated hole
+MIN_BLIND = 0.075         # mm: a laser-drilled blind via, on an HDI board only
+MAX_DRILL = 6.300         # mm
 MIN_MASK_SLIVER = 0.100   # mm of solder mask left between two openings
 MIN_PASTE = 0.150         # mm: a smaller pad cannot take a reliable paste deposit
 MIN_EDGE = 0.250          # mm of copper from the board edge (matches the board's own rule)
@@ -91,8 +94,11 @@ def board_gates(path):
 
 
 def dfm(board):
-    """Manufacturability checks a rule check does not make. Returns a list of (what, detail)."""
+    """Manufacturability checks a rule check does not make, against 嘉立创's published capability.
+    Returns a list of (what, detail)."""
     bad = []
+    slug = os.path.basename(board.GetFileName())[:-10]
+    hdi = slug in kicad.BOARD_RULES
     # annular ring: copper diameter around a hole, on every via and every plated pad
     for t in board.GetTracks():
         if t.Type() != pcbnew.PCB_VIA_T:
@@ -100,7 +106,9 @@ def dfm(board):
         # a via's copper diameter is layer-dependent on a blind/buried via; these are through
         # vias, so any copper layer gives the same answer and naming one keeps KiCad quiet
         ring = (mm(t.GetWidth(pcbnew.F_Cu)) - mm(t.GetDrillValue())) / 2
-        if mm(t.GetDrillValue()) < MIN_DRILL - EPSILON:
+        blind = t.GetViaType() != pcbnew.VIATYPE_THROUGH
+        smallest = MIN_BLIND if blind and hdi else MIN_DRILL
+        if mm(t.GetDrillValue()) < smallest - EPSILON:
             bad.append(("drill", f"via drill {mm(t.GetDrillValue()):.3f} mm at "
                                  f"({mm(t.GetPosition().x):.1f}, {mm(t.GetPosition().y):.1f})"))
         if ring < MIN_ANNULAR - EPSILON:
@@ -165,19 +173,44 @@ def si_gate(board, slug):
     return fails, sum(f["sev"] == "WARN" for f in findings)
 
 
+def _build(slug):
+    import adapters
+    import capture
+    import compute
+    import som
+    return {"uno_capture": capture.build, "uno_adp_hdmi": adapters.hdmi, "uno_adp_gmsl": adapters.gmsl,
+            "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build, "uno_som": som.build}[slug]()
+
+
+def jlc_order(out, slug):
+    """The two files 嘉立创's SMT order takes, in the release directory and from the routed board:
+    <slug>_JLC_BOM.csv (Comment, Designator, Footprint, LCSC Part #) and <slug>_JLC_CPL.csv cut down
+    to the designators on that BOM; and the gerbers and drill files zipped as its PCB order takes
+    them. Returns the BOM lines 嘉立创 does not place from its own stock: [(part, qty, why)]."""
+    import zipfile
+    import gen
+    b = _build(slug)
+    rows = gen.jlc_bom_rows(b)
+    gen.table(os.path.join(out, slug + "_JLC_BOM.csv"), ["Comment", "Designator", "Footprint", "LCSC Part #"], rows)
+    cpl = os.path.join(out, slug + "_JLC_CPL.csv")
+    kicad.jlc_cpl(os.path.join(out, slug + "_pos.csv"), cpl, {ref for r in rows for ref in r[1].split(",")})
+    with zipfile.ZipFile(os.path.join(out, slug + "_gerbers.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+        for name in sorted(os.listdir(out)):
+            if name.endswith(".drl") or (name.startswith(slug + "-") and name.rsplit(".", 1)[-1][0] == "g"
+                                         and not name.endswith("drl_map.gbr")):
+                z.write(os.path.join(out, name), name)
+    return [(r["part"], r["qty"], r["supply"], r.get("supply_note", ""), r["lcsc"], r["stock"])
+            for r in gen.bom_lines(b) if not r["dnp"] and r["supply"] in ("consign", "short", "thin")]
+
+
 def bom_blockers(slug):
     """BOM lines of this board that cannot be ordered or placed as they stand: no manufacturer
     part chosen, or a land pattern still to confirm. A bare board can be fabricated without them;
     assembly cannot start. Part numbers are never guessed here: a wrong one on an order is worse
     than a blank, so the list says what a person has to settle."""
-    import adapters
     import bom
-    import capture
     import compute
-    import som
-    build = {"uno_capture": capture.build, "uno_adp_hdmi": adapters.hdmi, "uno_adp_gmsl": adapters.gmsl,
-             "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build, "uno_som": som.build}[slug]
-    out = [(r["part"], r["qty"], bom.risk(r)) for r in bom.lines([build()]) if bom.risk(r)]
+    out = [(r["part"], r["qty"], bom.risk(r)) for r in bom.lines([_build(slug)]) if bom.risk(r)]
     if slug == "uno_compute":
         out += [(need, 1, "planned, not on the board: " + who) for _, need, who in compute.PLANNED]
     return out
@@ -215,8 +248,12 @@ def release(slug):
         return False, f"{slug}: not released\n    " + "\n    ".join(reasons)
     layers = board.GetCopperLayerCount()
     out = kicad.fab_release(slug, routed, layers)
-    _write_readme(out, slug, layers, board, blockers, warns)
+    supply = jlc_order(out, slug)
+    _write_readme(out, slug, layers, board, blockers, warns, supply)
     note = f"; assembly blocked by {len(blockers)} BOM lines" if blockers else "; BOM complete"
+    consigned = sum(1 for s in supply if s[2] == "consign")
+    short = sum(1 for s in supply if s[2] == "short")
+    note += f"; {consigned} consigned, {short} short of stock at 嘉立创" if consigned or short else "; every line in 嘉立创's stock"
     note += f"; {warns} audit warnings (si_report.md)"
     return True, f"{slug}: bare board released to {os.path.relpath(out, ROOT)}/{note}"
 
@@ -238,7 +275,21 @@ def via_kinds(board):
             for (span, land, drill, filled), n in sorted(kinds.items())]
 
 
-def _write_readme(out, slug, layers, board, blockers, warns=0):
+def _supply_text(supply):
+    import lcsc
+    if not supply:
+        return (f"Every fitted line is placed from 嘉立创's own stock, with at least {lcsc.THIN_BUILDS} orders' "
+                f"worth on the shelf when it was last read (`make lcsc`).")
+    what = {"consign": "not stocked: buy it and send it in (客供料) before the SMT order",
+            "short": f"stock does not cover {lcsc.BUILD} boards",
+            "thin": f"covers this order of {lcsc.BUILD} boards, but under {lcsc.THIN_BUILDS} orders' worth is left"}
+    return ("These lines need attention before the SMT order; every other fitted line is placed from 嘉立创's "
+            "stock.\n\n| Part | Qty per board | 立创 part | Stock | What to do |\n|---|---|---|---|---|\n"
+            + "\n".join(f"| {p} | {q} | {code or '-'} | {'-' if stock is None else stock} | {what[s]}"
+                        f"{'. ' + note if note else ''} |" for p, q, s, note, code, stock in supply))
+
+
+def _write_readme(out, slug, layers, board, blockers, warns=0, supply=()):
     ds = board.GetDesignSettings()
     vias = via_kinds(board)
     special = sum(n for what, n in vias if "filled" in what or "blind" in what)
@@ -268,7 +319,7 @@ command that wrote this directory is `make release`.
 |---|---|
 | Copper from board edge | {MIN_EDGE:g} mm |
 | Via and pad annular ring | >= {MIN_ANNULAR:g} mm |
-| Drill diameter | {MIN_DRILL:g} to {MAX_DRILL:g} mm |
+| Drill diameter | {MIN_DRILL:g} to {MAX_DRILL:g} mm (blind vias {MIN_BLIND:g} mm on the HDI boards) |
 | Solder-mask sliver | >= {MIN_MASK_SLIVER:g} mm |
 | Smallest pasted pad | {MIN_PASTE:g} mm |
 | Differential-pair skew | <= {SKEW_MAX / 1e6:g} mm |
@@ -299,7 +350,10 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `{slug}-*.gtl` ... | copper, one file per layer, plus mask, paste, silk and the board edge |
 | `{slug}-PTH.drl`, `{slug}-NPTH.drl` | plated and non-plated drill files, Excellon |
 | `{slug}-job.gbrjob` | the Gerber job file: layer order and stack reference |
-| `{slug}_pos.csv` | pick-and-place, millimetres, drill-file origin |
+| `{slug}_gerbers.zip` | the gerbers and both drill files, as 嘉立创's PCB order takes them |
+| `{slug}_JLC_BOM.csv` | 嘉立创's SMT bill of materials: Comment, Designator, Footprint, LCSC Part # |
+| `{slug}_JLC_CPL.csv` | 嘉立创's placement file, the parts of that BOM only |
+| `{slug}_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
 | `{slug}.step`, `{slug}.xml` | 3D model and IPC-2581 netlist |
 | `{slug}.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
@@ -308,10 +362,48 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 {bom_text}
 
+### Supply at 嘉立创
+
+{_supply_text(supply)}
+
+## Ordering at 嘉立创 (JLCPCB)
+
+- **PCB:** upload the Gerbers and both drill files (or the whole directory zipped). The numbers in
+  the table above are 嘉立创's published capability for multilayer FR4, read on 29 Nov 2026 from
+  `jlc.com/portal/vtechnology.html`: 0.09 mm track and space, 0.15 mm drill in a 0.25 mm land,
+  0.20 mm between hole edges, 0.45 mm between two plug-in holes, 0.20 mm from copper to a
+  routed edge.
+- **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
+  filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
+- **HDI:** `uno_capture` and `uno_som` carry blind F.Cu-to-In3.Cu vias, 0.15 mm in a 0.25 mm
+  land. 嘉立创's HDI service makes blind vias by laser, 0.075 to 0.15 mm, plated shut, one
+  dielectric at a time, on boards of one to three build-up steps (一二三阶; read 30 Nov 2026). A
+  via from F.Cu to In3.Cu crosses three dielectrics, so these two are **third-order (三阶) boards:
+  three stacked laser vias**, not one mechanical drill. Say so on the order, and have 嘉立创's
+  engineers confirm the stack-up: each of the three outer dielectrics has to be thin enough for
+  a 0.15 mm laser via, which the stack-up in this README assumes and does not prove.
+- **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
+  ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
+  purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
+  boards are checked at 0.10 mm.
+- **Cost drivers:** 嘉立创 lists the 0.15 mm drill as non-standard and expensive; every board but
+  the 4-layer card uses it.
+- **Controlled impedance:** the pair and line widths in `{slug}.kicad_dru` were computed for the
+  stack-up in this README (dielectric heights, Er 4.2). 嘉立创's impedance calculator offers its own
+  structures; choose the one whose dielectric heights are closest, then check the widths it gives
+  against these, and re-run `make boards` from a corrected `tools/model.py` `IMPEDANCE` if they
+  differ by more than a few ohms.
+- **Assembly:** upload `{slug}_JLC_BOM.csv` and `{slug}_JLC_CPL.csv`. Every line 嘉立创 stocks
+  carries its 立创商城 part number (`tools/lcsc.csv`; `make lcsc` re-reads the stock). Both sides
+  are populated and the smallest parts are 0201, so order the standard (not economic) SMT
+  service, both sides. **Check every part's orientation in 嘉立创's placement preview before
+  paying:** the rotations are KiCad's, and 嘉立创's library holds some packages a quarter or half
+  turn from KiCad's drawing. A correction found there goes in `ROTATION` in `tools/kicad.py`.
+
 ## Still the buyer's job
 
-The release proves the bare board *can* be built to these rules. It does not choose a fabricator,
-a surface finish, a solder-mask colour or an assembly house. The board has been through an
+The release proves the bare board *can* be built to these rules. It does not place the order:
+the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
 si_report.md) is a release gate: this board has no FAIL in it and {warns} WARN, each a loss of

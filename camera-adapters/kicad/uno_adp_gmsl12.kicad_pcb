@@ -213,7 +213,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -1313,7 +1313,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -1461,7 +1461,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -2189,7 +2189,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -3245,7 +3245,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -4176,7 +4176,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "3b244e2b-7c88-41d0-a095-eb75afd47f5d")
-		(at 118.6 113.7)
+		(at 119.2 113.7)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C68"
@@ -4853,7 +4853,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -5537,7 +5537,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -5670,7 +5670,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "4af4be00-4667-4f1e-805a-f25f56c1ef81")
-		(at 118.6 114.6)
+		(at 119.2 114.6)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R26"
@@ -9049,7 +9049,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -10055,7 +10055,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -11751,7 +11751,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -13797,7 +13797,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -16063,7 +16063,7 @@
 				)
 			)
 		)
-		(property "Value" "Murata LQW18CNR65J00D"
+		(property "Value" "Murata LQW18CNR65J0ZD"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -19563,7 +19563,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T3"
+		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T"
 			(at 0 -2 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -22937,7 +22937,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T3"
+		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T"
 			(at 0 -2 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -31750,7 +31750,7 @@
 				(justify mirror)
 			)
 		)
-		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T3"
+		(property "Value" "Abracon ABM11-25.000MHZ-D2X-T"
 			(at 0 -2 180)
 			(layer "B.Fab")
 			(hide yes)
@@ -35414,6 +35414,66 @@
 				(thickness 0.18)
 			)
 			(justify left)
+		)
+	)
+	(zone
+		(layers "F.Cu" "In1.Cu" "In2.Cu" "In3.Cu" "In4.Cu" "In5.Cu" "In6.Cu")
+		(uuid "2b9d84ce-c163-4d49-ba88-8218a5f62cb4")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(keepout
+			(tracks not_allowed)
+			(vias allowed)
+			(pads allowed)
+			(copperpour allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(island_removal_mode 0)
+		)
+		(polygon
+			(pts
+				(xy 113.05 106.175) (xy 113.75 106.175) (xy 113.75 106.875) (xy 113.05 106.875)
+			)
+		)
+	)
+	(zone
+		(layers "B.Cu" "In1.Cu" "In2.Cu" "In3.Cu" "In4.Cu" "In5.Cu" "In6.Cu")
+		(uuid "99138854-e8bd-4016-9d8d-30053849e55f")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(keepout
+			(tracks not_allowed)
+			(vias allowed)
+			(pads allowed)
+			(copperpour allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(island_removal_mode 0)
+		)
+		(polygon
+			(pts
+				(xy 117.03 110.8) (xy 117.73 110.8) (xy 117.73 111.5) (xy 117.03 111.5)
+			)
 		)
 	)
 	(embedded_fonts no)

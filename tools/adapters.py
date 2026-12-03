@@ -143,7 +143,7 @@ def hdmi():
     # VCAM is 12 V, above the port switches' 6.5 V limit, so the card makes its own 5 V: TPS563200
     # (17 V in, 3 A), 3.3 uH, 22 uF out. R_top = 100k x (5 / 0.765 - 1) = 554k. The cell sits in the
     # band clear of the capture board's J3, which faces this card's lower edge across the 3.0 mm gap.
-    b.buck12("U20", 16.0, 2.0, "+5V_CAM", "554k", "VCAM")
+    b.buck12("U20", 16.0, 2.0, "+5V_CAM", "562k", "VCAM")
     b.add("TP1", "TP", 18.0, 1.35, {1: "VCAM"}, side="top")
     b.add("TP2", "TP", 20.1, 1.35, {1: "GND"}, side="top")
     b.fiducials("top", [(9.0, 12.0), (30.3, 12.0), (21.7, 22.9)])
@@ -402,8 +402,13 @@ def gmsl12():
         b.add(f"J{20 + c}", "UFL", x0 + 3.1, y(2.8), {1: net, 2: "GND"})
         b.add(f"L{30 + c}", "L_POC", x0 + 3.1, y(7.2), {1: pwr, 2: mid})
         b.add(f"L{50 + c}", "L_POC1", x0 + 1.9, y(9.8), {1: mid, 2: net})
-        b.two("R", "1.5k", pwr, mid, x0 + 4.5, y(9.4), side="top")
-        b.two("C", "1u", pwr, "GND", x0 + 4.5, y(10.3), side="top")
+        # Camera 2's pair stands 0.6 mm further out than the others': at x0 + 4.5 its capacitor lay over
+        # the 3.3 V pin (24) of the middle deserializer on the other side, and over the spot 0.64 mm
+        # inside the part where the other two deserializers have that pin's via. With no room for
+        # the via, the pin was the card's one open connection on every route to 2 Dec.
+        dx = 0.6 if c == 2 else 0.0
+        b.two("R", "1.5k", pwr, mid, x0 + 4.5 + dx, y(9.4), side="top")
+        b.two("C", "1u", pwr, "GND", x0 + 4.5 + dx, y(10.3), side="top")
         b.two("C", "100n 50V", f"SIO{c}_P", net, x0 + 1.6, y(11.1), size="0402", side="top")
         b.two("C", "100n", f"SIO{c}_N", f"SIO{c}_T", x0 + 3.6, y(11.15), side="top")
         b.two("R", "49.9R", f"SIO{c}_T", "GND", x0 + 5.2, y(11.15), side="top")

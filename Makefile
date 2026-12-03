@@ -2,7 +2,7 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route tune si release cosim gmsl-test rtl-units models case drivers rtl example lint test check site serve clean
+.PHONY: all boards route tune si release lcsc lceda cosim gmsl-test rtl-units models case drivers rtl example lint test check site serve clean
 all: boards case
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
@@ -16,6 +16,12 @@ tune:          ## match the differential pairs of the routed boards; results in 
 
 release:       ## gate the routed boards for fabrication (routing, rule check, pairs, DFM, no FAIL in make si); writes fab/release/<board>/ or refuses
 	$(KIPY) -B tools/fab_release.py
+
+lcsc:          ## re-read stock and library type of every BOM line from 嘉立创's parts library into tools/lcsc.csv (needs the network); then make boards
+	python3 -B tools/lcsc.py
+
+lceda:         ## import the routed boards into 嘉立创EDA 专业版 and run its rule check on them (the editor must be running, offline); writes lceda_report.md
+	$(KIPY) -B tools/lceda_check.py $(BOARDS)
 
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
 	$(KIPY) -B tools/models3d.py
