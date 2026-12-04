@@ -1,0 +1,2652 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-12-04T03:33:42",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.8",
+    "schematic_parity": [],
+    "source": "uno_capture.kicad_pcb",
+    "unconnected_items": [
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 7 [+5V] of U32 on B.Cu",
+                    "pos": {
+                        "x": 129.225,
+                        "y": 119.05
+                    },
+                    "uuid": "69277e23-1b8c-4988-a948-f2bc23b7a592"
+                },
+                {
+                    "description": "Track [+5V] on B.Cu, length 0.1414 mm",
+                    "pos": {
+                        "x": 127.925,
+                        "y": 116.6
+                    },
+                    "uuid": "14f8548f-b37a-41db-8520-a726c17f3ed2"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [JTAG_TDO] on F.Cu, length 0.5657 mm",
+                    "pos": {
+                        "x": 119.0,
+                        "y": 120.6
+                    },
+                    "uuid": "cbb58163-c696-42d8-8b46-aced4282de38"
+                },
+                {
+                    "description": "Pad 1 [JTAG_TDO] of TP4 on F.Cu",
+                    "pos": {
+                        "x": 132.35,
+                        "y": 116.3
+                    },
+                    "uuid": "4d0305f4-5ce2-43bb-81a1-b6cfa5705b5f"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [JTAG_TDI] on F.Cu, length 0.5657 mm",
+                    "pos": {
+                        "x": 119.0,
+                        "y": 119.8
+                    },
+                    "uuid": "4b84e866-44ff-43f0-92d6-69306875367b"
+                },
+                {
+                    "description": "Pad 1 [JTAG_TDI] of TP3 on F.Cu",
+                    "pos": {
+                        "x": 132.35,
+                        "y": 118.6
+                    },
+                    "uuid": "4db5f64f-4046-460d-8ba0-1cfe9ab2b009"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [US2_TRIG] on B.Cu, length 0.8000 mm",
+                    "pos": {
+                        "x": 129.464314,
+                        "y": 108.465685
+                    },
+                    "uuid": "ff4b73e6-f43d-4a8f-9a76-e548f4372380"
+                },
+                {
+                    "description": "Pad 4 [US2_TRIG] of U11 on B.Cu",
+                    "pos": {
+                        "x": 129.55,
+                        "y": 103.5875
+                    },
+                    "uuid": "34caf03a-6601-45d2-a511-386e2c374695"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [RS485_DE7] on F.Cu, length 0.5657 mm",
+                    "pos": {
+                        "x": 120.6,
+                        "y": 116.6
+                    },
+                    "uuid": "f09f76e9-e6a9-426a-834e-00f405704978"
+                },
+                {
+                    "description": "Track [RS485_DE7] on B.Cu, length 0.5000 mm",
+                    "pos": {
+                        "x": 134.36,
+                        "y": 127.8
+                    },
+                    "uuid": "b0bfffdf-e1e9-4c00-8956-aa7854d36cfb"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad J6 [PPS_OUT] of U1 on F.Cu",
+                    "pos": {
+                        "x": 121.4,
+                        "y": 119.0
+                    },
+                    "uuid": "6e97d6c2-3041-4b41-bc05-40adaac61013"
+                },
+                {
+                    "description": "Track [PPS_OUT] on B.Cu, length 0.6000 mm",
+                    "pos": {
+                        "x": 110.9,
+                        "y": 121.54
+                    },
+                    "uuid": "e37eb03f-c923-4f14-b230-3bedea57c5e2"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 50 [CAM_FSYNC_INT] of J2 on F.Cu",
+                    "pos": {
+                        "x": 134.76,
+                        "y": 115.2
+                    },
+                    "uuid": "6bc01ec4-ae19-47ec-bbdc-c295a0515df5"
+                },
+                {
+                    "description": "Track [CAM_FSYNC_INT] on F.Cu, length 0.5657 mm",
+                    "pos": {
+                        "x": 121.4,
+                        "y": 117.4
+                    },
+                    "uuid": "48a1553c-4b20-4761-988f-f92c838024b5"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [CAN6_TXD] of R55 on B.Cu",
+                    "pos": {
+                        "x": 110.98,
+                        "y": 113.6
+                    },
+                    "uuid": "6e07694b-c35e-4415-993b-49ab70dea463"
+                },
+                {
+                    "description": "Track [CAN6_TXD] on In2.Cu, length 1.5500 mm",
+                    "pos": {
+                        "x": 122.15,
+                        "y": 126.6
+                    },
+                    "uuid": "18e3a696-2e4a-4037-98d9-46a4849c4e28"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad P5 [CAN1_TXD] of U1 on F.Cu",
+                    "pos": {
+                        "x": 125.4,
+                        "y": 119.8
+                    },
+                    "uuid": "cd27a04d-103d-4f7b-b778-d71e52ae1224"
+                },
+                {
+                    "description": "Track [CAN1_TXD] on B.Cu, length 1.5460 mm",
+                    "pos": {
+                        "x": 103.23,
+                        "y": 113.6
+                    },
+                    "uuid": "e3bb7ea2-03b6-498f-9150-5544066ad8ae"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAN9_RXD] on F.Cu, length 0.5657 mm",
+                    "pos": {
+                        "x": 126.2,
+                        "y": 121.4
+                    },
+                    "uuid": "b93689a7-51b2-4f3c-ba1a-a8951e8517e1"
+                },
+                {
+                    "description": "Track [CAN9_RXD] on B.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 119.75,
+                        "y": 129.75
+                    },
+                    "uuid": "e505ac11-c5e4-4c45-ba7e-22b7c8417319"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 10 [CAN5_H] of U5 on B.Cu",
+                    "pos": {
+                        "x": 113.45,
+                        "y": 130.75
+                    },
+                    "uuid": "24c32b9c-dc3e-4603-92a1-4f67a2463c2c"
+                },
+                {
+                    "description": "Pad 1 [CAN5_H] of D6 on B.Cu",
+                    "pos": {
+                        "x": 115.05,
+                        "y": 128.0875
+                    },
+                    "uuid": "30b4d018-5dd9-45ea-b492-250857b6016b"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAN7_L] on F.Cu, length 0.7691 mm",
+                    "pos": {
+                        "x": 114.25,
+                        "y": 128.31
+                    },
+                    "uuid": "9d46f730-75b0-42f2-8b4b-6fee709c88c0"
+                },
+                {
+                    "description": "Pad 1 [CAN7_L] of R40 on B.Cu",
+                    "pos": {
+                        "x": 112.53,
+                        "y": 124.25
+                    },
+                    "uuid": "404aeb68-18e7-4d1b-859e-6d3c2fd4fb0b"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [CAN8_H] of R41 on B.Cu",
+                    "pos": {
+                        "x": 115.63,
+                        "y": 124.25
+                    },
+                    "uuid": "68b871cf-a568-44fb-9eef-9c7d5958da6d"
+                },
+                {
+                    "description": "Track [CAN8_H] on F.Cu, length 0.5653 mm",
+                    "pos": {
+                        "x": 115.25,
+                        "y": 128.8753
+                    },
+                    "uuid": "567f7d60-44de-490c-86ca-89adc3004255"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [CAN8_L] of R42 on B.Cu",
+                    "pos": {
+                        "x": 117.18,
+                        "y": 124.25
+                    },
+                    "uuid": "8109e95e-e18e-48c5-a6db-a86a528da000"
+                },
+                {
+                    "description": "Track [CAN8_L] on F.Cu, length 0.3932 mm",
+                    "pos": {
+                        "x": 115.75,
+                        "y": 128.31
+                    },
+                    "uuid": "209fb599-9984-4e10-97a2-0dec3bb32262"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 1 [CAN9_L] of R44 on B.Cu",
+                    "pos": {
+                        "x": 121.83,
+                        "y": 124.25
+                    },
+                    "uuid": "88d76bd5-eeb7-4220-9048-7179020faf1f"
+                },
+                {
+                    "description": "Track [CAN9_L] on B.Cu, length 0.0660 mm",
+                    "pos": {
+                        "x": 123.3967,
+                        "y": 128.1342
+                    },
+                    "uuid": "67f95f3d-90ce-4675-bf16-2b4be28a42be"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 33 [CSI3_D1_P] of J1 on B.Cu",
+                    "pos": {
+                        "x": 109.7,
+                        "y": 118.46
+                    },
+                    "uuid": "87575061-ab54-4fbd-8737-dbce63be9226"
+                },
+                {
+                    "description": "Pad 34 [CSI3_D1_P] of J2 on F.Cu",
+                    "pos": {
+                        "x": 134.76,
+                        "y": 118.4
+                    },
+                    "uuid": "4f011148-3261-4d74-bcce-de4d6c412e12"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Pad 35 [CSI3_D1_N] of J1 on B.Cu",
+                    "pos": {
+                        "x": 110.1,
+                        "y": 118.46
+                    },
+                    "uuid": "e83d5be4-2ea4-4bec-b237-2648960d0166"
+                },
+                {
+                    "description": "Pad 36 [CSI3_D1_N] of J2 on F.Cu",
+                    "pos": {
+                        "x": 134.76,
+                        "y": 118.0
+                    },
+                    "uuid": "96e0a35b-e81b-4ce2-8b4f-0ecaaf137cfb"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [+1V0_FB] on B.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 131.22,
+                        "y": 120.8
+                    },
+                    "uuid": "8e5f537d-9cfd-4075-809f-0f98805f6d57"
+                },
+                {
+                    "description": "Track [+1V0_FB] on B.Cu, length 0.9100 mm",
+                    "pos": {
+                        "x": 129.03,
+                        "y": 120.8
+                    },
+                    "uuid": "46f9ddb7-5bc4-4b25-954a-64e33ca202f5"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAPT_PWR_EN] on B.Cu, length 1.0607 mm",
+                    "pos": {
+                        "x": 128.8141,
+                        "y": 124.3
+                    },
+                    "uuid": "1f0ac3ea-e38b-4854-b1e5-ce7f2a20e24a"
+                },
+                {
+                    "description": "Track [CAPT_PWR_EN] on F.Cu, length 0.9192 mm",
+                    "pos": {
+                        "x": 128.425,
+                        "y": 119.55
+                    },
+                    "uuid": "756dbef3-7407-442d-93cb-7f7646213a4c"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CAPT_PGOOD] on B.Cu, length 0.7775 mm",
+                    "pos": {
+                        "x": 129.7748,
+                        "y": 125.5998
+                    },
+                    "uuid": "c35b54a1-d190-4cc9-94a9-7c28c81d815b"
+                },
+                {
+                    "description": "Track [CAPT_PGOOD] on B.Cu, length 0.8500 mm",
+                    "pos": {
+                        "x": 130.225,
+                        "y": 119.95
+                    },
+                    "uuid": "b8e0241f-6361-4bb6-8495-8dc74dac5570"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        },
+        {
+            "description": "Missing connection between items",
+            "items": [
+                {
+                    "description": "Track [CFG_PROGRAMN] on B.Cu, length 0.2874 mm",
+                    "pos": {
+                        "x": 117.68,
+                        "y": 123.15
+                    },
+                    "uuid": "deca29a7-2f4d-4eff-875b-984bfee7483d"
+                },
+                {
+                    "description": "Pad 2 [CFG_PROGRAMN] of Q1 on B.Cu",
+                    "pos": {
+                        "x": 122.15,
+                        "y": 118.9375
+                    },
+                    "uuid": "db65e878-b188-4bac-8401-ee17dcbd910c"
+                }
+            ],
+            "severity": "error",
+            "type": "unconnected_items"
+        }
+    ],
+    "violations": [
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1830 mm)",
+            "items": [
+                {
+                    "description": "Via [+1V2] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 125.81,
+                        "y": 112.0554
+                    },
+                    "uuid": "8b697444-1c99-46ab-ac64-48924120ad21"
+                },
+                {
+                    "description": "Via [SENS_FAULT_N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 125.8,
+                        "y": 112.3882
+                    },
+                    "uuid": "f03a2419-f51d-41e5-92cd-763e604fc4a4"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1867 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.07,
+                        "y": 106.5
+                    },
+                    "uuid": "1f078254-64db-487a-84d9-da6cb41154fd"
+                },
+                {
+                    "description": "Via [US7_ECHO_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 116.7364,
+                        "y": 106.5454
+                    },
+                    "uuid": "37ff8a4d-0df0-4574-9998-56be359fb7ff"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1966 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 115.07,
+                        "y": 106.5
+                    },
+                    "uuid": "22a9e543-07d2-4b88-892f-5ab43ead22bd"
+                },
+                {
+                    "description": "Via [US8_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 115.4127,
+                        "y": 106.4484
+                    },
+                    "uuid": "277c6dfa-c90b-4f9b-bddd-4ec4ccb7859f"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1905 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 130.669999,
+                        "y": 107.4
+                    },
+                    "uuid": "235accbc-c31c-4e2b-8685-71d8649525d3"
+                },
+                {
+                    "description": "Via [IMU1_SYNC] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 130.6165,
+                        "y": 107.0637
+                    },
+                    "uuid": "8c45625a-78b3-476f-a821-2c4bdd23125e"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1872 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 135.75,
+                        "y": 101.3
+                    },
+                    "uuid": "362d789d-0b26-486f-8bf0-a0ddbcda44b2"
+                },
+                {
+                    "description": "Via [IMU1_CS_TXD_F] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 135.9351,
+                        "y": 101.0182
+                    },
+                    "uuid": "e8a02725-be78-4afd-9534-bee17058f9d9"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1865 mm)",
+            "items": [
+                {
+                    "description": "Via [CAN2_L] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 108.7656,
+                        "y": 126.6498
+                    },
+                    "uuid": "2d56ba93-0f88-4874-bf09-7b051e1472b3"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 126.612
+                    },
+                    "uuid": "401b6d4b-48c9-47ba-97c8-087973cdeefb"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1865 mm)",
+            "items": [
+                {
+                    "description": "Via [U8_C2N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 125.2747,
+                        "y": 131.0
+                    },
+                    "uuid": "4dd2f2be-bd9b-49d4-9282-e57b85feae88"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 125.5,
+                        "y": 131.25
+                    },
+                    "uuid": "5cadaafc-1e6b-4eff-9e65-2e5866205650"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1986 mm)",
+            "items": [
+                {
+                    "description": "Via [CAN2_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 108.4486,
+                        "y": 120.9402
+                    },
+                    "uuid": "3a2b51dd-597d-4fb0-9d77-93ebcabbc7e8"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 108.1,
+                        "y": 120.94
+                    },
+                    "uuid": "8a1c81b2-7656-4dd9-a18c-534baeaf8390"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1965 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 127.57,
+                        "y": 109.5
+                    },
+                    "uuid": "93824eb9-6e79-4f02-bee5-9510137abed5"
+                },
+                {
+                    "description": "Via [LED_A] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 127.2375,
+                        "y": 109.4025
+                    },
+                    "uuid": "f2f4906b-e62b-4259-9b05-c829e2355aac"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1913 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 131.27,
+                        "y": 108.6
+                    },
+                    "uuid": "b164a278-126c-42f5-a3bc-40aa1be688dc"
+                },
+                {
+                    "description": "Via [US5_TRIG] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 131.4373,
+                        "y": 108.3025
+                    },
+                    "uuid": "ddc77ab7-0dd7-4eaf-9a7e-51b0d90520d1"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1832 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 137.3,
+                        "y": 105.765
+                    },
+                    "uuid": "bf103168-98eb-4564-9412-2a4394538361"
+                },
+                {
+                    "description": "Via [IMU1_MOSI_SDA_F] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 137.3572,
+                        "y": 106.0933
+                    },
+                    "uuid": "f7720de6-3809-4b16-bb57-51ee9425e332"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1972 mm)",
+            "items": [
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 128.75,
+                        "y": 133.113
+                    },
+                    "uuid": "c2f3f66b-e462-44f1-8051-73d21eaabb9d"
+                },
+                {
+                    "description": "Via [RS232_0_TX] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 128.7567,
+                        "y": 132.7659
+                    },
+                    "uuid": "d98ab49a-2730-44ed-99a3-9b659e8fb0b5"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1838 mm)",
+            "items": [
+                {
+                    "description": "Via [US11_ECHO_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 101.9594,
+                        "y": 101.04
+                    },
+                    "uuid": "a935943e-f214-4517-8576-f20b41ea1980"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 101.75,
+                        "y": 101.3
+                    },
+                    "uuid": "c4f92437-7bc1-423c-b6a1-92a1be1a49d7"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1868 mm)",
+            "items": [
+                {
+                    "description": "Via [US10_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 110.0248,
+                        "y": 106.7405
+                    },
+                    "uuid": "a24bbac3-6583-4387-8a2a-dc79780a05f2"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 110.25,
+                        "y": 106.49
+                    },
+                    "uuid": "cf7967f8-f79d-43ac-b6a1-1a7e5d318022"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1874 mm)",
+            "items": [
+                {
+                    "description": "Via [US5_ECHO_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 123.5843,
+                        "y": 106.4442
+                    },
+                    "uuid": "be842884-ca98-4e05-ad38-4bf61d8d95e3"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 123.25,
+                        "y": 106.49
+                    },
+                    "uuid": "d79cf9a4-0b8f-4dd6-aaae-30d83d295cbf"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1908 mm)",
+            "items": [
+                {
+                    "description": "Via [US6_ECHO] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.9529,
+                        "y": 103.3142
+                    },
+                    "uuid": "6f8e563e-53db-45ca-878e-733b437865b7"
+                },
+                {
+                    "description": "Via [GND] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.75,
+                        "y": 103.588
+                    },
+                    "uuid": "ded81973-4752-4f01-bc69-c8cc4226c5de"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1978 mm)",
+            "items": [
+                {
+                    "description": "Via [UART3_TXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.9828,
+                        "y": 107.5562
+                    },
+                    "uuid": "06b8fd76-900a-48bc-a5d3-673e6cd867a3"
+                },
+                {
+                    "description": "Via [+1V8] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.93,
+                        "y": 107.9
+                    },
+                    "uuid": "a269d39e-3625-4640-bbe0-b28448042349"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1955 mm)",
+            "items": [
+                {
+                    "description": "Via [+1V8] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 104.1,
+                        "y": 116.912
+                    },
+                    "uuid": "1a1f323c-5c64-486b-ab7e-309f6499cebe"
+                },
+                {
+                    "description": "Via [IMU0_INT1] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 103.7648,
+                        "y": 116.8282
+                    },
+                    "uuid": "58f470ab-942e-4d6e-8ba3-973f623c0f09"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1891 mm)",
+            "items": [
+                {
+                    "description": "Via [+1V8] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 112.22,
+                        "y": 113.1
+                    },
+                    "uuid": "208e9b34-3365-46f2-8881-49782c681137"
+                },
+                {
+                    "description": "Via [CAN5_TXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 112.1372,
+                        "y": 112.7712
+                    },
+                    "uuid": "29f6c5c9-852f-46f8-a25a-9f43d3cf3c56"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1886 mm)",
+            "items": [
+                {
+                    "description": "Via [US7_ECHO_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.8945,
+                        "y": 108.2367
+                    },
+                    "uuid": "9b905aeb-e480-40a1-b618-e4609f51f740"
+                },
+                {
+                    "description": "Via [+1V8] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.93,
+                        "y": 107.9
+                    },
+                    "uuid": "a269d39e-3625-4640-bbe0-b28448042349"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1925 mm)",
+            "items": [
+                {
+                    "description": "Via [UART4_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 119.8864,
+                        "y": 106.7973
+                    },
+                    "uuid": "4fc0b340-ff9d-420e-910c-711c89216691"
+                },
+                {
+                    "description": "Via [US8_ECHO] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 119.8541,
+                        "y": 106.4563
+                    },
+                    "uuid": "d64ac27f-bccc-4ad3-a775-41d2317b5dc9"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1844 mm)",
+            "items": [
+                {
+                    "description": "Via [IMU1_MISO_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 134.2786,
+                        "y": 106.4518
+                    },
+                    "uuid": "1c40abf1-6b27-4e86-b457-8eb788c3cbf6"
+                },
+                {
+                    "description": "Via [US0_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 133.9453,
+                        "y": 106.4789
+                    },
+                    "uuid": "421833d2-1d99-4e45-9282-7b0d4a878748"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1944 mm)",
+            "items": [
+                {
+                    "description": "Via [US1_ECHO_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 131.83,
+                        "y": 101.4098
+                    },
+                    "uuid": "59a0d041-819d-462f-91ac-076605ee8f46"
+                },
+                {
+                    "description": "Via [US1_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 131.4903,
+                        "y": 101.4664
+                    },
+                    "uuid": "c77cded8-45fe-487b-949e-45ea4cca7ba8"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1830 mm)",
+            "items": [
+                {
+                    "description": "Via [US10_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 108.2234,
+                        "y": 100.6126
+                    },
+                    "uuid": "b50056d4-6dde-4ba7-92fa-76015f643133"
+                },
+                {
+                    "description": "Via [US11_TRIG_5V] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 107.8908,
+                        "y": 100.5961
+                    },
+                    "uuid": "e0a649a5-3f97-4924-ba0f-cf889a54b276"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1844 mm)",
+            "items": [
+                {
+                    "description": "Via [US8_TRIG] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 113.0771,
+                        "y": 109.6385
+                    },
+                    "uuid": "812442c0-5e24-45d9-a2fb-ac267fea6b30"
+                },
+                {
+                    "description": "Via [GPIO5] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 113.1382,
+                        "y": 109.3097
+                    },
+                    "uuid": "8198cdb1-e10d-42cf-9244-8b47a3045152"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1944 mm)",
+            "items": [
+                {
+                    "description": "Via [GPIO7] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 101.7724,
+                        "y": 106.0453
+                    },
+                    "uuid": "866eee18-493b-4c14-900a-779f1ce5e09a"
+                },
+                {
+                    "description": "Via [GPIO5] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 101.816,
+                        "y": 105.7037
+                    },
+                    "uuid": "c0d7f66b-6b1e-437e-a40f-0e7c73f6ac24"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1903 mm)",
+            "items": [
+                {
+                    "description": "Via [ADP_PRSNT_N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 138.651,
+                        "y": 114.7721
+                    },
+                    "uuid": "1cc64ada-c15a-413a-b284-9b0c323c4066"
+                },
+                {
+                    "description": "Via [CAM_RST_N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 138.4657,
+                        "y": 115.0575
+                    },
+                    "uuid": "9c953b52-ab75-4a0f-9126-0eff4f511a29"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1865 mm)",
+            "items": [
+                {
+                    "description": "Via [RS232_2_TX] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 134.174,
+                        "y": 133.1763
+                    },
+                    "uuid": "d5e024b7-5fb1-46f2-b546-88c946543e69"
+                },
+                {
+                    "description": "Via [U8_C1P] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 134.5059,
+                        "y": 133.2319
+                    },
+                    "uuid": "fe5938ff-e602-484a-838d-1599f3849f1b"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1933 mm)",
+            "items": [
+                {
+                    "description": "Via [U9_C2N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 135.2895,
+                        "y": 131.7122
+                    },
+                    "uuid": "3ccb25b7-bbf8-487e-8897-7722c5d4e8ab"
+                },
+                {
+                    "description": "Via [U9_C2P] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 134.9462,
+                        "y": 131.7146
+                    },
+                    "uuid": "a26fe400-71a6-4ef3-8b45-4c6543837947"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1826 mm)",
+            "items": [
+                {
+                    "description": "Via [U8_C1N] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 126.283,
+                        "y": 132.3284
+                    },
+                    "uuid": "823cbbcb-a3a7-40b2-b99e-ea9aa5262f89"
+                },
+                {
+                    "description": "Via [U8_C1P] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 126.5225,
+                        "y": 132.5592
+                    },
+                    "uuid": "fae9b9bf-47a4-4452-a4ff-1dbabfbc1aac"
+                }
+            ],
+            "severity": "error",
+            "type": "hole_to_hole"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+1V2] on B.Cu, length 0.0829 mm",
+                    "pos": {
+                        "x": 133.713728,
+                        "y": 117.483971
+                    },
+                    "uuid": "ce0cfb3f-23ab-41cf-a8bd-6d730d7711da"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 122.45,
+                        "y": 101.2125
+                    },
+                    "uuid": "03d00480-69f0-466f-9691-4654e8cb1cb9"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.0005 mm",
+                    "pos": {
+                        "x": 126.412,
+                        "y": 102.85
+                    },
+                    "uuid": "0cb5b0af-90b0-4263-aaa4-beb0d40e5ea5"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.0505 mm",
+                    "pos": {
+                        "x": 135.938,
+                        "y": 115.8
+                    },
+                    "uuid": "0e02e974-ce3b-4dcc-a4ec-4d002e05bcbb"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 116.65,
+                        "y": 101.2125
+                    },
+                    "uuid": "0ee29a96-7e14-4901-8934-1752af7ed16b"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.2121 mm",
+                    "pos": {
+                        "x": 106.3625,
+                        "y": 102.85
+                    },
+                    "uuid": "16735216-1e4f-44f7-bc86-4d3054096eda"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 133.15,
+                        "y": 132.9125
+                    },
+                    "uuid": "380e0761-8032-4a77-80e6-7483cc2e5f2e"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.2285 mm",
+                    "pos": {
+                        "x": 105.6375,
+                        "y": 125.4607
+                    },
+                    "uuid": "3fb07df1-910f-4385-9e01-493977d4a826"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 128.55,
+                        "y": 132.9125
+                    },
+                    "uuid": "74863775-aff9-4a5c-b325-72f05a46b09f"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.0005 mm",
+                    "pos": {
+                        "x": 116.888,
+                        "y": 101.95
+                    },
+                    "uuid": "8de076ef-5b45-47fd-aef0-bf598837184c"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.1505 mm",
+                    "pos": {
+                        "x": 102.1,
+                        "y": 126.462
+                    },
+                    "uuid": "b24d98c9-8817-42af-8555-cc29296cf871"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.0495 mm",
+                    "pos": {
+                        "x": 106.75,
+                        "y": 103.738
+                    },
+                    "uuid": "be1f36e5-ec27-4193-b157-fb435d90110f"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [GND] on B.Cu, length 0.2121 mm",
+                    "pos": {
+                        "x": 122.6375,
+                        "y": 101.95
+                    },
+                    "uuid": "c3cd46dd-8564-4d2d-a32b-2be32fe6ed28"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART3_TXD] on B.Cu, length 0.2000 mm",
+                    "pos": {
+                        "x": 133.15,
+                        "y": 129.7875
+                    },
+                    "uuid": "13b61cd7-f3bc-48b5-b7c1-a4fc75a559ad"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+1V8] on F.Cu, length 0.1414 mm",
+                    "pos": {
+                        "x": 104.3375,
+                        "y": 124.2
+                    },
+                    "uuid": "62ce0e20-c03a-48a3-b25a-94ae3665f1ed"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [+1V8] on F.Cu, length 0.0875 mm",
+                    "pos": {
+                        "x": 128.537399,
+                        "y": 120.7426
+                    },
+                    "uuid": "86012524-969f-4bd8-a024-9e8ed6bfa559"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Blind via [JTAG_EN] on F.Cu - In3.Cu",
+                    "pos": {
+                        "x": 117.4,
+                        "y": 119.0
+                    },
+                    "uuid": "d6ad072b-4ecb-46d1-b827-33aae47842da"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART1_TXD] on B.Cu, length 0.2000 mm",
+                    "pos": {
+                        "x": 128.55,
+                        "y": 129.7875
+                    },
+                    "uuid": "d7bec45f-af71-4cb5-8a67-75a8ced45458"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [IMU0_MISO] on In3.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 128.5875,
+                        "y": 119.3
+                    },
+                    "uuid": "33e6d6b1-5130-479f-8601-a7c74f68fda4"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_TXD] on F.Cu, length 0.0908 mm",
+                    "pos": {
+                        "x": 120.5,
+                        "y": 123.166666
+                    },
+                    "uuid": "63bc214b-c626-42ad-97d2-827076c93851"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_TXD] on B.Cu, length 0.0700 mm",
+                    "pos": {
+                        "x": 129.112,
+                        "y": 130.3
+                    },
+                    "uuid": "c9114819-4592-4bec-80da-cd532e16116a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_TXD] on In2.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 127.6,
+                        "y": 129.192399
+                    },
+                    "uuid": "74d737f5-7683-4ffd-8730-c10191375f38"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_TXD] on In2.Cu, length 0.0707 mm",
+                    "pos": {
+                        "x": 122.1125,
+                        "y": 127.6
+                    },
+                    "uuid": "9cb8379e-0e2e-4580-a696-dd555fe8dc3d"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_TXD] on In3.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 107.0125,
+                        "y": 125.6
+                    },
+                    "uuid": "188e0e64-5eec-40e6-9b25-acac482babc7"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [SD1_REXT] on In3.Cu, length 0.0976 mm",
+                    "pos": {
+                        "x": 105.55,
+                        "y": 113.7
+                    },
+                    "uuid": "8ec438c2-10a6-4ef1-923d-675b711cf0ca"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [SD0_REFRET] on In3.Cu, length 0.0574 mm",
+                    "pos": {
+                        "x": 112.9,
+                        "y": 113.4
+                    },
+                    "uuid": "060cd60e-5075-4a56-9e1c-05d20c6304ab"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [SD0_REFRET] on In3.Cu, length 0.2488 mm",
+                    "pos": {
+                        "x": 113.4556,
+                        "y": 113.2793
+                    },
+                    "uuid": "851413eb-59d8-40ad-b543-d4bb4a3d54b7"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART2_TXD] on B.Cu, length 0.0700 mm",
+                    "pos": {
+                        "x": 133.712,
+                        "y": 130.3
+                    },
+                    "uuid": "bd419e93-df6f-4cce-a470-4527de4311c6"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_RXD] on In6.Cu, length 1.0198 mm",
+                    "pos": {
+                        "x": 105.6685,
+                        "y": 122.5211
+                    },
+                    "uuid": "379466d3-2649-40b8-9fb7-99889a50d718"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART0_RXD] on In6.Cu, length 13.0887 mm",
+                    "pos": {
+                        "x": 124.9031,
+                        "y": 128.8633
+                    },
+                    "uuid": "5117428d-7bac-45c8-91ec-3c0c122772f8"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [JTAG_TDO] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 119.4,
+                        "y": 121.0
+                    },
+                    "uuid": "e79c65cf-9701-4802-a8a6-0721feee485b"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [JTAG_TDI] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 119.4,
+                        "y": 120.2
+                    },
+                    "uuid": "bb490a79-02bd-409f-96c0-720df479f741"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART6_TXD] on In2.Cu, length 0.3500 mm",
+                    "pos": {
+                        "x": 132.35,
+                        "y": 121.55
+                    },
+                    "uuid": "a9e5ea2b-5b42-495b-95f8-2cbf0632f65b"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART6_TXD] on In2.Cu, length 0.0739 mm",
+                    "pos": {
+                        "x": 131.165151,
+                        "y": 120.365151
+                    },
+                    "uuid": "f2ef3ad1-ae73-498a-a11e-5e98b5d116b3"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART6_TXD] on In5.Cu, length 0.0689 mm",
+                    "pos": {
+                        "x": 120.5,
+                        "y": 118.35
+                    },
+                    "uuid": "092437ad-31b6-4304-b7da-fe0044968562"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART6_TXD] on In5.Cu, length 7.6500 mm",
+                    "pos": {
+                        "x": 120.15,
+                        "y": 118.3
+                    },
+                    "uuid": "8ae6ab9e-00d9-4684-b3c1-6f37dc883443"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS485_DE4] on B.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 126.5,
+                        "y": 126.25
+                    },
+                    "uuid": "444f16e7-6964-4bd0-af13-cb66809f36c6"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS485_DE4] on B.Cu, length 0.0235 mm",
+                    "pos": {
+                        "x": 124.75,
+                        "y": 126.65
+                    },
+                    "uuid": "8921d5b5-9d49-4f6d-a1cd-206fb75d58bb"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS485_DE4] on B.Cu, length 0.6000 mm",
+                    "pos": {
+                        "x": 125.8,
+                        "y": 123.25
+                    },
+                    "uuid": "c4687282-721c-46d1-bcd5-e0de81f4e945"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS485_DE5] on B.Cu, length 1.1673 mm",
+                    "pos": {
+                        "x": 120.4851,
+                        "y": 121.6524
+                    },
+                    "uuid": "44bb0793-e0d1-449d-9b9d-1c82fe1cbaf9"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS485_DE5] on B.Cu, length 1.1862 mm",
+                    "pos": {
+                        "x": 127.4182,
+                        "y": 125.6731
+                    },
+                    "uuid": "93e70543-9cde-46b1-a8a0-49f5c18e9455"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [JTAG_TMS] on F.Cu, length 0.1000 mm",
+                    "pos": {
+                        "x": 132.05,
+                        "y": 119.2
+                    },
+                    "uuid": "d73cbde3-c8d5-4290-92ef-826b1ef6d42d"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [JTAG_TMS] on In5.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 128.5,
+                        "y": 117.45
+                    },
+                    "uuid": "ceefc25a-bda6-45ae-b87f-834d9d0a6d3b"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [IMU1_INT] on In6.Cu, length 0.0669 mm",
+                    "pos": {
+                        "x": 128.0,
+                        "y": 110.5
+                    },
+                    "uuid": "187229b8-bda5-409e-b1a7-146812b9ee26"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [IMU1_INT] on In6.Cu, length 2.8430 mm",
+                    "pos": {
+                        "x": 127.8366,
+                        "y": 110.4416
+                    },
+                    "uuid": "f0e43556-7cce-4801-9073-d89f644275ad"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [UART2_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 121.0,
+                        "y": 121.8
+                    },
+                    "uuid": "d07b8eb3-cd97-497b-9ef6-c3f20d11f046"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART2_RXD] on B.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 134.0,
+                        "y": 129.949999
+                    },
+                    "uuid": "fd393059-bdc6-4c2f-88d4-35f66c1b2d43"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART2_RXD] on In3.Cu, length 0.3536 mm",
+                    "pos": {
+                        "x": 133.0,
+                        "y": 129.8
+                    },
+                    "uuid": "1212f44e-a5a7-4438-a943-318c0c299384"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART3_RXD] on In6.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 125.8,
+                        "y": 126.45
+                    },
+                    "uuid": "1af0935a-8c13-4af0-90ec-aff7d74c2c6a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [UART3_RXD] on In6.Cu, length 0.0608 mm",
+                    "pos": {
+                        "x": 125.95,
+                        "y": 127.4
+                    },
+                    "uuid": "3d045c4f-06c2-40a0-9ee6-0e6e6e390dff"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [RS485_DE7] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 121.0,
+                        "y": 117.0
+                    },
+                    "uuid": "510c7fca-f5da-41c0-9a96-be67b5ea38e6"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Blind via [PPS_OUT] on F.Cu - In3.Cu",
+                    "pos": {
+                        "x": 121.4,
+                        "y": 119.0
+                    },
+                    "uuid": "28ee62eb-9037-4cb5-be09-673266576e8b"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [PPS_OUT] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 110.9,
+                        "y": 120.94
+                    },
+                    "uuid": "a71d2193-f970-4870-a71d-b1432a4b50ed"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [CAM_FSYNC_INT] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 121.8,
+                        "y": 117.0
+                    },
+                    "uuid": "4e5899cf-8910-4000-9099-2827f55ce100"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAM_I2C1_SDA] on In5.Cu, length 0.0846 mm",
+                    "pos": {
+                        "x": 128.009999,
+                        "y": 109.6
+                    },
+                    "uuid": "41de409c-9acd-47a2-a6f5-c32beb8ed4e4"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [ADP_SPARE1_P] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 124.2,
+                        "y": 113.8
+                    },
+                    "uuid": "7094f354-289a-4451-a1d7-4f55c3830a0b"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN7_RXD] on In5.Cu, length 0.2828 mm",
+                    "pos": {
+                        "x": 126.0,
+                        "y": 124.45
+                    },
+                    "uuid": "be16f4ea-151a-468e-b6c2-8fc3aa09d807"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN2_TXD] on In5.Cu, length 0.0891 mm",
+                    "pos": {
+                        "x": 104.75,
+                        "y": 121.35
+                    },
+                    "uuid": "260a91a4-bee9-45c4-9772-dc7a809e9c0e"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_TXD] on F.Cu, length 0.8485 mm",
+                    "pos": {
+                        "x": 132.949999,
+                        "y": 121.7
+                    },
+                    "uuid": "e40ef53d-30c1-4711-8429-c5a890b6079a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_TXD] on In2.Cu, length 0.2500 mm",
+                    "pos": {
+                        "x": 131.85,
+                        "y": 119.05
+                    },
+                    "uuid": "0a82cb40-0f32-497d-ac33-ce671231b299"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_TXD] on In2.Cu, length 0.0500 mm",
+                    "pos": {
+                        "x": 112.4,
+                        "y": 129.35
+                    },
+                    "uuid": "57dcfbf7-3259-4556-96d5-03fef0142eea"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_TXD] on In2.Cu, length 0.1414 mm",
+                    "pos": {
+                        "x": 112.1,
+                        "y": 129.4
+                    },
+                    "uuid": "a7b25517-d061-46b2-942e-528767d05047"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN_STB_A] on B.Cu, length 0.6051 mm",
+                    "pos": {
+                        "x": 111.9869,
+                        "y": 129.9016
+                    },
+                    "uuid": "32aff487-2f6b-4cc0-b061-56bb55582ea1"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN_STB_A] on In6.Cu, length 1.2796 mm",
+                    "pos": {
+                        "x": 112.3819,
+                        "y": 130.9017
+                    },
+                    "uuid": "ced36ce6-84e7-4295-9a54-2254a3d7f4c8"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN_STB_A] on In6.Cu, length 0.0713 mm",
+                    "pos": {
+                        "x": 111.299161,
+                        "y": 130.9017
+                    },
+                    "uuid": "fcceb1e9-9d4f-42b3-b1f8-0483ef2a0339"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Blind via [CAN1_TXD] on F.Cu - In3.Cu",
+                    "pos": {
+                        "x": 125.4,
+                        "y": 119.8
+                    },
+                    "uuid": "e23ee037-0ca5-4391-86e4-3a6dc23d37c4"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [CAN9_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 119.75,
+                        "y": 129.35
+                    },
+                    "uuid": "bf0e948b-6ec8-4ad5-a7be-235151fd4f7c"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [CAN9_RXD] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 126.6,
+                        "y": 121.8
+                    },
+                    "uuid": "c86cbf98-30c9-4e6e-b310-c65b769d8905"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN8_TXD] on In3.Cu, length 0.0544 mm",
+                    "pos": {
+                        "x": 113.95,
+                        "y": 131.371427
+                    },
+                    "uuid": "45dc9b22-5db5-48a0-8a65-47be7ddeaefb"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN8_TXD] on In3.Cu, length 0.6000 mm",
+                    "pos": {
+                        "x": 113.95,
+                        "y": 131.8
+                    },
+                    "uuid": "5dad09bc-9e56-41b4-8cab-003580fd5b05"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [SENS_EN] on In3.Cu, length 0.0795 mm",
+                    "pos": {
+                        "x": 130.9453,
+                        "y": 118.8
+                    },
+                    "uuid": "f665302c-00bc-4442-b717-8e9b29bd83bf"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_H] on B.Cu, length 0.9724 mm",
+                    "pos": {
+                        "x": 115.63,
+                        "y": 125.15
+                    },
+                    "uuid": "6e343e1e-bdf0-425e-a4b3-25a7743d7476"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN3_H] on B.Cu, length 0.8451 mm",
+                    "pos": {
+                        "x": 111.0051,
+                        "y": 127.4899
+                    },
+                    "uuid": "a3778222-ed6a-4e1b-807c-4fe78943347a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_H] on B.Cu, length 0.6364 mm",
+                    "pos": {
+                        "x": 120.28,
+                        "y": 125.15
+                    },
+                    "uuid": "00768f07-fb9a-4a41-844e-a4ad843e4638"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_H] on B.Cu, length 0.0784 mm",
+                    "pos": {
+                        "x": 119.0,
+                        "y": 127.31
+                    },
+                    "uuid": "bebc5770-ef0b-49ea-8ef8-a4d127fd2f49"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_H] on In8.Cu, length 0.5191 mm",
+                    "pos": {
+                        "x": 111.8437,
+                        "y": 129.254
+                    },
+                    "uuid": "b7e4695c-3703-40c6-b39f-b36a4097d690"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_L] on In2.Cu, length 0.7500 mm",
+                    "pos": {
+                        "x": 107.5,
+                        "y": 125.86
+                    },
+                    "uuid": "642c014f-f83e-4df0-9837-56063703c685"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_L] on In3.Cu, length 0.0707 mm",
+                    "pos": {
+                        "x": 107.55,
+                        "y": 125.91
+                    },
+                    "uuid": "40a7e33a-d5da-4633-9e7b-b7c2ffe0049a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_L] on In3.Cu, length 0.2121 mm",
+                    "pos": {
+                        "x": 111.55,
+                        "y": 129.36
+                    },
+                    "uuid": "8e736e92-57df-46aa-adcd-05dcaf123ad2"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN4_L] on In3.Cu, length 0.2121 mm",
+                    "pos": {
+                        "x": 113.35,
+                        "y": 129.509999
+                    },
+                    "uuid": "c00878a1-5429-46f4-8694-875e52b99a37"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN5_L] on In3.Cu, length 0.0001 mm",
+                    "pos": {
+                        "x": 105.9825,
+                        "y": 125.8967
+                    },
+                    "uuid": "4f19067d-8c5b-4aba-8948-6a8ae4107202"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_H] on F.Cu, length 0.1730 mm",
+                    "pos": {
+                        "x": 112.0326,
+                        "y": 130.0716
+                    },
+                    "uuid": "5139c155-0cbf-46d1-8d4e-fd81a0c49655"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_H] on B.Cu, length 0.2739 mm",
+                    "pos": {
+                        "x": 108.7813,
+                        "y": 123.9279
+                    },
+                    "uuid": "a2cdc3a5-9e83-4851-ae15-260c61af8ac7"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_H] on B.Cu, length 0.1549 mm",
+                    "pos": {
+                        "x": 107.4835,
+                        "y": 124.0374
+                    },
+                    "uuid": "dab98651-2374-43e6-9fda-02c82b336bbf"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_H] on In5.Cu, length 0.6363 mm",
+                    "pos": {
+                        "x": 112.4071,
+                        "y": 126.9458
+                    },
+                    "uuid": "ab1f8bf8-b153-4e09-9212-0828bbcbbd1a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_L] on F.Cu, length 1.3151 mm",
+                    "pos": {
+                        "x": 112.3201,
+                        "y": 129.9739
+                    },
+                    "uuid": "09d0c0af-964b-4f3c-a992-ef021f9eeeca"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN6_L] on In6.Cu, length 0.3439 mm",
+                    "pos": {
+                        "x": 116.1637,
+                        "y": 129.9739
+                    },
+                    "uuid": "16f78fa1-fe48-4c68-b3ea-7b0eef30218a"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN7_H] on B.Cu, length 1.2060 mm",
+                    "pos": {
+                        "x": 117.6462,
+                        "y": 129.3567
+                    },
+                    "uuid": "1883ae9d-0fdb-44dd-8e19-b375fbe10b34"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [CAN7_H] on B.Cu, length 0.4085 mm",
+                    "pos": {
+                        "x": 116.8204,
+                        "y": 130.591
+                    },
+                    "uuid": "18967816-e0ab-45fa-8785-d805a397c30c"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS232_0_RX] on F.Cu, length 0.4243 mm",
+                    "pos": {
+                        "x": 122.1,
+                        "y": 127.46
+                    },
+                    "uuid": "27a8a750-210d-412c-9e1a-9e6cb33487c2"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [RS232_3_TX] on F.Cu, length 0.4000 mm",
+                    "pos": {
+                        "x": 124.55,
+                        "y": 130.11
+                    },
+                    "uuid": "c8d609ca-e26e-4b35-a8bc-7ac317b516cc"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [IMU1_SCLK_SCL_F] on F.Cu, length 4.2214 mm",
+                    "pos": {
+                        "x": 131.25,
+                        "y": 129.2291
+                    },
+                    "uuid": "31b6c967-f574-43af-ac79-16aa3269b2d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Track has unconnected end",
+            "items": [
+                {
+                    "description": "Track [IMU1_SCLK_SCL_F] on In5.Cu, length 0.4209 mm",
+                    "pos": {
+                        "x": 135.2386,
+                        "y": 132.112
+                    },
+                    "uuid": "fcb8f7a3-8b1b-4bb5-8ef7-7e1358bab4ee"
+                }
+            ],
+            "severity": "warning",
+            "type": "track_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [VCAM] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 117.8,
+                        "y": 119.4
+                    },
+                    "uuid": "66a547c8-c94d-43d2-b494-484d2e8e7316"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [CAPT_PWR_EN] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 112.1,
+                        "y": 122.14
+                    },
+                    "uuid": "a6d59124-3600-4852-8cee-7e6daaeba663"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        },
+        {
+            "description": "Via is not connected or connected on only one layer",
+            "items": [
+                {
+                    "description": "Via [CFG_PROGRAMN] on F.Cu - B.Cu",
+                    "pos": {
+                        "x": 111.3,
+                        "y": 122.14
+                    },
+                    "uuid": "e601732a-63a0-4382-aa81-cd519996edab"
+                }
+            ],
+            "severity": "warning",
+            "type": "via_dangling"
+        }
+    ]
+}
