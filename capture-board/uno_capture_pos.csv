@@ -92,7 +92,7 @@ Ref,Val,Package,PosX,PosY,Rot,Side
 "FB2","120R 0402","L_0402_1005Metric",29.800000,21.000000,0.000000,bottom
 "FID4","fiducial","Fiducial_0.5mm_Mask1mm",3.000000,24.000000,0.000000,bottom
 "FID5","fiducial","Fiducial_0.5mm_Mask1mm",22.000000,24.000000,0.000000,bottom
-"FID6","fiducial","Fiducial_0.5mm_Mask1mm",37.500000,25.000000,0.000000,bottom
+"FID6","fiducial","Fiducial_0.5mm_Mask1mm",41.500000,25.000000,0.000000,bottom
 "J1","Hirose DF40HC(4.0)-80DS-0.4V(51)","Hirose_DF40HC(4.0)-80DS-0.4V_2x40_P0.4mm",11.100000,14.000000,0.000000,bottom
 "L30","Murata DFE201610P-R47M","L_Murata_DFE201610P",31.449999,9.500000,0.000000,bottom
 "L31","Murata DFE201610P-R47M","L_Murata_DFE201610P",37.450000,9.500000,0.000000,bottom

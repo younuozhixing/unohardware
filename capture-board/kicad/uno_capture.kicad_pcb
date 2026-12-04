@@ -43273,7 +43273,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "c8f6ea26-6a30-4b7f-8b9f-c3f0ee19098e")
-		(at 137.5 109)
+		(at 141.5 109)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID6"
@@ -55010,7 +55010,7 @@
 	)
 	(gr_rect
 		(start 100 105)
-		(end 140 129)
+		(end 144 129)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -55053,7 +55053,7 @@
 	)
 	(gr_line
 		(start 100.8 134)
-		(end 139.2 134)
+		(end 143.2 134)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -55062,7 +55062,7 @@
 		(uuid "9777ff0c-1873-4e61-825c-34f2ee176e28")
 	)
 	(gr_line
-		(start 139.2 100)
+		(start 143.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -55072,9 +55072,9 @@
 		(uuid "ff812b17-9922-453a-8ca7-1c969502a9c6")
 	)
 	(gr_arc
-		(start 139.2 100)
-		(mid 139.765685 100.234315)
-		(end 140 100.8)
+		(start 143.2 100)
+		(mid 143.765685 100.234315)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -55083,9 +55083,9 @@
 		(uuid "89b14685-5f22-4c6b-adb0-d1c041518a21")
 	)
 	(gr_arc
-		(start 140 133.199999)
-		(mid 139.765686 133.765685)
-		(end 139.2 134)
+		(start 144 133.199999)
+		(mid 143.765686 133.765685)
+		(end 143.2 134)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -55094,8 +55094,8 @@
 		(uuid "7cd75a00-2136-4519-a420-7c885ff5f533")
 	)
 	(gr_line
-		(start 140 133.199999)
-		(end 140 100.8)
+		(start 144 133.199999)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -55151,7 +55151,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "Capture board  40 x 34 mm  10 layers"
+	(gr_text "Capture board  44 x 34 mm  10 layers"
 		(at 100 136 0)
 		(layer "Cmts.User")
 		(uuid "9065ec78-916a-4605-91ad-6a2992d00254")

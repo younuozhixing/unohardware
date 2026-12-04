@@ -278,7 +278,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "325a2736-e980-4f6d-92f6-b607c9bcd388")
-		(at 139 133.199999)
+		(at 143 133.199999)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID3"
@@ -578,7 +578,7 @@
 	(footprint "uno:IMDT_SOM_BGA504"
 		(layer "F.Cu")
 		(uuid "3f1e49ce-a88c-47d7-b0ab-3816733afd0e")
-		(at 120 117)
+		(at 122 117)
 		(property "Reference" "U1"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -7880,7 +7880,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "58bccdef-6b0d-4663-9b6f-648c65ec75c1")
-		(at 139 100.8)
+		(at 143 100.8)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID2"
@@ -8544,7 +8544,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "097b2c65-f1d9-4101-ab6a-685f1126ceb0")
-		(at 138 125)
+		(at 142 125)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID5"
@@ -10061,7 +10061,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "a053cb8b-6541-471c-8ec8-ae3d1406dcf2")
-		(at 138 109)
+		(at 142 109)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID6"
@@ -11807,7 +11807,7 @@
 	)
 	(gr_line
 		(start 100.8 134)
-		(end 139.2 134)
+		(end 143.2 134)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11816,8 +11816,8 @@
 		(uuid "81227c10-ab7c-46de-8224-62c80bc1020f")
 	)
 	(gr_line
-		(start 104.15 105.15)
-		(end 104.15 128.85)
+		(start 106.15 105.15)
+		(end 106.15 128.85)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11826,9 +11826,9 @@
 		(uuid "f31d291b-e71b-4989-b1f2-d25d6f6d5866")
 	)
 	(gr_arc
-		(start 104.15 105.15)
-		(mid 104.267157 104.867157)
-		(end 104.55 104.75)
+		(start 106.15 105.15)
+		(mid 106.267157 104.867157)
+		(end 106.55 104.75)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11837,9 +11837,9 @@
 		(uuid "aabc032d-7f75-4286-bee2-e28006706ae6")
 	)
 	(gr_arc
-		(start 104.55 129.25)
-		(mid 104.267157 129.132843)
-		(end 104.15 128.85)
+		(start 106.55 129.25)
+		(mid 106.267157 129.132843)
+		(end 106.15 128.85)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11848,8 +11848,8 @@
 		(uuid "ec1c024b-14de-4629-badd-1bf6128196d8")
 	)
 	(gr_line
-		(start 104.55 129.25)
-		(end 135.45 129.25)
+		(start 106.55 129.25)
+		(end 137.45 129.25)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11858,8 +11858,8 @@
 		(uuid "13bdcc44-b5bc-463c-b528-e472a56f89ab")
 	)
 	(gr_line
-		(start 135.45 104.75)
-		(end 104.55 104.75)
+		(start 137.45 104.75)
+		(end 106.55 104.75)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11868,9 +11868,9 @@
 		(uuid "ca578a1c-d102-4522-97dc-68d2a63540cf")
 	)
 	(gr_arc
-		(start 135.45 104.75)
-		(mid 135.732843 104.867157)
-		(end 135.85 105.15)
+		(start 137.45 104.75)
+		(mid 137.732843 104.867157)
+		(end 137.85 105.15)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11879,9 +11879,9 @@
 		(uuid "a3122321-3fd2-4133-8398-2b2aaae371db")
 	)
 	(gr_arc
-		(start 135.85 128.85)
-		(mid 135.732843 129.132843)
-		(end 135.45 129.25)
+		(start 137.85 128.85)
+		(mid 137.732843 129.132843)
+		(end 137.45 129.25)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11890,8 +11890,8 @@
 		(uuid "77e23ba8-ce34-4c32-b38f-04064c9f2fad")
 	)
 	(gr_line
-		(start 135.85 128.85)
-		(end 135.85 105.15)
+		(start 137.85 128.85)
+		(end 137.85 105.15)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11900,7 +11900,7 @@
 		(uuid "478f0e24-6d1f-4758-b296-b62d930a734b")
 	)
 	(gr_line
-		(start 139.2 100)
+		(start 143.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -11910,9 +11910,9 @@
 		(uuid "55a8c275-d8ee-4aba-a583-ed7ae68ea57d")
 	)
 	(gr_arc
-		(start 139.2 100)
-		(mid 139.765685 100.234315)
-		(end 140 100.8)
+		(start 143.2 100)
+		(mid 143.765685 100.234315)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11921,9 +11921,9 @@
 		(uuid "76dfb314-65bd-4a2e-b4c8-7a842a3fa578")
 	)
 	(gr_arc
-		(start 140 133.199999)
-		(mid 139.765686 133.765685)
-		(end 139.2 134)
+		(start 144 133.199999)
+		(mid 143.765686 133.765685)
+		(end 143.2 134)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11932,8 +11932,8 @@
 		(uuid "8cdcfc47-7fcf-4b53-8ab7-37bb70542626")
 	)
 	(gr_line
-		(start 140 133.199999)
-		(end 140 100.8)
+		(start 144 133.199999)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11977,7 +11977,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "Module frame  40 x 34 mm  8 layers"
+	(gr_text "Module frame  44 x 34 mm  8 layers"
 		(at 100 136 0)
 		(layer "Cmts.User")
 		(uuid "a3ed062b-505a-470e-a004-dba2985d2da6")
@@ -12015,7 +12015,7 @@
 		)
 		(polygon
 			(pts
-				(xy 103.8 129.6) (xy 136.2 129.6) (xy 136.2 104.4) (xy 103.8 104.4)
+				(xy 105.8 129.6) (xy 138.2 129.6) (xy 138.2 104.4) (xy 105.8 104.4)
 			)
 		)
 	)
@@ -12045,7 +12045,7 @@
 		)
 		(polygon
 			(pts
-				(xy 122.35 130.75) (xy 123.05 130.75) (xy 123.05 131.45) (xy 122.35 131.45)
+				(xy 124.35 130.75) (xy 125.05 130.75) (xy 125.05 131.45) (xy 124.35 131.45)
 			)
 		)
 	)
@@ -12075,7 +12075,7 @@
 		)
 		(polygon
 			(pts
-				(xy 120.55 130.75) (xy 121.25 130.75) (xy 121.25 131.45) (xy 120.55 131.45)
+				(xy 122.55 130.75) (xy 123.25 130.75) (xy 123.25 131.45) (xy 122.55 131.45)
 			)
 		)
 	)
@@ -12105,7 +12105,7 @@
 		)
 		(polygon
 			(pts
-				(xy 131.35 102.55) (xy 132.05 102.55) (xy 132.05 103.25) (xy 131.35 103.25)
+				(xy 133.35 102.55) (xy 134.05 102.55) (xy 134.05 103.25) (xy 133.35 103.25)
 			)
 		)
 	)
@@ -12135,7 +12135,7 @@
 		)
 		(polygon
 			(pts
-				(xy 119.35 130.75) (xy 120.05 130.75) (xy 120.05 131.45) (xy 119.35 131.45)
+				(xy 121.35 130.75) (xy 122.05 130.75) (xy 122.05 131.45) (xy 121.35 131.45)
 			)
 		)
 	)
@@ -12165,7 +12165,7 @@
 		)
 		(polygon
 			(pts
-				(xy 103.15 116.35) (xy 103.85 116.35) (xy 103.85 117.05) (xy 103.15 117.05)
+				(xy 105.15 116.35) (xy 105.85 116.35) (xy 105.85 117.05) (xy 105.15 117.05)
 			)
 		)
 	)
@@ -12195,7 +12195,7 @@
 		)
 		(polygon
 			(pts
-				(xy 130.75 102.55) (xy 131.45 102.55) (xy 131.45 103.25) (xy 130.75 103.25)
+				(xy 132.75 102.55) (xy 133.45 102.55) (xy 133.45 103.25) (xy 132.75 103.25)
 			)
 		)
 	)
@@ -12225,7 +12225,7 @@
 		)
 		(polygon
 			(pts
-				(xy 121.15 102.55) (xy 121.85 102.55) (xy 121.85 103.25) (xy 121.15 103.25)
+				(xy 123.15 102.55) (xy 123.85 102.55) (xy 123.85 103.25) (xy 123.15 103.25)
 			)
 		)
 	)
@@ -12255,7 +12255,7 @@
 		)
 		(polygon
 			(pts
-				(xy 112.15 102.55) (xy 112.85 102.55) (xy 112.85 103.25) (xy 112.15 103.25)
+				(xy 114.15 102.55) (xy 114.85 102.55) (xy 114.85 103.25) (xy 114.15 103.25)
 			)
 		)
 	)
@@ -12285,7 +12285,7 @@
 		)
 		(polygon
 			(pts
-				(xy 120.55 102.55) (xy 121.25 102.55) (xy 121.25 103.25) (xy 120.55 103.25)
+				(xy 122.55 102.55) (xy 123.25 102.55) (xy 123.25 103.25) (xy 122.55 103.25)
 			)
 		)
 	)
@@ -12315,7 +12315,7 @@
 		)
 		(polygon
 			(pts
-				(xy 118.75 102.55) (xy 119.45 102.55) (xy 119.45 103.25) (xy 118.75 103.25)
+				(xy 120.75 102.55) (xy 121.45 102.55) (xy 121.45 103.25) (xy 120.75 103.25)
 			)
 		)
 	)
@@ -12345,7 +12345,7 @@
 		)
 		(polygon
 			(pts
-				(xy 125.95 130.75) (xy 126.65 130.75) (xy 126.65 131.45) (xy 125.95 131.45)
+				(xy 127.95 130.75) (xy 128.65 130.75) (xy 128.65 131.45) (xy 127.95 131.45)
 			)
 		)
 	)
@@ -12375,7 +12375,7 @@
 		)
 		(polygon
 			(pts
-				(xy 126.55 102.55) (xy 127.25 102.55) (xy 127.25 103.25) (xy 126.55 103.25)
+				(xy 128.55 102.55) (xy 129.25 102.55) (xy 129.25 103.25) (xy 128.55 103.25)
 			)
 		)
 	)
@@ -12405,7 +12405,7 @@
 		)
 		(polygon
 			(pts
-				(xy 121.15 130.75) (xy 121.85 130.75) (xy 121.85 131.45) (xy 121.15 131.45)
+				(xy 123.15 130.75) (xy 123.85 130.75) (xy 123.85 131.45) (xy 123.15 131.45)
 			)
 		)
 	)

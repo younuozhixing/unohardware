@@ -14498,7 +14498,7 @@
 	)
 	(gr_line
 		(start 100.8 124)
-		(end 139.2 124)
+		(end 143.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -14507,7 +14507,7 @@
 		(uuid "ad6b457b-f8a4-4107-830f-62927c6922ca")
 	)
 	(gr_line
-		(start 139.2 100)
+		(start 143.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -14517,9 +14517,9 @@
 		(uuid "40ec086e-c652-4423-983f-6a9412cc73e6")
 	)
 	(gr_arc
-		(start 139.2 100)
-		(mid 139.765685 100.234315)
-		(end 140 100.8)
+		(start 143.2 100)
+		(mid 143.765685 100.234315)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -14528,9 +14528,9 @@
 		(uuid "5bc584ca-f469-4273-ad3f-904911385ae3")
 	)
 	(gr_arc
-		(start 140 123.2)
-		(mid 139.765685 123.765685)
-		(end 139.2 124)
+		(start 144 123.2)
+		(mid 143.765685 123.765685)
+		(end 143.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -14539,8 +14539,8 @@
 		(uuid "e8ba010b-4b45-447c-8e09-e2e930fcebc5")
 	)
 	(gr_line
-		(start 140 123.2)
-		(end 140 100.8)
+		(start 144 123.2)
+		(end 144 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -14584,7 +14584,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "GMSL2 adapter (ADP-G)  40 x 24 mm  4 layers"
+	(gr_text "GMSL2 adapter (ADP-G)  44 x 24 mm  4 layers"
 		(at 100 126 0)
 		(layer "Cmts.User")
 		(uuid "f12cd8ae-3b15-48a5-925b-0eb0cab34234")
