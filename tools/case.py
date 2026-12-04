@@ -207,6 +207,11 @@ def levels(adapter, lift=0.0):
     return dict(adp=z_adp, cap=z_cap, cmp=z_cmp, som=z_som, top=z_top, sock=z_adp - outer / 2)
 
 
+def _lip_lines(end, y_spans, z_level):
+    """Generate OpenSCAD lip() calls for one board's ledge at one z level, at both ends."""
+    return "\n".join(f"    lip({end}, {a:.2f}, {b:.2f}, {z_level});" for a, b in y_spans)
+
+
 def _blocks(b, z, parts_height):
     """Boxes for one board, in the frame of the case: the PCB and one per part, each
     (x, y, z, w, d, h, kind, board, reference)."""
@@ -319,11 +324,10 @@ def write(capture, adapter, compute, som, others=(), accel=False, name="uno_case
         if not vents[wall]:
             err(f"case: no room for a side vent on the {wall} wall")
     cap_keep = (BH - capture.keep[0][2] + 0.2, BH - capture.keep[0][1] - 0.2)
-    cap_lips = "\n".join(                       # the ledge under the board and the one over it, each cut on its own level
-        f"    lip({e}, {a:.2f}, {b:.2f}, {level});"
-        for e in (0, 1)
-        for level, z0 in (("ZC - LG - LT", z["cap"] - LIP_GAP - LIP_T), ("ZC + TC + LG", z["cap"] + PCB["uno_capture"] + LIP_GAP))
-        for a, b in lip_segments(cap_keep, z0, ports))
+    cap_under = lip_segments(cap_keep, z["cap"] - LIP_GAP - LIP_T, ports)
+    cap_over = lip_segments(cap_keep, z["cap"] + PCB["uno_capture"] + LIP_GAP, ports)
+    cap_lips = "\n".join(_lip_lines(e, seg, level) for e in (0, 1)
+                         for seg, level in ((cap_under, "ZC - LG - LT"), (cap_over, "ZC + TC + LG")) if seg)
     # The compute board's ledge and the frame's, in the strips of its short edges the board keeps free
     # underneath and on top (Board.keep). The board is flipped, so its y is the Y of the case.
 
@@ -334,10 +338,8 @@ def write(capture, adapter, compute, som, others=(), accel=False, name="uno_case
             err(f"case: {sum(b - a for a, b in spans):.1f} mm of ledge under the {name} at each end, need 6 mm")
         return spans
 
-    cmp_lips = "\n".join(f"    lip({e}, {a:.2f}, {b:.2f}, ZM - LG - LT);"
-                         for e in (0, 1) for a, b in ledges("bottom", z["cmp"], "compute board"))
-    som_lips = "\n".join(f"    lip({e}, {a:.2f}, {b:.2f}, ZF - LG - LT);"       # in the gap above the compute board
-                         for e in (0, 1) for a, b in ledges("top", z["som"], "module frame"))
+    cmp_lips = "\n".join(_lip_lines(e, ledges("bottom", z["cmp"], "compute board"), "ZM - LG - LT") for e in (0, 1))
+    som_lips = "\n".join(_lip_lines(e, ledges("top", z["som"], "module frame"), "ZF - LG - LT") for e in (0, 1))
     extra = ""                                  # the other cards, each in the same case
     for o in others:
         if o.keep != adapter.keep or o.h != adapter.h:
@@ -352,9 +354,10 @@ def write(capture, adapter, compute, som, others=(), accel=False, name="uno_case
                   f'if (part == "clash_{o.slug}") '
                   f"intersection() {{ union() {{ half_a(); half_b(); lid(); door(); }} boards_{o.slug}(); }}\n")
     adp_keep = [(BH - adapter.y0 - k[2] + 1.1, BH - adapter.y0 - k[1] - 1.1) for k in adapter.keep][0]
-    adp_lips = "\n".join(                       # the adapter card's lips, cut where a plug leaves through them
-        f"    lip({e}, {a:.2f}, {b:.2f}, ZA - LG - LT);\n    lip({e}, {a:.2f}, {b:.2f}, ZA + TA + LG);"
-        for e in (0, 1) for a, b in lip_segments(adp_keep, z["adp"] - LIP_GAP - LIP_T, ports))
+    adp_under = lip_segments(adp_keep, z["adp"] - LIP_GAP - LIP_T, ports)
+    adp_over = lip_segments(adp_keep, z["adp"] + PCB[adapter.slug] + LIP_GAP, ports)
+    adp_lips = "\n".join(_lip_lines(e, seg, level) for e in (0, 1)
+                         for seg, level in ((adp_under, "ZA - LG - LT"), (adp_over, "ZA + TA + LG")))
     fan_hdr = next(p for p in compute.parts if p.key == "FAN_HDR")
     cubes = "\n".join(f'    color("{COLOR[k]}") translate([{x:.2f}, {y:.2f}, {zz:.2f}]) cube([{w:.2f}, {d:.2f}, {h:.2f}]);'
                       for x, y, zz, w, d, h, k, *_ in blocks)
