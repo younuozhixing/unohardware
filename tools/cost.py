@@ -16,8 +16,12 @@ from bom import NO_PART, PASSIVE
 from model import CATALOG, ROOT, part_class
 
 PRICES = os.path.join(ROOT, "tools", "prices.csv")
-COLUMNS = ("part", "usd", "break", "source", "date", "note")
+COLUMNS = ("part", "usd", "cny", "break", "source", "date", "note")
 ZERO = Decimal("0")
+# The price list is in USD, from the distributors that stock these parts. A CNY view is that list
+# converted at this rate: a planning figure for a 人民币 budget, not 立创's quote. A line that has
+# its own CNY price in prices.csv uses that instead.
+RATE = Decimal("7.2")
 
 
 def load(path=PRICES):
@@ -36,7 +40,8 @@ def load(path=PRICES):
                 usd = Decimal((row.get("usd") or "").strip())
             except InvalidOperation:
                 raise ValueError(f"prices.csv: {part} has no usable price: {row.get('usd')!r}") from None
-            out[part] = dict(usd=usd, qty=(row.get("break") or "").strip(),
+            cny = (row.get("cny") or "").strip()
+            out[part] = dict(usd=usd, cny=Decimal(cny) if cny else None, qty=(row.get("break") or "").strip(),
                              source=(row.get("source") or "").strip(),
                              date=(row.get("date") or "").strip(), note=(row.get("note") or "").strip())
     return out
@@ -80,8 +85,18 @@ def board_lines(boards):
     return list(out.values())
 
 
+def cny_of(p):
+    """CNY per unit: a price kept in CNY for the line, else the USD price at RATE."""
+    if not p:
+        return None
+    if p.get("cny") is not None:
+        return p["cny"]
+    return p["usd"] * RATE
+
+
 def lines(bom_rows, prices):
-    """Costed BOM rows, one per board line: fitted quantity times unit price, or unpriced."""
+    """Costed BOM rows, one per board line: fitted quantity times unit price, or unpriced.
+    USD is the distributor price list; CNY is 立创商城's price for the part 嘉立创 places."""
     out = []
     for r in bom_rows:
         if r["dnp"]:
@@ -89,12 +104,14 @@ def lines(bom_rows, prices):
         if r["cls"] == "copper":
             continue                                  # a test pad is copper, not a part
         p, typical = price(r["part"], r["cls"], prices)
+        cny = cny_of(p)
         qty = r["qty"]
         note = ""
         if p:
             note = typical or p["note"]
         out.append(dict(board=r["board"], part=r["part"], qty=qty, cls=r["cls"], function=r["function"],
                         usd=p["usd"] if p else None, ext=p["usd"] * qty if p else None,
+                        cny=cny, ext_cny=cny * qty if cny is not None else None,
                         source=p["source"] if p else "", date=p["date"] if p else "",
                         note=note or ("no price" if not p else "")))
     return out
@@ -107,10 +124,13 @@ def by_board(costed, boards):
         slug, name = (b, b) if isinstance(b, str) else (b.slug, b.name)
         mine = [c for c in costed if c["board"] == slug]
         priced = [c for c in mine if c["usd"] is not None]
-        out[slug] = dict(name=name, lines=len(mine), priced=len(priced),
+        priced_cny = [c for c in mine if c["cny"] is not None]
+        out[slug] = dict(name=name, lines=len(mine), priced=len(priced), priced_cny=len(priced_cny),
                          placements=sum(c["qty"] for c in mine),
                          placements_priced=sum(c["qty"] for c in priced),
+                         placements_priced_cny=sum(c["qty"] for c in priced_cny),
                          total=sum((c["ext"] for c in priced), ZERO),
+                         total_cny=sum((c["ext_cny"] for c in priced_cny), ZERO),
                          unpriced=sorted({c["part"] for c in mine if c["usd"] is None}))
     return out
 
@@ -127,7 +147,8 @@ def systems(per_board):
     for name, card in SYSTEMS:
         slugs = ("uno_capture", "uno_compute", "uno_som", card)
         out.append(dict(name=name, boards=list(slugs),
-                        total=sum((per_board[s]["total"] for s in slugs), ZERO)))
+                        total=sum((per_board[s]["total"] for s in slugs), ZERO),
+                        total_cny=sum((per_board[s]["total_cny"] for s in slugs), ZERO)))
     return out
 
 
@@ -138,10 +159,13 @@ def write(boards, prices=None, planned=()):
     per = by_board(costed, boards)
     with open(os.path.join(ROOT, "cost.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["board", "part", "qty", "usd_each", "usd_total", "source", "price_date", "note"])
+        w.writerow(["board", "part", "qty", "usd_each", "usd_total", "cny_each", "cny_total", "source", "price_date", "note"])
         for c in sorted(costed, key=lambda c: (c["board"], -(c["ext"] or ZERO), c["part"])):
             w.writerow([c["board"], c["part"], c["qty"], "" if c["usd"] is None else f"{c['usd']:.4f}",
-                        "" if c["ext"] is None else f"{c['ext']:.4f}", c["source"], c["date"], c["note"]])
+                        "" if c["ext"] is None else f"{c['ext']:.4f}",
+                        "" if c["cny"] is None else f"{c['cny']:.4f}",
+                        "" if c["ext_cny"] is None else f"{c['ext_cny']:.4f}",
+                        c["source"], c["date"], c["note"]])
 
     def num(d):
         return f"{d:.2f}"
@@ -149,16 +173,21 @@ def write(boards, prices=None, planned=()):
     estimated = sorted({c["part"] for c in costed if c["source"] == "estimate"})
     return dict(
         priced=sum(1 for c in costed if c["usd"] is not None),
+        priced_cny=sum(1 for c in costed if c["cny"] is not None),
         lines=len(costed),
         date=sorted({p["date"] for c in costed for p in [prices.get(c["part"])] if p and p["date"]}),
         breaks=sorted({int(p["qty"]) for c in costed for p in [prices.get(c["part"])] if p and p["qty"].isdigit()}),
         estimated=estimated,
         planned=len(planned),
-        boards={s: dict(name=d["name"], total=num(d["total"]), lines=d["lines"], priced=d["priced"],
+        boards={s: dict(name=d["name"], total=num(d["total"]), total_cny=num(d["total_cny"]), lines=d["lines"],
+                        priced=d["priced"], priced_cny=d["priced_cny"],
                         placements=d["placements"], placements_priced=d["placements_priced"],
                         unpriced=d["unpriced"]) for s, d in per.items()},
-        systems=[dict(name=s["name"], boards=s["boards"], total=num(s["total"])) for s in systems(per)],
+        systems=[dict(name=s["name"], boards=s["boards"], total=num(s["total"]), total_cny=num(s["total_cny"]))
+                 for s in systems(per)],
         items=[dict(board=c["board"], part=c["part"], qty=c["qty"], function=c["function"], cls=c["cls"],
                     usd=None if c["usd"] is None else f"{c['usd']:.4f}",
                     ext=None if c["ext"] is None else f"{c['ext']:.2f}",
+                    cny=None if c["cny"] is None else f"{c['cny']:.4f}",
+                    ext_cny=None if c["ext_cny"] is None else f"{c['ext_cny']:.2f}",
                     source=c["source"], note=c["note"]) for c in costed])

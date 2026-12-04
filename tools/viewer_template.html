@@ -118,6 +118,8 @@ input[type=range]{accent-color:var(--accent);width:180px}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
 .lbl{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--accent);color:#fff;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow);z-index:1;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .lbl::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;margin-left:-1px;background:var(--accent)}
+.subnav{grid-column:1/-1;display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);align-self:start;width:fit-content;max-width:100%}
+.subnav button{font-size:13px;padding:3px 10px}
 .tools select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
 .ports tr{cursor:pointer}
 .ports tr:hover td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
@@ -176,8 +178,31 @@ const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.
 const hideTip = () => tip.style.opacity = 0;
 
 const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","嘉立创 order"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const LABEL = Object.fromEntries(VIEWS);
+// Seven tabs, not nineteen: a tab holds the views that answer the same question, and a switcher
+// under the header picks among them. The hash still names the exact view, so links keep working.
+const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
+                ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
+                ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
+                ["build", "Build", ["bom", "jlc", "cost"]], ["case", "Case", null]];
 const nav = document.getElementById("nav");
-VIEWS.forEach(([k, label]) => { const b = document.createElement("button"); b.textContent = label; b.dataset.v = k; b.onclick = () => { view = k; sideSel = "top"; render(); }; nav.appendChild(b); });
+const groupSel = {};
+GROUPS.forEach(([k, label, members]) => {
+  const b = document.createElement("button");
+  b.textContent = label; b.dataset.v = k;
+  b.onclick = () => { view = members ? (groupSel[k] || members[0]) : k; sideSel = "top"; render(); };
+  nav.appendChild(b);
+});
+function groupOf(v) { return GROUPS.find(([k, , m]) => (m && m.includes(v)) || k === v) || GROUPS[0]; }
+function highlight() { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", groupOf(view)[0] === b.dataset.v)); }
+function addSubnav(g) {
+  if (!g || !g[2]) return;
+  const d = document.createElement("div");
+  d.className = "subnav";
+  d.innerHTML = g[2].map(k => `<button class="${k === view ? "on" : ""}" data-sub="${k}">${esc(LABEL[k] || k)}</button>`).join("");
+  d.querySelectorAll("button").forEach(b => b.onclick = () => { view = b.dataset.sub; render(); });
+  main.prepend(d);
+}
 
 function setVB(x, y, w, h) { vb = {x, y, w, h}; svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); }
 function fit(w, h, m) { const r = svg.getBoundingClientRect(), a = r.width / Math.max(1, r.height); let W = w + 2 * m, H = h + 2 * m; if (W / H < a) W = H * a; else H = W / a; setVB(-(W - w) / 2, -(H - h) / 2, W, H); }
@@ -436,37 +461,39 @@ function renderCost() {
   const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_som", "Module frame"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
   const NAME = Object.fromEntries(BOARDS);
   const money = v => "$" + (+v).toFixed(2);
+  const rmb = v => "¥" + (+v).toLocaleString("en-US", {maximumFractionDigits: 0});
   const est = new Set(C.estimated);
-  const boards = BOARDS.map(([s, n]) => `<div class="card" style="padding:12px 14px"><div class="l mute" style="font-size:12px">${esc(n)}</div><div class="v" style="font-size:22px;font-weight:650;margin:2px 0 4px">${money(C.boards[s].total)}</div><div class="mute" style="font-size:12px">${C.boards[s].lines} BOM line${C.boards[s].lines === 1 ? "" : "s"}, ${C.boards[s].placements} placement${C.boards[s].placements === 1 ? "" : "s"} fitted; ${C.boards[s].priced === C.boards[s].lines ? "every line priced" : `${C.boards[s].priced} of ${C.boards[s].lines} priced`}</div></div>`).join("");
-  const sys = C.systems.map(s => `<div class="row" data-sys="${esc(s.boards.join(","))}" title="Open the capture board"><div class="name">${esc(s.name)}</div><div class="mute" style="font-size:12px">${s.boards.map(b => NAME[b]).join(" + ")}</div><div class="num">${money(s.total)}</div></div>`).join("");
+  const boards = BOARDS.map(([s, n]) => `<div class="card" style="padding:12px 14px"><div class="l mute" style="font-size:12px">${esc(n)}</div><div class="v" style="font-size:22px;font-weight:650;margin:2px 0 4px">${rmb(C.boards[s].total_cny)}</div><div class="mute" style="font-size:12px">${money(C.boards[s].total)} at ¥7.2/$; ${C.boards[s].lines} BOM line${C.boards[s].lines === 1 ? "" : "s"}, ${C.boards[s].placements} placement${C.boards[s].placements === 1 ? "" : "s"} fitted; ${C.boards[s].priced === C.boards[s].lines ? "every line priced" : `${C.boards[s].priced} of ${C.boards[s].lines} priced`}</div></div>`).join("");
+  const sys = C.systems.map(s => `<div class="row" data-sys="${esc(s.boards.join(","))}" title="Open the capture board"><div class="name">${esc(s.name)}</div><div class="mute" style="font-size:12px">${s.boards.map(b => NAME[b]).join(" + ")}</div><div class="num">${rmb(s.total_cny)}<div class="mute" style="font-size:11px;font-weight:500">${money(s.total)}</div></div></div>`).join("");
   const top = C.items.slice().sort((a, b) => (+(b.ext || 0)) - (+(a.ext || 0))).slice(0, 12);
-  const topRows = top.map(i => `<tr><td>${esc(NAME[i.board] || i.board)}</td><td><code>${esc(i.part)}</code></td><td class="num">${i.qty}</td><td class="num">${i.ext == null ? "—" : money(i.ext)}</td><td>${est.has(i.part) ? `<span style="color:var(--warn)">estimated</span>` : esc(i.source || "")}</td></tr>`).join("");
+  const topRows = top.map(i => `<tr><td>${esc(NAME[i.board] || i.board)}</td><td><code>${esc(i.part)}</code></td><td class="num">${i.qty}</td><td class="num">${i.ext == null ? "—" : rmb(i.ext_cny) + `<div class="mute" style="font-size:11px">${money(i.ext)}</div>`}</td><td>${est.has(i.part) ? `<span style="color:var(--warn)">estimated</span>` : esc(i.source || "")}</td></tr>`).join("");
   const CAT = {ic: "ICs", connector: "Connectors", inductor: "Inductors", clock: "Clock and LED",
                capacitor: "Capacitors", resistor: "Resistors", ferrite: "Ferrite beads", led: "Clock and LED"};
   function delta() {
-    const base = +C.systems[0].total, out = C.systems.slice(1).map(x => `<tr><td>${esc(x.name)} instead of the HDMI card</td><td class="num">${(+x.total - base >= 0 ? "+" : "\u2212") + "$" + Math.abs(+x.total - base).toFixed(2)}</td></tr>`).join("");
+    const base = +C.systems[0].total, basec = +C.systems[0].total_cny, out = C.systems.slice(1).map(x => `<tr><td>${esc(x.name)} instead of the HDMI card</td><td class="num">${(+x.total_cny - basec >= 0 ? "+" : "\u2212") + "¥" + Math.abs(+x.total_cny - basec).toFixed(0)}<div class="mute" style="font-size:11px;font-weight:500">${(+x.total - base >= 0 ? "+" : "\u2212") + "$" + Math.abs(+x.total - base).toFixed(2)}</div></td></tr>`).join("");
     return `<h3>What the camera side costs</h3><table>${out}</table><div class="mute" style="margin-top:6px;font-size:12px">The twelve-camera card carries three deserializers instead of one and three coax receptacles per camera, which is most of the difference.</div>`;
   }
   const F = {}; C.items.forEach(i => { const k = CAT[i.cls] || "Other"; F[k] = (F[k] || 0) + (+i.ext || 0); });
   const fmax = Math.max(...Object.values(F));
-  const frows = Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="cursor:default"><div class="name">${esc(k)}</div><div class="meter"><i style="width:${(v / fmax * 100).toFixed(1)}%"></i></div><div class="num">${money(v)}</div></div>`).join("");
+  const frows = Object.entries(F).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="row" style="cursor:default"><div class="name">${esc(k)}</div><div class="meter"><i style="width:${(v / fmax * 100).toFixed(1)}%"></i></div><div class="num">${rmb(v * 7.2)}<div class="mute" style="font-size:11px;font-weight:500">${money(v)}</div></div></div>`).join("");
   const estNote = C.estimated.length ? `<li>${C.estimated.map(p => `<code>${esc(p)}</code>`).join(", ")}: no distributor publishes a price; the figure is a placeholder to be quoted.</li>` : "";
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${boards}
    <div class="tile" style="background:var(--accent);color:#fff;border:0;cursor:pointer" data-sys="${esc(C.systems[2].boards.join(","))}" title="The twelve-camera stack">
-    <div class="l" style="color:#ffffffcc">Twelve-camera system</div><div class="v">${money(C.systems[2].total)}</div>
-    <div class="n" style="color:#ffffffb3">electronics only: no board, assembly or case</div></div>
+    <div class="l" style="color:#ffffffcc">Twelve-camera system</div><div class="v">${rmb(C.systems[2].total_cny)}</div>
+    <div class="n" style="color:#ffffffb3">electronics only (${money(C.systems[2].total)} at ¥7.2/$): no board, assembly or case</div></div>
   </div>
   <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
    <div class="card"><h3>One system, three ways to build it</h3>${sys}
     <div class="mute" style="margin-top:8px;font-size:12px">Capture board, compute board, module frame and one adapter card, electronics only. The IMDT module is on the frame's BOM at no price (IMDT publishes none), and the case parts, the flat cables and the bare boards are not in any BOM, so none of them is in these totals: a real unit costs well above the number here.</div>
     ${delta()}</div>
    <div class="card"><h3>Where the money goes</h3>${frows}
-    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all six boards, at the prices below. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
+    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all six boards, at the prices below, converted at ¥7.2/$. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
   </div>
   <div class="card"><h3>The twelve most expensive lines</h3><table><tr><th>Board</th><th>Part</th><th>Qty</th><th>Total</th><th>Price from</th></tr>${topRows}</table></div>
   <div class="card"><h3>What this total is, and is not</h3>
    <table><tr><td>Prices</td><td>Distributor unit prices looked up on ${esc(C.date.join(", ") || "an unrecorded date")}, at the ${C.breaks.slice().sort((a, b) => a - b).map(n => n.toLocaleString("en-US")).join(", ")}-piece breaks where the distributor publishes one, and at single-unit price where it does not. They are not a quote: volume, the contract manufacturer and what is in stock on the day all move them. ${C.priced} of ${C.lines} fitted BOM lines carry one.</td></tr>
+   <tr><td>CNY</td><td>The USD list converted at ¥7.2/$ on the day it was read: a planning figure for a 人民币 budget, not 立创商城's own price.</td></tr>
    <tr><td>Passives</td><td>Priced by value and size, not by maker: a 10k 0201 resistor is costed at a representative 0201 resistor. Any qualified maker will do, so that is the honest figure.</td></tr>
    <tr><td>Not included</td><td>Bare boards (${Object.values(DATA.boards).map(b => b.layers).sort((a, b) => b - a).filter((n, i, a) => a.indexOf(n) === i).map(n => n + "-layer").join(", ")}), assembly and test, the case (aluminium lid, printed shells, fan, screws), the flat cables, the breakout board, cables and cameras. The compute module has no public price and is counted at zero; ${C.estimated.length} lines carry a placeholder, not a looked-up price; the ${C.planned} things outside the boards (accelerator card, its carrier, flex, fan, antennas, battery lead) are priced nowhere.</td></tr>
    <tr><td>Volume</td><td>One unit, at a small-quantity break. A production order would price the FPGA, the deserializers and the connectors far better; nothing here models that.</td></tr></table>
@@ -499,7 +526,7 @@ function renderHome() {
     <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst of ${ch.length} channels on both cards against ADI's mask, modelled</div></div>
     <div class="tile" data-go-jlc style="cursor:pointer"><div class="l">Parts in 嘉立创's stock</div><div class="v">${jlcTotals().ok} / ${jlcTotals().lines}</div><div class="n">fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab</div></div>
     <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
-    ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">$${(+DATA.cost.systems[2].total).toFixed(0)}</div><div class="n">electronics at distributor prices; not a quote</div></div>` : ""}
+    ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">¥${(+DATA.cost.systems[2].total_cny).toLocaleString("en-US", {maximumFractionDigits: 0})}</div><div class="n">electronics at the distributor list, $${(+DATA.cost.systems[2].total).toFixed(0)} at ¥7.2/$; not a quote</div></div>` : ""}
    </div>
    <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? "stale" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
    <div class="mute" style="margin-top:8px">${pairNote()}</div></div>
@@ -890,20 +917,23 @@ function renderModel() {
 function render() {
   svg.innerHTML = ""; tools.innerHTML = ""; scene.innerHTML = ""; hideTip(); side.onclick = side.onchange = null;
   const ov = document.getElementById("ov"); if (ov) ov.remove();
+  document.querySelectorAll(".subnav").forEach(e => e.remove());
+  const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
+  highlight();
   const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc", three = view === "3d", model = view === "model";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   gl3.hidden = !model; lbl.hidden = true;
   history.replaceState(null, "", "#view=" + view + (model ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : ""));
-  if (model) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return renderModel(); }
-  if (home) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "cost" ? renderCost() : renderHome(); }
-  if (three) { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view)); return render3d(); }
-  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+  if (model) { renderModel(); return addSubnav(g); }
+  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
+  if (three) { render3d(); return addSubnav(g); }
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);
   else if (view === "stack") renderStack();
   else if (view === "fpga") renderFpga();
   else if (view === "pcb") renderPcb();
   else if (view === "case") renderCase();
   else renderConn();
+  addSubnav(g);
 }
 render();
 window.addEventListener("resize", render);
