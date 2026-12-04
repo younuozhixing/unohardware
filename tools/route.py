@@ -2875,6 +2875,12 @@ PAIR_SPACE = {"uno_capture": 0.2}
 PAIR_MARGINS = (maze.MARGIN, 0.03)      # mm kept beyond the clearance by a pair's centre line: first try, second try
 
 
+# The capture board's camera pairs are kept off In2 and In3: those are the two inner signal layers
+# between the ground planes where the slow lines' escapes had no channel (the documented cause of
+# its 21 open links), and the pairs fit on the outer-referenced layers. None on any other board.
+PAIR_LAYERS_FOR = {"uno_capture": ("F.Cu", "In5.Cu", "In6.Cu", "In8.Cu")}
+
+
 def pair_layers(board, planes):
     """The copper layers a differential pair should run on: the signal layers with a ground plane on
     a neighbouring layer, as layer ids. Every signal layer when none has one."""
@@ -2884,6 +2890,9 @@ def pair_layers(board, planes):
     signal = [layer for layer in stack if layer not in closed]
     good = {layer for layer in signal
             if any(0 <= i < len(stack) and stack[i] in ground for i in (stack.index(layer) - 1, stack.index(layer) + 1))}
+    allow = PAIR_LAYERS_FOR.get(_slug(board))
+    if allow:
+        good &= {board.GetLayerID(name) for name in allow}
     return good or set(signal)
 
 
