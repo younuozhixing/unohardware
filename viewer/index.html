@@ -15,20 +15,21 @@
 html{height:100%}
 body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);
 background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
-header{display:flex;flex-direction:column;gap:10px;padding:12px 20px 10px;position:sticky;top:0;z-index:5;
+header{display:flex;flex-direction:column;gap:8px;padding:10px 20px 8px;position:sticky;top:0;z-index:5;
 background:color-mix(in srgb,var(--panel) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:12px;width:100%}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:15px;letter-spacing:.01em}
 .logo{width:28px;height:28px;border-radius:8px;display:block;object-fit:contain;filter:drop-shadow(0 1px 2px #0003)}
-nav{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-button{font:inherit;color:var(--ink2);background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 11px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+nav{display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);scrollbar-width:none}
+button{font:inherit;color:var(--ink2);background:transparent;border:1px solid transparent;border-radius:7px;padding:4px 10px;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 button.on{background:var(--accent);color:#fff}
 .spacer{flex:1}
 #theme{border-color:var(--line);color:var(--ink2)}
-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px 20px 20px;flex:1;min-height:0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;padding:14px 20px 20px;flex:1;min-height:0}
 main.wide{grid-template-columns:1fr;overflow:auto;align-content:start}
 @media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}}
+@media(min-width:1500px){main{grid-template-columns:minmax(0,1fr) 420px}}
 .stage,aside,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 4%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 6%,transparent)}
 .stage{position:relative;overflow:hidden;min-height:480px}
 .stage svg{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
@@ -56,29 +57,30 @@ svg text{font-family:inherit;fill:#10151c;pointer-events:none}
 .dim text{fill:var(--mute)}
 /* overview */
 .ov{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
-@media(max-width:1000px){.ov{grid-template-columns:1fr}}
+@media(max-width:1000px){.ov{grid-template-columns:1fr}.hero{min-height:0;padding:28px 24px}}
 .hero{position:relative;overflow:hidden;min-height:480px;display:grid;place-items:center;padding:40px 32px;
 background:radial-gradient(ellipse at 65% 35%,color-mix(in srgb,var(--accent) 18%,var(--panel)),var(--panel))}
 .hero img{max-width:100%;max-height:560px;mix-blend-mode:multiply;filter:drop-shadow(0 8px 24px #0001)}
 :root[data-theme="dark"] .hero img{mix-blend-mode:normal;border-radius:14px;opacity:.96;filter:drop-shadow(0 12px 32px #0004)}
 @media(prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .hero img{mix-blend-mode:normal;border-radius:14px;opacity:.96;filter:drop-shadow(0 12px 32px #0004)}}
-.hero .tag{position:absolute;left:20px;top:18px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:650;color:var(--accent);opacity:.9}
+.hero .tag{position:absolute;left:20px;top:18px;font-size:11px;font-weight:650;color:var(--accent);opacity:.9}
+.hero .tag h2{text-transform:uppercase;letter-spacing:.03em}
 .hero .content{max-width:520px;text-align:center}
-.hero h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
-.hero p{margin:8px 0 0;color:var(--ink2);font-size:15px;line-height:1.5;max-width:48ch}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hero h2{margin:0;font-size:clamp(23px,2vw,28px);font-weight:700;letter-spacing:-.02em;line-height:1.18;text-wrap:balance}
+.hero p{margin:8px 0 0;color:var(--ink2);font-size:15px;line-height:1.55;max-width:46ch;text-wrap:pretty}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 @media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.tile{padding:16px 18px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);position:relative;overflow:hidden}
+.tile{padding:14px 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:104px}
 .tile::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 80% 20%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 60%);opacity:0;transition:opacity .2s}
 .tile:hover::before{opacity:1}
-.tile .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:4px}
-.tile .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:4px}
-.tile .n{font-size:11px;color:var(--mute);margin-top:2px}
+.tile .l{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:4px;line-height:1.35}
+.tile .v{font-size:clamp(19px,1.55vw,25px);font-weight:700;letter-spacing:-.02em;line-height:1.15;margin-top:auto;font-variant-numeric:tabular-nums;text-wrap:balance}
+.tile .n{font-size:11px;color:var(--mute);margin-top:3px;line-height:1.45}
 .card{padding:18px 20px;position:relative}
 .card::after{content:'';position:absolute;bottom:0;left:20px;right:20px;height:1px;background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent)}
 .card:last-child::after{display:none}
 .card h3:first-child{margin-top:0}
-.row{display:grid;grid-template-columns:160px 1fr 100px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);cursor:pointer;transition:all .15s}
+.row{display:grid;grid-template-columns:170px 1fr 104px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);cursor:pointer;transition:all .15s}
 .row:last-child{border-bottom:0}
 .row:hover{padding-left:4px;padding-right:4px}
 .row:hover .name{color:var(--accent)}
@@ -486,10 +488,10 @@ function renderHome() {
   const ch = DATA.sim.filter(r => /^ADP-\S+ ch \d+/.test(r.check) && r.margin.startsWith("IL ")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
   const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base", som: "som"};
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov">
-  <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus the processor's own NPU, ${esc(DATA.system.soc)} with ${esc(DATA.system.cpu_layout)} cores, in ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} x ${c.width} x ${c.height} mm.</p><button class="cta" id="go3d">Turn it over in 3D</button></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
+  <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus the processor's own NPU, ${esc(DATA.system.soc)} with ${esc(DATA.system.cpu_layout)} cores, in ${DATA.case_ai.length} × ${DATA.case_ai.width} × ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} × ${c.width} × ${c.height} mm.</p><button class="cta" id="go3d">Turn it over in 3D</button></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
   <div style="display:grid;gap:14px;align-content:start">
    <div class="tiles">
-    <div class="tile"><div class="l">Case</div><div class="v">${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height}</div><div class="n">mm with the AI card; ${c.length} x ${c.width} x ${c.height} without</div></div>
+    <div class="tile"><div class="l">Case</div><div class="v">${DATA.case_ai.length} × ${DATA.case_ai.width} × ${DATA.case_ai.height}</div><div class="n">mm with the AI card; ${c.length} × ${c.width} × ${c.height} without</div></div>
     <div class="tile" data-sys><div class="l">AI compute</div><div class="v">${DATA.system.total_tops} TOPS</div><div class="n">accelerator card, plus the processor's NPU (no TOPS figure published); in the ${DATA.case_ai.length} x ${DATA.case_ai.width} x ${DATA.case_ai.height} mm case</div></div>
     <div class="tile" data-sys><div class="l">Processor</div><div class="v">${DATA.system.cores} cores</div><div class="n">${esc(DATA.system.soc)}, ${esc(DATA.system.cpu_layout)} Kryo cores, Arm 64-bit; ${esc(DATA.system.ram)}</div></div>
     <div class="tile"><div class="l">Connections autorouted</div><div class="v">${(tot - left).toLocaleString()} / ${tot.toLocaleString()}</div><div class="n">${left} left; ${(DATA.released || []).length} of ${B.length} boards released</div></div>
