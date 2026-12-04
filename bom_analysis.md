@@ -39,8 +39,8 @@ Unpriced fitted lines: 0. `cost.csv` has every line.
 
 | Board | Line items | Placements fitted | Not fitted | of which passives | Lines not ready to order |
 |---|---|---|---|---|---|
-| Capture board | 43 | 247 | 30 | 197 | 1 |
-| HDMI-cable adapter (ADP-H) | 22 | 72 | 0 | 47 | 1 |
+| Capture board | 43 | 247 | 30 | 197 | 0 |
+| HDMI-cable adapter (ADP-H) | 22 | 72 | 0 | 47 | 0 |
 | GMSL2 adapter (ADP-G) | 29 | 72 | 0 | 52 | 0 |
 | Compute board | 48 | 109 | 0 | 79 | 0 |
 | 12-camera GMSL2 adapter (ADP-G12) | 35 | 194 | 0 | 142 | 0 |
@@ -95,8 +95,6 @@ Texas Instruments supplies 15 of the 50 chosen part numbers. Every chosen part h
 
 | Board | Part | Qty | Reason |
 |---|---|---|---|
-| Capture board | Lattice LFCPNX-100-9CBG256I | 1 | to confirm: ball names and pitch differ. The 0.40 mm NSMD land is the usual 0.8 mm-pitch CABGA land, to confirm against Lattice's package drawing. Chosen 2 Dec: at 0.5 mm pitch no track fits between ball lands and the board would not route |
-| HDMI-cable adapter (ADP-H) | Molex 46765-0301 | 4 | to confirm: this footprint places its pads 6.35 mm from the edge the socket faces, 0.30 mm further in |
 
 ## Outside the boards
 

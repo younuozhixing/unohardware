@@ -60,9 +60,10 @@ CATALOG = {
              "uno:Lattice_CBG256_14x14mm_P0.8mm",
              "Vendor pinout FPGA-SC-02022 rev 0.9: the CBG256 column carries the same pads, functions "
              "and banks as the ASG256, so the pin plan moved over unchanged; ball names and pitch differ. "
-             "The 0.40 mm NSMD land is the usual 0.8 mm-pitch CABGA land, to confirm against Lattice's "
-             "package drawing. Chosen 2 Dec: at 0.5 mm pitch no track fits between ball lands and the "
-             "board would not route"),
+             "Lattice Package Diagrams FPGA-DS-02053-8.1, sheet 101 (\"applies to CertusPro-NX\"): "
+             "body 14.0 BSC, array 12 x 12, pitch e 0.80 BSC, ball b 0.45/0.50/0.55, land S 0.40 BSC; "
+             "the board's 0.40 mm NSMD land is that land. Chosen 2 Dec: at 0.5 mm pitch no track fits "
+             "between ball lands and the board would not route"),
     "FLASH": ("Winbond W25Q128JVPIQ", "QSPI flash 128 Mbit, 3.3 V",
               "Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm", "Winbond data sheet rev I"),
     "TCXO": ("ECS-TXO-2016-33-250-TR", "25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",
@@ -229,11 +230,11 @@ CATALOG = {
             "green, Vf 2.85 V typ at the 5 mA test current, 115 degrees"),
     "HDMI_D": ("Molex 46765-0301", "Micro-HDMI (type D) receptacle, SMT",
                "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx",
-               "LCSC C563877 (stocked; the 46765-0001 is out of stock, and the -0301 is the same series: "
-               "confirm its height before the case is cut). Molex SD-46765-001 rev D, sheet 4 "
-               "(recommended PCB layout): contact pad row 6.05 mm "
-               "from the board's front edge; this footprint places its pads 6.35 mm from the edge the "
-               "socket faces, 0.30 mm further in"),
+               "LCSC C563877 (stocked; the 46765-0001 is out of stock, and the -0301 is the same "
+               "series). Molex SD-46765-001 rev D, sheet 4: the board's front edge is the connector's "
+               "front interface, and the first contact row's edge sits 6.05 +/-0.05 mm behind it; the "
+               "placed footprint measures 6.04 mm. Height 3.20 REF (sheet 2), the 3.2 mm the case "
+               "opening is cut for"),
     "RETIMER": ("TI SN65DPHY440SSRHRR", "MIPI D-PHY retimer, 1.5 Gbps per lane",
                 "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm", "TI data sheet SLLSEO9D"),
     "I2CMUX": ("TI TCA9546APWR", "4-channel I2C multiplexer",

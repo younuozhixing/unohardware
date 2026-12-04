@@ -15,9 +15,9 @@ Hirose Electric,https://www.hirose.com,DF40HC(3.0)-80DS-0.4V(51),"80-pin mezzani
 Hirose Electric,https://www.hirose.com,DF40HC(4.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 4.0 mm stack",1,0,0,0,0,0,chosen,checked
 Hirose Electric,https://www.hirose.com,U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",0,0,4,2,12,0,chosen,checked
 IMDT,https://www.imd-tec.com,IM-SOM-8553,"Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; 37 x 30 mm, 504-pad BGA at 0.6 mm pitch",0,0,0,0,0,1,chosen,checked
-Lattice Semiconductor,https://www.latticesemi.com,LFCPNX-100-9CBG256I,"FPGA, 256-ball 14x14 mm, 0.8 mm pitch",1,0,0,0,0,0,chosen,"to confirm: ball names and pitch differ. The 0.40 mm NSMD land is the usual 0.8 mm-pitch CABGA land, to confirm against Lattice's package drawing. Chosen 2 Dec: at 0.5 mm pitch no track fits between ball lands and the board would not route"
+Lattice Semiconductor,https://www.latticesemi.com,LFCPNX-100-9CBG256I,"FPGA, 256-ball 14x14 mm, 0.8 mm pitch",1,0,0,0,0,0,chosen,checked
 Littelfuse,https://www.littelfuse.com,0451007.MRL,"Fuse 7 A fast, 125 V AC/DC, 2410",0,0,0,1,0,0,chosen,checked
-Molex,https://www.molex.com,46765-0301,"Micro-HDMI (type D) receptacle, SMT",0,4,0,0,0,0,chosen,"to confirm: this footprint places its pads 6.35 mm from the edge the socket faces, 0.30 mm further in"
+Molex,https://www.molex.com,46765-0301,"Micro-HDMI (type D) receptacle, SMT",0,4,0,0,0,0,chosen,checked
 Molex,https://www.molex.com,504050-0291,"Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",0,0,0,1,0,0,chosen,checked
 Molex,https://www.molex.com,504050-0491,"Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",0,0,0,1,0,0,chosen,checked
 Molex,https://www.molex.com,"Molex Pico-Lock 504051-0401 housing, two contacts per pole, 24 AWG",Battery lead,0,0,0,0,0,0,outside the boards,not part of any board in this repository
