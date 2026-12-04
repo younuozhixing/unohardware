@@ -30,6 +30,7 @@ import argparse
 import collections
 import csv
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -998,6 +999,11 @@ def check(slug):
         rep["kicad_drc_all_severities"] = {f"{t} ({sev})": n for (t, sev), n in sorted(by.items())}
     rep["unmapped_rules"] = [dict(rule=a, why=b) for a, b in UNMAPPED]
     rep["verdict"], rep["reasons"] = verdict(rep)
+    # What this report was made from. The viewer compares it with today's routed board: a report
+    # whose source has changed says nothing about the copper now on disk, and file times are too
+    # coarse to tell (the report and the board are written within the same second).
+    src = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+    rep["source_sha256"] = hashlib.sha256(open(src, "rb").read()).hexdigest()
     os.makedirs(REPORT_DIR, exist_ok=True)
     json.dump(rep, open(os.path.join(REPORT_DIR, slug + ".json"), "w"), indent=1, ensure_ascii=False)
     return rep

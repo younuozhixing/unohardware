@@ -226,13 +226,23 @@ ORDER_NOTES = {
 
 def lceda_verdicts():
     """{board: (verdict, current)} from the 嘉立创EDA cross-check reports (make lceda). `current` says the
-    report is newer than the routed board it was made from: an older one says nothing about today's copper."""
+    report was made from the routed board now on disk. Reports carry the board's sha256; older ones
+    without it are judged by file time, with two seconds of slack because the report and the board
+    are written within the same second and the order of those two writes is not fixed."""
+    import hashlib
     out = {}
     for slug in ("uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_compute", "uno_adp_gmsl12", "uno_som"):
         report = os.path.join(ROOT, "lceda_report", slug + ".json")
         routed = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
-        if os.path.exists(report) and os.path.exists(routed):
-            out[slug] = (json.load(open(report)).get("verdict", ""), os.path.getmtime(report) >= os.path.getmtime(routed))
+        if not (os.path.exists(report) and os.path.exists(routed)):
+            continue
+        rep = json.load(open(report))
+        want = rep.get("source_sha256")
+        if want:
+            current = hashlib.sha256(open(routed, "rb").read()).hexdigest() == want
+        else:
+            current = os.path.getmtime(report) + 2 >= os.path.getmtime(routed)
+        out[slug] = (rep.get("verdict", ""), current)
     return out
 
 
