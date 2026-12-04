@@ -1,6 +1,6 @@
 # Case
 
-One enclosure for the board stack (adapter card, capture, compute, module frame) with either camera adapter card: two dark shells, a skived aluminium heat-sink lid and a 30 mm fan recessed flush into the fins. Outside 47.3 x 37.7 x 34.6 mm, 62 cm³. The module frame added 2.5 mm to the height: 1.5 mm connector stack, 1.2 mm frame board, 0.5 mm more thermal pad for the module's unmeasured height, less 0.7 mm because the IMDT module is thinner than the old one.
+One enclosure for the board stack (adapter card, capture, compute, module frame) with either camera adapter card: two dark shells, a skived aluminium heat-sink lid and a 30 mm fan recessed flush into the fins. Outside 51.3 x 37.7 x 34.6 mm, 67 cm³. The boards grew from 40 to 44 mm wide (4 Dec, so the capture board could close its last links); the case follows the outline. The module frame added 2.5 mm to the height: 1.5 mm connector stack, 1.2 mm frame board, 0.5 mm more thermal pad for the module's unmeasured height, less 0.7 mm because the IMDT module is thinner than the old one.
 
 **Modelled only. Nothing has been built, test-fitted or thermally measured.**
 

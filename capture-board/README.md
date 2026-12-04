@@ -1,6 +1,6 @@
 # Capture board (采集板)
 
-40 x 34 mm, double-sided, 10 layers, 1.2 mm, no mounting holes. One FPGA collects 8 UART, 10 CAN, 12 ultrasonic and 2 IMU inputs, timestamps them from one counter and hands them to the compute board over SPI. The four camera ports pass through the board untouched.
+44 x 34 mm, double-sided, 10 layers, 1.2 mm, no mounting holes. One FPGA collects 8 UART, 10 CAN, 12 ultrasonic and 2 IMU inputs, timestamps them from one counter and hands them to the compute board over SPI. The four camera ports pass through the board untouched.
 
 The CAN transceivers are CAN-FD parts (TCAN1046AV); the FPGA logic receives classic CAN 2.0A/2.0B only, because an FD controller needs a Bosch licence. The transceivers are wired for FD, so adding the controller later is a logic change, not a board change.
 

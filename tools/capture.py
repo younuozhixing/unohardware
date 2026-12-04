@@ -93,6 +93,9 @@ BALL_ROWS = "ABCDEFGHJKLMNPRT"
 CAN_XY = (2.65, 4.65, 2.75)              # the five CAN transceivers: first x, pitch, y (bottom side)
 BUF_Y = 31.6                             # the four ultrasonic buffers (bottom side), and their centres:
 BUF_X = {"trig_left": 8.7, "echo_left": 14.5, "echo_right": 20.3, "trig_right": 28.8}
+# The two flat-cable connectors keep the x they had on the 40 mm board: the ultrasonic strip, the
+# supply riser and every other tuned placement is anchored to them, so only the right edge grows.
+FFC_X = 20.0
 RS232_X, RS485_X = (27.6, 32.2), (27.0, 2.7)
 
 
@@ -406,7 +409,7 @@ CSI_KEEP = (3.0, J1_XY[1] - 2.95, 10.9, J1_XY[1] + 2.95)
 DF40_PITCH, DF40_ROW, DF40_PAD = 0.4, 1.54, (0.2, 0.7)   # Hirose DF40 80-pin: pin pitch, row offset, pad
 FFC_PAD = (0.3, 1.1)                                     # F32Q: pad; J4's pads are at BH - 5.69
 J4_PAD_Y = BH - 5.69
-J4_X = (BW / 2 - 14.75, BW / 2 + 14.75)                  # its first and last pad
+J4_X = (FFC_X - 14.75, FFC_X + 14.75)                    # its first and last pad
 PULL_Y = J4_PAD_Y - FFC_PAD[1] / 2 - 0.76                # bottom-side 0201s in front of J4: clear of the strip under its pads
 SUPPLY_VIA_PITCH = 0.7                   # mm: 0.45 mm lands 0.25 mm apart, room for one track between two
 
@@ -513,7 +516,7 @@ def supply_copper():
               ("B.Cu", "+5V_SENS", SENS_RISER[0] - 0.4, SENS_BAR[0] + 0.2, SENS_RISER[1] + 1.1, SENS_BAR[1] - 0.2)]
     centre = (SENS_BAR[0] + SENS_BAR[1]) / 2
     vias += [("+5V_SENS", SENS_RISER[0] - 0.1 + SUPPLY_VIA_PITCH * i, round(centre, 3)) for i in range(3)]
-    xs = [BW / 2 + 14.75 - 0.5 * i for i, name in enumerate(j4_pins()) if name == "+5V_SENS"]
+    xs = [J4_X[1] - 0.5 * i for i, name in enumerate(j4_pins()) if name == "+5V_SENS"]
     pours += [("F.Cu", "+5V_SENS", min(xs) - FFC_PAD[0] / 2, SENS_BAR[0], max(xs) + FFC_PAD[0] / 2, SENS_BAR[1])]
     pours += [("F.Cu", "+5V_SENS", x - FFC_PAD[0] / 2, J4_PAD_Y, x + FFC_PAD[0] / 2, SENS_BAR[0]) for x in xs]
     # +1V8 to J2 (0.4 A): from the converter's inductor one filled via in its pad down to a strip on the supply
@@ -571,8 +574,8 @@ def build():
     b.add("U1", "FPGA", *U1_XY, {ball: ball_net(fn) for fn, ball in BALLS}, rot=90,
           nc={ball: ball_open(fn) for fn, ball in BALLS if not ball_net(fn) and ball_open(fn)})
     b.add("J2", "DF40_J3", *J2_XY, pinmap(j2_pins()), rot=90)
-    b.add("J3", "FFC60", BW / 2, 2.79, pinmap(j3_pins(), MP="GND"))
-    b.add("J4", "FFC60", BW / 2, BH - 2.79, pinmap(j4_pins(), MP="GND"), rot=180)
+    b.add("J3", "FFC60", FFC_X, 2.79, pinmap(j3_pins(), MP="GND"))
+    b.add("J4", "FFC60", FFC_X, BH - 2.79, pinmap(j4_pins(), MP="GND"), rot=180)
     b.add("U2", "FLASH", 10.2, 21.0, {1: "CFG_MCSN", 2: "CFG_MISO_D1", 3: "CFG_D2", 4: "GND",
                                       5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_D3", 8: "+3V3", 9: "GND"})
     b.add("Y1", "TCXO", 24.3, 8.2, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
@@ -750,11 +753,11 @@ def build():
         # closed in there. They now stand clear of it, on the FPGA's side.
         # the capacitor: in the row below the echo pull-downs, beside the trigger pull-downs or under the echo buffer
         echo = pulls[0][2].endswith("_5V")
-        b.two("C", "100n", vcc, "GND", x + (-1.55 if echo else -3.1 if x < BW / 2 else 3.1), PULL_Y - 0.9)
+        b.two("C", "100n", vcc, "GND", x + (-1.55 if echo else -3.1 if x < FFC_X else 3.1), PULL_Y - 0.9)
         for i, (kind, value, net, gnd) in enumerate(pulls):
             if net.endswith("_5V"):     # an echo input's pull-down: under its own J4 pin, one via from it
                 px = J4_X[1] - 0.5 * j4_pins().index(net)
-                b.two(kind, value, net, gnd, px, PULL_Y - (0.9 if px > 33.0 else 0))    # the last: a row lower, clear of R105
+                b.two(kind, value, net, gnd, px, PULL_Y - (0.9 if px > J4_X[1] - 1.75 else 0))    # the last: a row lower, clear of R105
             else:
                 b.two(kind, value, net, gnd, x - 1.55 + (i % 3) * 1.55, PULL_Y - 0.9 * (1 + i // 3))
 
@@ -793,7 +796,7 @@ def build():
                 b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (32.5, 8.9), (2.5, 25.5)])
-    b.fiducials("bottom", [(3.0, 24.0), (22.0, 24.0), (37.5, 25.0)])
+    b.fiducials("bottom", [(3.0, 24.0), (FFC_X + 2.0, 24.0), (BW - 2.5, 25.0)])
     b.pours, b.vias, b.no_vias = supply_copper()
     b.floods = supply_floods()
     b.label = ("UNO-CAP", 31.6, 26.9, "top")

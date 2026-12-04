@@ -220,8 +220,8 @@ def build():
     for i, net in enumerate(("DBG_UART_TXD", "DBG_UART_RXD", "GND", "FORCE_USB_BOOT", "+1V8_SOM", "KPD_PWR_N", "PM_RESIN_N")):
         b.add(f"TP{i + 1}", "TP08", 4.0 + 1.5 * i, 0.85, {1: net})
     _supply(b)
-    b.fiducials("top", [(1.0, 33.2), (39.0, 33.2), (39.0, 0.8)])
-    b.fiducials("bottom", [(2.0, 16.0), (38.0, 9.0), (38.0, 25.0)])
+    b.fiducials("top", [(1.0, BH - 0.8), (BW - 1.0, BH - 0.8), (BW - 1.0, 0.8)])
+    b.fiducials("bottom", [(2.0, 16.0), (BW - 2.0, 9.0), (BW - 2.0, 25.0)])
     b.label = ("UNO-SOM", 20.0, 1.3, "top")
     b.notes = ["Placement and nets only. Not routed. U1 is soldered down: IMDT layout guide IM-DOC-0281-01.",
                "Short TP4 to TP5 while power is applied for USB recovery (emergency download)."]

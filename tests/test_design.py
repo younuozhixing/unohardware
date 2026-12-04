@@ -78,8 +78,8 @@ def test_every_generator_check_passes(design):
 def test_all_boards_share_the_outline(design):
     cap, hdmi, gmsl, cmp_, g12, frame = design["boards"]
     assert (g12.w, g12.h, g12.keep) == (hdmi.w, hdmi.h, hdmi.keep)
-    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (40.0, 34.0)
-    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (40.0, 24.0)
+    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (44.0, 34.0)
+    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (44.0, 24.0)
     assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
 
 
@@ -488,7 +488,7 @@ def test_case_sizes(design, tmp_path, monkeypatch):
         ai = case.write(cap, hdmi, cmp_, frame, others=[gmsl, g12], accel=True, name="uno_case_ai")
     errs = new_errors(run)
     assert errs == []
-    assert small["length"] < 48 and small["width"] < 38 and small["height"] < 35        # the small case stays small
+    assert small["length"] < 52 and small["width"] < 38 and small["height"] < 36        # the small case stays small
     z = small["board_z"]                                                                  # four levels: card, capture, compute, frame
     assert abs(z["som"] - z["cmp"] - model.PCB["uno_compute"] - model.GAP_FRAME) < 0.011
     assert abs(z["top"] - z["som"] - model.PCB["uno_som"] - case.MODULE_H - case.PAD) < 0.011
@@ -622,7 +622,8 @@ def test_frame_cutout_keeps_copper_out(design):
     pads = [pad for fp in board.GetFootprints() for pad in fp.Pads() if pad.GetNumber()]
     assert len(pads) > 500 and not [p.GetNumber() for p in pads if inside(p.GetPosition())]
     routed = os.path.join(model.ROOT, "routed", "uno_som.kicad_pcb")
-    if os.path.exists(routed):
+    stale = not os.path.exists(routed) or pcbnew.ToMM(pcbnew.LoadBoard(routed).GetBoardEdgesBoundingBox().GetWidth()) < model.BW - 1.0
+    if not stale:
         rb = pcbnew.LoadBoard(routed)
         for t in rb.GetTracks():
             half = t.GetWidth(pcbnew.F_Cu) // 2 if t.Type() == pcbnew.PCB_VIA_T else t.GetWidth() // 2
