@@ -91,7 +91,7 @@ U1_XY = (21.0, 17.0)                     # top side, rotated 90 degrees: ball ro
 BALL_PITCH = 0.8                         # the CBG256's 0.8 mm grid (the ASG256 was 0.5 mm)
 BALL_ROWS = "ABCDEFGHJKLMNPRT"
 CAN_XY = (2.65, 4.65, 2.75)              # the five CAN transceivers: first x, pitch, y (bottom side)
-BUF_Y = 31.6                             # the four ultrasonic buffers (bottom side), and their centres:
+BUF_Y = BH - 2.4                         # the four ultrasonic buffers (bottom side), and their centres:
 BUF_X = {"trig_left": 8.7, "echo_left": 14.5, "echo_right": 20.3, "trig_right": 28.8}
 # The two flat-cable connectors keep the x they had on the 40 mm board: the ultrasonic strip, the
 # supply riser and every other tuned placement is anchored to them, so only the right edge grows.
@@ -484,13 +484,15 @@ def supply_copper():
     j2 = _span(df40_pads("J2", "VCAM"))
     # The run north and the area under J2's pins end 1.3 mm past the last VCAM pin: the edge they share was
     # 3.3 mm long for the 3.0 mm the current needs, and one via of another net in it left 2.02 mm (37 K,
-    # long route of 27 Nov). It is 4.4 mm now, and no via of another net may stand in the 3.1 mm of it
-    # beside the pins (no_vias): what a ground pin's via takes north of them is copper to spare.
+    # long route of 27 Nov). It is 4.4 mm now, and no via of another net may stand in any of it (no_vias):
+    # a ground pin's escape via in the 1.3 mm north of the pins cut the edge to 3.66 mm and the audit
+    # failed VCAM's 3.53 A. The box reaches the same north end as the area, so an escape via takes a
+    # spot east of the edge instead.
     top = j2[3] + VCAM_PAST
     pours += [("F.Cu", "VCAM") + j2,
               (POWER_LAYER, "VCAM", VCAM_RISER[0], VCAM_BAND[1], VCAM_RISER[1], top),
               (POWER_LAYER, "VCAM", VCAM_RISER[1], j2[1] - 0.1, j2[2] - DF40_PAD[1], top)]
-    no_vias = [(POWER_LAYER, VCAM_RISER[1] - 0.5, j2[1] - 0.1, j2[0] + DF40_PAD[1] + 0.19, j2[3])]
+    no_vias = [(POWER_LAYER, VCAM_RISER[1] - 0.5, j2[1] - 0.1, j2[0] + DF40_PAD[1] + 0.19, top)]
     vias += [("VCAM", x, y) for x, y in _grid(j2[0] + DF40_PAD[1] + 0.45, j2[2] - DF40_PAD[1] - 0.45, j2[1] + 0.3, j2[3] - 0.5)]
     # +5V at J1: the two rows' pins are offset, so three boxes; four vias in the gap between the rows
     low = _span([b for b in df40_pads("J1", "+5V") if b[1] < J1_XY[1]])
@@ -567,7 +569,7 @@ def diagonal_rot(supply, gnd):
 
 # ---- The board ------------------------------------------------------------
 def build():
-    b = Board("uno_capture", "capture-board", "Capture board", BW, BH, layers=10, thickness=PCB["uno_capture"])
+    b = Board("uno_capture", "capture-board", "Capture board", BW, BH, layers=12, thickness=PCB["uno_capture"])
     b.keep = [(None, 7.5, 26.5)]         # between the two flat-cable connectors, both sides
 
     # ---- top side: connectors, FPGA, flash, clock, sensors ----
@@ -715,6 +717,16 @@ def build():
     b.buck("U30", 27.0, 8.3, "+1V0", "66.5k", "CAPT_PWR_EN", "CAPT_PGOOD")
     b.buck("U31", *U31_XY, "+1V8", "200k", "CAPT_PWR_EN", "CAPT_PGOOD")
     b.buck("U32", 27.0, 13.8, "+3V3", "453k", "CAPT_PWR_EN", "CAPT_PGOOD")
+    # The feedback triples of U30 and U31 stood at x 27.8..30.9, on the FPGA's east edge where its
+    # escape vias crowd the strip, and at 33.8..36.9, under J2. They now stand at their converters'
+    # output capacitors, and U31's east of J2 in the free margin, so the FB node and its tracks get
+    # room (4 Dec: six of the twenty-three links left open were these).
+    for ref, pins, x in (("R61", {"1": "+1V0", "2": "+1V0_FB"}, 30.8), ("R62", {"1": "+1V0_FB", "2": "GND"}, 32.35),
+                         ("C96", {"1": "+1V0", "2": "+1V0_FB"}, 33.9), ("R63", {"1": "+1V8", "2": "+1V8_FB"}, 40.0),
+                         ("R64", {"1": "+1V8_FB", "2": "GND"}, 41.55), ("C100", {"1": "+1V8", "2": "+1V8_FB"}, 43.1)):
+        p = next(q for q in b.parts if q.ref == ref and q.side == "bottom")
+        assert p.pins == pins, (ref, p.pins)
+        p.x, p.y = x, 13.2
     b.add("U33", "LDO12", 34.2, 15.0, {1: "+1V2", 2: "GND", 3: "+1V8", 4: "+1V8", 5: "GND"}, side="bottom")
     b.row(36.2, 14.6, [("C", "1u", "+1V8", "GND"), ("C", "1u", "+1V2", "GND")], size="0402", per_row=1, dy=1.05)
     b.add("U34", "SW5V", *U34_XY, {1: "+5V_SENS", 2: "SENS_ILIM", 3: "SENS_FAULT_N", 4: "SENS_EN",
@@ -787,19 +799,19 @@ def build():
             buffer(f"U{12 + (arg is right)}", c, [n + "_5V" for n in ch], ch, "+1V8", 270,
                    [("R", "100k", n + "_5V", "GND") for n in ch])
         else:
-            b.add(f"D{next(esd_ref)}", "ESD8", c, 31.8, dict(pinmap(arg), **{"9": "GND"}), side="bottom",
+            b.add(f"D{next(esd_ref)}", "ESD8", c, BH - 2.2, dict(pinmap(arg), **{"9": "GND"}), side="bottom",
                   nc={i: "spare protection channel" for i in range(len(arg) + 1, 9)})
             series = [f"GPIO{g}" for g in range(8) if f"GPIO{g}_F" in arg] + [n for n in IMU1 if n + "_F" in arg]
             if series:              # 33 ohm series resistors of the direct lines, under their ESD array;
                 # the array between the buffers is over J4's pad row and has its two rows below the strip too
                 over_j4 = J4_X[0] < c < J4_X[1]
-                b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else 28.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
+                b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else PULL_Y + 1.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (32.5, 8.9), (2.5, 25.5)])
     b.fiducials("bottom", [(3.0, 24.0), (FFC_X + 2.0, 24.0), (BW - 2.5, 25.0)])
     b.pours, b.vias, b.no_vias = supply_copper()
     b.floods = supply_floods()
-    b.label = ("UNO-CAP", 31.6, 26.9, "top")
+    b.label = ("UNO-CAP", 31.6, BH / 2 + 9.9, "top")
     b.drawings.append((0, ADP_Y0, BW, ADP_H, "camera adapter outline (above, 3.0 mm)"))
     b.notes = ["Placement and nets only. Not routed, so not ready to fabricate.",
                "No mounting holes: the case grips both short edges between the flat-cable connectors."]

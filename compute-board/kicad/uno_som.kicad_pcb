@@ -157,7 +157,7 @@
 		)
 		(capping no)
 		(filling no)
-		(aux_axis_origin 100 134)
+		(aux_axis_origin 100 136)
 		(pcbplotparams
 			(layerselection 0x00000000_00000000_55555555_5755f5ff)
 			(plot_on_all_layers_selection 0x00000000_00000000_00000000_00000000)
@@ -198,7 +198,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "1f7635fd-426a-462d-8b3b-7059b21d0004")
-		(at 104 133.15)
+		(at 104 135.15)
 		(property "Reference" "TP1"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -278,7 +278,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "325a2736-e980-4f6d-92f6-b607c9bcd388")
-		(at 143 133.199999)
+		(at 151 135.2)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID3"
@@ -388,7 +388,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "37642356-afd1-4978-a5e9-773bd699ab6b")
-		(at 110 133.15)
+		(at 110 135.15)
 		(property "Reference" "TP5"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -578,7 +578,7 @@
 	(footprint "uno:IMDT_SOM_BGA504"
 		(layer "F.Cu")
 		(uuid "3f1e49ce-a88c-47d7-b0ab-3816733afd0e")
-		(at 122 117)
+		(at 126 118)
 		(property "Reference" "U1"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -7880,7 +7880,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "F.Cu")
 		(uuid "58bccdef-6b0d-4663-9b6f-648c65ec75c1")
-		(at 143 100.8)
+		(at 151 100.8)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID2"
@@ -7990,7 +7990,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "5e726451-1877-4e6a-b5af-8dd13b77167c")
-		(at 107 133.15)
+		(at 107 135.15)
 		(property "Reference" "TP3"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8070,7 +8070,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "88394b85-89c9-4af8-aadb-af742ca8b623")
-		(at 105.5 133.15)
+		(at 105.5 135.15)
 		(property "Reference" "TP2"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8150,7 +8150,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "8acc818e-9374-4536-bc9f-6fc8b2394fed")
-		(at 111.5 133.15)
+		(at 111.5 135.15)
 		(property "Reference" "TP6"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8230,7 +8230,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "c288757a-f4a1-4bdf-9121-d8c48a9622e1")
-		(at 113 133.15)
+		(at 113 135.15)
 		(property "Reference" "TP7"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8310,7 +8310,7 @@
 	(footprint "uno:TestPad_D0.8mm"
 		(layer "F.Cu")
 		(uuid "cdfadc9a-c775-4c50-8c44-d88dc898aa23")
-		(at 108.5 133.15)
+		(at 108.5 135.15)
 		(property "Reference" "TP4"
 			(at 0 0 0)
 			(layer "F.SilkS")
@@ -8390,7 +8390,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "01a22110-10f5-41d5-9867-db2cd09ac979")
-		(at 136.8 102.4)
+		(at 136.8 104.4)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C5"
@@ -8544,7 +8544,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "097b2c65-f1d9-4101-ab6a-685f1126ceb0")
-		(at 142 125)
+		(at 150 127)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID5"
@@ -8660,7 +8660,7 @@
 	(footprint "uno:Hirose_DF40C-80DP-0.4V_NoSilk"
 		(layer "B.Cu")
 		(uuid "63bfc54c-eaff-4af2-9670-7bda1bd356b7")
-		(at 127 131.55)
+		(at 127 133.55)
 		(descr "0.4mm Pitch, Plug, vertical (source: https://www.hirose.com/en/product/document?clcode=&productname=&series=DF40&documenttype=Catalog&lang=en&documentid=en_DF40_CAT)")
 		(tags "conn hirose board-to-board mezzanine stacking plug")
 		(property "Reference" "P3"
@@ -9495,7 +9495,7 @@
 	(footprint "Resistor_SMD:R_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "6b40cb65-86f9-45f7-a78a-6c36666a5d79")
-		(at 109.6 131.6)
+		(at 109.6 133.6)
 		(descr "Resistor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "resistor")
 		(property "Reference" "R1"
@@ -9643,7 +9643,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "82becbb9-3ffb-4ea8-ace0-9f690daf7f5f")
-		(at 103.2 131.6)
+		(at 103.2 133.6)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C1"
@@ -9797,7 +9797,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "94023641-d857-4a15-9a85-47f6db215964")
-		(at 102 118)
+		(at 102 120)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID4"
@@ -9913,7 +9913,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "9afd7787-6eb8-4f51-8cf2-7551b0dbcf02")
-		(at 109.6 130.5)
+		(at 109.6 132.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C8"
@@ -10061,7 +10061,7 @@
 	(footprint "Fiducial:Fiducial_0.5mm_Mask1mm"
 		(layer "B.Cu")
 		(uuid "a053cb8b-6541-471c-8ec8-ae3d1406dcf2")
-		(at 142 109)
+		(at 150 111)
 		(descr "Fiducial, circular marking, 0.5mm bare copper, 1mm soldermask opening (Level C)")
 		(tags "fiducial")
 		(property "Reference" "FID6"
@@ -10177,7 +10177,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "a2474f1d-f963-45a6-ae3a-6c060a44c29b")
-		(at 107.6 102.4)
+		(at 107.6 104.4)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C4"
@@ -11166,7 +11166,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "a7630de1-a821-49d4-baf6-372a24937537")
-		(at 106.6 131.6)
+		(at 106.6 133.6)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C2"
@@ -11320,7 +11320,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "e70c00da-10e3-471a-af59-cc29099b7618")
-		(at 109.6 132.699999)
+		(at 109.6 134.7)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C7"
@@ -11468,7 +11468,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "ebee5aea-8056-4499-b7a7-99f8e8bd7908")
-		(at 110.8 102.4)
+		(at 110.8 104.4)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C3"
@@ -11622,7 +11622,7 @@
 	(footprint "Capacitor_SMD:C_0603_1608Metric"
 		(layer "B.Cu")
 		(uuid "ec255ef4-441c-499c-a95f-8269499348ba")
-		(at 103.2 102.4)
+		(at 103.2 104.4)
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C6"
@@ -11775,7 +11775,7 @@
 	)
 	(gr_line
 		(start 100 100.8)
-		(end 100 133.199999)
+		(end 100 135.2)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11795,9 +11795,9 @@
 		(uuid "9dd34d3c-8b6a-4afd-a4a7-86396eecdefb")
 	)
 	(gr_arc
-		(start 100.8 134)
-		(mid 100.234314 133.765685)
-		(end 100 133.199999)
+		(start 100.8 136)
+		(mid 100.234315 135.765685)
+		(end 100 135.2)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11806,8 +11806,8 @@
 		(uuid "346205cf-59e7-4efe-96df-e2897bc92f84")
 	)
 	(gr_line
-		(start 100.8 134)
-		(end 143.2 134)
+		(start 100.8 136)
+		(end 151.2 136)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11816,8 +11816,8 @@
 		(uuid "81227c10-ab7c-46de-8224-62c80bc1020f")
 	)
 	(gr_line
-		(start 106.15 105.15)
-		(end 106.15 128.85)
+		(start 110.15 106.15)
+		(end 110.15 129.85)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11826,9 +11826,9 @@
 		(uuid "f31d291b-e71b-4989-b1f2-d25d6f6d5866")
 	)
 	(gr_arc
-		(start 106.15 105.15)
-		(mid 106.267157 104.867157)
-		(end 106.55 104.75)
+		(start 110.15 106.15)
+		(mid 110.267157 105.867157)
+		(end 110.55 105.75)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11837,9 +11837,9 @@
 		(uuid "aabc032d-7f75-4286-bee2-e28006706ae6")
 	)
 	(gr_arc
-		(start 106.55 129.25)
-		(mid 106.267157 129.132843)
-		(end 106.15 128.85)
+		(start 110.55 130.25)
+		(mid 110.267157 130.132843)
+		(end 110.15 129.85)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11848,8 +11848,8 @@
 		(uuid "ec1c024b-14de-4629-badd-1bf6128196d8")
 	)
 	(gr_line
-		(start 106.55 129.25)
-		(end 137.45 129.25)
+		(start 110.55 130.25)
+		(end 141.45 130.25)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11858,8 +11858,8 @@
 		(uuid "13bdcc44-b5bc-463c-b528-e472a56f89ab")
 	)
 	(gr_line
-		(start 137.45 104.75)
-		(end 106.55 104.75)
+		(start 141.45 105.75)
+		(end 110.55 105.75)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11868,9 +11868,9 @@
 		(uuid "ca578a1c-d102-4522-97dc-68d2a63540cf")
 	)
 	(gr_arc
-		(start 137.45 104.75)
-		(mid 137.732843 104.867157)
-		(end 137.85 105.15)
+		(start 141.45 105.75)
+		(mid 141.732843 105.867157)
+		(end 141.85 106.15)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11879,9 +11879,9 @@
 		(uuid "a3122321-3fd2-4133-8398-2b2aaae371db")
 	)
 	(gr_arc
-		(start 137.85 128.85)
-		(mid 137.732843 129.132843)
-		(end 137.45 129.25)
+		(start 141.85 129.85)
+		(mid 141.732843 130.132843)
+		(end 141.45 130.25)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11890,8 +11890,8 @@
 		(uuid "77e23ba8-ce34-4c32-b38f-04064c9f2fad")
 	)
 	(gr_line
-		(start 137.85 128.85)
-		(end 137.85 105.15)
+		(start 141.85 129.85)
+		(end 141.85 106.15)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11900,7 +11900,7 @@
 		(uuid "478f0e24-6d1f-4758-b296-b62d930a734b")
 	)
 	(gr_line
-		(start 143.2 100)
+		(start 151.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -11910,9 +11910,9 @@
 		(uuid "55a8c275-d8ee-4aba-a583-ed7ae68ea57d")
 	)
 	(gr_arc
-		(start 143.2 100)
-		(mid 143.765685 100.234315)
-		(end 144 100.8)
+		(start 151.2 100)
+		(mid 151.765685 100.234315)
+		(end 152 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11921,9 +11921,9 @@
 		(uuid "76dfb314-65bd-4a2e-b4c8-7a842a3fa578")
 	)
 	(gr_arc
-		(start 144 133.199999)
-		(mid 143.765686 133.765685)
-		(end 143.2 134)
+		(start 152 135.2)
+		(mid 151.765685 135.765685)
+		(end 151.2 136)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11932,8 +11932,8 @@
 		(uuid "8cdcfc47-7fcf-4b53-8ab7-37bb70542626")
 	)
 	(gr_line
-		(start 144 133.199999)
-		(end 144 100.8)
+		(start 152 135.2)
+		(end 152 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -11942,7 +11942,7 @@
 		(uuid "86a1efcd-59ac-4842-a794-68a7e88c238b")
 	)
 	(gr_text "UNO-SOM A"
-		(at 120 132.699999 0)
+		(at 120 134.7 0)
 		(layer "F.SilkS")
 		(uuid "d6a6100b-b53a-4916-8e23-9e0e3b11d26d")
 		(effects
@@ -11954,7 +11954,7 @@
 		)
 	)
 	(gr_text "Placement and nets only. Not routed. U1 is soldered down: IMDT layout guide IM-DOC-0281-01."
-		(at 100 138 0)
+		(at 100 140 0)
 		(layer "Cmts.User")
 		(uuid "f42c1fb4-0add-444d-90e8-08de6cbcafca")
 		(effects
@@ -11966,7 +11966,7 @@
 		)
 	)
 	(gr_text "Short TP4 to TP5 while power is applied for USB recovery (emergency download)."
-		(at 100 139.6 0)
+		(at 100 141.6 0)
 		(layer "Cmts.User")
 		(uuid "fdf296f2-68ad-4117-86cd-63696d115a81")
 		(effects
@@ -11977,8 +11977,8 @@
 			(justify left)
 		)
 	)
-	(gr_text "Module frame  44 x 34 mm  8 layers"
-		(at 100 136 0)
+	(gr_text "Module frame  52 x 36 mm  8 layers"
+		(at 100 138 0)
 		(layer "Cmts.User")
 		(uuid "a3ed062b-505a-470e-a004-dba2985d2da6")
 		(effects
@@ -12015,7 +12015,7 @@
 		)
 		(polygon
 			(pts
-				(xy 105.8 129.6) (xy 138.2 129.6) (xy 138.2 104.4) (xy 105.8 104.4)
+				(xy 109.8 130.6) (xy 142.2 130.6) (xy 142.2 105.4) (xy 109.8 105.4)
 			)
 		)
 	)
@@ -12045,7 +12045,7 @@
 		)
 		(polygon
 			(pts
-				(xy 124.35 130.75) (xy 125.05 130.75) (xy 125.05 131.45) (xy 124.35 131.45)
+				(xy 128.35 131.75) (xy 129.05 131.75) (xy 129.05 132.45) (xy 128.35 132.45)
 			)
 		)
 	)
@@ -12075,7 +12075,7 @@
 		)
 		(polygon
 			(pts
-				(xy 122.55 130.75) (xy 123.25 130.75) (xy 123.25 131.45) (xy 122.55 131.45)
+				(xy 126.55 131.75) (xy 127.25 131.75) (xy 127.25 132.45) (xy 126.55 132.45)
 			)
 		)
 	)
@@ -12105,7 +12105,7 @@
 		)
 		(polygon
 			(pts
-				(xy 133.35 102.55) (xy 134.05 102.55) (xy 134.05 103.25) (xy 133.35 103.25)
+				(xy 137.35 103.55) (xy 138.05 103.55) (xy 138.05 104.25) (xy 137.35 104.25)
 			)
 		)
 	)
@@ -12135,7 +12135,7 @@
 		)
 		(polygon
 			(pts
-				(xy 121.35 130.75) (xy 122.05 130.75) (xy 122.05 131.45) (xy 121.35 131.45)
+				(xy 125.35 131.75) (xy 126.05 131.75) (xy 126.05 132.45) (xy 125.35 132.45)
 			)
 		)
 	)
@@ -12165,7 +12165,7 @@
 		)
 		(polygon
 			(pts
-				(xy 105.15 116.35) (xy 105.85 116.35) (xy 105.85 117.05) (xy 105.15 117.05)
+				(xy 109.15 117.35) (xy 109.85 117.35) (xy 109.85 118.05) (xy 109.15 118.05)
 			)
 		)
 	)
@@ -12195,7 +12195,7 @@
 		)
 		(polygon
 			(pts
-				(xy 132.75 102.55) (xy 133.45 102.55) (xy 133.45 103.25) (xy 132.75 103.25)
+				(xy 136.75 103.55) (xy 137.45 103.55) (xy 137.45 104.25) (xy 136.75 104.25)
 			)
 		)
 	)
@@ -12225,7 +12225,7 @@
 		)
 		(polygon
 			(pts
-				(xy 123.15 102.55) (xy 123.85 102.55) (xy 123.85 103.25) (xy 123.15 103.25)
+				(xy 127.15 103.55) (xy 127.85 103.55) (xy 127.85 104.25) (xy 127.15 104.25)
 			)
 		)
 	)
@@ -12255,7 +12255,7 @@
 		)
 		(polygon
 			(pts
-				(xy 114.15 102.55) (xy 114.85 102.55) (xy 114.85 103.25) (xy 114.15 103.25)
+				(xy 118.15 103.55) (xy 118.85 103.55) (xy 118.85 104.25) (xy 118.15 104.25)
 			)
 		)
 	)
@@ -12285,7 +12285,7 @@
 		)
 		(polygon
 			(pts
-				(xy 122.55 102.55) (xy 123.25 102.55) (xy 123.25 103.25) (xy 122.55 103.25)
+				(xy 126.55 103.55) (xy 127.25 103.55) (xy 127.25 104.25) (xy 126.55 104.25)
 			)
 		)
 	)
@@ -12315,7 +12315,7 @@
 		)
 		(polygon
 			(pts
-				(xy 120.75 102.55) (xy 121.45 102.55) (xy 121.45 103.25) (xy 120.75 103.25)
+				(xy 124.75 103.55) (xy 125.45 103.55) (xy 125.45 104.25) (xy 124.75 104.25)
 			)
 		)
 	)
@@ -12345,7 +12345,7 @@
 		)
 		(polygon
 			(pts
-				(xy 127.95 130.75) (xy 128.65 130.75) (xy 128.65 131.45) (xy 127.95 131.45)
+				(xy 131.95 131.75) (xy 132.65 131.75) (xy 132.65 132.45) (xy 131.95 132.45)
 			)
 		)
 	)
@@ -12375,7 +12375,7 @@
 		)
 		(polygon
 			(pts
-				(xy 128.55 102.55) (xy 129.25 102.55) (xy 129.25 103.25) (xy 128.55 103.25)
+				(xy 132.55 103.55) (xy 133.25 103.55) (xy 133.25 104.25) (xy 132.55 104.25)
 			)
 		)
 	)
@@ -12405,7 +12405,7 @@
 		)
 		(polygon
 			(pts
-				(xy 123.15 130.75) (xy 123.85 130.75) (xy 123.85 131.45) (xy 123.15 131.45)
+				(xy 127.15 131.75) (xy 127.85 131.75) (xy 127.85 132.45) (xy 127.15 132.45)
 			)
 		)
 	)

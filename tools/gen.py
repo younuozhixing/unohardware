@@ -14,6 +14,7 @@ It exits non-zero if any design check or KiCad's own rule check fails.
 """
 import base64
 import csv
+import io
 import json
 import math
 import os
@@ -48,10 +49,13 @@ OVERHANG = ("HDMI_D",)                  # connectors that reach past the board e
 
 
 def table(path, header, rows):
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(header)
-        w.writerows(rows)
+    """A CSV the build read back later: written whole and put in place, so a failed build leaves
+    the previous table, not half of a new one."""
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(header)
+    w.writerows(rows)
+    kicad.atomic_write(path, buf.getvalue())
 
 
 def check_placement(b):
@@ -327,8 +331,7 @@ def write_rtl_header():
     base = re.search(r"#define\s+UNO_REG_UART_DIV\(n\)\s+\((0x[0-9a-fA-F]+)", text)
     out.append(f"localparam [31:0] REG_UART_DIV0 = 32'h{int(base.group(1), 16):08x};")
     os.makedirs(os.path.join(ROOT, "rtl"), exist_ok=True)
-    with open(os.path.join(ROOT, "rtl", "uno_regs.vh"), "w") as f:
-        f.write("\n".join(out) + "\n")
+    kicad.atomic_write(os.path.join(ROOT, "rtl", "uno_regs.vh"), "\n".join(out) + "\n")
 
 
 def som_gpio(signal):
@@ -432,8 +435,7 @@ def write_dts():
 """
     text = re.sub(r"^(?: {4})+", lambda m: "\t" * (len(m.group(0)) // 4), text, flags=re.M)   # the kernel's tabs
     os.makedirs(os.path.join(ROOT, "src", "dts"), exist_ok=True)
-    with open(os.path.join(ROOT, "src", "dts", "unobox.dtso"), "w") as f:
-        f.write(text)
+    kicad.atomic_write(os.path.join(ROOT, "src", "dts", "unobox.dtso"), text)
 
 
 def rtl_port(net):
@@ -490,8 +492,7 @@ def write_pdc():
             out.append(f"# {port}: {std}, choose the I/O type when the spare pair is given a use")
         else:
             out.append(f"ldc_set_port -iobuf {{IO_TYPE={std}}} [get_ports {{{port}}}]")
-    with open(os.path.join(ROOT, "capture-board", "uno_capture.pdc"), "w") as f:
-        f.write("\n".join(out) + "\n")
+    kicad.atomic_write(os.path.join(ROOT, "capture-board", "uno_capture.pdc"), "\n".join(out) + "\n")
 
 
 def natural(ref):
@@ -834,9 +835,9 @@ def main():
     # the page and the pictures it names, so a sibling file would not reach the host.
     mark = base64.b64encode(open(os.path.join(ROOT, "flyer", "assets", "logo_mark.png"), "rb").read()).decode()
     os.makedirs(os.path.join(ROOT, "viewer"), exist_ok=True)
-    with open(os.path.join(ROOT, "viewer", "index.html"), "w", encoding="utf-8") as f:
-        f.write(template.replace("/*DATA*/", json.dumps(data))
-                        .replace("__LOGO__", "data:image/png;base64," + mark))
+    kicad.atomic_write(os.path.join(ROOT, "viewer", "index.html"),
+                       template.replace("/*DATA*/", json.dumps(data))
+                               .replace("__LOGO__", "data:image/png;base64," + mark))
 
     for note in sorted(kicad.NARROW):                # not errors: the fabricator's minimum stands, the class gets it
         print("impedance width at the minimum track:", note)

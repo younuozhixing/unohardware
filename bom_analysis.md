@@ -124,6 +124,6 @@ Texas Instruments supplies 15 of the 50 chosen part numbers. Every chosen part h
 
 ## Not on any BOM
 
-- Bare boards: Capture board 10-layer, 1.2 mm; HDMI-cable adapter (ADP-H) 8-layer, 1 mm; GMSL2 adapter (ADP-G) 4-layer, 1 mm; Compute board 8-layer, 1.2 mm; 12-camera GMSL2 adapter (ADP-G12) 8-layer, 1 mm; Module frame 8-layer, 1.2 mm. They are drawn to 嘉立创's published capability (README, Fabrication).
+- Bare boards: Capture board 12-layer, 1.2 mm; HDMI-cable adapter (ADP-H) 8-layer, 1 mm; GMSL2 adapter (ADP-G) 4-layer, 1 mm; Compute board 8-layer, 1.2 mm; 12-camera GMSL2 adapter (ADP-G12) 8-layer, 1 mm; Module frame 8-layer, 1.2 mm. They are drawn to 嘉立创's published capability (README, Fabrication).
 - Breakout board for the two flat cables, camera-end boards, camera cables.
 - FPGA IP licences (CAN-FD needs a Bosch licence for a product).

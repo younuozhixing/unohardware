@@ -35330,7 +35330,7 @@
 	)
 	(gr_line
 		(start 100.8 124)
-		(end 143.2 124)
+		(end 151.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -35339,7 +35339,7 @@
 		(uuid "c094eb2b-51f8-4b23-af0d-9cc46a1201a9")
 	)
 	(gr_line
-		(start 143.2 100)
+		(start 151.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -35349,9 +35349,9 @@
 		(uuid "f1cda980-55be-42e7-b70b-7bbfcecd9844")
 	)
 	(gr_arc
-		(start 143.2 100)
-		(mid 143.765685 100.234315)
-		(end 144 100.8)
+		(start 151.2 100)
+		(mid 151.765685 100.234315)
+		(end 152 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -35360,9 +35360,9 @@
 		(uuid "50279ffb-6f98-413c-9797-7aaca93a7715")
 	)
 	(gr_arc
-		(start 144 123.2)
-		(mid 143.765685 123.765685)
-		(end 143.2 124)
+		(start 152 123.2)
+		(mid 151.765685 123.765685)
+		(end 151.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -35371,8 +35371,8 @@
 		(uuid "1fa9264b-48e7-43f7-bad2-3c74327a571a")
 	)
 	(gr_line
-		(start 144 123.2)
-		(end 144 100.8)
+		(start 152 123.2)
+		(end 152 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -35404,7 +35404,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "12-camera GMSL2 adapter (ADP-G12)  44 x 24 mm  8 layers"
+	(gr_text "12-camera GMSL2 adapter (ADP-G12)  52 x 24 mm  8 layers"
 		(at 100 126 0)
 		(layer "Cmts.User")
 		(uuid "7ed2fed8-bdba-470f-b1cf-09099608881d")

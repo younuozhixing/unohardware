@@ -38,6 +38,8 @@ import shutil
 import subprocess
 import sys
 
+from model import atomic_write
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "lceda")                 # gitignored: converted copies, projects, raw exports
 REPORT_DIR = os.path.join(ROOT, "lceda_report")
@@ -387,7 +389,8 @@ def kicad_drc(path, out):
     Returns (report, {net: open connections})."""
     sys.path.insert(0, os.path.join(ROOT, "tools"))
     import kicad
-    subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path], capture_output=True)
+    subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path], capture_output=True,
+                   timeout=1800)
     report = json.load(open(out))
     nets = collections.Counter()
     for u in report.get("unconnected_items", []):
@@ -920,7 +923,7 @@ def check(slug):
     os.makedirs(os.path.join(WORK, "in"), exist_ok=True)
     copy = os.path.join(WORK, "in", slug + ".kicad_pcb")
     text, nets = kicad9_nets(open(src, encoding="utf-8").read())
-    open(copy, "w", encoding="utf-8").write(text)
+    atomic_write(copy, text)
 
     print(f"{slug}: reading the KiCad board")
     k = kicad_facts(src)
@@ -949,8 +952,8 @@ def check(slug):
         inv = s.run(JS_INVENTORY, dict(jlc=JLC_SET), timeout=900)
         doc = read_doc(pcb_file)
         for name, key in (("netlist.enet", "netlist"), ("board.ipc356a", "ipc356"), ("pcbinfo.txt", "info")):
-            open(os.path.join(out_dir, name), "w", encoding="utf-8").write(inv[key] or "")
-        json.dump(inv["rules"], open(os.path.join(out_dir, "rules_as_imported.json"), "w"), indent=1)
+            atomic_write(os.path.join(out_dir, name), inv[key] or "")
+        atomic_write(os.path.join(out_dir, "rules_as_imported.json"), json.dumps(inv["rules"], indent=1))
 
         rows, lost, ids = compare(k, inv, doc)
         names = layer_names(inv)
@@ -1116,6 +1119,9 @@ def main():
     ap.add_argument("--report-only", action="store_true", help="rebuild lceda_report.md from lceda_report/*.json")
     a = ap.parse_args()
     boards = a.boards or BOARDS
+    unknown = [b for b in boards if b not in BOARDS]
+    if unknown:
+        ap.error(f"unknown board {', '.join(unknown)}; choose from {', '.join(BOARDS)}")
     if not a.report_only:
         try:
             d = preflight()
@@ -1131,7 +1137,7 @@ def main():
     if not reports:
         print("lceda_check: no reports", file=sys.stderr)
         return 2
-    open(REPORT_MD, "w", encoding="utf-8").write(markdown(reports))
+    atomic_write(REPORT_MD, markdown(reports))
     print(f"wrote {os.path.relpath(REPORT_MD, ROOT)}")
     # 0: every board agrees. 1: the cross-check ran and found something. 2: it could not run.
     return 0 if all(r["verdict"] == "AGREES" for r in reports) else 1

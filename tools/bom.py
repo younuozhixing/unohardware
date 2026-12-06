@@ -5,6 +5,7 @@ every line come from tools/lcsc.csv through tools/lcsc.py."""
 import csv
 import os
 
+import kicad
 from model import CATALOG, PCB, ROOT, PASSIVE_CLASS, part_class
 import case
 import compute
@@ -272,5 +273,4 @@ def write(boards):
            + ". They are drawn to 嘉立创's published capability (README, Fabrication).",
            "- Breakout board for the two flat cables, camera-end boards, camera cables.",
            "- FPGA IP licences (CAN-FD needs a Bosch licence for a product).", ""]
-    with open(os.path.join(ROOT, "bom_analysis.md"), "w") as f:
-        f.write("\n".join(md))
+    kicad.atomic_write(os.path.join(ROOT, "bom_analysis.md"), "\n".join(md))

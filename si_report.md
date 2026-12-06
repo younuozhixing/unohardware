@@ -15,33 +15,36 @@ engineer's judgement; **INFO** is a number for the record.
 
 | Board | Layers | Pairs | Single-ended nets | Supply rails | Nets with a FAIL | FAIL | WARN | INFO |
 |---|---|---|---|---|---|---|---|---|
-| uno_capture | 10 | 0 | 0 | 7 | 0 of 7 | 0 | 6 | 3 |
-| uno_compute | 8 | 0 | 0 | 11 | 0 of 11 | 0 | 7 | 5 |
-| uno_som | 8 | 19 | 0 | 3 | 0 of 22 | 0 | 114 | 53 |
-| uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 36 | 38 |
-| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 110 | 131 |
-| uno_adp_hdmi | 8 | 23 | 0 | 12 | 0 of 35 | 0 | 171 | 55 |
-| **all** | | | | | | **0** | **444** | **285** |
+| uno_capture | 12 | 11 | 0 | 7 | 1 of 18 | 1 | 58 | 25 |
+| uno_compute | 8 | 22 | 2 | 11 | 1 of 35 | 1 | 246 | 61 |
+| uno_som | 8 | 14 | 0 | 3 | 0 of 17 | 0 | 134 | 39 |
+| uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 29 | 37 |
+| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 131 | 134 |
+| uno_adp_hdmi | 8 | 24 | 0 | 12 | 0 of 36 | 0 | 173 | 54 |
+| **all** | | | | | | **2** | **771** | **350** |
 
 Findings by kind, all boards:
 
 | Code | FAIL | WARN | What it is |
 |---|---|---|---|
+| RAIL | 1 | 13 | supply copper undersized |
+| RAIL_BRANCH | 1 | 3 | one branch of a rail undersized for its share |
+| IN_PLANE | 0 | 71 | routed through a plane layer |
 | NO_PARTNER | 0 | 4 | pair-class net without a partner |
-| RAIL | 0 | 14 | supply copper undersized |
-| RAIL_BRANCH | 0 | 3 | one branch of a rail undersized for its share |
 | RAIL_OPEN | 0 | 1 | supply path the audit could not follow |
 | REF_POWER | 0 | 5 | referenced to a supply plane only |
-| REF_VOID | 0 | 80 | run over an opening in the reference plane |
-| SKEW | 0 | 44 | length skew |
-| SKEW_DELAY | 0 | 1 | delay skew |
-| STITCH | 0 | 42 | reference change without a return via |
-| UNCOUPLED | 0 | 48 | pair coupled over too little of its length |
-| UNCOUPLED_RUN | 0 | 18 | one long uncoupled stretch |
-| VIA_ALONE | 0 | 122 | a via without its partner's |
-| VIA_COUNT | 0 | 9 | P and N have different via counts |
-| WIDTH | 0 | 43 | track width is not the class width |
-| Z | 0 | 10 | average impedance off target |
+| REF_VOID | 0 | 98 | run over an opening in the reference plane |
+| SKEW | 0 | 33 | length skew |
+| SKEW_DELAY | 0 | 7 | delay skew |
+| STITCH | 0 | 90 | reference change without a return via |
+| UNCOUPLED | 0 | 70 | pair coupled over too little of its length |
+| UNCOUPLED_RUN | 0 | 45 | one long uncoupled stretch |
+| VIA_ALONE | 0 | 206 | a via without its partner's |
+| VIA_COUNT | 0 | 15 | P and N have different via counts |
+| WIDTH | 0 | 71 | track width is not the class width |
+| Z | 0 | 16 | average impedance off target |
+| Z_PARTS | 0 | 4 | average inside, parts outside |
+| Z_UNKNOWN | 0 | 19 | no impedance could be estimated |
 
 ## Reading the results (26 Nov)
 
@@ -182,29 +185,29 @@ side has no row: no width sets an impedance there.
 | Board | Class | Target | Layer | Line | Width mm | IPC-2141, 35 um | Hammerstad-Jensen (outer) | At min |
 |---|---|---|---|---|---|---|---|---|
 | uno_capture | PCIE_85R | 85 | F | microstrip | 0.109 | 85 (-0%) | 97 (+14%) |  |
-| uno_capture | PCIE_85R | 85 | In2 | stripline | 0.1 | 85 (+0%) | - |  |
-| uno_capture | PCIE_85R | 85 | In3 | stripline | 0.1 | 85 (+0%) | - |  |
-| uno_capture | PCIE_85R | 85 | In5 | stripline | 0.1 | 85 (+0%) | - |  |
-| uno_capture | PCIE_85R | 85 | In6 | stripline | 0.1 | 85 (+0%) | - |  |
-| uno_capture | PCIE_85R | 85 | In8 | embedded | 0.106 | 85 (+0%) | - |  |
+| uno_capture | PCIE_85R | 85 | In2 | stripline | 0.075 | 82 (-3%) | - | yes |
+| uno_capture | PCIE_85R | 85 | In3 | stripline | 0.075 | 82 (-3%) | - | yes |
+| uno_capture | PCIE_85R | 85 | In5 | stripline | 0.075 | 82 (-3%) | - | yes |
+| uno_capture | PCIE_85R | 85 | In6 | stripline | 0.075 | 82 (-3%) | - | yes |
+| uno_capture | PCIE_85R | 85 | In8 | embedded | 0.075 | 82 (-3%) | - | yes |
 | uno_capture | USB_90R | 90 | F | microstrip | 0.098 | 90 (+0%) | 102 (+13%) |  |
-| uno_capture | USB_90R | 90 | In2 | stripline | 0.089 | 90 (+0%) | - |  |
-| uno_capture | USB_90R | 90 | In3 | stripline | 0.089 | 90 (+0%) | - |  |
-| uno_capture | USB_90R | 90 | In5 | stripline | 0.089 | 90 (+0%) | - |  |
-| uno_capture | USB_90R | 90 | In6 | stripline | 0.089 | 90 (+0%) | - |  |
-| uno_capture | USB_90R | 90 | In8 | embedded | 0.092 | 90 (+0%) | - |  |
+| uno_capture | USB_90R | 90 | In2 | stripline | 0.075 | 82 (-9%) | - | yes |
+| uno_capture | USB_90R | 90 | In3 | stripline | 0.075 | 82 (-9%) | - | yes |
+| uno_capture | USB_90R | 90 | In5 | stripline | 0.075 | 82 (-9%) | - | yes |
+| uno_capture | USB_90R | 90 | In6 | stripline | 0.075 | 82 (-9%) | - | yes |
+| uno_capture | USB_90R | 90 | In8 | embedded | 0.075 | 82 (-9%) | - | yes |
 | uno_capture | MIPI_100R | 100 | F | microstrip | 0.079 | 100 (-0%) | 112 (+12%) |  |
-| uno_capture | MIPI_100R | 100 | In2 | stripline | 0.075 | 97 (-3%) | - | yes |
-| uno_capture | MIPI_100R | 100 | In3 | stripline | 0.075 | 97 (-3%) | - | yes |
-| uno_capture | MIPI_100R | 100 | In5 | stripline | 0.075 | 97 (-3%) | - | yes |
-| uno_capture | MIPI_100R | 100 | In6 | stripline | 0.075 | 97 (-3%) | - | yes |
-| uno_capture | MIPI_100R | 100 | In8 | embedded | 0.075 | 97 (-3%) | - | yes |
+| uno_capture | MIPI_100R | 100 | In2 | stripline | 0.075 | 82 (-18%) | - | yes |
+| uno_capture | MIPI_100R | 100 | In3 | stripline | 0.075 | 82 (-18%) | - | yes |
+| uno_capture | MIPI_100R | 100 | In5 | stripline | 0.075 | 82 (-18%) | - | yes |
+| uno_capture | MIPI_100R | 100 | In6 | stripline | 0.075 | 82 (-18%) | - | yes |
+| uno_capture | MIPI_100R | 100 | In8 | embedded | 0.075 | 82 (-18%) | - | yes |
 | uno_capture | GMSL_50R | 50 | F | microstrip | 0.09 | 50 (+0%) | 56 (+13%) |  |
-| uno_capture | GMSL_50R | 50 | In2 | stripline | 0.091 | 50 (-0%) | - |  |
-| uno_capture | GMSL_50R | 50 | In3 | stripline | 0.091 | 50 (-0%) | - |  |
-| uno_capture | GMSL_50R | 50 | In5 | stripline | 0.091 | 50 (-0%) | - |  |
-| uno_capture | GMSL_50R | 50 | In6 | stripline | 0.091 | 50 (-0%) | - |  |
-| uno_capture | GMSL_50R | 50 | In8 | embedded | 0.097 | 50 (-0%) | - |  |
+| uno_capture | GMSL_50R | 50 | In2 | stripline | 0.075 | 44 (-11%) | - | yes |
+| uno_capture | GMSL_50R | 50 | In3 | stripline | 0.075 | 44 (-11%) | - | yes |
+| uno_capture | GMSL_50R | 50 | In5 | stripline | 0.075 | 44 (-11%) | - | yes |
+| uno_capture | GMSL_50R | 50 | In6 | stripline | 0.075 | 44 (-11%) | - | yes |
+| uno_capture | GMSL_50R | 50 | In8 | embedded | 0.075 | 44 (-12%) | - | yes |
 | uno_compute | PCIE_85R | 85 | F | microstrip | 0.096 | 85 (+0%) | 96 (+13%) |  |
 | uno_compute | PCIE_85R | 85 | In2 | stripline | 0.133 | 85 (+0%) | - |  |
 | uno_compute | PCIE_85R | 85 | In3 | stripline | 0.133 | 85 (+0%) | - |  |
@@ -300,28 +303,99 @@ is outside what the disagreement can explain.
 
 ## uno_capture
 
+| Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ADP_SPARE0 | MIPI_100R | 16.29 | F 4 In5 12 | 0.075/0.079 | 82.9 (-17.1%) | 80% | 0.39 | 0.07 | 0.00 | 0.00 | 2/2 | 0 | 0 | 1.054 / 6.1 | 0.21 | 0/2 |
+| ADP_SPARE1 | MIPI_100R | 0.57 | F 1 | 0.09 | 100.2 (+0.2%) | 0% | 0.00 | 0.00 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.000 / 0.0 | 0.01 | 0/2 |
+| CSI0_CLK | MIPI_100R | 43.81 | F 1 In6 41 B 2 | 0.075/0.079 | 82.3 (-17.7%) | 96% | 0.10 | 0.10 | 2.80 | 0.00 | 2/2 | 0 | 4 | 0.685 / 4.4 | 0.58 | 0/7 |
+| CSI0_D0 | MIPI_100R | 42.50 | F 1 In6 40 B 2 | 0.075/0.079 | 82.3 (-17.7%) | 96% | 0.10 | 0.00 | 2.80 | 0.00 | 2/2 | 0 | 2 | 0.614 / 4.0 | 0.56 | 0/5 |
+| CSI0_D1 | MIPI_100R | 38.11 | F 2 In5 35 B 2 | 0.075/0.079 | 82.3 (-17.7%) | 95% | 0.10 | 0.00 | 2.80 | 0.00 | 2/2 | 0 | 3 | 0.025 / 0.5 | 0.50 | 0/5 |
+| CSI1_CLK | MIPI_100R | 41.50 | F 1 In5 39 B 1 | 0.075/0.079 | 82.3 (-17.7%) | 98% | 0.00 | 0.00 | 2.35 | 0.00 | 2/2 | 0 | 2 | 1.211 / 7.6 | 0.55 | 0/5 |
+| CSI1_D0 | MIPI_100R | 41.35 | F 1 In6 38 B 2 | 0.075/0.079 | 82.3 (-17.7%) | 94% | 0.10 | 0.00 | 3.28 | 0.00 | 2/2 | 0 | 2 | 1.150 / 7.1 | 0.54 | 0/5 |
+| CSI1_D1 | MIPI_100R | 40.84 | F 1 In5 38 B 1 | 0.075/0.079 | 82.3 (-17.7%) | 98% | 0.00 | 0.00 | 2.23 | 0.00 | 2/2 | 0 | 2 | 1.181 / 7.4 | 0.54 | 0/5 |
+| CSI2_CLK | MIPI_100R | 32.44 | F 2 In6 29 B 1 | 0.075/0.079 | 82.3 (-17.7%) | 91% | 0.00 | 0.00 | 2.36 | 0.00 | 2/2 | 0 | 4 | 0.180 / 1.1 | 0.42 | 0/7 |
+| CSI2_D0 | MIPI_100R | 28.71 | F 2 In5 25 B 1 | 0.075/0.079 | 82.3 (-17.7%) | 95% | 0.00 | 0.00 | 2.25 | 0.00 | 2/2 | 0 | 4 | 0.023 / 0.1 | 0.37 | 0/6 |
+| CSI3_CLK | MIPI_100R | 33.88 | F 2 In5 30 B 2 | 0.075/0.079 | 82.3 (-17.7%) | 95% | 0.10 | 0.29 | 2.91 | 0.00 | 2/2 | 0 | 2 | 0.955 / 5.8 | 0.44 | 0/6 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.57 | 4 | 0.09 | 0.20 | 66 | 0/0 |
-| +3V3 | 0.08 | - | - | 0.09 | - | 6 | 0/1 |
-| +5V | 1.45 | 1.36 | 12 | - | 1.17 | 8 | 0/1 |
+| +1V8 | 0.4 | 0.57 | 4 | 0.09 | 0.20 | 58 | 0/0 |
+| +3V3 | 0.08 | - | - | 0.09 | - | 2 | 0/1 |
+| +5V | 1.45 | 0.55 | 90 | - | 0.34 | 9 | 1/0 |
 | +5V_SENS | 1 | 1.20 | 7 | - | 0.39 | 3 | 0/0 |
 | +5V_SENS via J3 | 0.25 | - | - | - | - | 3 | 0/1 |
 | +5V_SENS via J4 | 0.75 | 1.20 | 3 | - | 0.39 | 3 | 0/0 |
-| VCAM | 3.53 | 2.97 | 15 | - | 3.50 | 22 | 0/1 |
+| VCAM | 3.53 | 3.07 | 14 | - | 3.66 | 24 | 0/1 |
 
-### uno_capture: WARN (6)
+### uno_capture: FAIL (1)
 
-**NO_PARTNER** (2): pair-class net without a partner
+**RAIL** (1): supply copper undersized
 
-- ADP_SPARE0_P is in pair class MIPI_100R but has no routed partner; not audited.
-- ADP_SPARE1_N is in pair class MIPI_100R but has no routed partner; not audited.
+- +5V: 1.45 A (capture.LOAD_5V_A) from J1 to every other pad; the copper between them carries 0.55 A at 10 K, so about 90 K at the budget. Narrowest: a 0.34 mm cross-section of the In8 area near (113.58, 124.38). *Fix: widen the 0.344 mm In8 area near (113.58, 124.38) to about 1.30 mm, or add copper in parallel.*
 
-**RAIL** (2): supply copper undersized
 
-- +5V: 1.45 A (capture.LOAD_5V_A) from J1 to every other pad; the copper between them carries 1.36 A at 10 K, so about 12 K at the budget. Narrowest: a 1.19 mm cross-section of the In8 area near (113.78, 122.28). *Fix: widen the 1.191 mm In8 area near (113.78, 122.28) to about 1.31 mm, or add copper in parallel.*
-- VCAM: 3.53 A (capture.LOAD_VCAM_A) from J1 to J2; the copper between them carries 2.97 A at 10 K, so about 15 K at the budget. Narrowest: a 3.50 mm cross-section of the In8 area near (117.38, 122.88). *Fix: widen the 3.501 mm In8 area near (117.38, 122.88) to about 4.45 mm, or add copper in parallel.*
+### uno_capture: WARN (58)
+
+**STITCH** (25): reference change without a return via
+
+- CSI0_CLK_P: via at (103.64, 121.88) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (103.64, 121.88).*
+- CSI0_CLK_P: via at (138.71, 125.44) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.71, 125.44).*
+- CSI0_CLK_N: via at (103.89, 122.14) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (103.89, 122.14).*
+- CSI0_CLK_N: via at (138.71, 125.08) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.71, 125.08).*
+- CSI0_D0_P: via at (104.84, 121.88) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (104.84, 121.88).*
+- CSI0_D0_N: via at (105.09, 122.14) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (105.09, 122.14).*
+- CSI0_D1_P: via at (106.29, 122.14) changes reference (In5 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (106.29, 122.14).*
+- CSI0_D1_P: via at (136.26, 123.09) changes reference (F over In1 GND to In5 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (136.26, 123.09).*
+- CSI0_D1_N: via at (106.54, 121.88) changes reference (In5 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (106.54, 121.88).*
+- CSI1_CLK_P: via at (103.69, 124.73) changes reference (In5 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (103.69, 124.73).*
+- CSI1_CLK_N: via at (103.94, 124.47) changes reference (In5 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (103.94, 124.47).*
+- CSI1_D0_P: via at (105.21, 125.28) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (105.21, 125.28).*
+- ... and 13 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**Z** (10): average impedance off target
+
+- ADP_SPARE0: differential impedance averages 83 ohm, -17% from the 100 ohm target (97% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI0_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI0_D0: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI0_D1: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI1_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI1_D0: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI1_D1: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI2_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI2_D0: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI3_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+
+**WIDTH** (10): track width is not the class width
+
+- track width 0.09 mm on 100% of the length where F needs 0.079 mm (+14%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 4% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 4% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 4% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 4% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 5% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 3% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 5% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 5% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+- track width 0.075 mm on 5% of the length where B needs 0.079 mm (-5%). *Fix: route each layer at its class width.*
+
+**SKEW** (8): length skew
+
+- ADP_SPARE0: P and N differ by 1.054 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI0_CLK: P and N differ by 0.685 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI0_D0: P and N differ by 0.614 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI1_CLK: P and N differ by 1.211 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI1_D0: P and N differ by 1.150 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI1_D1: P and N differ by 1.181 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI2_CLK: P and N differ by 0.180 mm. *Fix: run make tune, or re-route the pair.*
+- CSI3_CLK: P and N differ by 0.955 mm. *Fix: run make tune, or re-route the pair.*
+
+**UNCOUPLED** (1): pair coupled over too little of its length
+
+- ADP_SPARE1: 0% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route ADP_SPARE1 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
+
+**REF_VOID** (1): run over an opening in the reference plane
+
+- CSI3_CLK_P: 0.19 mm on F near (134.18, 121.77) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI3_CLK_P off the opening near (134.18, 121.77), or close the plane there (clear the vias and tracks that cut it).*
 
 **RAIL_OPEN** (1): supply path the audit could not follow
 
@@ -331,454 +405,669 @@ is outside what the disagreement can explain.
 
 - +5V_SENS: the audit finds no copper path to J3, one of 2 parts it goes to (25% of 1 A, by contact conductance: 4 of 16 contacts); the board passes KiCad's connectivity check, so the path is one this model does not follow (a track crossing a pad without ending on it).
 
+**RAIL** (1): supply copper undersized
+
+- VCAM: 3.53 A (capture.LOAD_VCAM_A) from J1 to J2; the copper between them carries 3.07 A at 10 K, so about 14 K at the budget. Narrowest: a 3.66 mm cross-section of the In8 area near (134.12, 112.18). *Fix: widen the 3.664 mm In8 area near (134.12, 112.18) to about 4.45 mm, or add copper in parallel.*
+
 
 ## uno_compute
 
+| Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CSI0_CLK | MIPI_100R | 35.08 | F 8 In2 20 In5 4 B 3 | 0.09/0.106/0.151 | 100.0 (+0.0%) | 0% | 35.89 | 0.67 | 0.00 | 0.00 | 2/3 | 5 | 0 | 8.210 / 65.5 | 0.29 | 0/13 |
+| CSI0_D0 | MIPI_100R | 28.35 | F 9 In2 4 In5 12 B 3 | 0.09/0.106/0.151 | 100.1 (+0.1%) | 0% | 25.42 | 0.93 | 0.00 | 0.00 | 2/3 | 5 | 0 | 0.627 / 15.3 | 0.26 | 0/13 |
+| CSI0_D1 | MIPI_100R | 26.18 | F 8 In2 17 B 1 | 0.09/0.125/0.14/0.151 | 99.1 (-0.9%) | 0% | 23.31 | 1.11 | 0.00 | 0.00 | 2/2 | 2 | 2 | 0.647 / 9.1 | 0.21 | 0/12 |
+| CSI1_CLK | MIPI_100R | 26.38 | F 6 In5 16 B 5 | 0.09/0.106 | 100.0 (-0.0%) | 0% | 21.81 | 0.49 | 0.00 | 0.00 | 2/2 | 4 | 0 | 4.486 / 42.4 | 0.25 | 0/11 |
+| CSI1_D0 | MIPI_100R | 22.93 | F 5 In2 12 B 6 | 0.09/0.151 | 100.0 (+0.0%) | 4% | 20.70 | 0.94 | 0.00 | 0.00 | 2/2 | 4 | 1 | 2.387 / 17.9 | 0.19 | 0/13 |
+| CSI1_D1 | MIPI_100R | 20.14 | F 3 In2 8 In5 6 B 3 | 0.09/0.106/0.151 | 99.9 (-0.1%) | 4% | 16.90 | 1.20 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.601 / 7.4 | 0.17 | 0/13 |
+| CSI2_CLK | MIPI_100R | 18.72 | F 6 In2 12 B 1 | 0.09/0.136/0.138/0.151 | 99.6 (-0.4%) | 0% | 15.73 | 1.05 | 0.00 | 0.00 | 2/2 | 4 | 1 | 3.105 / 27.8 | 0.16 | 0/11 |
+| CSI2_D0 | MIPI_100R | 16.02 | F 1 In5 15 B 1 | 0.09/0.094/0.098/0.1/0.106 | 95.8 (-4.2%) | 61% | 3.85 | 0.94 | 0.00 | 0.00 | 2/2 | 0 | 2 | 1.230 / 8.4 | 0.16 | 0/7 |
+| CSI2_D1 | MIPI_100R | 12.87 | F 1 In2 6 In5 3 B 3 | 0.09/0.106/0.151 | 100.0 (-0.0%) | 0% | 9.66 | 1.09 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.507 / 1.3 | 0.11 | 0/13 |
+| CSI3_CLK | MIPI_100R | 30.63 | F 22 In2 7 B 1 | 0.09/0.151 | 100.2 (+0.2%) | 0% | 27.71 | 0.30 | 0.00 | 0.00 | 2/1 | 3 | 2 | 0.556 / 10.9 | 0.28 | 0/10 |
+| CSI3_D0 | MIPI_100R | 27.96 | F 7 In5 19 B 2 | 0.09/0.106 | 99.5 (-0.5%) | 7% | 15.85 | 0.46 | 0.00 | 0.00 | 2/2 | 4 | 2 | 1.564 / 4.3 | 0.26 | 0/11 |
+| CSI3_D1 | MIPI_100R | 26.54 | F 11 In2 14 B 1 | 0.09/0.151 | 96.1 (-3.9%) | 0% | 22.40 | 0.10 | 0.00 | 0.00 | 2/2 | 4 | 1 | 2.170 / 30.3 | 0.23 | 0/10 |
+| PCIE_REFCLK | PCIE_85R | 10.52 | F 3 B 7 | 0.108/0.121 | 85.8 (+1.0%) | 2% | 5.42 | 0.00 | 0.00 | 0.00 | 1/1 | 2 | 1 | 1.643 / 9.8 | 0.03 | 0/7 |
+| PCIE_RX | PCIE_85R | 9.81 | F 6 B 4 | 0.1/0.101/0.107/0.115/0.121 | 85.4 (+0.4%) | 23% | 5.91 | 0.00 | 0.00 | 0.00 | 1/1 | 0 | 1 | 0.511 / 3.1 | 0.28 | 0/5 |
+| PCIE_TX | PCIE_85R | 9.88 | F 6 B 4 | 0.104/0.109/0.111/0.112/0.114/0.115/0.121 | 83.6 (-1.6%) | 15% | 5.95 | 0.20 | 0.00 | 0.00 | 1/1 | 2 | 2 | 0.668 / 3.7 | 0.28 | 0/9 |
+| USB0_HS | USB_90R | 34.65 | F 6 In2 1 In5 24 B 4 | 0.099/0.1/0.101/0.106/0.109/0.11/0.122/0.124/0.126/0.127/0.133/0.181 | 90.2 (+0.2%) | 3% | 18.20 | 0.83 | 0.00 | 0.00 | 3/3 | 6 | 0 | 12.494 / 71.5 | 0.15 | 0/13 |
+| USB0_SS_RX0 | USB_90R | 29.22 | F 6 In2 8 In5 13 B 2 | 0.091/0.096/0.097/0.103/0.108/0.109/0.11/0.111/0.114/0.115/0.117/0.121/0.127/0.133/0.181 | 90.0 (+0.0%) | 6% | 17.27 | 0.59 | 0.00 | 0.00 | 4/3 | 5 | 0 | 1.207 / 13.6 | 0.94 | 0/13 |
+| USB0_SS_RX1 | USB_90R | 28.11 | F 3 In2 16 In5 7 B 3 | 0.11/0.133/0.149/0.15/0.151/0.165/0.166/0.181 | 90.2 (+0.2%) | 0% | 13.23 | 0.39 | 0.00 | 0.00 | 3/3 | 6 | 3 | 7.760 / 44.0 | 0.86 | 0/14 |
+| USB0_SS_TX0 | USB_90R | 22.60 | F 12 In2 10 In5 1 | 0.09/0.096/0.1/0.101/0.102/0.104/0.11/0.133/0.181 | 89.9 (-0.1%) | 15% | 17.79 | 0.47 | 0.00 | 0.00 | 2/3 | 5 | 0 | 2.540 / 16.0 | 0.71 | 0/12 |
+| USB0_SS_TX1 | USB_90R | 15.98 | F 16 | 0.09/0.091/0.094/0.096/0.1/0.11 | 90.8 (+0.9%) | 52% | 5.12 | 0.00 | 0.00 | 0.00 | 0/0 | 0 | 0 | 1.632 / 9.7 | 0.55 | 0/5 |
+| USBC_TX1 | USB_90R | 12.92 | F 3 In2 2 In5 4 B 5 | 0.11/0.133/0.181 | 90.1 (+0.1%) | 0% | 5.95 | 0.09 | 0.00 | 0.00 | 2/3 | 5 | 0 | 0.233 / 2.2 | 0.41 | 0/10 |
+| USBC_TX2 | USB_90R | 23.52 | F 9 In2 4 In5 7 B 3 | 0.091/0.092/0.097/0.101/0.104/0.11/0.133/0.181 | 92.0 (+2.3%) | 4% | 16.35 | 0.86 | 0.00 | 0.00 | 2/2 | 4 | 2 | 5.164 / 25.2 | 0.75 | 0/14 |
+| RF_ANT_BT | GMSL_50R | 2.85 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/0 |
+| RF_ANT_WL | GMSL_50R | 2.75 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.20 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/1 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +5V | 3.8 | plane | 0 | 0.09 | 11.98 | 29 | 0/0 |
+| +5V | 3.8 | plane | 0 | 0.09 | 10.58 | 29 | 0/0 |
 | VBAT | 5.35 | 5.16 | 11 | - | 2.89 | 6 | 0/1 |
-| VBAT_F | 5.35 | 4.95 | 12 | - | 2.73 | 1 | 0/1 |
-| VBAT_P | 5.35 | 4.55 | 14 | - | 0.56 | 23 | 0/1 |
-| VBUS | 1.5 | 1.59 | 9 | - | 0.57 | 3 | 0/0 |
-| VCAM | 4.46 | 3.45 | 18 | - | 4.32 | 20 | 0/1 |
-| VCAM via P1 | 3.53 | 3.08 | 14 | - | 3.69 | 20 | 0/1 |
-| VCAM via J12 | 0.93 | 1.39 | 4 | - | 1.49 | 20 | 0/0 |
-| VPH_PWR | 3.7 | 3.10 | 15 | - | 3.72 | 20 | 0/1 |
-| VPH_PWR via J5 | 1.85 | 2.64 | 4 | - | 2.98 | 20 | 0/0 |
-| VPH_PWR via J6 | 1.85 | 2.10 | 8 | - | 2.17 | 20 | 0/0 |
+| VBAT_F | 5.35 | 4.95 | 12 | 0.25 | 2.73 | 2 | 0/1 |
+| VBAT_P | 5.35 | 4.55 | 14 | 0.09 | 0.56 | 27 | 0/1 |
+| VBUS | 1.5 | 1.59 | 9 | 0.25 | 0.57 | 4 | 0/0 |
+| VCAM | 4.46 | 3.45 | 18 | 0.25 | 4.32 | 22 | 0/1 |
+| VCAM via P1 | 3.53 | 3.26 | 12 | 0.25 | 3.98 | 22 | 0/1 |
+| VCAM via J12 | 0.93 | 1.39 | 4 | 0.25 | 1.33 | 22 | 0/0 |
+| VPH_PWR | 3.7 | 3.39 | 12 | 0.09 | 2.17 | 23 | 0/1 |
+| VPH_PWR via J5 | 1.85 | 1.14 | 30 | 0.09 | 2.04 | 23 | 1/0 |
+| VPH_PWR via J6 | 1.85 | 2.10 | 8 | 0.09 | 2.17 | 23 | 0/0 |
 
-### uno_compute: WARN (7)
-
-**RAIL** (5): supply copper undersized
-
-- VBAT: 5.35 A (compute.INPUT_A) from J8 to F1; the copper between them carries 5.16 A at 10 K, so about 11 K at the budget. Narrowest: a 2.88 mm cross-section of the B area near (128.46, 127.04). *Fix: widen the 2.885 mm B area near (128.46, 127.04) to about 3.04 mm, or add copper in parallel.*
-- VBAT_F: 5.35 A (compute.INPUT_A) from F1 to Q1; the copper between them carries 4.95 A at 10 K, so about 12 K at the budget. Narrowest: a 2.73 mm cross-section of the B area near (123.86, 118.94). *Fix: widen the 2.728 mm B area near (123.86, 118.94) to about 3.04 mm, or add copper in parallel.*
-- VBAT_P: 5.35 A (compute.INPUT_A) from Q1 to U2/U3/U4; the copper between them carries 4.55 A at 10 K, so about 14 K at the budget. Narrowest: 8 vias near (122.20, 116.00), (122.20, 116.80), (122.77, 116.00), (122.77, 116.80). *Fix: use 10 vias where there are 8.*
-- VCAM: 4.46 A (compute.LOADS) from L3 to P1/J12; the copper between them carries 3.45 A at 10 K, so about 18 K at the budget. Narrowest: a 4.32 mm cross-section of the In5 area near (123.43, 113.47). *Fix: widen the 4.315 mm In5 area near (123.43, 113.47) to about 6.14 mm, or add copper in parallel.*
-- VPH_PWR: 3.7 A (compute.LOADS) from L4 to J5/J6; the copper between them carries 3.10 A at 10 K, so about 15 K at the budget. Narrowest: a 3.72 mm cross-section of the In2 area near (129.78, 105.83). *Fix: widen the 3.717 mm In2 area near (129.78, 105.83) to about 4.75 mm, or add copper in parallel.*
-
-**NO_PARTNER** (1): pair-class net without a partner
-
-- CSI3_D0_P is in pair class MIPI_100R but has no routed partner; not audited.
+### uno_compute: FAIL (1)
 
 **RAIL_BRANCH** (1): one branch of a rail undersized for its share
 
-- VCAM: 3.53 A to P1, one of 2 parts it goes to (its declared budget); the copper between them carries 3.08 A at 10 K, so about 14 K at the budget. Narrowest: a 3.69 mm cross-section of the In5 area near (118.83, 113.52). *Fix: widen the 3.694 mm In5 area near (118.83, 113.52) to about 4.45 mm, or add copper in parallel.*
+- VPH_PWR: 1.85 A to J5, one of 2 parts it goes to (50% of 3.7 A, by contact conductance: 12 of 24 contacts); the copper between them carries 1.14 A at 10 K, so about 30 K at the budget. Narrowest: 2 vias near (131.90, 102.95), (132.60, 102.95). *Fix: use 4 vias where there are 2.*
+
+
+### uno_compute: WARN (246)
+
+**VIA_ALONE** (78): a via without its partner's
+
+- CSI0_CLK_P: via at (125.42, 101.82) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (125.42, 101.82).*
+- CSI0_CLK_P: via at (105.66, 116.62) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (105.66, 116.62).*
+- CSI0_CLK_N: via at (112.77, 113.91) (In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.77, 113.91).*
+- CSI0_CLK_N: via at (107.06, 116.63) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (107.06, 116.63).*
+- CSI0_CLK_N: via at (116.88, 109.29) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (116.88, 109.29).*
+- CSI0_D0_P: via at (107.82, 114.33) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (107.82, 114.33).*
+- CSI0_D0_P: via at (112.94, 109.39) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.94, 109.39).*
+- CSI0_D0_N: via at (106.20, 114.29) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (106.20, 114.29).*
+- CSI0_D0_N: via at (125.10, 102.74) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (125.10, 102.74).*
+- CSI0_D0_N: via at (124.15, 102.74) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (124.15, 102.74).*
+- CSI0_D1_P: via at (120.99, 106.57) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (120.99, 106.57).*
+- CSI0_D1_N: via at (115.30, 106.52) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (115.30, 106.52).*
+- ... and 66 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**REF_VOID** (40): run over an opening in the reference plane
+
+- CSI0_CLK_P: 0.20 mm on In2 near (114.23, 102.70) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (114.23, 102.70), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_N: 0.19 mm on In5 near (112.38, 114.71) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_N off the opening near (112.38, 114.71), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_P: 0.19 mm on B near (106.16, 114.01) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (106.16, 114.01), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.36 mm on In5 near (118.92, 105.78) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (118.92, 105.78), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.20 mm on In5 near (117.59, 106.48) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (117.59, 106.48), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_P: 0.19 mm on In2 near (109.16, 116.47) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (109.16, 116.47), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_P: 0.19 mm on In2 near (111.72, 115.78) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (111.72, 115.78), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_P: 0.16 mm on In2 near (108.98, 116.34) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (108.98, 116.34), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_N: 0.20 mm on In2 near (109.00, 110.95) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (109.00, 110.95), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_P: 0.20 mm on In5 near (120.11, 102.75) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (120.11, 102.75), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_N: 0.19 mm on In5 near (112.99, 109.10) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_N off the opening near (112.99, 109.10), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D0_P: 0.20 mm on In2 near (116.61, 109.12) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_P off the opening near (116.61, 109.12), or close the plane there (clear the vias and tracks that cut it).*
+- ... and 28 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**WIDTH** (22): track width is not the class width
+
+- track width 0.151 mm on 57% of the length where In2 needs 0.091 mm (+66%), 0.106 mm on 10% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 15% of the length where In2 needs 0.091 mm (+66%), 0.106 mm on 42% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.125 mm on 1% of the length where In2 needs 0.091 mm (+37%), 0.14 mm on 3% of the length where In2 needs 0.091 mm (+54%), 0.151 mm on 61% of the length where In2 needs 0.091 mm (+66%). *Fix: route each layer at its class width.*
+- track width 0.106 mm on 60% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 54% of the length where In2 needs 0.091 mm (+66%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 41% of the length where In2 needs 0.091 mm (+66%), 0.106 mm on 31% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.136 mm on 15% of the length where In2 needs 0.091 mm (+49%), 0.138 mm on 15% of the length where In2 needs 0.091 mm (+52%), 0.151 mm on 33% of the length where In2 needs 0.091 mm (+66%). *Fix: route each layer at its class width.*
+- track width 0.098 mm on 8% of the length where In5 needs 0.09 mm (+9%), 0.1 mm on 0% of the length where In5 needs 0.09 mm (+11%), 0.106 mm on 20% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 43% of the length where In2 needs 0.091 mm (+66%), 0.106 mm on 23% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 24% of the length where In2 needs 0.091 mm (+66%). *Fix: route each layer at its class width.*
+- track width 0.106 mm on 57% of the length where In5 needs 0.09 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.151 mm on 53% of the length where In2 needs 0.091 mm (+66%). *Fix: route each layer at its class width.*
+- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**UNCOUPLED** (22): pair coupled over too little of its length
+
+- CSI0_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI0_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI0_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D0: 4% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D1: 4% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_D0: 61% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 105 ohm differential where they are apart. *Fix: re-route CSI2_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI3_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_D0: 7% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 101 ohm differential where they are apart. *Fix: re-route CSI3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 96 ohm differential where they are apart. *Fix: re-route CSI3_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**SKEW** (22): length skew
+
+- CSI0_CLK: P and N differ by 8.210 mm. *Fix: run make tune, or re-route the pair.*
+- CSI0_D0: P and N differ by 0.627 mm. *Fix: run make tune, or re-route the pair.*
+- CSI0_D1: P and N differ by 0.647 mm. *Fix: run make tune, or re-route the pair.*
+- CSI1_CLK: P and N differ by 4.486 mm. *Fix: run make tune, or re-route the pair.*
+- CSI1_D0: P and N differ by 2.387 mm. *Fix: run make tune, or re-route the pair.*
+- CSI1_D1: P and N differ by 0.601 mm. *Fix: run make tune, or re-route the pair.*
+- CSI2_CLK: P and N differ by 3.105 mm. *Fix: run make tune, or re-route the pair.*
+- CSI2_D0: P and N differ by 1.230 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI2_D1: P and N differ by 0.507 mm. *Fix: run make tune, or re-route the pair.*
+- CSI3_CLK: P and N differ by 0.556 mm. *Fix: run make tune, or re-route the pair.*
+- CSI3_D0: P and N differ by 1.564 mm. *Fix: run make tune, or re-route the pair.*
+- CSI3_D1: P and N differ by 2.170 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**UNCOUPLED_RUN** (21): one long uncoupled stretch
+
+- CSI0_CLK: 35.9 mm in one stretch is uncoupled, from near (126.48, 102.88) on F. *Fix: bring the two sides together from (126.48, 102.88) on.*
+- CSI0_D0: 25.4 mm in one stretch is uncoupled, from near (125.46, 105.17) on F. *Fix: bring the two sides together from (125.46, 105.17) on.*
+- CSI0_D1: 23.3 mm in one stretch is uncoupled, from near (122.84, 106.57) on F. *Fix: bring the two sides together from (122.84, 106.57) on.*
+- CSI1_CLK: 21.8 mm in one stretch is uncoupled, from near (121.12, 102.87) on F. *Fix: bring the two sides together from (121.12, 102.87) on.*
+- CSI1_D0: 20.7 mm in one stretch is uncoupled, from near (121.19, 104.96) on F. *Fix: bring the two sides together from (121.19, 104.96) on.*
+- CSI1_D1: 16.9 mm in one stretch is uncoupled, from near (120.41, 103.03) on F. *Fix: bring the two sides together from (120.41, 103.03) on.*
+- CSI2_CLK: 15.7 mm in one stretch is uncoupled, from near (118.21, 103.10) on F. *Fix: bring the two sides together from (118.21, 103.10) on.*
+- CSI2_D1: 9.7 mm in one stretch is uncoupled, from near (112.34, 109.16) on B. *Fix: bring the two sides together from (112.34, 109.16) on.*
+- CSI3_CLK: 27.7 mm in one stretch is uncoupled, from near (131.16, 107.27) on F. *Fix: bring the two sides together from (131.16, 107.27) on.*
+- CSI3_D0: 15.8 mm in one stretch is uncoupled, from near (129.05, 105.17) on F. *Fix: bring the two sides together from (129.05, 105.17) on.*
+- CSI3_D1: 22.4 mm in one stretch is uncoupled, from near (112.88, 110.17) on F. *Fix: bring the two sides together from (112.88, 110.17) on.*
+- PCIE_REFCLK: 5.4 mm in one stretch is uncoupled, from near (114.66, 102.17) on F. *Fix: bring the two sides together from (114.66, 102.17) on.*
+- ... and 9 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**STITCH** (21): reference change without a return via
+
+- CSI0_D1_P: via at (106.84, 116.31) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (106.84, 116.31).*
+- CSI0_D1_N: via at (106.87, 115.93) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (106.87, 115.93).*
+- CSI1_D0_N: via at (108.74, 110.77) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (108.74, 110.77).*
+- CSI1_D1_P: via at (118.77, 105.53) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.77, 105.53).*
+- CSI2_CLK_P: via at (107.11, 113.21) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (107.11, 113.21).*
+- CSI2_D0_P: via at (119.52, 104.58) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (119.52, 104.58).*
+- CSI2_D0_N: via at (118.99, 104.66) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.99, 104.66).*
+- CSI3_CLK_P: via at (107.66, 115.94) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (107.66, 115.94).*
+- CSI3_CLK_N: via at (109.24, 116.17) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.24, 116.17).*
+- CSI3_D0_P: via at (129.60, 103.39) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.60, 103.39).*
+- CSI3_D0_N: via at (118.35, 109.01) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.35, 109.01).*
+- CSI3_D1_N: via at (111.97, 115.96) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.97, 115.96).*
+- ... and 9 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**SKEW_DELAY** (7): delay skew
+
+- CSI0_CLK: P and N differ by 65.5 ps (9.8% of the unit interval) although their lengths differ by 8.210 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- CSI1_CLK: P and N differ by 42.4 ps (6.4% of the unit interval) although their lengths differ by 4.486 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- USB0_SS_RX0: P and N differ by 13.6 ps (13.6% of the unit interval) although their lengths differ by 1.207 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- USB0_SS_RX1: P and N differ by 44.0 ps (44.0% of the unit interval) although their lengths differ by 7.760 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- USB0_SS_TX0: P and N differ by 16.0 ps (16.0% of the unit interval) although their lengths differ by 2.540 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- USB0_SS_TX1: P and N differ by 9.7 ps (9.7% of the unit interval) although their lengths differ by 1.632 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- USBC_TX2: P and N differ by 25.2 ps (25.2% of the unit interval) although their lengths differ by 5.164 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+
+**VIA_COUNT** (6): P and N have different via counts
+
+- CSI0_CLK: 2 vias on P, 3 on N. *Fix: give both sides of CSI0_CLK the same layer changes.*
+- CSI0_D0: 2 vias on P, 3 on N. *Fix: give both sides of CSI0_D0 the same layer changes.*
+- CSI3_CLK: 2 vias on P, 1 on N. *Fix: give both sides of CSI3_CLK the same layer changes.*
+- USB0_SS_RX0: 4 vias on P, 3 on N. *Fix: give both sides of USB0_SS_RX0 the same layer changes.*
+- USB0_SS_TX0: 2 vias on P, 3 on N. *Fix: give both sides of USB0_SS_TX0 the same layer changes.*
+- USBC_TX1: 2 vias on P, 3 on N. *Fix: give both sides of USBC_TX1 the same layer changes.*
+
+**RAIL** (5): supply copper undersized
+
+- VBAT: 5.35 A (compute.INPUT_A) from J8 to F1; the copper between them carries 5.16 A at 10 K, so about 11 K at the budget. Narrowest: a 2.88 mm cross-section of the B area near (128.46, 129.04). *Fix: widen the 2.885 mm B area near (128.46, 129.04) to about 3.04 mm, or add copper in parallel.*
+- VBAT_F: 5.35 A (compute.INPUT_A) from F1 to Q1; the copper between them carries 4.95 A at 10 K, so about 12 K at the budget. Narrowest: a 2.73 mm cross-section of the B area near (123.86, 120.94). *Fix: widen the 2.728 mm B area near (123.86, 120.94) to about 3.04 mm, or add copper in parallel.*
+- VBAT_P: 5.35 A (compute.INPUT_A) from Q1 to U2/U3/U4; the copper between them carries 4.55 A at 10 K, so about 14 K at the budget. Narrowest: 8 vias near (122.20, 118.00), (122.20, 118.80), (122.77, 118.00), (122.77, 118.80). *Fix: use 10 vias where there are 8.*
+- VCAM: 4.46 A (compute.LOADS) from L3 to P1/J12; the copper between them carries 3.45 A at 10 K, so about 18 K at the budget. Narrowest: a 4.32 mm cross-section of the In5 area near (123.43, 115.47). *Fix: widen the 4.315 mm In5 area near (123.43, 115.47) to about 6.14 mm, or add copper in parallel.*
+- VPH_PWR: 3.7 A (compute.LOADS) from L4 to J5/J6; the copper between them carries 3.39 A at 10 K, so about 12 K at the budget. Narrowest: a 4.21 mm cross-section of the In2 area near (131.58, 103.12). *Fix: widen the 4.21 mm In2 area near (131.58, 103.12) to about 4.75 mm, or add copper in parallel.*
+
+**Z_PARTS** (1): average inside, parts outside
+
+- CSI3_D1: differential impedance averages 96 ohm (-4%), but 25% of its length is outside +/-10% of 100 ohm. *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+
+**RAIL_BRANCH** (1): one branch of a rail undersized for its share
+
+- VCAM: 3.53 A to P1, one of 2 parts it goes to (its declared budget); the copper between them carries 3.26 A at 10 K, so about 12 K at the budget. Narrowest: a 3.98 mm cross-section of the In5 area near (118.83, 115.58). *Fix: widen the 3.981 mm In5 area near (118.83, 115.58) to about 4.45 mm, or add copper in parallel.*
 
 
 ## uno_som
 
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CSI0_CLK | MIPI_100R | 9.21 | F 2 In2 7 B 1 | 0.075/0.077/0.078/0.082/0.084/0.086/0.09/0.098/0.1/0.106 | 97.7 (-2.3%) | 53% | 1.69 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.033 / 0.4 | 0.10 | 0/2 |
-| CSI0_D0 | MIPI_100R | 7.31 | F 3 In5 4 B 1 | 0.075/0.088/0.09/0.092/0.095/0.098/0.106 | 99.6 (-0.4%) | 15% | 4.11 | 0.66 | 0.00 | 0.00 | 2/2 | 2 | 0 | 1.020 / 4.6 | 0.07 | 0/7 |
-| CSI0_D1 | MIPI_100R | 7.20 | F 1 In5 6 B 1 | 0.08/0.081/0.082/0.084/0.085/0.09/0.094/0.097/0.098/0.099/0.1/0.106 | 100.4 (+0.4%) | 1% | 2.98 | 0.78 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.072 / 0.5 | 0.07 | 0/5 |
-| CSI1_CLK | MIPI_100R | 6.25 | F 3 In2 2 B 1 | 0.09/0.106 | 100.0 (+0.0%) | 0% | 3.10 | 0.74 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.153 / 2.6 | 0.06 | 0/9 |
-| CSI1_D0 | MIPI_100R | 5.64 | F 1 In2 2 B 2 | 0.09/0.106 | 100.0 (+0.0%) | 0% | 2.51 | 0.55 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.574 / 0.1 | 0.05 | 0/8 |
-| CSI1_D1 | MIPI_100R | 5.40 | F 1 In2 2 In5 2 B 1 | 0.083/0.09/0.106 | 99.9 (-0.1%) | 0% | 2.22 | 0.77 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.034 / 0.7 | 0.05 | 0/7 |
-| CSI2_CLK | MIPI_100R | 2.85 | F 0 In2 1 In5 1 B 1 | 0.09/0.106 | 99.9 (-0.1%) | 0% | 0.00 | 0.36 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.176 / 1.3 | 0.03 | 0/8 |
-| CSI2_D0 | MIPI_100R | 3.11 | F 1 In2 1 In5 1 B 1 | 0.09/0.106 | 99.8 (-0.2%) | 0% | 0.00 | 0.61 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.151 / 0.9 | 0.03 | 0/10 |
-| CSI2_D1 | MIPI_100R | 3.11 | F 0 In2 1 In5 1 B 1 | 0.09/0.106 | 100.3 (+0.3%) | 0% | 0.00 | 0.27 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.444 / 2.9 | 0.03 | 0/8 |
-| CSI3_CLK | MIPI_100R | 7.97 | F 0 In5 7 B 1 | 0.087/0.09/0.096/0.098/0.106 | 100.6 (+0.6%) | 0% | 4.24 | 0.10 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.294 / 2.0 | 0.08 | 0/5 |
-| CSI3_D0 | MIPI_100R | 8.91 | F 0 In5 8 B 1 | 0.09/0.1/0.106 | 99.9 (-0.1%) | 0% | 4.63 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.816 / 5.6 | 0.08 | 0/3 |
-| CSI3_D1 | MIPI_100R | 11.54 | F 4 In2 7 B 1 | 0.09/0.1/0.106 | 100.6 (+0.6%) | 0% | 8.77 | 0.19 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.658 / 6.4 | 0.11 | 0/7 |
-| PCIE_REFCLK | PCIE_85R | 6.69 | F 5 B 1 | 0.097/0.099/0.104/0.11/0.121 | 87.9 (+3.4%) | 27% | 2.87 | 0.29 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.107 / 0.3 | 0.02 | 0/3 |
-| PCIE_RX | PCIE_85R | 9.25 | F 6 B 3 | 0.097/0.1/0.102/0.11/0.121 | 84.7 (-0.3%) | 19% | 4.01 | 0.58 | 0.00 | 0.00 | 1/1 | 2 | 1 | 0.327 / 2.3 | 0.26 | 0/8 |
-| PCIE_TX | PCIE_85R | 3.17 | F 0 B 3 | 0.112/0.115/0.121 | 84.0 (-1.1%) | 0% | 0.00 | 0.00 | 0.00 | 0.00 | 1/1 | 0 | 1 | 0.120 / 0.7 | 0.09 | 0/3 |
-| USB0_HS | USB_90R | 3.18 | F 2 B 2 | 0.11 | 95.2 (+5.8%) | 0% | 0.00 | 0.56 | 0.00 | 0.00 | 1/1 | 2 | 1 | 0.314 / 1.5 | 0.01 | 0/8 |
-| USB0_SS_RX0 | USB_90R | 2.88 | F 1 B 1 | 0.098/0.102/0.104/0.11 | 89.1 (-1.0%) | 14% | 0.00 | 0.09 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.254 / 1.4 | 0.10 | 0/3 |
-| USB0_SS_RX1 | USB_90R | 4.27 | F 0 B 4 | 0.102/0.103/0.11 | 89.9 (-0.2%) | 0% | 1.68 | 0.38 | 0.00 | 0.00 | 1/1 | 0 | 0 | 2.732 / 16.5 | 0.14 | 0/5 |
-| USB0_SS_TX1 | USB_90R | 2.46 | F 1 B 1 | 0.086/0.089/0.093/0.099/0.1/0.104/0.11 | 88.8 (-1.3%) | 29% | 0.00 | 0.30 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.191 / 0.9 | 0.08 | 0/4 |
+| CSI0_D0 | MIPI_100R | 14.72 | F 1 In5 13 B 1 | 0.075/0.077/0.089/0.09/0.093/0.095/0.098/0.099/0.106 | 95.8 (-4.2%) | 54% | 3.30 | 0.39 | 0.00 | 2.44 | 2/2 | 0 | 2 | 0.000 / 0.0 | 0.16 | 0/7 |
+| CSI1_CLK | MIPI_100R | 13.69 | F 1 In2 13 B 1 | 0.075/0.076/0.077/0.078/0.09/0.095/0.096/0.1/0.106 | 99.9 (-0.1%) | 22% | 6.81 | 1.93 | 0.00 | 2.22 | 2/2 | 0 | 0 | 0.000 / 0.1 | 0.13 | 0/9 |
+| CSI1_D0 | MIPI_100R | 13.08 | F 1 In5 5 B 6 | 0.09/0.106 | - | 0% | 9.90 | 1.55 | 0.00 | 15.84 | 2/2 | 4 | 0 | 0.000 / 9.8 | 0.12 | 0/13 |
+| CSI1_D1 | MIPI_100R | 13.58 | F 2 In2 5 In5 5 B 1 | 0.09/0.106 | 100.4 (+0.4%) | 0% | 9.65 | 1.76 | 0.00 | 7.01 | 2/3 | 5 | 1 | 0.000 / 3.0 | 0.13 | 0/18 |
+| CSI2_CLK | MIPI_100R | 12.23 | F 4 In5 1 B 7 | 0.075/0.076/0.082/0.083/0.09/0.106 | - | 50% | 1.48 | 0.18 | 0.00 | 22.36 | 2/3 | 3 | 1 | 0.000 / 6.4 | 0.13 | 0/9 |
+| CSI2_D1 | MIPI_100R | 15.95 | F 7 In2 8 B 1 | 0.075/0.078/0.081/0.084/0.088/0.09/0.091/0.092/0.093/0.095/0.106 | 102.5 (+2.5%) | 22% | 3.81 | 0.37 | 0.00 | 16.23 | 2/2 | 0 | 0 | 0.000 / 1.4 | 0.16 | 0/3 |
+| CSI3_CLK | MIPI_100R | 16.59 | F 0 In2 8 In5 8 B 1 | 0.09/0.106 | 100.2 (+0.2%) | 0% | 11.93 | 0.37 | 0.00 | 2.14 | 2/2 | 4 | 1 | 0.000 / 0.0 | 0.15 | 0/11 |
+| CSI3_D0 | MIPI_100R | 19.10 | F 0 In2 9 In5 9 B 1 | 0.09/0.106 | 99.9 (-0.1%) | 0% | 15.22 | 1.03 | 0.00 | 2.06 | 2/2 | 4 | 0 | 0.000 / 0.0 | 0.17 | 0/11 |
+| CSI3_D1 | MIPI_100R | 16.59 | F 8 In5 8 B 1 | 0.09/0.106 | - | 0% | 13.49 | 0.00 | 0.00 | 17.63 | 2/1 | 3 | 0 | 0.000 / 14.8 | 0.16 | 0/9 |
+| PCIE_REFCLK | PCIE_85R | 3.46 | F 1 B 2 | 0.112/0.115/0.121 | - | 0% | 0.27 | 0.00 | 0.00 | 6.93 | 1/1 | 0 | 1 | 0.000 / 0.2 | 0.01 | 0/5 |
+| PCIE_TX | PCIE_85R | 9.08 | F 4 In2 3 B 2 | 0.114/0.119/0.12/0.121/0.147/0.149 | - | 0% | 6.07 | 0.00 | 0.00 | 11.72 | 1/2 | 3 | 0 | 0.000 / 5.1 | 0.24 | 0/9 |
+| USB0_HS | USB_90R | 17.96 | F 9 In2 1 In5 7 B 2 | 0.099/0.104/0.107/0.108/0.11/0.133 | - | 0% | 12.89 | 0.00 | 0.00 | 21.36 | 4/1 | 5 | 1 | 0.000 / 18.4 | 0.08 | 0/12 |
+| USB0_SS_RX0 | USB_90R | 7.40 | F 4 In2 1 In5 2 B 1 | 0.086/0.092/0.096/0.098/0.099/0.102/0.103/0.105/0.107/0.108/0.109/0.11/0.125/0.133 | 92.9 (+3.2%) | 8% | 2.37 | 0.72 | 0.00 | 9.82 | 2/2 | 4 | 0 | 0.115 / 2.6 | 0.24 | 0/9 |
+| USB0_SS_TX1 | USB_90R | 11.07 | F 10 B 1 | 0.096/0.097/0.099/0.101/0.102/0.103/0.104/0.11 | - | 16% | 3.29 | 0.00 | 0.00 | 22.14 | 1/1 | 0 | 0 | 0.000 / 0.1 | 0.37 | 0/4 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| VPH_PWR | 3.7 | 5.28 | 4 | 0.09 | 7.76 | 41 | 0/0 |
-| VPH_PWR via P2 | 1.85 | 3.16 | 3 | 0.09 | 3.83 | 41 | 0/0 |
-| VPH_PWR via P3 | 1.85 | 1.71 | 12 | 0.09 | 1.91 | 41 | 0/1 |
+| VPH_PWR | 3.7 | 5.17 | 5 | 0.09 | 7.53 | 41 | 0/0 |
+| VPH_PWR via P2 | 1.85 | 2.85 | 4 | 0.09 | 3.31 | 41 | 0/0 |
+| VPH_PWR via P3 | 1.85 | 1.71 | 12 | 0.09 | 1.88 | 41 | 0/1 |
 
-### uno_som: WARN (114)
+### uno_som: WARN (134)
 
-**VIA_ALONE** (34): a via without its partner's
+**VIA_ALONE** (35): a via without its partner's
 
-- CSI0_D0_P: via at (128.77, 102.24) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (128.77, 102.24).*
-- CSI0_D0_N: via at (129.98, 101.97) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (129.98, 101.97).*
-- CSI1_CLK_P: via at (124.09, 102.25) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (124.09, 102.25).*
-- CSI1_CLK_P: via at (123.60, 103.20) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (123.60, 103.20).*
-- CSI1_CLK_N: via at (124.20, 103.20) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (124.20, 103.20).*
-- CSI1_CLK_N: via at (127.81, 102.02) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (127.81, 102.02).*
-- CSI1_D0_P: via at (126.41, 102.50) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (126.41, 102.50).*
-- CSI1_D0_P: via at (122.40, 103.20) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (122.40, 103.20).*
-- CSI1_D0_N: via at (125.14, 102.05) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (125.14, 102.05).*
-- CSI1_D0_N: via at (123.00, 103.20) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (123.00, 103.20).*
-- CSI1_D1_P: via at (121.20, 103.20) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (121.20, 103.20).*
-- CSI1_D1_P: via at (124.48, 102.25) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (124.48, 102.25).*
-- ... and 22 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI1_D0_P: via at (122.40, 103.20) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (122.40, 103.20).*
+- CSI1_D0_P: via at (132.42, 103.25) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (132.42, 103.25).*
+- CSI1_D0_N: via at (122.90, 103.20) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (122.90, 103.20).*
+- CSI1_D0_N: via at (131.77, 102.22) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (131.77, 102.22).*
+- CSI1_D1_P: via at (130.63, 102.07) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (130.63, 102.07).*
+- CSI1_D1_P: via at (121.20, 103.20) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (121.20, 103.20).*
+- CSI1_D1_N: via at (129.89, 102.44) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (129.89, 102.44).*
+- CSI1_D1_N: via at (131.30, 102.23) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (131.30, 102.23).*
+- CSI1_D1_N: via at (121.70, 103.20) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (121.70, 103.20).*
+- CSI2_CLK_P: via at (120.50, 103.20) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (120.50, 103.20).*
+- CSI2_CLK_N: via at (120.00, 103.20) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (120.00, 103.20).*
+- CSI2_CLK_N: via at (121.70, 102.59) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (121.70, 102.59).*
+- ... and 23 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**REF_VOID** (22): run over an opening in the reference plane
+**REF_VOID** (25): run over an opening in the reference plane
 
-- CSI0_D0_P: 0.17 mm on In5 near (127.14, 103.45) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D0_P off the opening near (127.14, 103.45), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_N: 0.20 mm on In5 near (127.98, 102.22) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (127.98, 102.22), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.33 mm on F near (130.38, 102.45) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D1_P off the opening near (130.38, 102.45), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_N: 0.27 mm on In5 near (129.23, 103.27) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D1_N off the opening near (129.23, 103.27), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_N: 0.18 mm on In5 near (129.39, 103.07) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D1_N off the opening near (129.39, 103.07), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_CLK_P: 0.38 mm on F near (126.44, 101.47) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (126.44, 101.47), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_CLK_P: 0.19 mm on F near (125.11, 101.47) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (125.11, 101.47), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_D0_N: 0.19 mm on F near (126.40, 102.24) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI1_D0_N off the opening near (126.40, 102.24), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_D1_N: 0.29 mm on In2 near (124.89, 102.17) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI1_D1_N off the opening near (124.89, 102.17), or close the plane there (clear the vias and tracks that cut it).*
-- CSI2_CLK_N: 0.18 mm on In5 near (120.37, 103.11) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI2_CLK_N off the opening near (120.37, 103.11), or close the plane there (clear the vias and tracks that cut it).*
-- CSI2_D0_P: 0.15 mm on In2 near (120.24, 102.56) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI2_D0_P off the opening near (120.24, 102.56), or close the plane there (clear the vias and tracks that cut it).*
-- CSI2_D0_N: 0.18 mm on In5 near (119.99, 102.98) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI2_D0_N off the opening near (119.99, 102.98), or close the plane there (clear the vias and tracks that cut it).*
-- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI0_D0_P: 0.20 mm on In5 near (136.97, 103.03) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D0_P off the opening near (136.97, 103.03), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.20 mm on In5 near (136.38, 103.63) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D0_N off the opening near (136.38, 103.63), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_P: 0.50 mm on In2 near (129.80, 102.71) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (129.80, 102.71), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_P: 0.17 mm on In2 near (129.08, 103.41) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (129.08, 103.41), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_P: 0.14 mm on In2 near (128.89, 103.50) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (128.89, 103.50), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_N: 0.56 mm on In2 near (129.75, 102.20) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_N off the opening near (129.75, 102.20), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_N: 0.18 mm on In2 near (127.20, 101.99) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_N off the opening near (127.20, 101.99), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D0_N: 0.64 mm on In5 near (129.97, 102.17) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_N off the opening near (129.97, 102.17), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D0_N: 0.44 mm on In5 near (131.16, 102.47) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_N off the opening near (131.16, 102.47), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D0_N: 0.28 mm on In5 near (130.70, 102.35) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_N off the opening near (130.70, 102.35), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D0_N: 0.19 mm on In5 near (127.20, 101.99) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_N off the opening near (127.20, 101.99), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_D1_P: 0.35 mm on In2 near (123.71, 101.58) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D1_P off the opening near (123.71, 101.58), or close the plane there (clear the vias and tracks that cut it).*
+- ... and 13 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**WIDTH** (19): track width is not the class width
+**WIDTH** (14): track width is not the class width
 
-- track width 0.084 mm on 6% of the length where F needs 0.075 mm (+12%), 0.09 mm on 10% of the length where F needs 0.075 mm (+20%), 0.082 mm on 3% of the length where In2 needs 0.075 mm (+9%), 0.086 mm on 4% of the length where In2 needs 0.075 mm (+15%), 0.098 mm on 3% of the length where In2 needs 0.075 mm (+31%), 0.1 mm on 3% of the length where In2 needs 0.075 mm (+33%), 0.106 mm on 4% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 7% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 32% of the length where F needs 0.075 mm (+20%), 0.088 mm on 2% of the length where In5 needs 0.075 mm (+17%), 0.092 mm on 12% of the length where In5 needs 0.075 mm (+23%), 0.095 mm on 4% of the length where In5 needs 0.075 mm (+27%), 0.098 mm on 8% of the length where In5 needs 0.075 mm (+31%), 0.106 mm on 25% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 8% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.082 mm on 2% of the length where F needs 0.075 mm (+9%), 0.084 mm on 3% of the length where F needs 0.075 mm (+12%), 0.09 mm on 4% of the length where F needs 0.075 mm (+20%), 0.08 mm on 18% of the length where In5 needs 0.075 mm (+7%), 0.081 mm on 20% of the length where In5 needs 0.075 mm (+8%), 0.085 mm on 3% of the length where In5 needs 0.075 mm (+13%), 0.094 mm on 2% of the length where In5 needs 0.075 mm (+25%), 0.097 mm on 6% of the length where In5 needs 0.075 mm (+29%), 0.098 mm on 2% of the length where In5 needs 0.075 mm (+31%), 0.099 mm on 3% of the length where In5 needs 0.075 mm (+32%), 0.1 mm on 4% of the length where In5 needs 0.075 mm (+33%), 0.106 mm on 26% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 9% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 45% of the length where F needs 0.075 mm (+20%), 0.106 mm on 36% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 19% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 24% of the length where F needs 0.075 mm (+20%), 0.106 mm on 38% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 37% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.083 mm on 0% of the length where F needs 0.075 mm (+11%), 0.09 mm on 15% of the length where F needs 0.075 mm (+20%), 0.106 mm on 40% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 34% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 11% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 16% of the length where F needs 0.075 mm (+20%), 0.106 mm on 29% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 33% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 22% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 17% of the length where F needs 0.075 mm (+20%), 0.106 mm on 31% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 32% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 20% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 15% of the length where F needs 0.075 mm (+20%), 0.106 mm on 36% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 30% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 20% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 5% of the length where F needs 0.075 mm (+20%), 0.087 mm on 3% of the length where In5 needs 0.075 mm (+16%), 0.096 mm on 5% of the length where In5 needs 0.075 mm (+28%), 0.098 mm on 38% of the length where In5 needs 0.075 mm (+31%), 0.106 mm on 41% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 8% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 5% of the length where F needs 0.075 mm (+20%), 0.1 mm on 79% of the length where In5 needs 0.075 mm (+33%), 0.106 mm on 9% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 7% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- track width 0.09 mm on 36% of the length where F needs 0.075 mm (+20%), 0.1 mm on 0% of the length where In2 needs 0.075 mm (+33%), 0.106 mm on 59% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 5% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
-- ... and 7 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
-
-**UNCOUPLED** (19): pair coupled over too little of its length
-
-- CSI0_CLK: 53% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 109 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI0_D0: 15% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI0_D1: 1% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 106 ohm differential where they are apart. *Fix: re-route CSI0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI2_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI2_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI3_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI3_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI3_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI3_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 101 ohm differential where they are apart. *Fix: re-route CSI3_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- ... and 7 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
-
-**SKEW** (14): length skew
-
-- CSI0_D0: P and N differ by 1.020 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI1_CLK: P and N differ by 0.153 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI1_D0: P and N differ by 0.574 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI2_CLK: P and N differ by 0.176 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI2_D0: P and N differ by 0.151 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI2_D1: P and N differ by 0.444 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI3_CLK: P and N differ by 0.294 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI3_D0: P and N differ by 0.816 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI3_D1: P and N differ by 0.658 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- PCIE_RX: P and N differ by 0.327 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- USB0_HS: P and N differ by 0.314 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- USB0_SS_RX0: P and N differ by 0.254 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- track width 0.09 mm on 4% of the length where F needs 0.075 mm (+20%), 0.089 mm on 27% of the length where In5 needs 0.075 mm (+19%), 0.09 mm on 1% of the length where In5 needs 0.075 mm (+20%), 0.093 mm on 8% of the length where In5 needs 0.075 mm (+24%), 0.095 mm on 3% of the length where In5 needs 0.075 mm (+27%), 0.098 mm on 3% of the length where In5 needs 0.075 mm (+31%), 0.099 mm on 1% of the length where In5 needs 0.075 mm (+32%), 0.106 mm on 19% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 4% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 4% of the length where F needs 0.075 mm (+20%), 0.095 mm on 1% of the length where In2 needs 0.075 mm (+27%), 0.096 mm on 4% of the length where In2 needs 0.075 mm (+28%), 0.1 mm on 14% of the length where In2 needs 0.075 mm (+33%), 0.106 mm on 50% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 4% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 11% of the length where F needs 0.075 mm (+20%), 0.106 mm on 39% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 50% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 16% of the length where F needs 0.075 mm (+20%), 0.106 mm on 40% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 34% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 10% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.082 mm on 3% of the length where F needs 0.075 mm (+9%), 0.083 mm on 0% of the length where F needs 0.075 mm (+11%), 0.09 mm on 14% of the length where F needs 0.075 mm (+20%), 0.106 mm on 9% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 39% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.081 mm on 9% of the length where F needs 0.075 mm (+8%), 0.09 mm on 38% of the length where F needs 0.075 mm (+20%), 0.084 mm on 9% of the length where In2 needs 0.075 mm (+12%), 0.088 mm on 0% of the length where In2 needs 0.075 mm (+17%), 0.091 mm on 0% of the length where In2 needs 0.075 mm (+21%), 0.092 mm on 6% of the length where In2 needs 0.075 mm (+23%), 0.093 mm on 4% of the length where In2 needs 0.075 mm (+24%), 0.095 mm on 1% of the length where In2 needs 0.075 mm (+27%), 0.106 mm on 9% of the length where In2 needs 0.075 mm (+41%), 0.09 mm on 4% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 3% of the length where F needs 0.075 mm (+20%), 0.106 mm on 47% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 47% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 4% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 2% of the length where F needs 0.075 mm (+20%), 0.106 mm on 47% of the length where In2 needs 0.075 mm (+41%), 0.106 mm on 47% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 3% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.09 mm on 49% of the length where F needs 0.075 mm (+20%), 0.106 mm on 47% of the length where In5 needs 0.075 mm (+41%), 0.09 mm on 4% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
+- track width 0.112 mm on 7% of the length where F needs 0.096 mm (+17%), 0.115 mm on 3% of the length where F needs 0.096 mm (+20%), 0.121 mm on 23% of the length where F needs 0.096 mm (+26%), 0.121 mm on 67% of the length where B needs 0.096 mm (+26%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 42% of the length where F needs 0.096 mm (+26%), 0.114 mm on 1% of the length where In2 needs 0.105 mm (+9%), 0.121 mm on 3% of the length where In2 needs 0.105 mm (+15%), 0.147 mm on 8% of the length where In2 needs 0.105 mm (+40%), 0.149 mm on 24% of the length where In2 needs 0.105 mm (+42%), 0.119 mm on 2% of the length where B needs 0.096 mm (+24%), 0.12 mm on 12% of the length where B needs 0.096 mm (+25%), 0.121 mm on 8% of the length where B needs 0.096 mm (+26%). *Fix: route each layer at its class width.*
+- track width 0.11 mm on 50% of the length where F needs 0.086 mm (+28%), 0.099 mm on 1% of the length where In2 needs 0.091 mm (+9%), 0.133 mm on 3% of the length where In2 needs 0.091 mm (+46%), 0.133 mm on 36% of the length where In5 needs 0.091 mm (+46%), 0.104 mm on 2% of the length where B needs 0.086 mm (+21%), 0.107 mm on 0% of the length where B needs 0.086 mm (+24%), 0.108 mm on 2% of the length where B needs 0.086 mm (+26%), 0.11 mm on 6% of the length where B needs 0.086 mm (+28%). *Fix: route each layer at its class width.*
 - ... and 2 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**STITCH** (3): reference change without a return via
+**UNCOUPLED** (14): pair coupled over too little of its length
 
-- PCIE_RX_P: via at (115.06, 101.65) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (115.06, 101.65).*
-- PCIE_TX_N: via at (115.51, 102.50) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (115.51, 102.50).*
-- USB0_HS_P: via at (126.39, 131.53) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (126.39, 131.53).*
+- CSI0_D0: 54% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 108 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_CLK: 22% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 105 ohm differential where they are apart. *Fix: re-route CSI1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_CLK: 50% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 104 ohm differential where they are apart. *Fix: re-route CSI2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_D1: 22% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 105 ohm differential where they are apart. *Fix: re-route CSI2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI3_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI3_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI3_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- PCIE_REFCLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 85 ohm differential where they are apart. *Fix: re-route PCIE_REFCLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- PCIE_TX: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 87 ohm differential where they are apart. *Fix: re-route PCIE_TX as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- USB0_HS: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 93 ohm differential where they are apart. *Fix: re-route USB0_HS as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- ... and 2 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**UNCOUPLED_RUN** (1): one long uncoupled stretch
+**IN_PLANE** (14): routed through a plane layer
 
-- CSI3_D1: 8.8 mm in one stretch is uncoupled, from near (135.38, 101.29) on F. *Fix: bring the two sides together from (135.38, 101.29) on.*
+- CSI0_D0: 2.4 mm is routed through a plane layer: it cuts a slot 2 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_CLK: 2.2 mm is routed through a plane layer: it cuts a slot 2 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_D0: 15.8 mm is routed through a plane layer: it cuts a slot 16 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_D1: 7.0 mm is routed through a plane layer: it cuts a slot 7 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI2_CLK: 22.4 mm is routed through a plane layer: it cuts a slot 22 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI2_D1: 16.2 mm is routed through a plane layer: it cuts a slot 16 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI3_CLK: 2.1 mm is routed through a plane layer: it cuts a slot 2 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI3_D0: 2.1 mm is routed through a plane layer: it cuts a slot 2 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI3_D1: 17.6 mm is routed through a plane layer: it cuts a slot 18 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- PCIE_REFCLK: 6.9 mm is routed through a plane layer: it cuts a slot 7 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- PCIE_TX: 11.7 mm is routed through a plane layer: it cuts a slot 12 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- USB0_HS: 21.4 mm is routed through a plane layer: it cuts a slot 21 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- ... and 2 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**SKEW_DELAY** (1): delay skew
+**UNCOUPLED_RUN** (8): one long uncoupled stretch
 
-- USB0_SS_RX1: P and N differ by 16.5 ps (16.5% of the unit interval) although their lengths differ by 2.732 mm: the two sides use layers of different speed or a different number of vias. *Fix: route both sides on the same layers with the same vias.*
+- CSI1_CLK: 6.8 mm in one stretch is uncoupled, from near (129.75, 102.20) on In2. *Fix: bring the two sides together from (129.75, 102.20) on.*
+- CSI1_D0: 9.9 mm in one stretch is uncoupled, from near (132.13, 102.58) on F. *Fix: bring the two sides together from (132.13, 102.58) on.*
+- CSI1_D1: 9.7 mm in one stretch is uncoupled, from near (130.65, 102.10) on F. *Fix: bring the two sides together from (130.65, 102.10) on.*
+- CSI3_CLK: 11.9 mm in one stretch is uncoupled, from near (133.98, 103.77) on In5. *Fix: bring the two sides together from (133.98, 103.77) on.*
+- CSI3_D0: 15.2 mm in one stretch is uncoupled, from near (144.40, 104.06) on In5. *Fix: bring the two sides together from (144.40, 104.06) on.*
+- CSI3_D1: 13.5 mm in one stretch is uncoupled, from near (140.06, 101.55) on F. *Fix: bring the two sides together from (140.06, 101.55) on.*
+- PCIE_TX: 6.1 mm in one stretch is uncoupled, from near (116.86, 102.48) on B. *Fix: bring the two sides together from (116.86, 102.48) on.*
+- USB0_HS: 12.9 mm in one stretch is uncoupled, from near (132.17, 134.48) on F. *Fix: bring the two sides together from (132.17, 134.48) on.*
+
+**STITCH** (7): reference change without a return via
+
+- CSI0_D0_P: via at (137.70, 103.32) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (137.70, 103.32).*
+- CSI0_D0_N: via at (136.92, 103.32) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (136.92, 103.32).*
+- CSI1_D1_N: via at (131.30, 102.23) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (131.30, 102.23).*
+- CSI2_CLK_P: via at (126.35, 102.03) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (126.35, 102.03).*
+- CSI3_CLK_P: via at (144.13, 104.44) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (144.13, 104.44).*
+- PCIE_REFCLK_N: via at (118.45, 103.04) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.45, 103.04).*
+- USB0_HS_P: via at (131.00, 135.45) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (131.00, 135.45).*
+
+**Z_UNKNOWN** (7): no impedance could be estimated
+
+- CSI1_D0: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- CSI2_CLK: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- CSI3_D1: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- PCIE_REFCLK: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- PCIE_TX: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- USB0_HS: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- USB0_SS_TX1: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+
+**VIA_COUNT** (5): P and N have different via counts
+
+- CSI1_D1: 2 vias on P, 3 on N. *Fix: give both sides of CSI1_D1 the same layer changes.*
+- CSI2_CLK: 2 vias on P, 3 on N. *Fix: give both sides of CSI2_CLK the same layer changes.*
+- CSI3_D1: 2 vias on P, 1 on N. *Fix: give both sides of CSI3_D1 the same layer changes.*
+- PCIE_TX: 1 vias on P, 2 on N. *Fix: give both sides of PCIE_TX the same layer changes.*
+- USB0_HS: 4 vias on P, 1 on N. *Fix: give both sides of USB0_HS the same layer changes.*
+
+**NO_PARTNER** (4): pair-class net without a partner
+
+- CSI2_D0_P is in pair class MIPI_100R but has no routed partner; not audited.
+- PCIE_RX_P is in pair class PCIE_85R but has no routed partner; not audited.
+- USB0_SS_RX1_N is in pair class USB_90R but has no routed partner; not audited.
+- USB0_SS_TX0_P is in pair class USB_90R but has no routed partner; not audited.
 
 **RAIL_BRANCH** (1): one branch of a rail undersized for its share
 
-- VPH_PWR: 1.85 A through P3, one of 2 parts it comes in by (50% of 3.7 A, by contact conductance: 12 of 24 contacts); the copper between them carries 1.71 A at 10 K, so about 12 K at the budget. Narrowest: 3 vias near (125.40, 131.65), (127.00, 131.65), (128.60, 131.65). *Fix: use 4 vias where there are 3.*
+- VPH_PWR: 1.85 A through P3, one of 2 parts it comes in by (50% of 3.7 A, by contact conductance: 12 of 24 contacts); the copper between them carries 1.71 A at 10 K, so about 12 K at the budget. Narrowest: 3 vias near (125.40, 133.65), (127.00, 133.65), (128.60, 133.65). *Fix: use 4 vias where there are 3.*
 
 
 ## uno_adp_gmsl
 
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CSI0_CLK | MIPI_100R | 24.06 | F 10 B 14 | 0.117/0.128/0.138/0.14/0.143/0.144/0.145/0.148 | 103.6 (+3.6%) | 0% | 21.04 | 0.20 | 0.00 | 0.00 | 1/3 | 4 | 4 | 0.000 / 14.5 | 0.17 | 0/13 |
-| CSI0_D0 | MIPI_100R | 17.63 | F 14 B 3 | 0.117/0.12/0.123/0.125/0.126/0.127/0.132/0.136/0.138/0.139/0.141/0.142/0.143/0.145/0.147/0.148 | 100.5 (+0.5%) | 75% | 1.43 | 0.00 | 0.00 | 0.00 | 1/2 | 1 | 1 | 0.000 / 7.9 | 0.14 | 0/5 |
-| CSI0_D1 | MIPI_100R | 16.84 | F 16 B 1 | 0.117/0.125/0.126/0.127/0.129/0.13/0.133/0.137/0.138/0.139/0.14/0.144/0.145/0.147 | 100.2 (+0.2%) | 90% | 0.50 | 0.46 | 0.00 | 0.00 | 1/1 | 0 | 2 | 0.000 / 0.1 | 0.13 | 0/5 |
-| GMSL0_COAX | GMSL_50R | 15.01 | F 15 | 0.148 | 50.0 (-0.1%) | - | - | 0.20 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.28 | 0/0 |
-| GMSL1_COAX | GMSL_50R | 16.92 | F 16 B 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.31 | 0/2 |
-| GMSL2_COAX | GMSL_50R | 19.55 | F 20 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.36 | 0/0 |
-| GMSL3_COAX | GMSL_50R | 12.29 | F 11 B 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.23 | 0/2 |
-| SIO0_N | GMSL_50R | 12.98 | F 9 B 4 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.24 | 0/0 |
-| SIO0_P | GMSL_50R | 13.81 | F 10 B 4 | 0.148 | 50.0 (-0.1%) | - | - | 0.30 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.26 | 0/3 |
+| CSI0_CLK | MIPI_100R | 18.74 | F 14 B 4 | 0.117/0.124/0.125/0.128/0.13/0.132/0.135/0.136/0.138/0.139/0.141/0.143/0.148 | 100.1 (+0.1%) | 90% | 0.15 | 0.00 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.720 / 4.2 | 0.15 | 0/2 |
+| CSI0_D0 | MIPI_100R | 20.90 | F 3 B 18 | 0.103/0.104/0.109/0.117/0.133/0.138/0.144 | 101.4 (+1.4%) | 77% | 2.07 | 0.10 | 0.00 | 0.00 | 1/1 | 0 | 2 | 0.692 / 3.8 | 0.17 | 0/5 |
+| CSI0_D1 | MIPI_100R | 22.61 | F 7 B 16 | 0.117/0.123/0.138/0.144/0.148 | 109.3 (+9.3%) | 0% | 20.60 | 0.10 | 0.00 | 0.00 | 1/3 | 4 | 4 | 2.053 / 3.1 | 0.16 | 0/14 |
+| GMSL0_COAX | GMSL_50R | 16.64 | F 11 B 6 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.31 | 0/2 |
+| GMSL1_COAX | GMSL_50R | 13.30 | F 7 B 6 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.25 | 0/2 |
+| GMSL2_COAX | GMSL_50R | 14.92 | F 15 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.27 | 0/0 |
+| GMSL3_COAX | GMSL_50R | 21.18 | F 21 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.39 | 0/0 |
+| SIO0_N | GMSL_50R | 13.97 | F 6 B 8 | 0.148 | 50.0 (-0.1%) | - | - | 0.09 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.26 | 0/0 |
+| SIO0_P | GMSL_50R | 12.55 | F 13 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/0 |
 | SIO0_T | GMSL_50R | 1.12 | F 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO1_N | GMSL_50R | 7.43 | F 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.10 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.14 | 0/0 |
-| SIO1_P | GMSL_50R | 12.14 | F 2 B 10 | 0.148 | 50.0 (-0.1%) | - | - | 0.37 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.23 | 0/3 |
+| SIO1_N | GMSL_50R | 8.63 | F 2 B 6 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.16 | 0/0 |
+| SIO1_P | GMSL_50R | 7.53 | F 8 | 0.148 | 50.0 (-0.1%) | - | - | 0.10 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.14 | 0/0 |
 | SIO1_T | GMSL_50R | 1.12 | F 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO2_N | GMSL_50R | 14.01 | F 8 B 6 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.26 | 0/0 |
-| SIO2_P | GMSL_50R | 35.36 | F 8 B 27 | 0.148 | 50.0 (-0.1%) | - | - | 0.55 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.65 | 0/3 |
+| SIO2_N | GMSL_50R | 12.32 | F 2 B 11 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.23 | 0/0 |
+| SIO2_P | GMSL_50R | 24.49 | F 7 B 17 | 0.148 | 50.0 (-0.1%) | - | - | 0.61 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.45 | 0/4 |
 | SIO2_T | GMSL_50R | 1.12 | F 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO3_N | GMSL_50R | 6.47 | F 6 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.12 | 0/0 |
-| SIO3_P | GMSL_50R | 6.83 | F 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.13 | 0/0 |
-| SIO3_T | GMSL_50R | 4.38 | F 4 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.08 | 0/0 |
+| SIO3_P | GMSL_50R | 7.07 | F 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.08 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.13 | 0/0 |
+| SIO3_T | GMSL_50R | 4.44 | F 4 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.08 | 0/0 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.57 | 4 | 0.25 | - | 4 | 0/0 |
-| +3V3 | 0.05 | 0.88 | 0 | 0.25 | - | 8 | 0/0 |
-| +5V | 0.17 | 0.57 | 1 | 0.25 | - | 3 | 0/0 |
-| CAM0_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
-| CAM1_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
+| +1V8 | 0.4 | 0.88 | 2 | 0.25 | - | 3 | 0/0 |
+| +3V3 | 0.05 | 0.57 | 0 | 0.25 | - | 3 | 0/0 |
+| +5V | 0.17 | 0.57 | 1 | 0.25 | - | 1 | 0/0 |
+| CAM0_PWR | 0.295 | 0.88 | 1 | 0.25 | - | 0 | 0/0 |
+| CAM1_PWR | 0.295 | 0.44 | 4 | 0.25 | - | 6 | 0/0 |
 | CAM2_PWR | 0.295 | 0.57 | 2 | 0.25 | - | 2 | 0/0 |
 | CAM3_PWR | 0.295 | 0.42 | 5 | 0.09 | - | 3 | 0/0 |
 | VCAM | 1.18 | 1.38 | 7 | 0.25 | 0.47 | 4 | 0/0 |
 
-### uno_adp_gmsl: WARN (36)
+### uno_adp_gmsl: WARN (29)
 
-**STITCH** (16): reference change without a return via
+**STITCH** (12): reference change without a return via
 
-- CSI0_CLK_P: via at (126.89, 110.54) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (126.89, 110.54).*
-- CSI0_CLK_N: via at (129.79, 108.41) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.79, 108.41).*
-- CSI0_CLK_N: via at (127.93, 110.08) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.93, 110.08).*
-- CSI0_CLK_N: via at (138.94, 117.31) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.94, 117.31).*
-- CSI0_D0_N: via at (138.31, 117.20) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.31, 117.20).*
-- CSI0_D1_P: via at (138.50, 116.65) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.50, 116.65).*
-- CSI0_D1_N: via at (138.91, 116.05) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.91, 116.05).*
-- GMSL1_COAX: via at (110.51, 118.69) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (110.51, 118.69).*
-- GMSL1_COAX: via at (110.60, 117.34) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (110.60, 117.34).*
-- GMSL3_COAX: via at (109.69, 106.10) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.69, 106.10).*
-- GMSL3_COAX: via at (110.64, 105.14) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (110.64, 105.14).*
-- SIO0_P: via at (111.59, 117.86) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.59, 117.86).*
-- ... and 4 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI0_D0_P: via at (128.77, 114.25) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.77, 114.25).*
+- CSI0_D0_N: via at (128.39, 113.75) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.39, 113.75).*
+- CSI0_D1_P: via at (128.00, 112.94) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.00, 112.94).*
+- CSI0_D1_N: via at (125.10, 111.35) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (125.10, 111.35).*
+- CSI0_D1_N: via at (138.32, 111.87) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.32, 111.87).*
+- CSI0_D1_N: via at (129.01, 109.06) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.01, 109.06).*
+- GMSL0_COAX: via at (108.46, 118.44) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (108.46, 118.44).*
+- GMSL0_COAX: via at (113.58, 117.22) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (113.58, 117.22).*
+- GMSL1_COAX: via at (109.97, 118.69) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.97, 118.69).*
+- GMSL1_COAX: via at (115.90, 118.03) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (115.90, 118.03).*
+- SIO2_P: via at (106.86, 107.44) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (106.86, 107.44).*
+- SIO2_P: via at (116.73, 113.73) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (116.73, 113.73).*
 
-**REF_VOID** (7): run over an opening in the reference plane
+**VIA_ALONE** (4): a via without its partner's
 
-- CSI0_CLK_P: 0.20 mm on B near (127.67, 114.90) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (127.67, 114.90), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.19 mm on F near (138.51, 116.12) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D1_P off the opening near (138.51, 116.12), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_N: 0.18 mm on B near (138.20, 116.41) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI0_D1_N off the opening near (138.20, 116.41), or close the plane there (clear the vias and tracks that cut it).*
-- SIO0_P: 0.20 mm on F near (118.57, 118.81) with no zone copper on a neighbouring layer under it. *Fix: move SIO0_P off the opening near (118.57, 118.81), or close the plane there (clear the vias and tracks that cut it).*
-- SIO1_P: 0.18 mm on B near (116.64, 119.59) with no zone copper on a neighbouring layer under it. *Fix: move SIO1_P off the opening near (116.64, 119.59), or close the plane there (clear the vias and tracks that cut it).*
-- SIO2_P: 0.19 mm on B near (110.83, 118.93) with no zone copper on a neighbouring layer under it. *Fix: move SIO2_P off the opening near (110.83, 118.93), or close the plane there (clear the vias and tracks that cut it).*
-- SIO2_P: 0.16 mm on B near (105.88, 119.22) with no zone copper on a neighbouring layer under it. *Fix: move SIO2_P off the opening near (105.88, 119.22), or close the plane there (clear the vias and tracks that cut it).*
-
-**VIA_ALONE** (5): a via without its partner's
-
-- CSI0_CLK_P: via at (126.89, 110.54) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (126.89, 110.54).*
-- CSI0_CLK_N: via at (129.79, 108.41) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (129.79, 108.41).*
-- CSI0_CLK_N: via at (127.93, 110.08) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (127.93, 110.08).*
-- CSI0_CLK_N: via at (138.94, 117.31) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (138.94, 117.31).*
-- CSI0_D0_N: via at (138.31, 117.20) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (138.31, 117.20).*
+- CSI0_D1_P: via at (128.00, 112.94) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (128.00, 112.94).*
+- CSI0_D1_N: via at (125.10, 111.35) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (125.10, 111.35).*
+- CSI0_D1_N: via at (138.32, 111.87) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (138.32, 111.87).*
+- CSI0_D1_N: via at (129.01, 109.06) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (129.01, 109.06).*
 
 **WIDTH** (3): track width is not the class width
 
-- track width 0.144 mm on 3% of the length where F needs 0.117 mm (+23%), 0.145 mm on 1% of the length where F needs 0.117 mm (+24%), 0.148 mm on 25% of the length where F needs 0.117 mm (+26%), 0.128 mm on 10% of the length where B needs 0.117 mm (+9%), 0.138 mm on 0% of the length where B needs 0.117 mm (+18%), 0.14 mm on 3% of the length where B needs 0.117 mm (+20%), 0.143 mm on 1% of the length where B needs 0.117 mm (+22%), 0.148 mm on 37% of the length where B needs 0.117 mm (+26%). *Fix: route each layer at its class width.*
-- track width 0.123 mm on 3% of the length where F needs 0.117 mm (+5%), 0.125 mm on 5% of the length where F needs 0.117 mm (+7%), 0.127 mm on 4% of the length where F needs 0.117 mm (+9%), 0.132 mm on 0% of the length where F needs 0.117 mm (+13%), 0.136 mm on 1% of the length where F needs 0.117 mm (+16%), 0.138 mm on 1% of the length where F needs 0.117 mm (+18%), 0.139 mm on 0% of the length where F needs 0.117 mm (+19%), 0.141 mm on 0% of the length where F needs 0.117 mm (+21%), 0.143 mm on 0% of the length where F needs 0.117 mm (+22%), 0.145 mm on 4% of the length where F needs 0.117 mm (+24%), 0.147 mm on 1% of the length where F needs 0.117 mm (+26%), 0.148 mm on 3% of the length where F needs 0.117 mm (+26%), 0.126 mm on 0% of the length where B needs 0.117 mm (+8%), 0.136 mm on 1% of the length where B needs 0.117 mm (+16%), 0.138 mm on 1% of the length where B needs 0.117 mm (+18%), 0.142 mm on 1% of the length where B needs 0.117 mm (+21%), 0.145 mm on 1% of the length where B needs 0.117 mm (+24%), 0.147 mm on 2% of the length where B needs 0.117 mm (+26%), 0.148 mm on 4% of the length where B needs 0.117 mm (+26%). *Fix: route each layer at its class width.*
-- track width 0.125 mm on 1% of the length where F needs 0.117 mm (+7%), 0.129 mm on 1% of the length where F needs 0.117 mm (+10%), 0.13 mm on 1% of the length where F needs 0.117 mm (+11%), 0.133 mm on 1% of the length where F needs 0.117 mm (+14%), 0.138 mm on 2% of the length where F needs 0.117 mm (+18%), 0.145 mm on 1% of the length where F needs 0.117 mm (+24%), 0.147 mm on 2% of the length where F needs 0.117 mm (+26%), 0.126 mm on 0% of the length where B needs 0.117 mm (+8%), 0.127 mm on 2% of the length where B needs 0.117 mm (+9%), 0.13 mm on 0% of the length where B needs 0.117 mm (+11%), 0.137 mm on 1% of the length where B needs 0.117 mm (+17%), 0.138 mm on 1% of the length where B needs 0.117 mm (+18%), 0.139 mm on 0% of the length where B needs 0.117 mm (+19%), 0.14 mm on 0% of the length where B needs 0.117 mm (+20%), 0.144 mm on 1% of the length where B needs 0.117 mm (+23%), 0.147 mm on 0% of the length where B needs 0.117 mm (+26%). *Fix: route each layer at its class width.*
+- track width 0.125 mm on 1% of the length where F needs 0.117 mm (+7%), 0.128 mm on 0% of the length where F needs 0.117 mm (+9%), 0.132 mm on 0% of the length where F needs 0.117 mm (+13%), 0.136 mm on 1% of the length where F needs 0.117 mm (+16%), 0.138 mm on 1% of the length where F needs 0.117 mm (+18%), 0.139 mm on 0% of the length where F needs 0.117 mm (+19%), 0.143 mm on 0% of the length where F needs 0.117 mm (+22%), 0.124 mm on 1% of the length where B needs 0.117 mm (+6%), 0.13 mm on 3% of the length where B needs 0.117 mm (+11%), 0.132 mm on 0% of the length where B needs 0.117 mm (+13%), 0.135 mm on 1% of the length where B needs 0.117 mm (+15%), 0.138 mm on 1% of the length where B needs 0.117 mm (+18%), 0.141 mm on 2% of the length where B needs 0.117 mm (+21%), 0.148 mm on 4% of the length where B needs 0.117 mm (+26%). *Fix: route each layer at its class width.*
+- track width 0.144 mm on 12% of the length where F needs 0.117 mm (+23%), 0.103 mm on 31% of the length where B needs 0.117 mm (-12%), 0.104 mm on 27% of the length where B needs 0.117 mm (-11%), 0.109 mm on 3% of the length where B needs 0.117 mm (-7%), 0.133 mm on 0% of the length where B needs 0.117 mm (+14%), 0.138 mm on 1% of the length where B needs 0.117 mm (+18%). *Fix: route each layer at its class width.*
+- track width 0.144 mm on 4% of the length where F needs 0.117 mm (+23%), 0.148 mm on 7% of the length where F needs 0.117 mm (+26%), 0.123 mm on 7% of the length where B needs 0.117 mm (+5%), 0.138 mm on 1% of the length where B needs 0.117 mm (+18%), 0.148 mm on 23% of the length where B needs 0.117 mm (+26%). *Fix: route each layer at its class width.*
+
+**SKEW** (3): length skew
+
+- CSI0_CLK: P and N differ by 0.720 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI0_D0: P and N differ by 0.692 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
+- CSI0_D1: P and N differ by 2.053 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
 
 **UNCOUPLED** (2): pair coupled over too little of its length
 
-- CSI0_CLK: 0% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 104 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.15 mm from pad to pad.*
-- CSI0_D0: 75% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 110 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
+- CSI0_D0: 77% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 116 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
+- CSI0_D1: 0% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 108 ohm differential where they are apart. *Fix: re-route CSI0_D1 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
 
-**VIA_COUNT** (2): P and N have different via counts
+**REF_VOID** (2): run over an opening in the reference plane
 
-- CSI0_CLK: 1 vias on P, 3 on N. *Fix: give both sides of CSI0_CLK the same layer changes.*
-- CSI0_D0: 1 vias on P, 2 on N. *Fix: give both sides of CSI0_D0 the same layer changes.*
+- SIO2_P: 0.35 mm on B near (116.14, 115.07) with no zone copper on a neighbouring layer under it. *Fix: move SIO2_P off the opening near (116.14, 115.07), or close the plane there (clear the vias and tracks that cut it).*
+- SIO2_P: 0.16 mm on B near (115.66, 115.15) with no zone copper on a neighbouring layer under it. *Fix: move SIO2_P off the opening near (115.66, 115.15), or close the plane there (clear the vias and tracks that cut it).*
+
+**Z_PARTS** (1): average inside, parts outside
+
+- CSI0_D1: differential impedance averages 109 ohm (+9%), but 76% of its length is outside +/-10% of 100 ohm. *Fix: widen the tracks or bring the pair closer.*
 
 **UNCOUPLED_RUN** (1): one long uncoupled stretch
 
-- CSI0_CLK: 21.0 mm in one stretch is uncoupled, from near (139.29, 110.95) on F. *Fix: bring the two sides together from (139.29, 110.95) on.*
+- CSI0_D1: 20.6 mm in one stretch is uncoupled, from near (127.49, 112.42) on F. *Fix: bring the two sides together from (127.49, 112.42) on.*
+
+**VIA_COUNT** (1): P and N have different via counts
+
+- CSI0_D1: 1 vias on P, 3 on N. *Fix: give both sides of CSI0_D1 the same layer changes.*
 
 
 ## uno_adp_gmsl12
 
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CSI0_CLK | MIPI_100R | 29.56 | In2 14 In5 14 B 2 | 0.09/0.107 | 95.7 (-4.3%) | 0% | 24.92 | 0.93 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.101 / 6.2 | 0.29 | 0/11 |
-| CSI0_D0 | MIPI_100R | 29.15 | In5 27 B 2 | 0.09 | 88.4 (-11.6%) | 0% | 26.07 | 1.07 | 0.00 | 0.00 | 2/2 | 2 | 0 | 1.523 / 11.5 | 0.32 | 0/9 |
-| CSI0_D1 | MIPI_100R | 28.70 | In5 26 B 3 | 0.09 | 87.1 (-12.9%) | 32% | 13.08 | 1.36 | 0.00 | 0.00 | 2/2 | 0 | 0 | 2.015 / 12.0 | 0.32 | 0/9 |
-| CSI1_CLK | MIPI_100R | 24.44 | In5 22 B 2 | 0.09 | 85.1 (-14.9%) | 34% | 10.81 | 0.45 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.468 / 3.3 | 0.28 | 0/6 |
-| CSI1_D0 | MIPI_100R | 19.20 | In5 17 B 2 | 0.09 | 89.6 (-10.4%) | 16% | 12.53 | 0.82 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.230 / 0.9 | 0.21 | 0/7 |
-| CSI1_D1 | MIPI_100R | 20.87 | In2 19 B 2 | 0.09/0.092/0.096/0.098/0.099/0.107 | 98.8 (-1.2%) | 5% | 14.94 | 0.70 | 0.00 | 0.00 | 2/2 | 2 | 2 | 1.156 / 8.2 | 0.20 | 0/9 |
-| CSI2_CLK | MIPI_100R | 3.90 | In5 1 B 3 | 0.09 | 98.2 (-1.8%) | 0% | 0.85 | 0.26 | 0.00 | 0.00 | 1/2 | 3 | 0 | 0.150 / 6.0 | 0.04 | 0/6 |
-| CSI2_D0 | MIPI_100R | 5.52 | F 1 In2 2 B 3 | 0.09/0.107 | 100.1 (+0.1%) | 0% | 1.92 | 0.18 | 0.00 | 0.00 | 3/2 | 5 | 3 | 1.247 / 7.0 | 0.05 | 0/13 |
-| CSI2_D1 | MIPI_100R | 3.96 | In2 1 B 3 | 0.09/0.107 | 99.7 (-0.3%) | 0% | 0.98 | 0.00 | 0.00 | 0.00 | 1/2 | 3 | 2 | 0.373 / 14.1 | 0.04 | 0/9 |
-| GMSL0_COAX | GMSL_50R | 9.67 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/0 |
-| GMSL10_COAX | GMSL_50R | 11.79 | F 3 In2 8 | 0.09/0.107 | 50.0 (+0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.28 | 0/0 |
-| GMSL11_COAX | GMSL_50R | 11.48 | F 11 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.27 | 0/0 |
-| GMSL1_COAX | GMSL_50R | 12.45 | F 12 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.30 | 0/0 |
-| GMSL2_COAX | GMSL_50R | 11.16 | F 11 | 0.09 | 50.1 (+0.2%) | - | - | 0.49 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.27 | 0/2 |
-| GMSL3_COAX | GMSL_50R | 9.82 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/0 |
-| GMSL4_COAX | GMSL_50R | 11.12 | F 11 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.27 | 0/0 |
-| GMSL5_COAX | GMSL_50R | 9.90 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.24 | 0/0 |
-| GMSL6_COAX | GMSL_50R | 9.62 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/0 |
-| GMSL7_COAX | GMSL_50R | 10.21 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.10 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.24 | 0/0 |
-| GMSL8_COAX | GMSL_50R | 21.75 | F 16 In2 6 | 0.09/0.107 | 50.1 (+0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.52 | 0/0 |
-| GMSL9_COAX | GMSL_50R | 10.19 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.30 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.24 | 0/1 |
-| SIO0_N | GMSL_50R | 3.68 | F 1 B 2 | 0.09 | 50.1 (+0.2%) | - | - | 0.10 | 0.00 | 0.00 | 1/- | - | 1 | - | 0.09 | 0/0 |
-| SIO0_P | GMSL_50R | 6.00 | F 1 In3 5 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.14 | 0/1 |
-| SIO0_T | GMSL_50R | 1.14 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.03 | 0/0 |
-| SIO10_N | GMSL_50R | 13.24 | F 11 B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 1/- | - | 1 | - | 0.32 | 0/0 |
-| SIO10_P | GMSL_50R | 16.08 | F 1 In2 6 B 9 | 0.09/0.107 | 50.0 (+0.1%) | - | - | 0.47 | 0.00 | 0.00 | 3/- | - | 2 | - | 0.38 | 0/4 |
-| SIO10_T | GMSL_50R | 0.99 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO11_N | GMSL_50R | 16.72 | F 1 In3 15 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.19 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.39 | 0/0 |
-| SIO11_P | GMSL_50R | 16.20 | F 5 In2 4 In5 7 B 1 | 0.09/0.107 | 47.9 (-4.2%) | - | - | 0.36 | 0.00 | 0.00 | 3/- | - | 0 | - | 0.40 | 0/1 |
-| SIO11_T | GMSL_50R | 1.01 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.09 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO1_N | GMSL_50R | 10.92 | F 0 In5 8 B 2 | 0.09 | 45.8 (-8.5%) | - | - | 0.32 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.29 | 0/0 |
-| SIO1_P | GMSL_50R | 14.19 | F 6 In5 5 B 4 | 0.09 | 48.2 (-3.5%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.35 | 0/1 |
-| SIO1_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO2_N | GMSL_50R | 23.31 | F 8 In3 12 B 3 | 0.09/0.107 | 50.0 (+0.1%) | - | - | 0.44 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.55 | 0/0 |
-| SIO2_P | GMSL_50R | 16.31 | F 2 In3 13 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.30 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.38 | 0/3 |
-| SIO2_T | GMSL_50R | 1.26 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.03 | 0/0 |
-| SIO3_N | GMSL_50R | 27.20 | F 1 In3 19 In5 5 B 2 | 0.09/0.107 | 49.3 (-1.4%) | - | - | 0.74 | 0.00 | 0.00 | 3/- | - | 2 | - | 0.65 | 0/0 |
-| SIO3_P | GMSL_50R | 21.87 | F 1 In2 10 In3 11 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.38 | 0.00 | 0.00 | 3/- | - | 0 | - | 0.51 | 0/2 |
-| SIO3_T | GMSL_50R | 1.15 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.03 | 0/0 |
-| SIO4_N | GMSL_50R | 30.85 | F 6 In2 3 In3 5 In5 12 B 4 | 0.09/0.107 | 48.0 (-4.1%) | - | - | 0.49 | 0.00 | 0.00 | 4/- | - | 1 | - | 0.77 | 0/0 |
-| SIO4_P | GMSL_50R | 13.87 | F 2 In3 10 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.20 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.33 | 0/3 |
-| SIO4_T | GMSL_50R | 1.13 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.03 | 0/0 |
-| SIO5_N | GMSL_50R | 27.32 | F 1 In2 5 In3 8 In5 13 B 1 | 0.09/0.107 | 47.5 (-5.0%) | - | - | 0.97 | 0.00 | 0.00 | 6/- | - | 1 | - | 0.68 | 0/0 |
-| SIO5_P | GMSL_50R | 31.40 | F 2 In3 21 B 8 | 0.09/0.107 | 50.0 (+0.0%) | - | - | 0.59 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.74 | 0/4 |
-| SIO5_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO6_N | GMSL_50R | 12.40 | F 7 In2 4 B 2 | 0.09/0.107 | 50.1 (+0.1%) | - | - | 0.10 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.29 | 0/0 |
-| SIO6_P | GMSL_50R | 14.14 | F 1 In5 10 B 3 | 0.09 | 46.2 (-7.6%) | - | - | 0.19 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.37 | 0/1 |
-| SIO6_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO7_N | GMSL_50R | 9.58 | F 0 In2 8 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.28 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.22 | 0/0 |
-| SIO7_P | GMSL_50R | 11.50 | F 1 In2 10 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.27 | 0/1 |
-| SIO7_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO8_N | GMSL_50R | 13.11 | F 5 In5 8 B 1 | 0.09 | 46.8 (-6.4%) | - | - | 0.40 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.34 | 0/0 |
-| SIO8_P | GMSL_50R | 26.48 | F 1 In3 9 In5 13 B 3 | 0.09/0.107 | 47.1 (-5.8%) | - | - | 0.20 | 0.00 | 0.00 | 3/- | - | 2 | - | 0.66 | 0/4 |
-| SIO8_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO9_N | GMSL_50R | 4.85 | F 3 B 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 1/- | - | 0 | - | 0.12 | 0/0 |
-| SIO9_P | GMSL_50R | 6.29 | F 3 B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.10 | 0.00 | 0.00 | 1/- | - | 1 | - | 0.15 | 0/1 |
-| SIO9_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| CSI0_CLK | MIPI_100R | 30.56 | In5 29 B 2 | 0.09 | 91.1 (-8.9%) | 2% | 17.14 | 1.28 | 0.00 | 3.31 | 2/2 | 0 | 0 | 0.000 / 0.5 | 0.33 | 0/7 |
+| CSI0_D0 | MIPI_100R | 30.88 | In5 29 B 2 | 0.09 | 83.6 (-16.4%) | 55% | 8.66 | 1.01 | 0.00 | 3.71 | 2/2 | 0 | 0 | 0.000 / 0.4 | 0.35 | 0/6 |
+| CSI0_D1 | MIPI_100R | 30.43 | In2 14 In5 14 B 2 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 27.30 | 1.29 | 0.00 | 4.04 | 2/2 | 4 | 1 | 0.000 / 6.2 | 0.30 | 0/13 |
+| CSI1_CLK | MIPI_100R | 20.31 | In2 18 B 2 | 0.09/0.093/0.099/0.1/0.101/0.107 | 97.7 (-2.3%) | 13% | 9.96 | 0.48 | 0.00 | 4.38 | 2/2 | 0 | 3 | 0.000 / 0.5 | 0.19 | 0/8 |
+| CSI1_D0 | MIPI_100R | 20.27 | In5 19 B 2 | 0.09 | 84.2 (-15.8%) | 49% | 7.61 | 0.29 | 0.00 | 3.39 | 2/2 | 2 | 0 | 0.000 / 0.8 | 0.23 | 0/6 |
+| CSI1_D1 | MIPI_100R | 21.12 | In2 5 In5 13 B 3 | 0.09/0.107 | 91.0 (-9.0%) | 15% | 11.90 | 0.28 | 0.00 | 5.84 | 3/3 | 4 | 0 | 0.000 / 1.6 | 0.22 | 0/8 |
+| CSI2_CLK | MIPI_100R | 3.98 | In5 1 B 3 | 0.09 | - | 0% | 0.86 | 0.00 | 0.00 | 5.67 | 1/2 | 3 | 0 | 0.000 / 6.1 | 0.04 | 0/7 |
+| CSI2_D0 | MIPI_100R | 6.03 | F 2 In2 1 B 4 | 0.09/0.107 | - | 0% | 2.92 | 0.00 | 0.00 | 10.42 | 2/2 | 4 | 4 | 0.000 / 2.3 | 0.06 | 0/12 |
+| CSI2_D1 | MIPI_100R | 4.14 | In2 1 B 3 | 0.09/0.107 | - | 0% | 0.94 | 0.10 | 0.00 | 6.41 | 1/2 | 3 | 2 | 0.000 / 11.7 | 0.04 | 0/10 |
+| GMSL0_COAX | GMSL_50R | 15.11 | F 6 In2 9 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 6.11 | 2/- | - | 0 | - | 0.36 | 0/1 |
+| GMSL10_COAX | GMSL_50R | 10.20 | F 10 | 0.09 | - | - | - | 0.00 | 0.00 | 10.20 | 0/- | - | 0 | - | 0.24 | 0/2 |
+| GMSL11_COAX | GMSL_50R | 10.81 | F 4 In2 7 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 4.29 | 2/- | - | 0 | - | 0.25 | 0/1 |
+| GMSL1_COAX | GMSL_50R | 10.35 | F 3 In2 7 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.36 | 0.00 | 3.46 | 2/- | - | 0 | - | 0.24 | 0/1 |
+| GMSL2_COAX | GMSL_50R | 11.62 | F 4 In2 7 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 4.22 | 2/- | - | 0 | - | 0.27 | 0/1 |
+| GMSL3_COAX | GMSL_50R | 9.85 | F 10 | 0.09 | - | - | - | 0.00 | 0.00 | 9.85 | 0/- | - | 0 | - | 0.23 | 0/2 |
+| GMSL4_COAX | GMSL_50R | 11.03 | F 11 | 0.09 | - | - | - | 0.00 | 0.00 | 11.03 | 0/- | - | 0 | - | 0.26 | 0/2 |
+| GMSL5_COAX | GMSL_50R | 11.24 | F 11 | 0.09 | - | - | - | 0.00 | 0.00 | 11.24 | 0/- | - | 0 | - | 0.27 | 0/2 |
+| GMSL6_COAX | GMSL_50R | 26.68 | F 7 In2 9 In3 11 | 0.09/0.107 | 50.1 (+0.3%) | - | - | 0.09 | 0.00 | 6.70 | 2/- | - | 0 | - | 0.62 | 0/2 |
+| GMSL7_COAX | GMSL_50R | 10.22 | F 10 | 0.09 | - | - | - | 0.00 | 0.00 | 10.22 | 0/- | - | 0 | - | 0.24 | 0/2 |
+| GMSL8_COAX | GMSL_50R | 12.27 | F 12 | 0.09 | - | - | - | 0.00 | 0.00 | 12.27 | 0/- | - | 0 | - | 0.29 | 0/2 |
+| GMSL9_COAX | GMSL_50R | 10.35 | F 10 | 0.09 | - | - | - | 0.00 | 0.00 | 10.35 | 0/- | - | 0 | - | 0.25 | 0/2 |
+| SIO0_N | GMSL_50R | 4.03 | F 1 B 3 | 0.09 | - | - | - | 0.00 | 0.00 | 4.03 | 1/- | - | 1 | - | 0.10 | 0/0 |
+| SIO0_P | GMSL_50R | 24.31 | F 9 In3 2 In5 12 B 1 | 0.09/0.107 | 45.7 (-8.6%) | - | - | 0.09 | 0.00 | 10.09 | 3/- | - | 2 | - | 0.62 | 0/3 |
+| SIO0_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO10_N | GMSL_50R | 19.14 | F 3 In2 14 B 2 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.20 | 0.00 | 5.31 | 2/- | - | 1 | - | 0.45 | 0/0 |
+| SIO10_P | GMSL_50R | 8.23 | F 1 In5 4 B 3 | 0.09 | 45.6 (-8.9%) | - | - | 0.19 | 0.00 | 4.40 | 2/- | - | 0 | - | 0.21 | 0/1 |
+| SIO10_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO11_N | GMSL_50R | 16.62 | F 1 In2 6 In3 5 In5 4 B 1 | 0.09/0.107 | 49.1 (-1.8%) | - | - | 0.20 | 0.00 | 1.21 | 4/- | - | 1 | - | 0.40 | 0/0 |
+| SIO11_P | GMSL_50R | 18.44 | F 1 In3 9 B 9 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.19 | 0.00 | 9.51 | 2/- | - | 1 | - | 0.43 | 0/3 |
+| SIO11_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO1_N | GMSL_50R | 27.60 | F 11 In3 4 In5 10 B 3 | 0.09/0.107 | 46.4 (-7.2%) | - | - | 0.20 | 0.00 | 13.65 | 4/- | - | 1 | - | 0.69 | 0/0 |
+| SIO1_P | GMSL_50R | 15.24 | F 7 In2 2 In3 5 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 8.30 | 3/- | - | 1 | - | 0.36 | 0/2 |
+| SIO1_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO2_N | GMSL_50R | 23.15 | F 2 In3 16 B 5 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 6.80 | 2/- | - | 1 | - | 0.54 | 0/0 |
+| SIO2_P | GMSL_50R | 17.91 | F 2 In3 10 In5 5 B 1 | 0.09/0.107 | 48.4 (-3.3%) | - | - | 0.37 | 0.00 | 3.28 | 3/- | - | 2 | - | 0.44 | 0/4 |
+| SIO2_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO3_N | GMSL_50R | 25.68 | F 1 In2 7 In3 18 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.30 | 0.00 | 1.38 | 3/- | - | 0 | - | 0.60 | 0/0 |
+| SIO3_P | GMSL_50R | 27.86 | F 1 In3 16 In5 9 B 2 | 0.09/0.107 | 48.5 (-3.0%) | - | - | 0.00 | 0.00 | 3.19 | 3/- | - | 2 | - | 0.68 | 0/4 |
+| SIO3_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO4_N | GMSL_50R | 24.42 | F 4 In5 19 B 2 | 0.09 | 45.6 (-8.9%) | - | - | 0.16 | 0.00 | 5.58 | 2/- | - | 0 | - | 0.64 | 0/0 |
+| SIO4_P | GMSL_50R | 30.82 | F 11 In2 9 In5 11 | 0.09/0.107 | 47.4 (-5.2%) | - | - | 0.00 | 0.00 | 10.57 | 3/- | - | 2 | - | 0.76 | 0/3 |
+| SIO4_T | GMSL_50R | 1.07 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 1.07 | 0/- | - | 0 | - | 0.03 | 0/0 |
+| SIO5_N | GMSL_50R | 32.97 | F 1 In2 4 In3 15 In5 12 B 2 | 0.09/0.107 | 48.4 (-3.2%) | - | - | 0.10 | 0.00 | 2.28 | 5/- | - | 0 | - | 0.81 | 0/0 |
+| SIO5_P | GMSL_50R | 28.43 | F 1 In5 26 B 2 | 0.09 | 45.7 (-8.7%) | - | - | 0.64 | 0.00 | 2.09 | 2/- | - | 0 | - | 0.76 | 0/3 |
+| SIO5_T | GMSL_50R | 1.89 | F 2 | 0.09 | - | - | - | 0.00 | 0.00 | 1.89 | 0/- | - | 0 | - | 0.05 | 0/0 |
+| SIO6_N | GMSL_50R | 28.22 | F 12 In3 14 B 2 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.10 | 0.00 | 14.34 | 2/- | - | 1 | - | 0.67 | 0/0 |
+| SIO6_P | GMSL_50R | 22.18 | F 5 In5 16 B 2 | 0.09 | 45.6 (-8.9%) | - | - | 0.19 | 0.00 | 6.24 | 2/- | - | 1 | - | 0.58 | 0/3 |
+| SIO6_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO7_N | GMSL_50R | 9.37 | F 2 In2 7 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 2.66 | 2/- | - | 1 | - | 0.22 | 0/0 |
+| SIO7_P | GMSL_50R | 14.99 | F 4 In2 7 In3 2 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 5.38 | 3/- | - | 0 | - | 0.35 | 0/1 |
+| SIO7_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
+| SIO8_N | GMSL_50R | 12.81 | In3 11 B 2 | 0.09/0.107 | 50.2 (+0.4%) | - | - | 0.10 | 0.00 | 1.70 | 2/- | - | 1 | - | 0.30 | 0/0 |
+| SIO8_P | GMSL_50R | 24.35 | F 1 In2 12 In3 9 In5 1 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 2.13 | 5/- | - | 1 | - | 0.57 | 0/3 |
+| SIO8_T | GMSL_50R | 1.78 | F 2 | 0.09 | - | - | - | 0.00 | 0.00 | 1.78 | 0/- | - | 0 | - | 0.04 | 0/0 |
+| SIO9_N | GMSL_50R | 3.99 | F 3 B 1 | 0.09 | - | - | - | 0.00 | 0.00 | 3.99 | 1/- | - | 0 | - | 0.10 | 0/0 |
+| SIO9_P | GMSL_50R | 5.74 | F 4 B 2 | 0.09 | - | - | - | 0.00 | 0.00 | 5.74 | 1/- | - | 0 | - | 0.14 | 0/2 |
+| SIO9_T | GMSL_50R | 0.96 | F 1 | 0.09 | - | - | - | 0.00 | 0.00 | 0.96 | 0/- | - | 0 | - | 0.02 | 0/0 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.44 | 8 | 0.2302 | - | 7 | 0/0 |
-| +3V3 | 0.08 | 1.29 | 0 | 0.2302 | - | 18 | 0/0 |
+| +1V8 | 0.4 | 0.44 | 8 | 0.25 | - | 5 | 0/0 |
+| +3V3 | 0.08 | 0.88 | 0 | 0.2302 | - | 16 | 0/0 |
 | +5V | 0.86 | 0.81 | 11 | - | 0.24 | 6 | 0/1 |
-| CAM0_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
-| CAM10_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 4 | 0/0 |
+| CAM0_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
+| CAM10_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
 | CAM11_PWR | 0.294 | 0.46 | 4 | 0.25 | - | 2 | 0/0 |
-| CAM1_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
-| CAM2_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
-| CAM3_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 5 | 0/0 |
+| CAM1_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
+| CAM2_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
+| CAM3_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 4 | 0/0 |
 | CAM4_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
-| CAM5_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
+| CAM5_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
 | CAM6_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
 | CAM7_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
-| CAM8_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
+| CAM8_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 3 | 0/0 |
 | CAM9_PWR | 0.294 | 0.46 | 4 | 0.25 | - | 1 | 0/0 |
 | VCAM | 3.53 | 2.85 | 16 | 0.09 | 0.84 | 15 | 0/1 |
 
-### uno_adp_gmsl12: WARN (110)
+### uno_adp_gmsl12: WARN (131)
 
-**REF_VOID** (31): run over an opening in the reference plane
+**IN_PLANE** (33): routed through a plane layer
 
-- CSI0_CLK_P: 0.30 mm on In2 near (113.48, 119.30) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (113.48, 119.30), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_CLK_N: 0.20 mm on In5 near (113.65, 119.84) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_N off the opening near (113.65, 119.84), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_CLK_N: 0.15 mm on In5 near (133.35, 119.11) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_N off the opening near (133.35, 119.11), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_P: 0.19 mm on In5 near (120.05, 116.42) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (120.05, 116.42), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_N: 0.22 mm on In5 near (132.39, 116.74) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (132.39, 116.74), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_N: 0.15 mm on In5 near (120.45, 116.77) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (120.45, 116.77), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.20 mm on In5 near (135.70, 117.01) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (135.70, 117.01), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.18 mm on In5 near (133.29, 117.16) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (133.29, 117.16), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.17 mm on In5 near (120.14, 117.03) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (120.14, 117.03), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_P: 0.14 mm on In5 near (133.50, 117.09) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (133.50, 117.09), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D1_N: 0.20 mm on In5 near (114.23, 117.91) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (114.23, 117.91), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_CLK_P: 0.20 mm on In5 near (124.77, 120.79) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (124.77, 120.79), or close the plane there (clear the vias and tracks that cut it).*
-- ... and 19 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI0_CLK: 3.3 mm is routed through a plane layer: it cuts a slot 3 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI0_D0: 3.7 mm is routed through a plane layer: it cuts a slot 4 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI0_D1: 4.0 mm is routed through a plane layer: it cuts a slot 4 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_CLK: 4.4 mm is routed through a plane layer: it cuts a slot 4 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_D0: 3.4 mm is routed through a plane layer: it cuts a slot 3 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI1_D1: 5.8 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI2_CLK: 5.7 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI2_D0: 10.4 mm is routed through a plane layer: it cuts a slot 10 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CSI2_D1: 6.4 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- GMSL0_COAX: 6.1 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- GMSL10_COAX: 10.2 mm is routed through a plane layer: it cuts a slot 10 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- GMSL11_COAX: 4.3 mm is routed through a plane layer: it cuts a slot 4 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- ... and 21 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**STITCH** (20): reference change without a return via
+**STITCH** (22): reference change without a return via
 
-- CSI0_CLK_P: via at (109.70, 119.00) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.70, 119.00).*
-- CSI1_D1_P: via at (120.20, 117.30) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 117.30).*
-- CSI1_D1_N: via at (120.20, 117.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 117.80).*
-- CSI2_D0_P: via at (132.47, 116.48) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.47, 116.48).*
-- CSI2_D0_N: via at (133.17, 117.70) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (133.17, 117.70).*
-- CSI2_D0_N: via at (132.00, 115.80) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.00, 115.80).*
+- CSI0_D1_N: via at (111.10, 117.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.10, 117.80).*
+- CSI1_CLK_P: via at (120.20, 119.30) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 119.30).*
+- CSI1_CLK_N: via at (120.20, 119.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 119.80).*
+- CSI1_CLK_N: via at (136.47, 115.40) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (136.47, 115.40).*
+- CSI2_D0_P: via at (132.81, 118.13) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.81, 118.13).*
+- CSI2_D0_P: via at (132.00, 115.30) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.00, 115.30).*
+- CSI2_D0_N: via at (132.00, 115.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.00, 115.80).*
+- CSI2_D0_N: via at (132.50, 117.23) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.50, 117.23).*
+- CSI2_D1_N: via at (133.44, 116.77) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (133.44, 116.77).*
 - CSI2_D1_N: via at (132.00, 117.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (132.00, 117.80).*
-- CSI2_D1_N: via at (133.32, 116.90) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (133.32, 116.90).*
-- SIO0_P: via at (107.12, 114.17) changes reference (In3 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (107.12, 114.17).*
-- SIO10_P: via at (122.16, 113.88) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (122.16, 113.88).*
-- SIO10_P: via at (122.99, 108.16) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (122.99, 108.16).*
-- SIO1_P: via at (109.03, 118.41) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.03, 118.41).*
+- SIO0_P: via at (102.55, 113.47) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (102.55, 113.47).*
+- SIO0_P: via at (107.77, 120.50) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (107.77, 120.50).*
+- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**VIA_ALONE** (20): a via without its partner's
+
+- CSI0_D1_P: via at (111.10, 117.30) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.10, 117.30).*
+- CSI0_D1_P: via at (136.33, 117.00) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.33, 117.00).*
+- CSI0_D1_N: via at (111.10, 117.80) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.10, 117.80).*
+- CSI0_D1_N: via at (136.34, 116.60) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.34, 116.60).*
+- CSI1_D0_P: via at (138.22, 114.60) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (138.22, 114.60).*
+- CSI1_D0_N: via at (136.41, 114.62) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.41, 114.62).*
+- CSI1_D1_P: via at (135.66, 115.32) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (135.66, 115.32).*
+- CSI1_D1_P: via at (133.44, 117.59) (In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (133.44, 117.59).*
+- CSI1_D1_N: via at (136.37, 113.29) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.37, 113.29).*
+- CSI1_D1_N: via at (131.97, 118.23) (In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (131.97, 118.23).*
+- CSI2_CLK_P: via at (132.00, 119.30) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (132.00, 119.30).*
+- CSI2_CLK_N: via at (133.95, 119.00) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (133.95, 119.00).*
 - ... and 8 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**VIA_ALONE** (19): a via without its partner's
+**REF_VOID** (14): run over an opening in the reference plane
 
-- CSI0_CLK_P: via at (136.63, 118.93) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.63, 118.93).*
-- CSI0_CLK_P: via at (109.70, 119.00) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (109.70, 119.00).*
-- CSI0_CLK_N: via at (137.09, 118.99) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (137.09, 118.99).*
-- CSI0_CLK_N: via at (109.61, 119.80) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (109.61, 119.80).*
-- CSI0_D0_P: via at (136.48, 118.20) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.48, 118.20).*
-- CSI0_D0_N: via at (135.75, 116.75) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (135.75, 116.75).*
-- CSI1_D1_P: via at (136.87, 114.12) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.87, 114.12).*
-- CSI1_D1_N: via at (136.34, 113.26) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (136.34, 113.26).*
-- CSI2_CLK_P: via at (132.00, 119.30) (B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (132.00, 119.30).*
-- CSI2_CLK_N: via at (132.00, 119.80) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (132.00, 119.80).*
-- CSI2_CLK_N: via at (133.18, 119.31) (In5-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (133.18, 119.31).*
-- CSI2_D0_P: via at (132.47, 116.48) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (132.47, 116.48).*
-- ... and 7 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI0_CLK_P: 0.38 mm on In5 near (112.30, 118.46) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (112.30, 118.46), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_P: 0.20 mm on In5 near (124.60, 118.64) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (124.60, 118.64), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_P: 0.15 mm on In5 near (121.79, 118.77) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (121.79, 118.77), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_N: 0.19 mm on In5 near (119.61, 119.24) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_N off the opening near (119.61, 119.24), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.20 mm on In5 near (119.63, 116.16) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (119.63, 116.16), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.20 mm on In5 near (129.99, 116.26) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (129.99, 116.26), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_P: 0.30 mm on In5 near (130.20, 116.78) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (130.20, 116.78), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_N: 0.24 mm on In2 near (120.22, 120.43) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (120.22, 120.43), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_N: 0.19 mm on In2 near (131.85, 119.05) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (131.85, 119.05), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_N: 0.19 mm on In2 near (111.85, 118.76) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (111.85, 118.76), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_N: 0.20 mm on In2 near (121.68, 119.76) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI1_CLK_N off the opening near (121.68, 119.76), or close the plane there (clear the vias and tracks that cut it).*
+- SIO5_P: 0.20 mm on In5 near (127.57, 111.54) with no zone copper on a neighbouring layer under it. *Fix: move SIO5_P off the opening near (127.57, 111.54), or close the plane there (clear the vias and tracks that cut it).*
+- ... and 2 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**Z_UNKNOWN** (11): no impedance could be estimated
+
+- CSI2_CLK: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- CSI2_D0: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- CSI2_D1: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL10_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL3_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL4_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL5_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL7_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL8_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- GMSL9_COAX: no piece runs over a plane on a signal layer, so no impedance is estimated.
+- SIO9_P: no piece runs over a plane on a signal layer, so no impedance is estimated.
 
 **UNCOUPLED** (9): pair coupled over too little of its length
 
-- CSI0_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 96 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI0_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI0_D1: 32% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_CLK: 34% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_D0: 16% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI1_D1: 5% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CSI2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 99 ohm differential where they are apart. *Fix: re-route CSI2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI0_CLK: 2% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI0_D0: 55% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI0_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 96 ohm differential where they are apart. *Fix: re-route CSI0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_CLK: 13% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CSI1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D0: 49% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 92 ohm differential where they are apart. *Fix: re-route CSI1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI1_D1: 15% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 95 ohm differential where they are apart. *Fix: re-route CSI1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CSI2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 98 ohm differential where they are apart. *Fix: re-route CSI2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 - CSI2_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 - CSI2_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CSI2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 
-**SKEW** (7): length skew
-
-- CSI0_D0: P and N differ by 1.523 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI0_D1: P and N differ by 2.015 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI1_CLK: P and N differ by 0.468 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI1_D0: P and N differ by 0.230 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI1_D1: P and N differ by 1.156 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI2_D0: P and N differ by 1.247 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CSI2_D1: P and N differ by 0.373 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-
 **UNCOUPLED_RUN** (6): one long uncoupled stretch
 
-- CSI0_CLK: 24.9 mm in one stretch is uncoupled, from near (119.16, 119.27) on In2. *Fix: bring the two sides together from (119.16, 119.27) on.*
-- CSI0_D0: 26.1 mm in one stretch is uncoupled, from near (120.49, 116.39) on In5. *Fix: bring the two sides together from (120.49, 116.39) on.*
-- CSI0_D1: 13.1 mm in one stretch is uncoupled, from near (123.40, 118.08) on In5. *Fix: bring the two sides together from (123.40, 118.08) on.*
-- CSI1_CLK: 10.8 mm in one stretch is uncoupled, from near (125.13, 120.63) on In5. *Fix: bring the two sides together from (125.13, 120.63) on.*
-- CSI1_D0: 12.5 mm in one stretch is uncoupled, from near (131.78, 114.88) on In5. *Fix: bring the two sides together from (131.78, 114.88) on.*
-- CSI1_D1: 14.9 mm in one stretch is uncoupled, from near (133.39, 115.17) on In2. *Fix: bring the two sides together from (133.39, 115.17) on.*
+- CSI0_CLK: 17.1 mm in one stretch is uncoupled, from near (121.79, 118.77) on In5. *Fix: bring the two sides together from (121.79, 118.77) on.*
+- CSI0_D0: 8.7 mm in one stretch is uncoupled, from near (111.89, 116.42) on In5. *Fix: bring the two sides together from (111.89, 116.42) on.*
+- CSI0_D1: 27.3 mm in one stretch is uncoupled, from near (113.85, 117.08) on In5. *Fix: bring the two sides together from (113.85, 117.08) on.*
+- CSI1_CLK: 10.0 mm in one stretch is uncoupled, from near (130.24, 118.52) on In2. *Fix: bring the two sides together from (130.24, 118.52) on.*
+- CSI1_D0: 7.6 mm in one stretch is uncoupled, from near (135.58, 114.62) on In5. *Fix: bring the two sides together from (135.58, 114.62) on.*
+- CSI1_D1: 11.9 mm in one stretch is uncoupled, from near (133.44, 117.56) on In2. *Fix: bring the two sides together from (133.44, 117.56) on.*
+
+**WIDTH** (5): track width is not the class width
+
+- track width 0.107 mm on 47% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
+- track width 0.099 mm on 9% of the length where In2 needs 0.09 mm (+10%), 0.1 mm on 0% of the length where In2 needs 0.09 mm (+11%), 0.101 mm on 2% of the length where In2 needs 0.09 mm (+12%), 0.107 mm on 57% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
+- track width 0.107 mm on 14% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
+- track width 0.107 mm on 14% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
+- track width 0.107 mm on 23% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
 
 **REF_POWER** (5): referenced to a supply plane only
 
-- SIO2_P: 12.3 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
-- SIO3_P: 10.3 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
-- SIO4_P: 9.5 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
-- SIO5_P: 20.0 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
-- SIO8_P: 8.1 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- GMSL6_COAX: 10.3 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- SIO11_P: 8.1 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- SIO2_P: 9.1 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- SIO3_P: 15.3 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- SIO8_P: 8.7 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 
-**WIDTH** (4): track width is not the class width
+**Z** (2): average impedance off target
 
-- track width 0.107 mm on 47% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
-- track width 0.096 mm on 24% of the length where In2 needs 0.09 mm (+7%), 0.098 mm on 1% of the length where In2 needs 0.09 mm (+9%), 0.099 mm on 1% of the length where In2 needs 0.09 mm (+10%), 0.107 mm on 52% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
-- track width 0.107 mm on 27% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
-- track width 0.107 mm on 21% of the length where In2 needs 0.09 mm (+19%). *Fix: route each layer at its class width.*
+- CSI0_D0: differential impedance averages 84 ohm, -16% from the 100 ohm target (69% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI1_D0: differential impedance averages 84 ohm, -16% from the 100 ohm target (71% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 
-**Z** (4): average impedance off target
-
-- CSI0_D0: differential impedance averages 88 ohm, -12% from the 100 ohm target (52% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI0_D1: differential impedance averages 87 ohm, -13% from the 100 ohm target (38% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI1_CLK: differential impedance averages 85 ohm, -15% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI1_D0: differential impedance averages 90 ohm, -10% from the 100 ohm target (26% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-
-**VIA_COUNT** (3): P and N have different via counts
+**VIA_COUNT** (2): P and N have different via counts
 
 - CSI2_CLK: 1 vias on P, 2 on N. *Fix: give both sides of CSI2_CLK the same layer changes.*
-- CSI2_D0: 3 vias on P, 2 on N. *Fix: give both sides of CSI2_D0 the same layer changes.*
 - CSI2_D1: 1 vias on P, 2 on N. *Fix: give both sides of CSI2_D1 the same layer changes.*
 
 **RAIL** (2): supply copper undersized
@@ -791,33 +1080,34 @@ is outside what the disagreement can explain.
 
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CAM0_CLK | MIPI_100R | 9.65 | F 2 In2 2 In5 5 | 0.09/0.097/0.108/0.114/0.121 | 99.7 (-0.3%) | 0% | 0.98 | 0.52 | 0.00 | 0.00 | 3/3 | 4 | 0 | 0.454 / 0.2 |  | 0/8 |
-| CAM0_D0 | MIPI_100R | 9.77 | F 7 In2 2 B 1 | 0.09/0.121 | 99.7 (-0.3%) | 0% | 4.36 | 0.18 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.555 / 9.8 |  | 0/8 |
-| CAM0_D1 | MIPI_100R | 12.13 | F 2 In2 6 In5 3 | 0.09/0.121 | 99.8 (-0.2%) | 0% | 5.30 | 0.00 | 0.00 | 0.00 | 3/3 | 6 | 0 | 1.161 / 2.1 |  | 0/10 |
-| CAM1_CLK | MIPI_100R | 9.40 | F 3 In2 3 In5 4 | 0.09/0.093/0.097/0.104/0.114/0.121 | 100.0 (+0.0%) | 0% | 0.94 | 0.20 | 0.00 | 0.00 | 3/3 | 6 | 0 | 0.260 / 1.9 |  | 0/9 |
-| CAM1_D0 | MIPI_100R | 8.81 | F 6 In2 1 B 1 | 0.09/0.121 | 99.4 (-0.6%) | 1% | 3.36 | 0.45 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.393 / 5.1 |  | 0/10 |
-| CAM1_D1 | MIPI_100R | 11.91 | F 4 In5 6 B 2 | 0.09/0.105/0.107/0.121 | 100.8 (+0.8%) | 0% | 2.93 | 0.38 | 0.00 | 0.00 | 3/2 | 3 | 1 | 0.782 / 13.4 |  | 0/9 |
-| CAM2_CLK | MIPI_100R | 18.46 | F 3 In2 10 In5 6 | 0.09/0.091/0.093/0.097/0.103/0.11/0.112/0.113/0.121 | 100.7 (+0.7%) | 0% | 9.38 | 0.00 | 0.00 | 0.00 | 3/3 | 4 | 0 | 6.745 / 46.5 |  | 0/8 |
-| CAM2_D0 | MIPI_100R | 15.33 | F 7 In2 2 In5 3 B 4 | 0.09/0.121 | 100.0 (+0.0%) | 0% | 8.86 | 0.29 | 0.00 | 0.00 | 2/3 | 5 | 1 | 4.590 / 29.7 |  | 0/12 |
-| CAM2_D1 | MIPI_100R | 18.53 | F 3 In2 5 In5 10 | 0.09/0.093/0.094/0.096/0.097/0.1/0.102/0.103/0.11/0.111/0.112/0.113/0.121 | 102.1 (+2.1%) | 0% | 8.80 | 0.00 | 0.00 | 0.00 | 3/3 | 2 | 0 | 0.927 / 5.3 |  | 0/6 |
-| CAM3_CLK | MIPI_100R | 16.01 | F 2 In2 4 In5 9 | 0.09/0.091/0.103/0.105/0.106/0.109/0.112/0.121 | 102.2 (+2.2%) | 0% | 5.59 | 0.47 | 0.00 | 0.00 | 3/3 | 4 | 0 | 0.709 / 2.4 |  | 0/10 |
-| CAM3_D0 | MIPI_100R | 16.63 | F 4 In2 11 B 2 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 14.38 | 0.19 | 0.00 | 0.00 | 3/3 | 6 | 0 | 6.654 / 36.0 |  | 0/10 |
-| CAM3_D1 | MIPI_100R | 19.86 | F 3 In5 17 | 0.09/0.103/0.105/0.107/0.109/0.111/0.121 | 100.6 (+0.6%) | 0% | 6.86 | 0.20 | 0.00 | 0.00 | 3/3 | 2 | 0 | 7.219 / 48.5 |  | 0/7 |
-| CSI0_CLK | MIPI_100R | 27.76 | F 2 In2 22 B 3 | 0.09 | 89.1 (-10.9%) | 80% | 1.98 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 2.225 / 12.9 | 0.30 | 0/2 |
-| CSI0_D0 | MIPI_100R | 27.06 | F 4 In2 21 B 2 | 0.09 | 88.9 (-11.1%) | 85% | 2.00 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 2.586 / 15.6 | 0.29 | 0/2 |
-| CSI1_CLK | MIPI_100R | 27.04 | F 2 In2 23 B 2 | 0.09 | 88.7 (-11.3%) | 85% | 0.88 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.654 / 4.1 | 0.29 | 0/2 |
-| CSI1_D0 | MIPI_100R | 27.53 | F 2 In2 23 B 2 | 0.09 | 88.8 (-11.2%) | 84% | 1.64 | 0.40 | 0.00 | 0.00 | 2/2 | 0 | 0 | 1.231 / 7.3 | 0.30 | 0/4 |
-| CSI1_D1 | MIPI_100R | 27.91 | F 2 In5 25 B 1 | 0.09 | 88.7 (-11.3%) | 88% | 1.00 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.430 / 2.3 | 0.31 | 0/2 |
-| CSI2_CLK | MIPI_100R | 13.15 | F 1 In5 9 B 4 | 0.09/0.106/0.121 | 98.1 (-1.9%) | 0% | 9.55 | 0.59 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.493 / 3.6 | 0.13 | 0/9 |
-| CSI2_D0 | MIPI_100R | 9.37 | F 1 In2 2 In5 2 B 4 | 0.09/0.121 | 96.4 (-3.6%) | 15% | 4.70 | 0.39 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.588 / 3.6 | 0.09 | 0/9 |
-| CSI2_D1 | MIPI_100R | 10.97 | F 2 In5 5 B 4 | 0.09 | 89.7 (-10.3%) | 66% | 1.98 | 0.10 | 0.00 | 0.00 | 2/2 | 0 | 0 | 2.764 / 16.8 | 0.12 | 0/3 |
-| CSI3_CLK | MIPI_100R | 15.75 | F 1 In2 10 B 5 | 0.09/0.094/0.096/0.106/0.121 | 94.7 (-5.3%) | 44% | 4.18 | 0.67 | 0.00 | 0.00 | 2/2 | 0 | 0 | 1.209 / 7.0 | 0.16 | 0/5 |
-| CSI3_D0 | MIPI_100R | 19.41 | F 1 In2 16 In5 1 B 2 | 0.09/0.093/0.094/0.096/0.097/0.099/0.1/0.111/0.115/0.121 | 98.0 (-2.0%) | 16% | 10.41 | 0.10 | 0.00 | 0.00 | 3/2 | 3 | 0 | 0.965 / 8.8 | 0.19 | 0/8 |
-| CSI3_D1 | MIPI_100R | 19.58 | F 4 In2 13 In5 1 B 2 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 16.89 | 0.64 | 0.00 | 0.00 | 2/3 | 5 | 0 | 1.868 / 6.8 | 0.17 | 0/12 |
+| CAM0_CLK | MIPI_100R | 9.38 | F 2 In2 3 In5 4 | 0.09/0.094/0.104/0.108/0.121 | 99.7 (-0.3%) | 0% | 0.86 | 0.00 | 0.00 | 4.87 | 3/3 | 4 | 0 | 0.000 / 0.7 |  | 0/7 |
+| CAM0_D0 | MIPI_100R | 9.18 | F 6 In2 3 | 0.09/0.121 | 99.7 (-0.3%) | 0% | 4.23 | 0.19 | 0.00 | 11.53 | 2/2 | 2 | 0 | 0.000 / 3.0 |  | 0/6 |
+| CAM0_D1 | MIPI_100R | 12.34 | F 3 In2 2 In5 7 | 0.09/0.096/0.099/0.1/0.102/0.104/0.105/0.107/0.108/0.11/0.121 | 101.3 (+1.3%) | 0% | 4.60 | 0.28 | 0.00 | 6.84 | 3/3 | 4 | 0 | 0.000 / 2.4 |  | 0/8 |
+| CAM1_CLK | MIPI_100R | 9.32 | F 3 In2 3 In5 2 B 1 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 0.91 | 0.19 | 0.00 | 7.84 | 3/3 | 6 | 0 | 0.000 / 11.2 |  | 0/10 |
+| CAM1_D0 | MIPI_100R | 8.97 | F 6 B 3 | 0.09 | - | 7% | 3.39 | 0.00 | 0.00 | 17.94 | 2/2 | 2 | 1 | 0.000 / 0.1 |  | 0/6 |
+| CAM1_D1 | MIPI_100R | 12.71 | F 2 In2 3 In5 5 B 2 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 4.24 | 0.36 | 0.00 | 8.98 | 3/3 | 6 | 1 | 0.000 / 3.9 |  | 0/11 |
+| CAM2_CLK | MIPI_100R | 17.04 | F 4 In2 7 In5 7 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 3.93 | 0.39 | 0.00 | 7.03 | 3/3 | 6 | 0 | 0.022 / 8.6 |  | 0/10 |
+| CAM2_D0 | MIPI_100R | 24.43 | F 5 In2 10 In5 10 | 0.09/0.099/0.102/0.114/0.115/0.121 | 100.4 (+0.4%) | 3% | 14.81 | 0.56 | 0.00 | 10.75 | 4/4 | 6 | 0 | 0.000 / 1.6 |  | 0/12 |
+| CAM2_D1 | MIPI_100R | 24.40 | F 4 In2 19 B 2 | 0.09/0.107/0.109/0.11/0.115/0.121 | 99.6 (-0.4%) | 15% | 8.95 | 0.08 | 0.00 | 11.21 | 3/3 | 6 | 1 | 0.000 / 6.9 |  | 0/11 |
+| CAM3_CLK | MIPI_100R | 16.41 | F 3 In5 13 | 0.09/0.105/0.115/0.121 | 99.6 (-0.4%) | 0% | 3.39 | 0.00 | 0.00 | 6.26 | 3/3 | 4 | 0 | 0.131 / 0.8 |  | 0/7 |
+| CAM3_D0 | MIPI_100R | 16.42 | F 3 In2 11 B 2 | 0.09/0.092/0.095/0.097/0.101/0.108/0.121 | 96.7 (-3.3%) | 14% | 6.27 | 0.09 | 0.00 | 9.84 | 3/3 | 4 | 0 | 0.000 / 4.7 |  | 0/8 |
+| CAM3_D1 | MIPI_100R | 21.04 | F 3 In2 5 In5 13 | 0.09/0.091/0.092/0.093/0.103/0.107/0.108/0.115/0.121 | 98.8 (-1.2%) | 6% | 4.97 | 0.09 | 0.00 | 5.51 | 3/3 | 0 | 0 | 0.000 / 0.1 |  | 0/3 |
+| CSI0_CLK | MIPI_100R | 31.15 | F 4 In5 24 B 3 | 0.09/0.107/0.113/0.115/0.121 | 100.2 (+0.2%) | 0% | 28.06 | 0.35 | 0.00 | 14.04 | 2/2 | 0 | 0 | 0.000 / 0.1 | 0.27 | 0/4 |
+| CSI0_D0 | MIPI_100R | 31.27 | F 1 In5 25 B 5 | 0.09/0.105/0.107/0.121 | 100.7 (+0.7%) | 0% | 28.22 | 0.18 | 0.00 | 11.99 | 2/2 | 4 | 0 | 0.000 / 2.2 | 0.28 | 0/9 |
+| CSI0_D1 | MIPI_100R | 28.73 | F 3 In2 11 In5 12 B 3 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 21.79 | 0.64 | 0.00 | 11.30 | 2/2 | 4 | 0 | 0.000 / 2.6 | 0.25 | 0/10 |
+| CSI1_CLK | MIPI_100R | 38.11 | F 1 In2 25 In5 5 B 7 | 0.09/0.109/0.115/0.118/0.121 | 100.0 (-0.0%) | 0% | 34.42 | 0.65 | 0.00 | 16.57 | 3/2 | 3 | 0 | 0.000 / 8.7 | 0.33 | 0/10 |
+| CSI1_D0 | MIPI_100R | 28.15 | F 2 In2 24 B 2 | 0.09 | 89.2 (-10.8%) | 81% | 1.64 | 0.10 | 0.00 | 8.54 | 2/2 | 0 | 0 | 0.000 / 1.1 | 0.31 | 0/3 |
+| CSI1_D1 | MIPI_100R | 28.13 | F 2 In5 25 B 1 | 0.09 | 88.8 (-11.2%) | 87% | 1.00 | 0.00 | 0.00 | 6.47 | 2/2 | 0 | 0 | 0.000 / 0.6 | 0.31 | 0/2 |
+| CSI2_CLK | MIPI_100R | 9.69 | F 2 In2 7 B 1 | 0.09 | 90.3 (-9.7%) | 57% | 0.37 | 0.00 | 0.00 | 5.17 | 2/2 | 0 | 0 | 0.000 / 1.4 | 0.10 | 0/3 |
+| CSI2_D0 | MIPI_100R | 9.20 | F 2 In2 7 B 1 | 0.09 | 92.9 (-7.1%) | 52% | 0.50 | 0.00 | 0.00 | 5.17 | 2/2 | 0 | 0 | 0.000 / 2.1 | 0.10 | 0/3 |
+| CSI2_D1 | MIPI_100R | 9.38 | F 2 In5 7 B 1 | 0.09 | 88.6 (-11.4%) | 67% | 0.21 | 0.00 | 0.00 | 5.07 | 2/2 | 0 | 0 | 0.000 / 0.8 | 0.10 | 0/3 |
+| CSI3_CLK | MIPI_100R | 16.34 | F 2 In2 11 B 3 | 0.09 | 90.0 (-10.0%) | 67% | 0.84 | 0.52 | 0.00 | 9.92 | 2/2 | 0 | 0 | 0.000 / 1.4 | 0.17 | 0/6 |
+| CSI3_D0 | MIPI_100R | 18.34 | F 1 In2 13 B 5 | 0.09/0.121 | 99.5 (-0.5%) | 0% | 14.64 | 0.00 | 0.00 | 10.71 | 2/2 | 4 | 0 | 0.000 / 2.0 | 0.16 | 0/8 |
+| CSI3_D1 | MIPI_100R | 13.69 | F 2 In2 9 B 3 | 0.09/0.093/0.102/0.107/0.111/0.121 | 98.3 (-1.7%) | 0% | 10.31 | 0.00 | 0.00 | 8.95 | 2/2 | 4 | 0 | 0.000 / 1.9 | 0.13 | 0/8 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +1V8 | 0.34 | 0.44 | 6 | 0.25 | - | 6 | 0/0 |
+| +1V8 | 0.34 | 0.90 | 1 | 0.2302 | - | 7 | 0/0 |
 | +3V3 | 0.05 | 0.44 | 0 | 0.2302 | - | 6 | 0/0 |
 | +5V_CAM | 2.08 | 1.49 | 21 | - | 0.52 | 0 | 0/1 |
 | +5V_CAM via U10 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
@@ -826,138 +1116,137 @@ is outside what the disagreement can explain.
 | +5V_CAM via U13 | 0.52 | 1.11 | 2 | - | 0.35 | 0 | 0/0 |
 | CAM0_5V | 0.52 | 0.46 | 13 | 0.25 | - | 1 | 0/1 |
 | CAM1_5V | 0.52 | 0.44 | 15 | 0.25 | - | 2 | 0/1 |
-| CAM2_5V | 0.52 | 0.44 | 15 | 0.25 | - | 2 | 0/1 |
-| CAM3_5V | 0.52 | 0.46 | 13 | 0.25 | - | 1 | 0/1 |
+| CAM2_5V | 0.52 | 0.44 | 15 | 0.2298 | - | 3 | 0/1 |
+| CAM3_5V | 0.52 | 0.44 | 15 | 0.25 | - | 2 | 0/1 |
 | VCAM | 0.95 | 1.05 | 8 | 0.25 | 0.32 | 1 | 0/0 |
 
-### uno_adp_hdmi: WARN (171)
+### uno_adp_hdmi: WARN (173)
 
-**VIA_ALONE** (64): a via without its partner's
+**VIA_ALONE** (69): a via without its partner's
 
 - CAM0_CLK_P: via at (105.69, 119.10) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (105.69, 119.10).*
-- CAM0_CLK_P: via at (108.90, 118.43) (F-In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (108.90, 118.43).*
-- CAM0_CLK_N: via at (109.37, 118.79) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (109.37, 118.79).*
+- CAM0_CLK_P: via at (112.13, 119.62) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.13, 119.62).*
 - CAM0_CLK_N: via at (105.69, 118.60) (F-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (105.69, 118.60).*
-- CAM0_D0_P: via at (112.13, 117.29) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.13, 117.29).*
-- CAM0_D0_P: via at (110.89, 119.98) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (110.89, 119.98).*
-- CAM0_D0_N: via at (111.32, 120.15) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.32, 120.15).*
-- CAM0_D0_N: via at (109.82, 122.05) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (109.82, 122.05).*
-- CAM0_D1_P: via at (112.13, 118.25) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.13, 118.25).*
-- CAM0_D1_P: via at (111.16, 122.01) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.16, 122.01).*
-- CAM0_D1_P: via at (105.69, 120.30) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (105.69, 120.30).*
-- CAM0_D1_N: via at (111.60, 119.14) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.60, 119.14).*
-- ... and 52 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CAM0_CLK_N: via at (111.43, 119.90) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.43, 119.90).*
+- CAM0_D0_P: via at (112.13, 117.31) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.13, 117.31).*
+- CAM0_D0_N: via at (109.58, 121.97) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (109.58, 121.97).*
+- CAM0_D1_P: via at (111.22, 121.99) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.22, 121.99).*
+- CAM0_D1_P: via at (110.30, 119.73) (F-In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (110.30, 119.73).*
+- CAM0_D1_N: via at (111.66, 121.13) (F-In2-In5) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (111.66, 121.13).*
+- CAM0_D1_N: via at (112.13, 119.18) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (112.13, 119.18).*
+- CAM1_CLK_P: via at (105.69, 104.10) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (105.69, 104.10).*
+- CAM1_CLK_P: via at (108.90, 103.24) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (108.90, 103.24).*
+- ... and 57 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**SKEW** (23): length skew
+**IN_PLANE** (24): routed through a plane layer
 
-- CAM0_CLK: P and N differ by 0.454 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM0_D0: P and N differ by 0.555 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM0_D1: P and N differ by 1.161 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM1_CLK: P and N differ by 0.260 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM1_D0: P and N differ by 0.393 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM1_D1: P and N differ by 0.782 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM2_CLK: P and N differ by 6.745 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM2_D0: P and N differ by 4.590 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM2_D1: P and N differ by 0.927 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM3_CLK: P and N differ by 0.709 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM3_D0: P and N differ by 6.654 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- CAM3_D1: P and N differ by 7.219 mm (pairs.csv: tuned). *Fix: run make tune, or re-route the pair.*
-- ... and 11 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CAM0_CLK: 4.9 mm is routed through a plane layer: it cuts a slot 5 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM0_D0: 11.5 mm is routed through a plane layer: it cuts a slot 12 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM0_D1: 6.8 mm is routed through a plane layer: it cuts a slot 7 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM1_CLK: 7.8 mm is routed through a plane layer: it cuts a slot 8 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM1_D0: 17.9 mm is routed through a plane layer: it cuts a slot 18 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM1_D1: 9.0 mm is routed through a plane layer: it cuts a slot 9 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM2_CLK: 7.0 mm is routed through a plane layer: it cuts a slot 7 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM2_D0: 10.8 mm is routed through a plane layer: it cuts a slot 11 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM2_D1: 11.2 mm is routed through a plane layer: it cuts a slot 11 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM3_CLK: 6.3 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM3_D0: 9.8 mm is routed through a plane layer: it cuts a slot 10 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- CAM3_D1: 5.5 mm is routed through a plane layer: it cuts a slot 6 mm long in that plane, and its own impedance there is set by the plane's edges (not estimated). *Fix: re-route on a signal layer; keep plane layers free of tracks.*
+- ... and 12 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**REF_VOID** (20): run over an opening in the reference plane
+**UNCOUPLED** (22): pair coupled over too little of its length
 
-- CAM0_CLK_P: 0.16 mm on In2 near (105.48, 118.39) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CAM0_CLK_P off the opening near (105.48, 118.39), or close the plane there (clear the vias and tracks that cut it).*
-- CAM0_D0_P: 0.18 mm on In2 near (112.43, 118.27) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CAM0_D0_P off the opening near (112.43, 118.27), or close the plane there (clear the vias and tracks that cut it).*
-- CAM1_D0_P: 0.20 mm on B near (111.68, 103.77) with no zone copper on a neighbouring layer under it. *Fix: move CAM1_D0_P off the opening near (111.68, 103.77), or close the plane there (clear the vias and tracks that cut it).*
-- CAM1_D0_N: 0.16 mm on F near (110.74, 104.32) with no zone copper on a neighbouring layer under it. *Fix: move CAM1_D0_N off the opening near (110.74, 104.32), or close the plane there (clear the vias and tracks that cut it).*
-- CAM1_D1_N: 0.18 mm on F near (112.13, 104.11) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CAM1_D1_N off the opening near (112.13, 104.11), or close the plane there (clear the vias and tracks that cut it).*
-- CAM2_D0_N: 0.19 mm on B near (129.02, 119.83) with no zone copper on a neighbouring layer under it. *Fix: move CAM2_D0_N off the opening near (129.02, 119.83), or close the plane there (clear the vias and tracks that cut it).*
-- CAM3_CLK_N: 0.19 mm on In5 near (130.53, 104.90) with no zone copper on a neighbouring layer under it. *Fix: move CAM3_CLK_N off the opening near (130.53, 104.90), or close the plane there (clear the vias and tracks that cut it).*
-- CAM3_CLK_N: 0.18 mm on In2 near (122.89, 103.09) with no zone copper on a neighbouring layer under it. *Fix: move CAM3_CLK_N off the opening near (122.89, 103.09), or close the plane there (clear the vias and tracks that cut it).*
-- CAM3_D1_P: 0.20 mm on In5 near (123.18, 102.96) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CAM3_D1_P off the opening near (123.18, 102.96), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_D0_P: 0.20 mm on In2 near (124.45, 109.53) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_P off the opening near (124.45, 109.53), or close the plane there (clear the vias and tracks that cut it).*
-- CSI1_D0_P: 0.20 mm on In2 near (121.50, 106.58) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_D0_P off the opening near (121.50, 106.58), or close the plane there (clear the vias and tracks that cut it).*
-- CSI2_CLK_P: 0.20 mm on B near (134.03, 121.15) with no zone copper on a neighbouring layer under it. *Fix: move CSI2_CLK_P off the opening near (134.03, 121.15), or close the plane there (clear the vias and tracks that cut it).*
-- ... and 8 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
-
-**UNCOUPLED** (18): pair coupled over too little of its length
-
-- CAM0_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 101 ohm differential where they are apart. *Fix: re-route CAM0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM0_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CAM0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 - CAM0_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM0_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM0_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM1_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CAM1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM1_D0: 1% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM1_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 101 ohm differential where they are apart. *Fix: re-route CAM1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CAM2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM2_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM2_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM2_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 106 ohm differential where they are apart. *Fix: re-route CAM2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM3_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CAM3_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM3_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- CAM3_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 103 ohm differential where they are apart. *Fix: re-route CAM3_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
-- ... and 6 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CAM0_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 106 ohm differential where they are apart. *Fix: re-route CAM0_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM1_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM1_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM1_D0: 7% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM1_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM1_D1: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM1_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM2_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM2_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM2_D0: 3% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 102 ohm differential where they are apart. *Fix: re-route CAM2_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM2_D1: 15% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 105 ohm differential where they are apart. *Fix: re-route CAM2_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM3_CLK: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 100 ohm differential where they are apart. *Fix: re-route CAM3_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM3_D0: 14% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 107 ohm differential where they are apart. *Fix: re-route CAM3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- CAM3_D1: 6% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 107 ohm differential where they are apart. *Fix: re-route CAM3_D1 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
+- ... and 10 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **WIDTH** (17): track width is not the class width
 
-- track width 0.121 mm on 23% of the length where In2 needs 0.09 mm (+34%), 0.097 mm on 3% of the length where In5 needs 0.09 mm (+8%), 0.108 mm on 13% of the length where In5 needs 0.09 mm (+20%), 0.114 mm on 7% of the length where In5 needs 0.09 mm (+27%), 0.121 mm on 34% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 19% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 53% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 27% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 31% of the length where In2 needs 0.09 mm (+34%), 0.097 mm on 1% of the length where In5 needs 0.09 mm (+8%), 0.104 mm on 6% of the length where In5 needs 0.09 mm (+16%), 0.114 mm on 10% of the length where In5 needs 0.09 mm (+27%), 0.121 mm on 16% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 14% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.105 mm on 4% of the length where In5 needs 0.09 mm (+17%), 0.107 mm on 13% of the length where In5 needs 0.09 mm (+19%), 0.121 mm on 37% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.103 mm on 3% of the length where In2 needs 0.09 mm (+14%), 0.121 mm on 50% of the length where In2 needs 0.09 mm (+34%), 0.097 mm on 2% of the length where In5 needs 0.09 mm (+8%), 0.11 mm on 11% of the length where In5 needs 0.09 mm (+22%), 0.112 mm on 2% of the length where In5 needs 0.09 mm (+24%), 0.113 mm on 11% of the length where In5 needs 0.09 mm (+26%), 0.121 mm on 3% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 11% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 22% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.096 mm on 2% of the length where In2 needs 0.09 mm (+7%), 0.102 mm on 7% of the length where In2 needs 0.09 mm (+13%), 0.11 mm on 1% of the length where In2 needs 0.09 mm (+22%), 0.111 mm on 2% of the length where In2 needs 0.09 mm (+23%), 0.097 mm on 8% of the length where In5 needs 0.09 mm (+8%), 0.1 mm on 2% of the length where In5 needs 0.09 mm (+11%), 0.103 mm on 4% of the length where In5 needs 0.09 mm (+14%), 0.111 mm on 6% of the length where In5 needs 0.09 mm (+23%), 0.112 mm on 11% of the length where In5 needs 0.09 mm (+24%), 0.113 mm on 6% of the length where In5 needs 0.09 mm (+26%), 0.121 mm on 18% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 27% of the length where In2 needs 0.09 mm (+34%), 0.103 mm on 1% of the length where In5 needs 0.09 mm (+14%), 0.105 mm on 3% of the length where In5 needs 0.09 mm (+17%), 0.106 mm on 0% of the length where In5 needs 0.09 mm (+18%), 0.109 mm on 10% of the length where In5 needs 0.09 mm (+21%), 0.112 mm on 17% of the length where In5 needs 0.09 mm (+24%), 0.121 mm on 25% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.121 mm on 66% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
-- track width 0.103 mm on 3% of the length where In5 needs 0.09 mm (+14%), 0.105 mm on 3% of the length where In5 needs 0.09 mm (+17%), 0.107 mm on 3% of the length where In5 needs 0.09 mm (+19%), 0.109 mm on 15% of the length where In5 needs 0.09 mm (+21%), 0.111 mm on 3% of the length where In5 needs 0.09 mm (+23%), 0.121 mm on 53% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 31% of the length where In2 needs 0.09 mm (+34%), 0.104 mm on 5% of the length where In5 needs 0.09 mm (+16%), 0.108 mm on 5% of the length where In5 needs 0.09 mm (+20%), 0.121 mm on 26% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 37% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.102 mm on 3% of the length where In2 needs 0.09 mm (+13%), 0.105 mm on 6% of the length where In2 needs 0.09 mm (+17%), 0.107 mm on 5% of the length where In2 needs 0.09 mm (+19%), 0.121 mm on 6% of the length where In2 needs 0.09 mm (+34%), 0.096 mm on 11% of the length where In5 needs 0.09 mm (+7%), 0.099 mm on 3% of the length where In5 needs 0.09 mm (+10%), 0.1 mm on 23% of the length where In5 needs 0.09 mm (+11%), 0.102 mm on 4% of the length where In5 needs 0.09 mm (+13%), 0.104 mm on 3% of the length where In5 needs 0.09 mm (+16%), 0.108 mm on 1% of the length where In5 needs 0.09 mm (+20%), 0.11 mm on 1% of the length where In5 needs 0.09 mm (+22%), 0.121 mm on 7% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 35% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 23% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 23% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 42% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.121 mm on 40% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 39% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.099 mm on 0% of the length where In2 needs 0.09 mm (+10%), 0.102 mm on 11% of the length where In2 needs 0.09 mm (+13%), 0.114 mm on 1% of the length where In2 needs 0.09 mm (+27%), 0.115 mm on 8% of the length where In2 needs 0.09 mm (+28%), 0.121 mm on 15% of the length where In2 needs 0.09 mm (+34%), 0.121 mm on 39% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.107 mm on 23% of the length where In2 needs 0.09 mm (+19%), 0.109 mm on 3% of the length where In2 needs 0.09 mm (+21%), 0.11 mm on 1% of the length where In2 needs 0.09 mm (+22%), 0.115 mm on 5% of the length where In2 needs 0.09 mm (+28%), 0.121 mm on 28% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.105 mm on 3% of the length where In5 needs 0.09 mm (+17%), 0.115 mm on 0% of the length where In5 needs 0.09 mm (+28%), 0.121 mm on 78% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.095 mm on 5% of the length where In2 needs 0.09 mm (+6%), 0.097 mm on 1% of the length where In2 needs 0.09 mm (+8%), 0.101 mm on 3% of the length where In2 needs 0.09 mm (+12%), 0.108 mm on 9% of the length where In2 needs 0.09 mm (+20%), 0.121 mm on 19% of the length where In2 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.103 mm on 1% of the length where In2 needs 0.09 mm (+14%), 0.107 mm on 4% of the length where In2 needs 0.09 mm (+19%), 0.108 mm on 6% of the length where In2 needs 0.09 mm (+20%), 0.115 mm on 3% of the length where In2 needs 0.09 mm (+28%), 0.121 mm on 9% of the length where In2 needs 0.09 mm (+34%), 0.103 mm on 5% of the length where In5 needs 0.09 mm (+14%), 0.107 mm on 11% of the length where In5 needs 0.09 mm (+19%), 0.121 mm on 13% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
+- track width 0.107 mm on 4% of the length where In5 needs 0.09 mm (+19%), 0.113 mm on 9% of the length where In5 needs 0.09 mm (+26%), 0.115 mm on 1% of the length where In5 needs 0.09 mm (+28%), 0.121 mm on 63% of the length where In5 needs 0.09 mm (+34%). *Fix: route each layer at its class width.*
 - ... and 5 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**UNCOUPLED_RUN** (10): one long uncoupled stretch
+**REF_VOID** (16): run over an opening in the reference plane
 
-- CAM0_D1: 5.3 mm in one stretch is uncoupled, from near (109.57, 120.42) on In2. *Fix: bring the two sides together from (109.57, 120.42) on.*
-- CAM2_CLK: 9.4 mm in one stretch is uncoupled, from near (132.27, 122.39) on In2. *Fix: bring the two sides together from (132.27, 122.39) on.*
-- CAM2_D0: 8.9 mm in one stretch is uncoupled, from near (130.35, 119.73) on F. *Fix: bring the two sides together from (130.35, 119.73) on.*
-- CAM2_D1: 8.8 mm in one stretch is uncoupled, from near (127.38, 122.40) on In5. *Fix: bring the two sides together from (127.38, 122.40) on.*
-- CAM3_CLK: 5.6 mm in one stretch is uncoupled, from near (127.23, 102.96) on In2. *Fix: bring the two sides together from (127.23, 102.96) on.*
-- CAM3_D0: 14.4 mm in one stretch is uncoupled, from near (129.11, 104.73) on F. *Fix: bring the two sides together from (129.11, 104.73) on.*
-- CAM3_D1: 6.9 mm in one stretch is uncoupled, from near (132.12, 102.96) on In5. *Fix: bring the two sides together from (132.12, 102.96) on.*
-- CSI2_CLK: 9.6 mm in one stretch is uncoupled, from near (135.62, 120.38) on B. *Fix: bring the two sides together from (135.62, 120.38) on.*
-- CSI3_D0: 10.4 mm in one stretch is uncoupled, from near (134.65, 107.38) on In2. *Fix: bring the two sides together from (134.65, 107.38) on.*
-- CSI3_D1: 16.9 mm in one stretch is uncoupled, from near (129.05, 101.60) on F. *Fix: bring the two sides together from (129.05, 101.60) on.*
+- CAM0_D0_P: 0.19 mm on In2 near (109.41, 118.52) with no zone copper on a neighbouring layer under it. *Fix: move CAM0_D0_P off the opening near (109.41, 118.52), or close the plane there (clear the vias and tracks that cut it).*
+- CAM0_D1_N: 0.20 mm on In2 near (111.72, 119.94) with no zone copper on a neighbouring layer under it. *Fix: move CAM0_D1_N off the opening near (111.72, 119.94), or close the plane there (clear the vias and tracks that cut it).*
+- CAM1_CLK_P: 0.19 mm on In2 near (110.08, 104.22) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CAM1_CLK_P off the opening near (110.08, 104.22), or close the plane there (clear the vias and tracks that cut it).*
+- CAM1_D1_N: 0.26 mm on In5 near (109.94, 104.81) with no zone copper on a neighbouring layer under it. *Fix: move CAM1_D1_N off the opening near (109.94, 104.81), or close the plane there (clear the vias and tracks that cut it).*
+- CAM2_CLK_N: 0.20 mm on In2 near (143.15, 118.58) with no zone copper on a neighbouring layer under it. *Fix: move CAM2_CLK_N off the opening near (143.15, 118.58), or close the plane there (clear the vias and tracks that cut it).*
+- CAM2_D0_P: 0.18 mm on In2 near (143.43, 121.44) with no zone copper on a neighbouring layer under it. *Fix: move CAM2_D0_P off the opening near (143.43, 121.44), or close the plane there (clear the vias and tracks that cut it).*
+- CAM2_D0_N: 0.20 mm on In2 near (133.33, 121.46) with no zone copper on a neighbouring layer under it. *Fix: move CAM2_D0_N off the opening near (133.33, 121.46), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D0_N: 0.18 mm on In5 near (133.87, 115.86) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_N off the opening near (133.87, 115.86), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_P: 0.18 mm on In5 near (117.95, 117.89) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_P off the opening near (117.95, 117.89), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_D1_N: 0.19 mm on In2 near (139.39, 115.80) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D1_N off the opening near (139.39, 115.80), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_P: 0.20 mm on In2 near (120.64, 110.59) with no zone copper on a neighbouring layer under it. *Fix: move CSI1_CLK_P off the opening near (120.64, 110.59), or close the plane there (clear the vias and tracks that cut it).*
+- CSI1_CLK_N: 0.17 mm on In2 near (136.24, 115.05) with no zone copper on a neighbouring layer under it (inside the 1.5 mm breakout of a pad). *Fix: move CSI1_CLK_N off the opening near (136.24, 115.05), or close the plane there (clear the vias and tracks that cut it).*
+- ... and 4 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**Z** (6): average impedance off target
+**UNCOUPLED_RUN** (9): one long uncoupled stretch
 
-- CSI0_CLK: differential impedance averages 89 ohm, -11% from the 100 ohm target (95% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI0_D0: differential impedance averages 89 ohm, -11% from the 100 ohm target (95% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI1_CLK: differential impedance averages 89 ohm, -11% from the 100 ohm target (98% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI1_D0: differential impedance averages 89 ohm, -11% from the 100 ohm target (97% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI1_D1: differential impedance averages 89 ohm, -11% from the 100 ohm target (99% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI2_D1: differential impedance averages 90 ohm, -10% from the 100 ohm target (85% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CAM2_D0: 14.8 mm in one stretch is uncoupled, from near (133.87, 116.12) on F. *Fix: bring the two sides together from (133.87, 116.12) on.*
+- CAM2_D1: 9.0 mm in one stretch is uncoupled, from near (140.90, 121.16) on In2. *Fix: bring the two sides together from (140.90, 121.16) on.*
+- CAM3_D0: 6.3 mm in one stretch is uncoupled, from near (141.35, 105.09) on In2. *Fix: bring the two sides together from (141.35, 105.09) on.*
+- CSI0_CLK: 28.1 mm in one stretch is uncoupled, from near (120.11, 119.60) on F. *Fix: bring the two sides together from (120.11, 119.60) on.*
+- CSI0_D0: 28.2 mm in one stretch is uncoupled, from near (140.55, 115.48) on B. *Fix: bring the two sides together from (140.55, 115.48) on.*
+- CSI0_D1: 21.8 mm in one stretch is uncoupled, from near (117.76, 118.75) on F. *Fix: bring the two sides together from (117.76, 118.75) on.*
+- CSI1_CLK: 34.4 mm in one stretch is uncoupled, from near (136.72, 121.27) on B. *Fix: bring the two sides together from (136.72, 121.27) on.*
+- CSI3_D0: 14.6 mm in one stretch is uncoupled, from near (132.42, 112.53) on B. *Fix: bring the two sides together from (132.42, 112.53) on.*
+- CSI3_D1: 10.3 mm in one stretch is uncoupled, from near (140.45, 105.13) on F. *Fix: bring the two sides together from (140.45, 105.13) on.*
 
 **RAIL** (5): supply copper undersized
 
 - +5V_CAM: 2.08 A (adapters.py: four ports at 0.52 A) from L20 to U10/U11/U12/U13; the copper between them carries 1.49 A at 10 K, so about 21 K at the budget. Narrowest: a 0.52 mm cross-section of the B area near (123.53, 118.53). *Fix: widen the 0.52 mm B area near (123.53, 118.53) to about 0.83 mm, or add copper in parallel.*
-- CAM0_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U10 to J10; the copper between them carries 0.46 A at 10 K, so about 13 K at the budget. Narrowest: 1 via near (108.23, 117.35). *Fix: use 2 vias where there is 1.*
-- CAM1_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U11 to J11; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In2 near (114.75, 108.75). *Fix: widen the 0.25 mm neck near (114.75, 108.75) to about 0.32 mm, or add copper in parallel.*
-- CAM2_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U12 to J12; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In5 near (121.11, 114.09). *Fix: widen the 0.25 mm neck near (121.11, 114.09) to about 0.32 mm, or add copper in parallel.*
-- CAM3_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U13 to J13; the copper between them carries 0.46 A at 10 K, so about 13 K at the budget. Narrowest: 1 via near (130.69, 107.18). *Fix: use 2 vias where there is 1.*
+- CAM0_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U10 to J10; the copper between them carries 0.46 A at 10 K, so about 13 K at the budget. Narrowest: 1 via near (108.36, 117.42). *Fix: use 2 vias where there is 1.*
+- CAM1_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U11 to J11; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In2 near (114.49, 108.83). *Fix: widen the 0.25 mm neck near (114.49, 108.83) to about 0.32 mm, or add copper in parallel.*
+- CAM2_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U12 to J12; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In3 near (128.37, 113.34). *Fix: widen the 0.25 mm neck near (128.37, 113.34) to about 0.32 mm, or add copper in parallel.*
+- CAM3_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U13 to J13; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In5 near (134.37, 107.11). *Fix: widen the 0.25 mm neck near (134.37, 107.11) to about 0.32 mm, or add copper in parallel.*
 
-**VIA_COUNT** (4): P and N have different via counts
+**Z** (4): average impedance off target
 
-- CAM1_D1: 3 vias on P, 2 on N. *Fix: give both sides of CAM1_D1 the same layer changes.*
-- CAM2_D0: 2 vias on P, 3 on N. *Fix: give both sides of CAM2_D0 the same layer changes.*
-- CSI3_D0: 3 vias on P, 2 on N. *Fix: give both sides of CSI3_D0 the same layer changes.*
-- CSI3_D1: 2 vias on P, 3 on N. *Fix: give both sides of CSI3_D1 the same layer changes.*
+- CSI1_D0: differential impedance averages 89 ohm, -11% from the 100 ohm target (94% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI1_D1: differential impedance averages 89 ohm, -11% from the 100 ohm target (97% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI2_D1: differential impedance averages 89 ohm, -11% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI3_CLK: differential impedance averages 90 ohm, -10% from the 100 ohm target (83% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 
 **STITCH** (3): reference change without a return via
 
-- CAM1_D0_P: via at (112.13, 102.25) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.13, 102.25).*
-- CAM1_D1_P: via at (111.90, 103.95) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.90, 103.95).*
-- CAM2_D0_N: via at (124.39, 116.38) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (124.39, 116.38).*
+- CAM1_D0_P: via at (111.69, 102.25) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.69, 102.25).*
+- CAM1_D1_P: via at (112.18, 103.50) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.18, 103.50).*
+- CAM2_D1_N: via at (143.26, 121.20) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (143.26, 121.20).*
 
-**NO_PARTNER** (1): pair-class net without a partner
+**Z_PARTS** (2): average inside, parts outside
 
-- CSI0_D1_P is in pair class MIPI_100R but has no routed partner; not audited.
+- CSI2_CLK: differential impedance averages 90 ohm (-10%), but 78% of its length is outside +/-10% of 100 ohm. *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI2_D0: differential impedance averages 93 ohm (-7%), but 49% of its length is outside +/-10% of 100 ohm. *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+
+**Z_UNKNOWN** (1): no impedance could be estimated
+
+- CAM1_D0: no piece of the pair runs over a plane on a signal layer, so no impedance is estimated.
+
+**VIA_COUNT** (1): P and N have different via counts
+
+- CSI1_CLK: 3 vias on P, 2 on N. *Fix: give both sides of CSI1_CLK the same layer changes.*
 
 
 ## What this audit cannot see

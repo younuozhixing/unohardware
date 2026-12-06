@@ -124,7 +124,8 @@ def hdmi():
         b.row(xr - 1.55, y + (4.0 if y < h / 2 else -4.0),
               [("C", "100n", "+1V8", "GND"), ("C", "100n", u + "_VREG", "GND"), ("C", "220n", u + "_RSTN", "GND")],
               side="top")
-        b.two("C", "100n", u + "_VREG", "GND", xr, y)
+        b.two("C", "100n", u + "_VREG", "GND",
+              xr if abs(xr - capture.J2_XY[0]) > 1.75 else xr + 2.9, y)
         pulls += [("R", "2.2k", cam + "_SCL", "+3V3"), ("R", "2.2k", cam + "_SDA", "+3V3")]
         # camera power: 0.52 A limit per port (49.9k), on when the capture board's 3.3 V is up
         xs = 10.0 + 6.0 * n

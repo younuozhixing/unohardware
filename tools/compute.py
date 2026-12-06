@@ -95,7 +95,7 @@ VIA = (0.45, 0.2)                   # mm: land and drill of the supply vias; fil
 
 def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.38, -0.92, -0.46, 0.0, 0.46, 0.92, 1.38),
           dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(4.135, -1.4),
-          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95)), vias_x=(6.505,)):
+          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95)), vias_x=(6.505,), cout_via_x=8.92, cout_via_size=None):
     """One LM65645 buck on the underside, drawn for s = 1 with the inductor to the right of the
     converter and turned half a turn for s = -1. From the centre of the converter: its two input
     capacitors above and below it (VIN at the corner pins, PGND at the middle of each end, as the
@@ -144,7 +144,7 @@ def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.38,
         x, y = P(8.92, sy * 2.0)
         nets = (rail, "GND") if (sy > 0) == (s > 0) else ("GND", rail)      # pad 1 is the lower pad when turned 90
         b.two("C", cout, nets[0], nets[1], x, y, size="0805", rot=90, side="bottom")
-    b.vias += [(rail if kind == "rail" else "GND",) + P(8.92, y) for kind, y in cout_vias]
+    b.vias += [(rail if kind == "rail" else "GND",) + P(cout_via_x, y) + tuple(cout_via_size or ()) for kind, y in cout_vias]
     b.pours += [("B.Cu", rail) + R(5.915, -1.55, 9.645, 1.55)]
     # top side: high-frequency input capacitors over the input vias, then the control parts
     for x, y in hf:
@@ -195,7 +195,7 @@ def build():
     b.add("F1", "FUSE7", 23.05, 9.8, {1: "VBAT", 2: "VBAT_F"}, rot=90, side="bottom")
     b.add("Q1", "QREV", 23.05, 17.0, {1: "VBAT_F", 2: "VBAT_F", 3: "VBAT_F", 4: "REV_GATE", 5: "VBAT_P"}, rot=90, side="bottom")
     b.add("U1", "IDEAL", 23.2, 21.2, {1: "REV_VCAP", 2: "GND", 3: "VBAT_F", 4: "VBAT_P", 5: "REV_GATE", 6: "VBAT_F"}, side="bottom")
-    b.add("D1", "TVS36", 17.4, 24.8, {1: "VBAT_P", 2: "GND"}, rot=180, side="bottom")
+    b.add("D1", "TVS36", 13.7, 17.3, {1: "VBAT_P", 2: "GND"}, rot=180, side="bottom")
     b.two("C", "100n 25V", "REV_VCAP", "VBAT_F", 22.3, 24.2, size="0402", side="top")
     b.two("C", "22n 100V", "VBAT_F", "GND", 23.2, 23.75, size="0603", side="bottom")
     # VBAT_F: 1.1 mm wider than the three source pins of the diode, on the side away from its gate pin, so
@@ -219,7 +219,8 @@ def build():
     _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
           vias_l=(0.0, 0.46, 0.92, 1.38), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
           sw_via=(4.135, 1.4), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
-          vias_x=(6.255, 6.755))        # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
+          # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
+          vias_x=(6.255, 6.755), cout_via_x=9.02, cout_via_size=(0.25, 0.15))
     # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
     # The camera supply's area is 1.4 and 1.6 mm taller where it passes under its own converter: the three
     # ground vias of the exposed pad stand in a column across it there and left 3.5 mm of its 5.2 (25 K at
@@ -233,13 +234,20 @@ def build():
     # rows on the underside, eight vias in the block into the In5 area above it; the accelerator's
     # three pins of J12 with a via in each pad. Module supply: the twelve VPH_PWR pins of each of J5
     # and J6 under one area on the top side, and a row of vias beside each into the In2 area.
-    b.pours += [("B.Cu", "VCAM", 15.185, 18.315, 18.215, 21.685), ("B.Cu", "VCAM", 19.05, 27.75, 20.35, 28.85)]
+    b.pours += [("B.Cu", "VCAM", 15.185, 18.6, 18.215, 21.685), ("B.Cu", "VCAM", 19.05, 27.75, 20.35, 28.85)]
     b.vias += [("VCAM", x, y) for x in (15.6, 16.3, 17.0, 17.7) for y in (19.5, 20.5)]
     b.vias += [("VCAM", x, 28.3, 0.25, 0.15) for x in (19.2, 19.7, 20.2)]
     b.pours += [("F.Cu", "VPH_PWR", 24.7, 3.64, 29.3, 5.2),
-                ("F.Cu", "VPH_PWR", 29.5, 31.7, 32.9, 33.44), ("F.Cu", "VPH_PWR", 31.9, 29.66, 32.9, 31.7)]
+                ("F.Cu", "VPH_PWR", 29.45, 34.72, 32.95, 35.46),
+                ("F.Cu", "VPH_PWR", 31.85, 31.64, 32.95, 32.38),
+                ("F.Cu", "VPH_PWR", 31.85, 32.38, 32.95, 34.72),
+                ("F.Cu", "VPH_PWR", 31.9, 29.66, 32.9, 31.7)]
     b.vias += [("VPH_PWR", x, 4.85) for x in (25.0, 25.8, 26.6, 27.4, 28.2, 29.0)]
-    b.vias += [("VPH_PWR", x, 32.2) for x in (29.8, 30.5, 31.2, 31.9, 32.6)]
+    b.vias += [("VPH_PWR", x, 33.05) for x in (29.8, 30.5, 31.2, 31.9, 32.6)]
+    # D1's exposed pad is 2.5 x 2.3 mm and no via fits beside it; one inside it, offset clear of
+    # R21 above, lets VBAT_P cross the B.Cu keepout on the top side (the close stage found no path
+    # otherwise). Filled and capped: it is in a solder pad.
+    b.vias += [("VBAT_P", 14.95, 18.2, 0.25, 0.15)]
 
     # ---- USB Type-C: receptacle, port controller, VBUS switch, ESD ----
     usb = {"A1": "GND", "A2": "USBC_TX1_P", "A3": "USBC_TX1_N", "A4": "VBUS", "A5": "USBC_CC1", "A6": "USB0_HS_P",
@@ -280,7 +288,13 @@ def build():
     # another net, so I2C_SDA, CC1 and TX1- stayed open. They stand past the end of the contact rows now.
     b.row(7.9, 13.3, [("R", "2.2k", "I2C_SCL", "+1V8_SOM"), ("R", "2.2k", "I2C_SDA", "+1V8_SOM"),
                       ("R", "10k", "USBC_INT_N", "+1V8_SOM")], side="top", per_row=1, dy=0.8)
-    b.row(5.0, 12.4, [("R", "15k 1%", "USBC_ILIM", "GND"), ("R", "100k", "VBUS_EN", "GND")], side="top")
+    # R11 (ILIM) stood beside R12 over the receptacle's escape corridor: the USB3 TX2 pair on
+    # the underside and the In3 I2C tracks ran under its pad, and every gap round it is at or
+    # under the rule, so no via fits in it and the net stayed open on every route. It stands in
+    # the free strip north of the connector now; its pad takes a filled through via and In7
+    # carries the link to U21.2. R12 (VBUS_EN) stays where it routed.
+    b.two("R", "15k 1%", "USBC_ILIM", "GND", 3.92, 15.0, side="top")
+    b.two("R", "100k", "VBUS_EN", "GND", 6.55, 12.4, side="top")
     b.two("C", "1u", "+5V", "GND", 7.2, 11.5, size="0402", side="top")
     b.two("C", "10u 10V", "VBUS", "GND", 2.71, 3.95, size="0603", side="top")
     # VBUS, 1.5 A, from the switch on the top side to the receptacle's four pins on the underside: an
@@ -349,12 +363,12 @@ def build():
     b.add("J12", "FFC18", 16.45, 29.65, pinmap(ffc, MP="GND"), side="bottom")
     b.row(10.0, 28.0, [("R", "10k", "PCIE_CLKREQ_N", "+1V8_SOM"), ("R", "10k", "PCIE_WAKE_N", "+1V8_SOM"),
                        ("C", "100n", "+1V8_SOM", "GND")], side="top")
-    b.add("J9", "FAN_HDR", 3.85, 27.05, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")
+    b.add("J9", "FAN_HDR", 4.3, 30.5, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")
     b.add("Q2", "QFAN", 13.5, 2.3, {1: "FAN_PWM", 2: "GND", 3: "FAN_N"})
     b.row(8.6, 4.4, [("R", "100k", "FAN_PWM", "GND")], side="top")
 
     b.fiducials("top", [(38.9, 1.0), (1.0, 33.2), (38.9, 33.2)])
-    b.fiducials("bottom", [(2.2, 16.4), (22.6, 26.3), (10.5, 24.8)])
+    b.fiducials("bottom", [(2.2, 16.4), (22.6, 26.3), (10.5, 25.4)])
     b.label = ("UNO-CMP", 6.0, 22.0, "top")
     b.notes = ["Placement, nets and the supply copper (tools/route.py lays it). Routed copy: routed/uno_compute.kicad_pcb.",
                "Supply vias in pads are filled and capped (IPC-4761 type VII), as on the capture board."]

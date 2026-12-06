@@ -23,12 +23,12 @@ What was checked, what was found and fixed, and what is still unverified. Genera
 
 | Board | Size | Layers | Parts | Pads with a net | Nets | Connections to route |
 |---|---|---|---|---|---|---|
-| Capture | 40 x 34 mm | 10 | 280 | 1304 | 275 | 1031 |
-| HDMI adapter | 40 x 24 mm | 8 | 76 | 432 | 94 | 353 |
-| GMSL2 adapter | 40 x 24 mm | 4 | 77 | 295 | 80 | 222 |
-| 12-camera GMSL2 adapter | 40 x 24 mm | 8 | 197 | 641 | 145 | 511 |
-| Compute | 40 x 34 mm | 8 | 109 | 617 | 114 | 514 |
-| Module frame | 40 x 34 mm | 8 | 19 | 359 | 81 | 284 |
+| Capture | 52 x 36 mm | 12 | 284 | 1313 | 277 | 1038 |
+| HDMI adapter | 52 x 24 mm | 8 | 76 | 432 | 94 | 353 |
+| GMSL2 adapter | 52 x 24 mm | 4 | 77 | 295 | 80 | 222 |
+| 12-camera GMSL2 adapter | 52 x 24 mm | 8 | 197 | 641 | 145 | 511 |
+| Compute | 52 x 36 mm | 8 | 109 | 617 | 114 | 514 |
+| Module frame | 52 x 36 mm | 8 | 19 | 359 | 81 | 284 |
 
 Five of the six are routed and released (the three camera cards, the compute board and the module frame); the capture board is being routed again on the CBG256 package. The numbers above are the placed boards. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
 

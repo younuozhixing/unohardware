@@ -28,7 +28,7 @@ import tempfile
 import numpy as np
 
 import kicad
-from model import ROOT
+from model import ROOT, atomic_write
 
 OUT = os.path.join(ROOT, "viewer", "3d")
 BOARDS = {"uno_capture": "capture-board", "uno_adp_hdmi": "camera-adapters", "uno_adp_gmsl": "camera-adapters",
@@ -179,8 +179,7 @@ def pack(name, parts, meta=None):
                vertices=base, triangles=len(i) // 12, palette=palette, parts=table, **(meta or {}),
                v=base64.b64encode(v).decode(), i=base64.b64encode(i).decode())
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, name + ".js"), "w") as f:
-        f.write(f"UNO3D({json.dumps(doc, separators=(',', ':'))});\n")
+    atomic_write(os.path.join(OUT, name + ".js"), f"UNO3D({json.dumps(doc, separators=(',', ':'))});\n")
     return base, len(i) // 12
 
 
@@ -200,7 +199,8 @@ def board(slug):
             if os.path.exists(glb):
                 os.remove(glb)
             run = subprocess.run([kicad.CLI, "pcb", "export", "glb", "--force", "--subst-models", "--include-silkscreen",
-                                  "--include-soldermask", *flags, "-o", glb, src], capture_output=True, text=True)
+                                  "--include-soldermask", *flags, "-o", glb, src], capture_output=True, text=True,
+                                 timeout=1800)
             if not os.path.exists(glb):
                 raise SystemExit(f"{slug}: KiCad wrote no 3D model\n{run.stdout[-2000:]}{run.stderr[-2000:]}")
             parts = board_triangles(glb)

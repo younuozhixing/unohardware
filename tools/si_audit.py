@@ -25,6 +25,7 @@ What it cannot see is listed in the report it writes.
 """
 import csv
 import fnmatch
+import io
 import math
 import os
 import sys
@@ -35,8 +36,8 @@ import pcbnew
 import kicad
 import sim
 import tune_pairs
-from model import (CU_MM, IMPEDANCE, PLANES, ROOT, Stack, coupling_microstrip, coupling_stripline, stackup, z_embedded,  # noqa: F401
-                   z_microstrip, z_stripline)
+from model import (CU_MM, IMPEDANCE, PLANES, ROOT, Stack, atomic_write, coupling_microstrip, coupling_stripline,  # noqa: F401
+                   stackup, z_embedded, z_microstrip, z_stripline)
 
 # ---- limits, each with the reason for its value ---------------------------------------------------
 Z_WARN = 0.10            # impedance off target: the tolerance a fabricator holds on a controlled-impedance order (sim.Z_TOLERANCE)
@@ -1278,23 +1279,31 @@ def audit_rail(view, net, amps, sources, loads, cite, split=None):
     row_for(net, amps, flow, (cap, rise))
     findings.append(dict(board=view.slug, name=net, sev=sev, code="RAIL_OPEN" if cap is not None and cap <= 1e-6 else "RAIL",
                          text=text, fix=fix))
-    branches = rail_branches(view, net, sources, loads, split)
-    src = list(_parts(view, net, sources))
-    dst = list(_parts(view, net, loads, src)) if loads is not None else None
-    for side, ref, share, how in branches:
-        a = share if how == "declared" else amps * share
-        if side == "source":
-            f = rail_flow(view, net, [ref], dst, necks=True, exact=True, exclude=[r for r in src if r != ref])
-            what = f"through {ref}, one of {len(src)} parts it comes in by"
-        else:
-            f = rail_flow(view, net, src, [ref], necks=True, exact=True)
-            what = f"to {ref}, one of {len(dst)} parts it goes to"
-        basis = "its declared budget" if how == "declared" else f"{share:.0%} of {amps:g} A, {how}"
-        name = f"{net} via {ref}"
-        sev, text, fix, cap, rise = _rate(view, net, round(a, 3), f, f"{what} ({basis})")
+    for name, a, srcs, dsts, exclude, what, basis in rail_branch_flows(view, net, amps, sources, loads, split):
+        f = rail_flow(view, net, srcs, dsts, necks=True, exact=True, exclude=exclude)
+        sev, text, fix, cap, rise = _rate(view, net, a, f, f"{what} ({basis})")
         row_for(name, a, f, (cap, rise))
         findings.append(dict(board=view.slug, name=name, sev=sev, code="RAIL_BRANCH", text=text, fix=fix))
     return rows, findings
+
+
+def rail_branch_flows(view, net, amps, sources, loads, split=None):
+    """The branches of one rail (rail_branches) as the flows the audit rates them by:
+    [(name, branch amps, from parts, to parts, other parts to leave out, what, basis)]. The audit and
+    the rail sizing (tools/route.py reinforce_rails) read the same division from here."""
+    src = list(_parts(view, net, sources))
+    dst = list(_parts(view, net, loads, src)) if loads is not None else None
+    out = []
+    for side, ref, share, how in rail_branches(view, net, sources, loads, split):
+        a = share if how == "declared" else amps * share
+        basis = "its declared budget" if how == "declared" else f"{share:.0%} of {amps:g} A, {how}"
+        if side == "source":
+            out.append((f"{net} via {ref}", round(a, 3), [ref], dst,
+                        [r for r in src if r != ref], f"through {ref}, one of {len(src)} parts it comes in by", basis))
+        else:
+            out.append((f"{net} via {ref}", round(a, 3), src, [ref], [],
+                        f"to {ref}, one of {len(dst)} parts it goes to", basis))
+    return out
 
 
 # ---- one board ------------------------------------------------------------------------------------
@@ -1608,8 +1617,7 @@ def report(results, path):
             out += ["> **The counts have changed since this section was written** (a board was re-routed or a limit changed). It",
                     f"> describes an earlier run; the tables above are current. Expected `{stamp}`.", ""]
         out += [line for line in text.splitlines() if not line.startswith("<!--")]
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(out) + "\n")
+    atomic_write(path, "\n".join(out) + "\n")
 
 
 DETAIL = 12              # findings of one kind listed per board in the report; the rest are counted and in si.csv
@@ -1635,10 +1643,11 @@ def main(argv):
         print(f"{slug}: {sum(r['kind'] == 'pair' for r in rows)} pairs, {sum(r['kind'] == 'single' for r in rows)} single-ended nets, "
               f"{sum(r['kind'] == 'power' for r in rows)} rails: {f} FAIL, {w} WARN, {i} INFO")
     if not argv:                                              # a partial run must not replace the full record
-        with open(os.path.join(ROOT, "routed", "si.csv"), "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
-            w.writeheader()
-            w.writerows(rows_all)
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=CSV_FIELDS)
+        w.writeheader()
+        w.writerows(rows_all)
+        atomic_write(os.path.join(ROOT, "routed", "si.csv"), buf.getvalue())
         report(results, os.path.join(ROOT, "si_report.md"))
         print("wrote si_report.md and routed/si.csv")
     return 0

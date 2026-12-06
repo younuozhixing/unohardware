@@ -1,14 +1,14 @@
 # UNO hardware
 
-Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 44 x 34 mm and the module frame under the compute module stack inside one case of 47.3 x 37.7 x 34.6 mm (62 cm³), for either camera adapter card, with a finned heat-sink lid and a 30 mm fan.
+Hardware for the intelligent wheelchair acquisition system, derived from `采集板URS需求清单.pdf` (接口设计版). Three boards of 52 x 36 mm and the module frame under the compute module stack inside one case of 59.3 x 39.7 x 36.6 mm (86 cm³), for either camera adapter card, with a finned heat-sink lid and a 30 mm fan.
 
 ```
 heat-sink lid with a 30 mm fan
-module frame    44 x 34 mm     IMDT IM-SOM-8553 module (Qualcomm QCS8550, 8 Kryo cores, 8 GB + 128 GB)
+module frame    52 x 36 mm     IMDT IM-SOM-8553 module (Qualcomm QCS8550, 8 Kryo cores, 8 GB + 128 GB)
    |  module signals, 3.8 V                    2 x 80-pin mezzanine, 1.5 mm
-compute board   44 x 34 mm     24 V power stage, 12 V camera buck, Wi-Fi 6 / Bluetooth, 1 x USB-C, PCIe flex to the AI accelerator
+compute board   52 x 36 mm     24 V power stage, 12 V camera buck, Wi-Fi 6 / Bluetooth, 1 x USB-C, PCIe flex to the AI accelerator
    |  4 camera ports, SPI, 5 V, 12 V cameras   80-pin mezzanine, 4.0 mm
-capture board   44 x 34 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
+capture board   52 x 36 mm     FPGA: 8 UART, 10 CAN-FD, 12 ultrasonic, 2 IMU, 4 CSI-2
    |  4 x CSI-2, 12 V cameras                  80-pin mezzanine, 3.0 mm
 camera adapter  40 x 24 mm           GMSL2 (over 1 m) or HDMI cable (up to 1 m)
 ```

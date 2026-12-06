@@ -8,11 +8,12 @@ The editor's shipped "JLCPCB Capability (Multiple Layers Board)" set is its impe
 
 | Board | Layers | Parts | Pads | Nets | Tracks | Vias | Blind vias | Zone fill mm2 | Open: ours / theirs | Pads on another net: netlist / IPC-D-356A | Violations, our limits | Violations, JLCPCB set | Verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| uno_adp_gmsl | 4 | 83 | 333 | 80 | 1003 + 8 stubs under 2.6 um left out | 186 | 0 | 1811.83 | 0 / 0 | 0 / 0 | 0 | 1444 | AGREES |
+| uno_adp_gmsl | 4 | 83 | 333 | 80 | 961 + 7 stubs under 2.6 um left out | 179 | 0 | 2381.99 | 0 / 0 | 0 / 0 | 0 | 1382 | AGREES |
 | uno_adp_gmsl12 | 8 | 203 | 741 | 145 | 3177 + 27 stubs under 2.6 um left out | 500 | 0 | 2615.43 | 0 / 0 | 0 / 0 | 0 | 8320 | AGREES |
 | uno_adp_hdmi | 8 | 82 | 537 | 94 | 1810 + 37 stubs under 2.6 um left out | 312 | 0 | 1841.65 | 0 / 0 | 0 / 0 | 0 | 3782 | AGREES |
 | uno_compute | 8 | 115 | 733 | 114 | 2613 + 22 stubs under 2.6 um left out | 534 | 0 | 4594.9 | 0 / 0 | 0 / 0 | 0 | 7265 | AGREES |
 | uno_som | 8 | 25 | 703 | 81 | 1635 + 13 stubs under 2.6 um left out | 374 | 94 | 1865.5 | 0 / 0 | 0 / 0 | 4 | 5842 | AGREES |
+| uno_capture | 12 | 290 | 1395 | 277 | 6152 + 46 stubs under 2.6 um left out | 1052 | 101 | 6720.16 | 42 / 42 | 0 / 0 | 95 | 22581 | DEFECTS FOUND |
 
 ## uno_adp_gmsl: AGREES
 
@@ -21,34 +22,34 @@ The editor's shipped "JLCPCB Capability (Multiple Layers Board)" set is its impe
 What the import lost or changed:
 
 - 4 pads have a custom outline whose shape this tool does not compare
-- 8 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 2.3 um, [+1V0_FB] at (131.1668, 114.1655) on F.Cu
+- 7 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 1.3 um, [CAM2_POC] at (105.0100, 101.9525) on F.Cu
 - 7 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias
 - 16 keep-out regions arrived prohibiting nothing: ours forbid vias only, and the importer keeps only 'no tracks' (5) and 'no pours' (7). By layer and prohibit set: {'1:[5]': 12, '2:[5]': 17, '15:[5]': 8, '16:[5]': 8, '1:[]': 4, '2:[]': 4, '15:[]': 4, '16:[]': 4, '1:[5,7]': 4}
 - net classes: none arrive (ours: GMSL_50R, MIPI_100R, POWER, set by pattern in .kicad_pro)
 - differential pairs: none arrive (ours: 3 in routed/pairs.csv)
 - design rules: none arrive; the imported board carries the editor's defaults (0.1016 mm track to track, 0.1524 mm to pads and vias, 0.127 mm minimum track)
 
-Our limits (mm: clearance 0.095, zone to copper 0.1, copper to edge 0.25, hole to copper 0.2, hole to hole 0.25, min track 0.09, min via land 0.3, min drill 0.2): passed, 0 violations.
+Our limits (mm: clearance 0.095, zone to copper 0.1, copper to edge 0.25, hole to copper 0.2, hole to hole 0.2, min track 0.09, min via land 0.3, min drill 0.2): passed, 0 violations.
 
 
-JLCPCB capability set (mm: track to track 0.102, pad to track 0.152, via to track 0.152, zone to copper 0.254, copper to edge 0.3, hole to copper 0.176, hole to hole 0.3, min track 0.102, min via land 0.3, min drill 0.2): failed, 1444 violations.
+JLCPCB capability set (mm: track to track 0.102, pad to track 0.152, via to track 0.152, zone to copper 0.254, copper to edge 0.3, hole to copper 0.176, hole to hole 0.3, min track 0.102, min via land 0.3, min drill 0.2): failed, 1382 violations.
 
 | Class | Count | Smallest found, mm | Example (KiCad mm) |
 |---|---|---|---|
-| Track Error | 402 |  | (119.5733, 116.7184) F.Cu: track [DES_XRES] on F.Cu /  |
-| Safe Spacing: Track to Via | 281 | 0.0949 | (118.2082, 116.6165) F.Cu: track [DES_X2] on F.Cu / via [DES_XRES], needs 0.152 |
-| Safe Spacing: Copper Region(Filled) to Via | 211 | 0.1005 | (118.9565, 106.5316) B.Cu: Copper Region(Filled) / via [DES_XRES], needs 0.254 |
-| Safe Spacing: Copper Region(Filled) to Hole | 211 | 0.2255 | (118.9565, 106.5941) B.Cu 12: Copper Region(Filled) / via [DES_XRES], needs 0.254 |
-| Safe Spacing: SMD Pad to Track | 169 | 0.0967 | (114.1498, 116.95) F.Cu: track [SIO1_P] on F.Cu / C29.1 [SIO1_N], needs 0.152 |
-| Safe Spacing: Track to Track | 108 | 0.0966 | (139.2202, 121.282) F.Cu: track [EE_WC] on F.Cu / track [CAM_I2C0_SDA] on F.Cu, needs 0.102 |
-| Safe Spacing: SMD Pad to Via | 28 | 0.0972 | (137.6929, 121.0489) F.Cu: U7.8 [+3V3] / via [GND], needs 0.152 |
-| Safe Spacing: Via to Via | 14 | 0.0968 | (114.28, 114.6302) F.Cu: via [GND] / via [POC_ISET], needs 0.152 |
-| Safe Spacing: Copper Region(Filled) to Track | 8 | 0.16 | (110.3566, 111.2566) F.Cu: Copper Region(Filled) / track [CAM1_PWR] on F.Cu, needs 0.254 |
+| Track Error | 408 |  | (122.4472, 105.3328) F.Cu: track [DES_XRES] on F.Cu /  |
+| Safe Spacing: Track to Via | 282 | 0.0966 | (111.4026, 115.7029) F.Cu: track [CAM0_PWR] on F.Cu / via [DES_XRES], needs 0.152 |
+| Safe Spacing: Copper Region(Filled) to Via | 195 | 0.1005 | (120.7677, 105.8878) B.Cu: Copper Region(Filled) / via [DES_XRES], needs 0.254 |
+| Safe Spacing: Copper Region(Filled) to Hole | 192 | 0.2005 | (116.45, 106.605) B.Cu 12: Copper Region(Filled) / via [CAM1_PWR], needs 0.254 |
+| Safe Spacing: SMD Pad to Track | 152 | 0.0967 | (114.61, 117.1252) F.Cu: track [DES_XRES] on F.Cu / C29.1 [SIO1_N], needs 0.152 |
+| Safe Spacing: Track to Track | 82 | 0.0967 | (114.866, 118.5196) F.Cu: track [SIO1_P] on F.Cu / track [SIO0_P] on F.Cu, needs 0.102 |
+| Safe Spacing: SMD Pad to Via | 26 | 0.0976 | (120.9174, 105.33) F.Cu: C3.1 [DES_X2] / via [DES_XRES], needs 0.152 |
+| Safe Spacing: Copper Region(Filled) to Track | 24 | 0.1005 | (137.374, 104.7425) B.Cu: Copper Region(Filled) / track [GND] on B.Cu, needs 0.254 |
+| Safe Spacing: Via to Via | 9 | 0.0999 | (116.125, 112.3) F.Cu: via [GND] / via [CAM_I2C0_SDA], needs 0.152 |
 | Safe Spacing: Copper Region(Filled) to SMD Pad | 7 | 0.17 | (111.275, 111.25) F.Cu: Copper Region(Filled) / U2.1 [GND], needs 0.254 |
 | Safe Spacing: SMD Pad to SMD Pad | 3 | 0.1196 | (130.2501, 106.2552) F.Cu: U4.5 [GND] / U4.1 [+1V2], needs 0.152 |
 | Safe Spacing: Board Outline to Copper Region(Filled) | 2 | 0.2505 | (100.8028, 123.8748) In1.Cu: Copper Region(Filled) / Board Outline, needs 0.254 |
 
-KiCad's own rule check at every severity (the release gate counts errors only): 1 track_dangling (warning), 1 via_dangling (warning).
+KiCad's own rule check at every severity (the release gate counts errors only): 1 via_dangling (warning).
 
 ## uno_adp_gmsl12: AGREES
 
@@ -218,6 +219,56 @@ JLCPCB capability set (mm: track to track 0.102, pad to track 0.152, via to trac
 | Safe Spacing: Board Outline to Copper Region(Filled) | 4 | 0.2505 | (139.8747, 133.1972) In1.Cu: Copper Region(Filled) / Board Outline, needs 0.254 |
 
 KiCad's own rule check at every severity (the release gate counts errors only): 16 track_dangling (warning), 6 via_dangling (warning).
+
+## uno_capture: DEFECTS FOUND
+
+- defects our gate missed: 14 Other Spacing: Hole to Hole
+- the known open connections: 81 No Connection
+
+What the import lost or changed:
+
+- 8 pads have a custom outline whose shape this tool does not compare
+- 46 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 2.3 um, [GPIO2_F] at (124.0950, 109.2190) on B.Cu
+- blind vias arrived as blind: ours {'F.Cu-In3.Cu': 101}, theirs {'F.Cu-In3.Cu': 101}
+- 45 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias
+- 1 zone arrived as two: our zone outline has a cut-out (1 such on the board), the importer makes the cut-out a second zone of the same net and gives both the whole fill. The fill itself is ours, piece for piece, so the copper is unchanged and is counted once here; re-pouring in the editor would fill the cut-out
+- 50 keep-out regions arrived prohibiting nothing: ours forbid vias only, and the importer keeps only 'no tracks' (5) and 'no pours' (7). By layer and prohibit set: {'1:[5]': 29, '2:[5]': 19, '15:[5]': 8, '16:[5]': 8, '17:[5]': 8, '18:[5]': 8, '19:[5]': 8, '20:[5]': 8, '21:[5]': 8, '22:[5]': 17, '23:[5]': 8, '24:[5]': 8, '1:[]': 4, '2:[]': 4, '15:[]': 4, '16:[]': 4, '17:[]': 4, '18:[]': 4, '19:[]': 4, '20:[]': 4, '21:[]': 4, '22:[]': 6, '23:[]': 4, '24:[]': 4}
+- net classes: none arrive (ours: MIPI_100R, POWER, set by pattern in .kicad_pro)
+- differential pairs: none arrive (ours: 9 in routed/pairs.csv)
+- design rules: none arrive; the imported board carries the editor's defaults (0.1016 mm track to track, 0.1524 mm to pads and vias, 0.127 mm minimum track)
+
+Our limits (mm: clearance 0.075, zone to copper 0.1, copper to edge 0.25, hole to copper 0.125, hole to hole 0.2, min track 0.075, min via land 0.25, min drill 0.15): failed, 95 violations.
+
+| Class | Count | Smallest found, mm | Example (KiCad mm) | Judgement |
+|---|---|---|---|---|
+| No Connection | 81 |  | (118.32, 125.15) B.Cu: R8.2 [+1V8] /  | **known open**: 81 are the two ends of the 42 open connections (see connectivity).  |
+| Other Spacing: Hole to Hole | 14 | 0.1798 | (123.9061, 106.5338) 12: via [US5_ECHO_5V] / via [GND], needs 0.2 | **defect**: pcbnew measures 14 pairs of drilled holes closer, edge to edge, than the board's own 0.2 mm (min_hole_to_hole); the closest is 0.1798 mm, via [U9_C1N] and via [U9_VP], at (130.329, 134.499). KiCad's rule check reports 14 hole_to_hole, but as warnings, and `make release` runs it with --severity-error, so the gate never saw them. The editor lists 14 of them |
+
+JLCPCB capability set (mm: track to track 0.102, pad to track 0.152, via to track 0.152, zone to copper 0.254, copper to edge 0.3, hole to copper 0.176, hole to hole 0.3, min track 0.102, min via land 0.3, min drill 0.2): failed, 22581 violations.
+
+| Class | Count | Smallest found, mm | Example (KiCad mm) |
+|---|---|---|---|
+| Track Error | 5452 |  | (134.21, 117.15) F.Cu: track [GND] on F.Cu /  |
+| Safe Spacing: Copper Region(Filled) to Via | 3735 | 0.1005 | (137.24, 110.8125) F.Cu: Copper Region(Filled) / via [GND], needs 0.254 |
+| Safe Spacing: Copper Region(Filled) to Hole | 3726 | 0.1505 | (137.24, 110.7875) F.Cu 12: Copper Region(Filled) / via [GND], needs 0.254 |
+| Safe Spacing: Track to Via | 3718 | 0.075 | (133.62, 121.8373) F.Cu: track [CSI3_CLK_P] on F.Cu / via [+1V2], needs 0.152 |
+| Safe Spacing: Hole to Track | 2512 | 0.125 | (133.62, 121.8623) F.Cu 12: track [CSI3_CLK_P] on F.Cu / via [+1V2], needs 0.176 |
+| Via Size | 1014 |  | (118.4692, 114.1243) 12: via [+1V2] /  |
+| Safe Spacing: SMD Pad to Track | 703 | 0.0767 | (126.7267, 113.1978) F.Cu: track [+1V2] on F.Cu / U1.T16 [GND], needs 0.152 |
+| Safe Spacing: Copper Region(Filled) to Track | 463 | 0.1005 | (134.459, 114.75) F.Cu: Copper Region(Filled) / track [+3V3] on F.Cu, needs 0.254 |
+| Safe Spacing: Track to Track | 361 | 0.0767 | (114.8379, 111.2788) F.Cu: track [+1V8_SD] on F.Cu / track [+1V2] on F.Cu, needs 0.102 |
+| Safe Spacing: SMD Pad to Via | 305 | 0.075 | (118.3586, 113.991) F.Cu: U1.E15 [US7_TRIG] / via [+1V2], needs 0.152 |
+| Safe Spacing: Hole to SMD Pad | 156 | 0.125 | (118.3745, 114.0102) F.Cu 12: U1.E15 [US7_TRIG] / via [+1V2], needs 0.176 |
+| Other Spacing: Hole to Hole | 95 | 0.1798 | (117.3559, 111.828) 12: via [GND] / via [+1V2], needs 0.3 |
+| Safe Spacing: Hole to Via | 90 | 0.1298 | (117.3608, 111.8525) F.Cu 12: via [GND] / via [+1V2], needs 0.176 |
+| No Connection | 81 |  | (118.32, 125.15) B.Cu: R8.2 [+1V8] /  |
+| Safe Spacing: Copper Region(Filled) to SMD Pad | 72 | 0.1005 | (134.175, 105.04) F.Cu: Copper Region(Filled) / J4.2 [US0_TRIG_5V], needs 0.254 |
+| Safe Spacing: Via to Via | 64 | 0.0798 | (117.3559, 111.828) F.Cu: via [GND] / via [+1V2], needs 0.152 |
+| Safe Spacing: Copper Region(Filled) to Copper Region(Filled) | 19 | 0.1003 | (138.1906, 113.9748) F.Cu: Copper Region(Filled) / Copper Region(Filled), needs 0.254 |
+| Safe Spacing: SMD Pad to SMD Pad | 10 | 0.1196 | (103.6125, 117.2) F.Cu: U20.2 [] / U20.1 [IMU0_MISO], needs 0.152 |
+| Safe Spacing: Board Outline to Copper Region(Filled) | 5 | 0.2505 | (100.3821, 100.2706) In8.Cu: Copper Region(Filled) / Board Outline, needs 0.254 |
+
+KiCad's own rule check at every severity (the release gate counts errors only): 14 hole_to_hole (error), 18 track_dangling (warning), 12 via_dangling (warning).
 
 ## Rules of ours with no place in the editor's rule configuration
 

@@ -78,8 +78,8 @@ def test_every_generator_check_passes(design):
 def test_all_boards_share_the_outline(design):
     cap, hdmi, gmsl, cmp_, g12, frame = design["boards"]
     assert (g12.w, g12.h, g12.keep) == (hdmi.w, hdmi.h, hdmi.keep)
-    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (44.0, 34.0)
-    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (44.0, 24.0)
+    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (52.0, 36.0)
+    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (52.0, 24.0)
     assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
 
 
@@ -471,7 +471,7 @@ def test_heat_sink_meets_its_limit():
 
 
 def test_cooling_model_trends():
-    assert lid(fin=12, plenum=12 - case.FAN_T)["r_sink"] < lid()["r_sink"]               # taller fins cool better
+    assert lid(fin=case.FIN + 2, plenum=case.FIN + 2 - case.FAN_T)["r_sink"] < lid()["r_sink"]   # taller fins cool better
     assert lid(fan="MF30060V2-1000U-A99")["r_sink"] > lid()["r_sink"]                    # the quiet fan cools worse
     assert lid(fin_t=1.2, pitch=3.0, n=12)["r_sink"] > lid()["r_sink"]                   # the old coarse fins were worse
 
@@ -488,7 +488,7 @@ def test_case_sizes(design, tmp_path, monkeypatch):
         ai = case.write(cap, hdmi, cmp_, frame, others=[gmsl, g12], accel=True, name="uno_case_ai")
     errs = new_errors(run)
     assert errs == []
-    assert small["length"] < 52 and small["width"] < 38 and small["height"] < 36        # the small case stays small
+    assert small["length"] < 61 and small["width"] < 42 and small["height"] < 38        # the small case stays small
     z = small["board_z"]                                                                  # four levels: card, capture, compute, frame
     assert abs(z["som"] - z["cmp"] - model.PCB["uno_compute"] - model.GAP_FRAME) < 0.011
     assert abs(z["top"] - z["som"] - model.PCB["uno_som"] - case.MODULE_H - case.PAD) < 0.011
@@ -1680,7 +1680,7 @@ def test_release_gate_refuses_a_board_with_an_audit_fail(monkeypatch, tmp_path):
     assert not os.path.isdir(tmp_path / "fab" / "release" / "uno_compute")
     wrote = []
     monkeypatch.setattr(fab_release, "si_gate", lambda board, slug: ({}, 40))
-    monkeypatch.setattr(fab_release.kicad, "fab_release", lambda slug, routed, layers: wrote.append(slug) or str(tmp_path))
+    monkeypatch.setattr(fab_release.kicad, "fab_release", lambda slug, routed, layers, out=None: wrote.append(slug) or str(tmp_path))
     monkeypatch.setattr(fab_release, "jlc_order", lambda out, slug: [])    # the exporter is stubbed: no position file to cut down
     ok, msg = fab_release.release("uno_compute")
     assert ok and wrote == ["uno_compute"] and "40 audit warnings" in msg       # warnings are counted and stop nothing
@@ -2016,6 +2016,31 @@ def test_supply_copper_is_sized_for_its_current(tmp_path):
     assert set(route.rule_errors(dst)) <= set(before_rules)      # nothing new; what was there may be cleared
 
 
+def test_a_rail_is_sized_branch_by_branch(tmp_path):
+    """The audit rates each branch of a rail on its own (test_si_audit_rates_each_branch_of_a_rail_for_its_share);
+    the sizing does too. U1 feeds J5 over a 1.0 mm track and J6 over a 0.15 mm one: the rail together
+    carries its 2 A, so sizing the rail alone changes nothing, but J6's half of 1 A does not fit the
+    0.15 mm track and the sizing widens that track until the branch heats by no more than route.RAIL_DT."""
+    import pcbnew
+    import si_audit
+    board = _si_board()
+    _si_net(board, "+5V", [(10.0, 10.0), (18.0, 10.0)], 1.0, refs=("U1", "J5"))
+    _si_net(board, "+5V", [(10.0, 10.0), (2.0, 10.0)], 0.15, refs=("U1", "J6"))
+    table = {"+5V": (2.0, ["U"], ["J"], "test")}
+    dst = str(tmp_path / "branches.kicad_pcb")
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    pcbnew.SaveBoard(dst, board)
+    before_rules = route.rule_errors(dst)
+    assert any(f["code"] == "RAIL_BRANCH" and f["sev"] == "FAIL"
+               for f in si_audit.audit_board(board, "test", (), rail_table=table)[1])
+    done = {name: (first, last, need) for name, _, first, last, need in route.reinforce_rails(board, "test", dst, table)}
+    assert "+5V via J6" in done and done["+5V via J6"][1] >= done["+5V via J6"][2]
+    after = [f for f in si_audit.audit_board(pcbnew.LoadBoard(dst), "test", (), rail_table=table)[1]
+             if f["code"] == "RAIL_BRANCH"]
+    assert after and all(f["sev"] != "FAIL" for f in after)
+    assert set(route.rule_errors(dst)) <= set(before_rules)
+
+
 def test_supply_pour_has_no_neck_below_what_the_rail_needs():
     """A rail poured as copper: one area per signal layer it has a track on, never on a plane layer, and
     its minimum width is the track width that carries the rail's whole current there, so the audit's
@@ -2156,6 +2181,50 @@ def test_pair_is_routed_coupled_between_its_breakouts(tmp_path):
     tracks = [t for t in board.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
     assert tracks and all(t.IsLocked() for t in tracks)
     assert set(route.rule_errors(dst)) <= set(before_rules)      # nothing new; what was there may be cleared
+    rows, findings = si_audit.audit_board(pcbnew.LoadBoard(dst), "uno_adp_gmsl", (), rail_table={})
+    row = [r for r in rows if r["name"] == "CSI9"][0]
+    assert float(row["coupled_pct"]) >= 80 and abs(float(row["z_dev_pct"])) < 10, row
+    assert not [f for f in findings if f["sev"] == "FAIL"], findings
+
+
+def test_a_pair_with_an_esd_tap_couples_and_joins_the_tap(tmp_path):
+    """A pair's side may carry a third pad: the USB TX pair's series capacitor pin or an ESD array's
+    tap. The two pads farthest apart are the pair's ends, and the tap is joined to the coupled run by
+    the maze search, so every pad of both nets ends up on the one piece and the pair still reads as
+    coupled. Without the tap of the ESD array the coupler refused every pair whose net was not exactly
+    two pads, and the router laid such a pair as two single lines (USBC_TX1, 113 ohm on compute)."""
+    import pcbnew
+    import si_audit
+    board = _si_board()
+    for name, y in (("CSI9_P", 9.8), ("CSI9_N", 10.3)):
+        _si_net(board, name, [(3.0, y), (17.0, y)], 0.09)
+        fp = pcbnew.FOOTPRINT(board)
+        fp.SetReference("D9" if name.endswith("_P") else "D10")
+        pad = pcbnew.PAD(fp)
+        pad.SetNumber("1")
+        pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+        pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+        pad.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.3), pcbnew.FromMM(0.3)))
+        pad.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(y + 1.2)))
+        ls = pcbnew.LSET()
+        ls.AddLayer(pcbnew.F_Cu)
+        pad.SetLayerSet(ls)
+        pad.SetNet(board.FindNet(name))
+        fp.Add(pad)
+        board.Add(fp)
+    for t in list(board.GetTracks()):
+        board.Remove(t)
+    dst = str(tmp_path / "uno_adp_gmsl.kicad_pcb")
+    pcbnew.SaveBoard(dst[:-10] + ".bare.kicad_pcb", board)          # then under its name, so its project is read fresh
+    shutil.copy(dst[:-10] + ".bare.kicad_pcb", dst)
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    board = pcbnew.LoadBoard(dst)
+    before_rules = route.rule_errors(dst)
+    route._WIDTHS[dst] = route.class_widths(board, "uno_adp_gmsl")
+    done, left = route.couple_pairs(board, "uno_adp_gmsl", dst, model.PLANES["uno_adp_gmsl"], lock=True)
+    assert (done, left) == (["CSI9"], [])
+    assert route._gap(board, "CSI9_P") is None and route._gap(board, "CSI9_N") is None
+    assert set(route.rule_errors(dst)) <= set(before_rules)
     rows, findings = si_audit.audit_board(pcbnew.LoadBoard(dst), "uno_adp_gmsl", (), rail_table={})
     row = [r for r in rows if r["name"] == "CSI9"][0]
     assert float(row["coupled_pct"]) >= 80 and abs(float(row["z_dev_pct"])) < 10, row
@@ -2409,6 +2478,10 @@ def test_no_via_stands_in_the_narrowest_part_of_a_capture_supply_area(design):
     # the edge the two VCAM areas share is longer than the current needs by more than one via's width
     j2 = capture._span(capture.df40_pads("J2", "VCAM"))
     assert (j2[3] + capture.VCAM_PAST) - (j2[1] - 0.1) >= si_audit.rail_need(capture.LOAD_VCAM_A, route.RAIL_DT) + 2 * 0.65
+    # and the whole of it is kept clear, the 1.3 mm north of the pins too: a ground pin's escape via
+    # there once cut the edge to 3.66 mm and failed the audit's 3.53 A on VCAM
+    edge = next(b for b in cap.no_vias if abs(b[1] - (capture.VCAM_RISER[1] - 0.5)) < 1e-6)
+    assert edge[2] <= j2[1] - 0.1 + 1e-6 and edge[4] >= j2[3] + capture.VCAM_PAST - 1e-6
 
 
 def test_capture_strip_under_j4_pads_is_clear_of_parts(design):

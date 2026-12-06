@@ -1,5 +1,6 @@
 """Write a Board (tools/model.py) as a KiCad project, then check and render it with kicad-cli."""
 import csv
+import io
 import json
 import os
 import shutil
@@ -8,8 +9,8 @@ import tempfile
 
 import pcbnew
 
-from model import (CORNER, IMPEDANCE, PLANES, REVISION, ROOT, Stack, coupling_microstrip, coupling_stripline, err,
-                   som_pads, stackup)
+from model import (CORNER, IMPEDANCE, PLANES, REVISION, ROOT, Stack, atomic_write, coupling_microstrip,
+                   coupling_stripline, err, som_pads, stackup)
 
 
 def _kicad():
@@ -25,6 +26,23 @@ def _kicad():
 
 
 CLI, LIBS = _kicad()
+
+
+def _cli(args, timeout=1800):
+    """kicad-cli with its own words when it fails: a broken board or an export with nothing to
+    write is a sentence, not a traceback through subprocess. A hung call is stopped at `timeout`
+    seconds, so a stuck export cannot wedge the pipeline."""
+    try:
+        done = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"kicad-cli {' '.join(args[1:3])} did not finish within {timeout} s")
+    if done.returncode:
+        lines = [line for line in ((done.stderr or "") + "\n" + (done.stdout or "")).splitlines() if line.strip()]
+        raise SystemExit(f"kicad-cli {' '.join(args[1:3])} failed ({done.returncode}): "
+                         + (" | ".join(lines[-3:]) if lines else "no message"))
+    return done
+
+
 MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
 # minimum track / clearance / via / drill / hole-to-copper (mm), from 嘉立创's published capability
@@ -34,11 +52,12 @@ OX, OY = 100.0, 100.0                       # sheet position of the board's top-
 # plugged, so no board uses it. Hole-to-copper is the via's 0.05 mm ring plus the clearance.
 # The default via is 0.28 mm, not the 0.25 mm minimum: the autorouter knows copper clearance and no
 # hole spacing, and two 0.25 mm vias at 0.09 mm leave 0.19 mm between their drills, under 嘉立创's 0.2 mm.
-RULES = {10: (0.09, 0.09, 0.28, 0.15, 0.14), 8: (0.09, 0.09, 0.28, 0.15, 0.14), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+RULES = {12: (0.09, 0.09, 0.28, 0.15, 0.14), 10: (0.09, 0.09, 0.28, 0.15, 0.14),
+         8: (0.09, 0.09, 0.28, 0.15, 0.14), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
 THROUGH_DRILL = 0.15      # mm: the smallest hole 嘉立创 drills through, on any multilayer board
 # The smallest via the rules allow. On the 8- and 10-layer boards it is the default via: 嘉立创 makes
 # nothing smaller than 0.25 mm on a 0.15 mm drill.
-VIA_MIN = {10: 0.25, 8: 0.25, 4: 0.30}
+VIA_MIN = {12: 0.25, 10: 0.25, 8: 0.25, 4: 0.30}
 # The boards that keep the fine geometry, on 嘉立创's HDI service (read again 30 Nov 2026): 3/3 mil track
 # and space as standard and 2.7/2.7 mil at the extreme, so the 0.075 mm here is 1.2 um under its standard
 # 0.0762 mm and inside the extreme; blind vias laser-drilled 0.075 to 0.15 mm and plated shut, on boards
@@ -430,8 +449,7 @@ def write_rules(path, fpids, more=()):
     dru = path[:-10] + ".kicad_dru"
     rules = [FOOTPRINT_RULES[f] for f in sorted(set(fpids)) if f in FOOTPRINT_RULES] + list(more)
     if rules:
-        with open(dru, "w") as f:
-            f.write("(version 1)\n" + "\n".join(rules) + "\n")
+        atomic_write(dru, "(version 1)\n" + "\n".join(rules) + "\n")
     elif os.path.exists(dru):
         os.remove(dru)
     return rules
@@ -734,13 +752,13 @@ def write(b, placed):
     board.BuildConnectivity()
     b.unrouted = board.GetConnectivity().GetUnconnectedCount(False)
     _reserved(board, b)                          # after the parts: it looks them up by reference
-    pcbnew.SaveBoard(path, board)
+    save_board(board, path)
     _stackup(path, b.layers, b.thickness)
     planes = PLANES.get(b.slug)
     write_rules(path, [p.fp for p in b.parts], width_rules(b.layers, b.thickness, planes, rules(b.slug, b.layers)[0]) if planes else ())
-    _net_classes(path[:-10] + ".kicad_pro", b.layers, planes, b.thickness)
-    with open(os.path.join(out_dir, "fp-lib-table"), "w") as f:
-        f.write(LIB_TABLE)
+    _net_classes(path[:-10] + ".kicad_pro", b.layers, planes, b.thickness,
+                 design=(track, clearance, via, drill, hole), smallest=smallest)
+    atomic_write(os.path.join(out_dir, "fp-lib-table"), LIB_TABLE)
     return path
 
 
@@ -840,10 +858,23 @@ def width_rules(layers, thickness, planes, floor=None):
     return out
 
 
-def _net_classes(pro, layers, planes=None, thickness=None):
+def _net_classes(pro, layers, planes=None, thickness=None, design=None, smallest=None):
     project = json.load(open(pro))
     settings = project["net_settings"]
     default = settings["classes"][0]
+    if design:
+        # A board made in memory saves with KiCad's stock constraints (0.5 mm vias, 0.2 mm tracks):
+        # the design settings set on the board object are not what SaveBoard puts in the project.
+        # The constraints a board is checked against are written here, so the placed board and every
+        # copy routed from it carry the design's own minimums.
+        track, clearance, via, drill, hole = design
+        smallest = via if smallest is None else smallest
+        project["board"]["design_settings"]["rules"].update(
+            min_track_width=track, min_clearance=clearance, min_via_diameter=smallest,
+            min_through_hole_diameter=drill, min_via_annular_width=round((smallest - drill) / 2, 4),
+            min_copper_edge_clearance=0.25, min_hole_clearance=hole, min_hole_to_hole=HOLE_TO_HOLE)
+        default.update(clearance=clearance, track_width=max(track, 0.09), via_diameter=via,
+                       via_drill=max(drill, THROUGH_DRILL))
     settings["classes"] = [default]
     settings["netclass_patterns"] = []
     for i, (name, patterns, width) in enumerate(CLASSES):
@@ -861,7 +892,7 @@ def _net_classes(pro, layers, planes=None, thickness=None):
         settings["netclass_patterns"] += [dict(netclass=name, pattern=p) for p in patterns]
     for rule in ERRORS:
         project["board"]["design_settings"]["rule_severities"][rule] = "error"
-    json.dump(project, open(pro, "w"), indent=2)
+    atomic_write(pro, json.dumps(project, indent=2))
 
 
 def check(path):
@@ -869,8 +900,7 @@ def check(path):
     is capped at 499 entries, so that number comes from the board's connectivity instead.)"""
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "drc.json")
-        subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path],
-                       check=True, capture_output=True)
+        _cli([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path])
         report = json.load(open(out))
     kinds = {}
     for v in report.get("violations", []):
@@ -881,15 +911,15 @@ def check(path):
 def positions(path):
     """Pick-and-place file: reference, value, package, position, rotation and side of every part."""
     out = os.path.join(os.path.dirname(os.path.dirname(path)), os.path.basename(path)[:-10] + "_pos.csv")
-    subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp", "--use-drill-file-origin",
-                    "-o", out, path], check=True, capture_output=True)
+    _cli([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
+          "--use-drill-file-origin", "-o", out, path])
 
 
 def render(path):
     for side in ("top", "bottom"):
         out = path[:-10] + f"_{side}.png"
-        subprocess.run([CLI, "pcb", "render", "--side", side, "--width", "1600", "--height", "1200",
-                        "--quality", "basic", "-o", out, path], check=True, capture_output=True)
+        _cli([CLI, "pcb", "render", "--side", side, "--width", "1600", "--height", "1200",
+              "--quality", "basic", "-o", out, path])
 
 
 def fab(path, layers):
@@ -912,26 +942,29 @@ def fab(path, layers):
             shutil.rmtree(p)
     cu = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
     mask = ["F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts"]
-    subprocess.run([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
-                    "-o", out, path], check=True, capture_output=True)
-    subprocess.run([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
-                    "--generate-map", "--map-format", "gerberx2", "-o", out, path], check=True, capture_output=True)
-    subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
-                    "-o", os.path.join(out, "drc.json"), path], check=True, capture_output=True)
+    _cli([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
+          "-o", out, path])
+    _cli([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
+          "--generate-map", "--map-format", "gerberx2", "-o", out, path])
+    _cli([CLI, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+          "-o", os.path.join(out, "drc.json"), path])
     step = os.path.join(out, folder + ".step")
     optional = [("STEP", step, [CLI, "pcb", "export", "step", "--subst-models", "--force", "-o", step, path]),
                 ("IPC-2581", os.path.join(out, folder + ".xml"),
                  [CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, folder + ".xml"), path])]
     for what, target, cmd in optional:               # report an export that silently produced nothing
-        subprocess.run(cmd, check=False, capture_output=True)
+        subprocess.run(cmd, check=False, capture_output=True, timeout=1800)
         if not os.path.exists(target) or not os.path.getsize(target):
             err(f"{folder}: {what} export produced no file")
     # ODB++ is what Ansys SIwave imports directly; it needs a directory, then one archive for the report
     odb = os.path.join(out, folder + ".odb")
     if os.path.isdir(odb):
         shutil.rmtree(odb)
-    subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + folder + ".tgz", path],
-                   check=False, capture_output=True)
+    archive = odb + os.sep + folder + ".tgz"
+    subprocess.run([CLI, "pcb", "export", "odb", "-o", archive, path],
+                   check=False, capture_output=True, timeout=1800)
+    if not os.path.exists(archive) or not os.path.getsize(archive):
+        err(f"{folder}: ODB++ export produced no archive")
     _stamp_not_for_fabrication(out, folder)
     return out
 
@@ -950,8 +983,7 @@ def _stamp_not_for_fabrication(out, folder):
             continue
         new = f"{folder}-{STAMP}{name[len(folder):]}" if name.startswith(folder) else f"{STAMP}-{name}"
         os.replace(os.path.join(out, name), os.path.join(out, new))
-    with open(os.path.join(out, "FAB-NOTICE.txt"), "w") as f:
-        f.write(f"""{folder}: NOT FOR FABRICATION
+    notice = f"""{folder}: NOT FOR FABRICATION
 
 This directory is generated from the placement-only board in {folder}/kicad/, which is
 not routed: most of its nets are unconnected. Nothing here is an order and no fabricator
@@ -964,45 +996,77 @@ What to send a fabricator instead: the released set from the routed, rule-checke
 written to fab/release/{folder}/ by `make release`. That directory carries the routed
 gerbers, the drill files, the stack-up, the pick-and-place file, a README with the design
 rules the board was checked against, and its rule-check report.
-""")
+"""
+    atomic_write(os.path.join(out, "FAB-NOTICE.txt"), notice)
 
 
-def fab_release(slug, routed_pcb, layers):
+def save_board(board, path):
+    """Save a board file the same way: write beside it, then replace. KiCad's own save truncates
+    the file first, and a stopped run has left a board no tool could load. KiCad also writes the
+    project files (`.kicad_pro`, `.kicad_prl`, `.kicad_dru`) named after whatever it saves: those
+    of the temporary are swept up, and the board's own are left exactly as they were."""
+    tmp = path[:-10] + ".save.kicad_pcb" if path.endswith(".kicad_pcb") else path + ".save"
+    stem = tmp[:-10] if tmp.endswith(".kicad_pcb") else tmp
+    try:
+        pcbnew.SaveBoard(tmp, board)
+        os.replace(tmp, path)
+    finally:
+        for piece in (tmp, stem + ".kicad_pro", stem + ".kicad_prl", stem + ".kicad_dru"):
+            if os.path.exists(piece):
+                os.remove(piece)
+
+
+def replace_dir(part, final):
+    """Put a completed directory in place of the old one: the old release goes only once the new
+    one is whole, so the viewer never lists a directory that was half written (and a crash during
+    the swap leaves the old one, not neither)."""
+    old = final + ".old"
+    if os.path.isdir(old):
+        shutil.rmtree(old)
+    if os.path.exists(final):
+        os.replace(final, old)
+    os.replace(part, final)
+    if os.path.isdir(old):
+        shutil.rmtree(old)
+
+
+def fab_release(slug, routed_pcb, layers, out=None):
     """Fabrication files from a routed, rule-checked board into fab/release/<slug>/.
 
     This is the set a fabricator gets, and it is only written for a board that passes every gate
     in tools/fab_release.py: fully routed, no rule violation, and every differential pair either
-    length-matched or explicitly waived."""
-    out = os.path.join(ROOT, "fab", "release", slug)
+    length-matched or explicitly waived. `out` builds it elsewhere (fab_release.py builds in a
+    temporary directory and puts it in place once whole)."""
+    out = out or os.path.join(ROOT, "fab", "release", slug)
     os.makedirs(out, exist_ok=True)
     cu = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
     mask = ["F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "Edge.Cuts"]
-    subprocess.run([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
-                    "-o", out, routed_pcb], check=True, capture_output=True)
-    subprocess.run([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
-                    "--generate-map", "--map-format", "gerberx2", "-o", out, routed_pcb],
-                   check=True, capture_output=True)
+    _cli([CLI, "pcb", "export", "gerbers", "--layers", ",".join(cu + mask), "--precision", "6",
+          "-o", out, routed_pcb])
+    _cli([CLI, "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
+          "--generate-map", "--map-format", "gerberx2", "-o", out, routed_pcb])
     subprocess.run([CLI, "pcb", "export", "step", "--subst-models", "--force",
-                    "-o", os.path.join(out, slug + ".step"), routed_pcb], check=False, capture_output=True)
+                    "-o", os.path.join(out, slug + ".step"), routed_pcb], check=False, capture_output=True,
+                   timeout=1800)
     subprocess.run([CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, slug + ".xml"), routed_pcb],
-                   check=False, capture_output=True)
-    subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
-                    "--use-drill-file-origin", "-o", os.path.join(out, slug + "_pos.csv"), routed_pcb],
-                   check=True, capture_output=True)
+                   check=False, capture_output=True, timeout=1800)
+    _cli([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
+          "--use-drill-file-origin", "-o", os.path.join(out, slug + "_pos.csv"), routed_pcb])
     # 嘉立创's SMT service takes its own column names, in the board's own frame measured from its
     # lower-left corner (the drill/place origin), where the gerbers are drawn about the page origin.
-    subprocess.run([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
-                    "--use-drill-file-origin", "-o", os.path.join(out, slug + "_JLC_CPL.csv"), routed_pcb],
-                   check=True, capture_output=True)
+    _cli([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
+          "--use-drill-file-origin", "-o", os.path.join(out, slug + "_JLC_CPL.csv"), routed_pcb])
     _jlc_cpl(os.path.join(out, slug + "_JLC_CPL.csv"))
     report = os.path.join(out, "drc.json")
-    subprocess.run([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", report, routed_pcb],
-                   check=True, capture_output=True)
+    _cli([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", report, routed_pcb])
     odb = os.path.join(out, slug + ".odb")
     if os.path.isdir(odb):
         shutil.rmtree(odb)
-    subprocess.run([CLI, "pcb", "export", "odb", "-o", odb + os.sep + slug + ".tgz", routed_pcb],
-                   check=False, capture_output=True)
+    archive = odb + os.sep + slug + ".tgz"
+    subprocess.run([CLI, "pcb", "export", "odb", "-o", archive, routed_pcb],
+                   check=False, capture_output=True, timeout=1800)
+    if not os.path.exists(archive) or not os.path.getsize(archive):
+        err(f"{slug}: ODB++ export produced no archive")
     return out
 
 
@@ -1019,16 +1083,17 @@ def jlc_cpl(pos, out, keep=None):
     with open(pos, newline="") as f:
         rows = list(csv.DictReader(f))
     written = []
-    with open(out, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
-        for r in rows:
-            if keep is not None and r["Ref"] not in keep:
-                continue
-            turn = ROTATION.get(r["Package"], 0)
-            rot = r["Rot"] if not turn else f"{(float(r['Rot']) + (turn if r['Side'] == 'top' else -turn)) % 360:.6f}"
-            written.append([r["Ref"], r["PosX"], r["PosY"], r["Side"].capitalize(), rot])
-        w.writerows(written)
+    for r in rows:
+        if keep is not None and r["Ref"] not in keep:
+            continue
+        turn = ROTATION.get(r["Package"], 0)
+        rot = r["Rot"] if not turn else f"{(float(r['Rot']) + (turn if r['Side'] == 'top' else -turn)) % 360:.6f}"
+        written.append([r["Ref"], r["PosX"], r["PosY"], r["Side"].capitalize(), rot])
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+    w.writerows(written)
+    atomic_write(out, buf.getvalue())
     return written
 
 
@@ -1070,4 +1135,4 @@ def _stackup(path, layers, thickness):
             '\t\t\t(layer "B.SilkS"\n\t\t\t\t(type "Bottom Silk Screen")\n\t\t\t)',
             '\t\t\t(copper_finish "None")', "\t\t\t(dielectric_constraints no)", "\t\t)"]
     i = text.index("(setup\n") + len("(setup\n")
-    open(path, "w").write(text[:i] + "\n".join(out) + "\n" + text[i:])
+    atomic_write(path, text[:i] + "\n".join(out) + "\n" + text[i:])

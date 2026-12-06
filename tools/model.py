@@ -16,11 +16,28 @@ def err(msg):
     errors.append(msg)
 
 
+def atomic_write(path, text, encoding="utf-8"):
+    """Write a file so an interrupted run cannot leave half of one: write beside it, then replace.
+    Every generated file the tools read back (status, pairs, the viewer page) goes through this, so
+    a crash leaves the previous copy, not a truncated one. It lives here, not in kicad.py, so the
+    tools that run without KiCad's Python (tools/lcsc.py) can use it too."""
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding=encoding, newline="") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
 # One outline for every board in the stack. It was set by the first compute module (39 x 33 mm plus
 # 0.5 mm all round); the module now fitted is 37 x 30 mm and the outline has stayed.
 # There are no mounting holes: the case holds each board by its two short edges, so nothing may
 # sit within EDGE_KEEP of a short edge where the case grips (Board.keep).
-BW, BH = 44.0, 34.0
+BW, BH = 52.0, 36.0
 EDGE_KEEP = 1.2
 CORNER = 0.8                      # board corner radius
 REVISION = "A"
@@ -315,10 +332,10 @@ def part_class(key, fp):
 
 # Assumed build of the outer layers, used for the controlled-impedance widths: (prepreg mm, Er, pair gap mm).
 # A fabricator's stack-up replaces these; the widths are IPC-2141 estimates.
-# The 10-layer build (the capture board, 1.2 mm) has inner dielectrics of 0.101 mm, where the 8-layer one has
-# 0.116 mm: at the 0.075 mm minimum track a 100 ohm pair between two planes reads 91 ohm with a 0.10 mm gap and
-# 96 to 97 ohm with 0.15 mm, so its pairs are drawn 0.15 mm apart.
-IMPEDANCE = {10: (0.07, 4.2, 0.15), 8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
+# The 12-layer build (the capture board, 1.2 mm) has inner dielectrics of 0.071 mm, where the 10-layer
+# one has 0.101 mm: at the 0.075 mm minimum track a 100 ohm pair between two planes reads 91 ohm with a
+# 0.10 mm gap and 96 to 97 ohm with 0.15 mm, so its pairs are drawn 0.15 mm apart.
+IMPEDANCE = {12: (0.07, 4.2, 0.15), 10: (0.07, 4.2, 0.15), 8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
 CU_MM = 0.035                     # copper of every layer of stackup(), mm
 
 
@@ -444,7 +461,8 @@ def stackup(layers, thickness):
     outer dielectric is IMPEDANCE[layers][0], and the cores make up whatever is left of the board
     thickness. A fabricator's own stack-up replaces this."""
     prepreg = IMPEDANCE[layers][0]
-    roles = {10: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal"],
+    roles = {12: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal", "signal", "signal"],
+             10: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal"],
              8: ["signal", "ground", "signal", "power", "ground", "signal", "ground", "signal"],
              4: ["signal", "ground", "power", "signal"]}[layers]
     names = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]

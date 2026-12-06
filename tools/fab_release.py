@@ -74,7 +74,7 @@ def board_gates(path):
 
     report = path[:-10] + ".drc.json"
     subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-error", "-o", report, path],
-                   capture_output=True)
+                   capture_output=True, timeout=1800)
     kinds = {}
     if os.path.exists(report):
         for v in json.load(open(report)).get("violations", []):
@@ -247,9 +247,21 @@ def release(slug):
             shutil.rmtree(stale)
         return False, f"{slug}: not released\n    " + "\n    ".join(reasons)
     layers = board.GetCopperLayerCount()
-    out = kicad.fab_release(slug, routed, layers)
-    supply = jlc_order(out, slug)
-    _write_readme(out, slug, layers, board, blockers, warns, supply)
+    # Build the release beside its final place and put it in only once whole: a crash mid-write
+    # then leaves the previous release, not a directory the viewer would list as released.
+    final = os.path.join(ROOT, "fab", "release", slug)
+    part = os.path.join(ROOT, "fab", "release", "." + slug + ".part")
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(part)
+    try:
+        out = kicad.fab_release(slug, routed, layers, out=part)
+        supply = jlc_order(out, slug)
+        _write_readme(out, slug, layers, board, blockers, warns, supply)
+        kicad.replace_dir(part, final)
+    except BaseException:
+        shutil.rmtree(part, ignore_errors=True)
+        raise
+    out = final
     note = f"; assembly blocked by {len(blockers)} BOM lines" if blockers else "; BOM complete"
     consigned = sum(1 for s in supply if s[2] == "consign")
     short = sum(1 for s in supply if s[2] == "short")
@@ -414,7 +426,11 @@ or measured.
 
 
 def main():
-    names = sys.argv[1:] or ["uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute", "uno_som"]
+    known = ["uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute", "uno_som"]
+    names = sys.argv[1:] or known
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        raise SystemExit(f"unknown board {', '.join(unknown)}; choose from {', '.join(known)}")
     failed = 0
     for slug in names:
         ok, msg = release(slug)

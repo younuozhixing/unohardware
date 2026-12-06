@@ -44,14 +44,14 @@
    },
    {
     "what": "track segments",
-    "kicad": 1011,
-    "lceda": "1003 + 8 stubs under 2.6 um left out",
+    "kicad": 968,
+    "lceda": "961 + 7 stubs under 2.6 um left out",
     "same": true
    },
    {
     "what": "vias",
-    "kicad": 186,
-    "lceda": 186,
+    "kicad": 179,
+    "lceda": 179,
     "same": true
    },
    {
@@ -74,8 +74,8 @@
    },
    {
     "what": "zone fill area, mm2",
-    "kicad": 1811.83,
-    "lceda": 1811.83,
+    "kicad": 2381.99,
+    "lceda": 2381.99,
     "same": true
    },
    {
@@ -86,8 +86,8 @@
    },
    {
     "what": "board outline, mm",
-    "kicad": "40.000 x 24.000 at (100.000, 100.000)",
-    "lceda": "40.000 x 24.000 at (100.000, 100.000)",
+    "kicad": "52.000 x 24.000 at (100.000, 100.000)",
+    "lceda": "52.000 x 24.000 at (100.000, 100.000)",
     "same": true
    },
    {
@@ -105,7 +105,7 @@
   ],
   "lost": [
    "4 pads have a custom outline whose shape this tool does not compare",
-   "8 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 2.3 um, [+1V0_FB] at (131.1668, 114.1655) on F.Cu",
+   "7 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 1.3 um, [CAM2_POC] at (105.0100, 101.9525) on F.Cu",
    "7 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias",
    "16 keep-out regions arrived prohibiting nothing: ours forbid vias only, and the importer keeps only 'no tracks' (5) and 'no pours' (7). By layer and prohibit set: {'1:[5]': 12, '2:[5]': 17, '15:[5]': 8, '16:[5]': 8, '1:[]': 4, '2:[]': 4, '15:[]': 4, '16:[]': 4, '1:[5,7]': 4}",
    "net classes: none arrive (ours: GMSL_50R, MIPI_100R, POWER, set by pattern in .kicad_pro)",
@@ -120,7 +120,7 @@
     "zone_to_copper": 0.1,
     "copper_to_edge": 0.25,
     "hole_to_copper": 0.2,
-    "hole_to_hole": 0.25,
+    "hole_to_hole": 0.2,
     "min_track": 0.09,
     "min_via_land": 0.3,
     "min_drill": 0.2
@@ -153,209 +153,209 @@
   },
   "jlc": {
    "state": "failed",
-   "total": 1444,
+   "total": 1382,
    "classes": {
     "Safe Spacing: Track to Track": {
-     "count": 108,
-     "worst": 0.0966,
+     "count": 82,
+     "worst": 0.0967,
      "examples": [
       {
-       "x": 139.2202,
-       "y": 121.282,
+       "x": 114.866,
+       "y": 118.5196,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [EE_WC] on F.Cu",
-       "b": "track [CAM_I2C0_SDA] on F.Cu",
-       "got": 0.0967,
+       "a": "track [SIO1_P] on F.Cu",
+       "b": "track [SIO0_P] on F.Cu",
+       "got": 0.0975,
        "need": 0.102
       },
       {
-       "x": 139.2202,
-       "y": 119.4332,
+       "x": 114.6924,
+       "y": 118.346,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [EE_WC] on F.Cu",
-       "b": "track [CAM_I2C0_SDA] on F.Cu",
-       "got": 0.0967,
+       "a": "track [SIO1_P] on F.Cu",
+       "b": "track [SIO0_P] on F.Cu",
+       "got": 0.0975,
        "need": 0.102
       },
       {
-       "x": 139.2202,
-       "y": 121.282,
+       "x": 114.866,
+       "y": 118.5196,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [EE_WC] on F.Cu",
-       "b": "track [CAM_I2C0_SDA] on F.Cu",
-       "got": 0.0967,
+       "a": "track [SIO1_P] on F.Cu",
+       "b": "track [SIO0_P] on F.Cu",
+       "got": 0.0975,
        "need": 0.102
       },
       {
-       "x": 124.2933,
-       "y": 117.2183,
+       "x": 110.5782,
+       "y": 120.327,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+3V3] on F.Cu",
-       "b": "track [DES_CFG1] on F.Cu",
-       "got": 0.0967,
+       "a": "track [CAM1_PWR] on F.Cu",
+       "b": "track [CAM0_PWR] on F.Cu",
+       "got": 0.0968,
        "need": 0.102
       },
       {
-       "x": 127.8192,
-       "y": 117.2183,
+       "x": 110.8466,
+       "y": 120.0586,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+3V3] on F.Cu",
-       "b": "track [DES_CFG1] on F.Cu",
-       "got": 0.0967,
+       "a": "track [CAM1_PWR] on F.Cu",
+       "b": "track [CAM0_PWR] on F.Cu",
+       "got": 0.0968,
        "need": 0.102
       },
       {
-       "x": 124.2933,
-       "y": 117.2183,
+       "x": 110.8466,
+       "y": 120.0586,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+3V3] on F.Cu",
-       "b": "track [DES_CFG1] on F.Cu",
-       "got": 0.0967,
+       "a": "track [CAM1_PWR] on F.Cu",
+       "b": "track [CAM0_PWR] on F.Cu",
+       "got": 0.0968,
        "need": 0.102
       },
       {
-       "x": 131.0243,
-       "y": 109.0883,
+       "x": 122.4483,
+       "y": 117.0456,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+5V] on F.Cu",
-       "b": "track [CAM_I2C0_SDA] on F.Cu",
-       "got": 0.0979,
+       "a": "track [SIO0_N] on F.Cu",
+       "b": "track [SIO0_P] on F.Cu",
+       "got": 0.0968,
        "need": 0.102
       },
       {
-       "x": 133.9452,
-       "y": 109.0883,
+       "x": 121.2247,
+       "y": 118.2691,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+5V] on F.Cu",
-       "b": "track [CAM_I2C0_SDA] on F.Cu",
-       "got": 0.0979,
+       "a": "track [SIO0_N] on F.Cu",
+       "b": "track [SIO0_P] on F.Cu",
+       "got": 0.0968,
        "need": 0.102
       }
      ]
     },
     "Safe Spacing: SMD Pad to Track": {
-     "count": 169,
+     "count": 152,
      "worst": 0.0967,
      "examples": [
       {
-       "x": 114.1498,
-       "y": 116.95,
+       "x": 114.61,
+       "y": 117.1252,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [SIO1_P] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "C29.1 [SIO1_N]",
-       "got": 0.1263,
+       "got": 0.1054,
        "need": 0.152
       },
       {
-       "x": 112.1123,
-       "y": 115.7623,
+       "x": 115.25,
+       "y": 117.1252,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GMSL1_COAX] on F.Cu",
-       "b": "R11.1 [SIO0_T]",
-       "got": 0.1155,
+       "a": "track [DES_XRES] on F.Cu",
+       "b": "C29.2 [SIO1_T]",
+       "got": 0.1054,
        "need": 0.152
       },
       {
-       "x": 113.5513,
-       "y": 117.63,
+       "x": 114.2134,
+       "y": 117.0866,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GMSL1_COAX] on F.Cu",
-       "b": "C25.2 [GMSL0_COAX]",
-       "got": 0.1085,
+       "a": "track [DES_XRES] on F.Cu",
+       "b": "C29.1 [SIO1_N]",
+       "got": 0.1414,
        "need": 0.152
       },
       {
-       "x": 114.46,
-       "y": 118.1956,
+       "x": 112.2928,
+       "y": 113.5778,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GMSL1_COAX] on F.Cu",
-       "b": "C28.1 [SIO1_P]",
-       "got": 0.0972,
+       "a": "track [GND] on F.Cu",
+       "b": "U2.6 [CAM0_PWR]",
+       "got": 0.1033,
        "need": 0.152
       },
       {
-       "x": 113.5513,
-       "y": 117.9425,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [GMSL1_COAX] on F.Cu",
-       "b": "C25.2 [GMSL0_COAX]",
-       "got": 0.1085,
-       "need": 0.152
-      },
-      {
-       "x": 114.003,
-       "y": 118.147,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [GMSL1_COAX] on F.Cu",
-       "b": "C28.1 [SIO1_P]",
-       "got": 0.1466,
-       "need": 0.152
-      },
-      {
-       "x": 107.5036,
-       "y": 116.6964,
+       "x": 107.4998,
+       "y": 116.7002,
        "layers": [
         "F.Cu"
        ],
        "a": "track [GMSL1_COAX] on F.Cu",
        "b": "J21.2 [GND]",
-       "got": 0.123,
+       "got": 0.1336,
        "need": 0.152
       },
       {
-       "x": 112.05,
-       "y": 104.8152,
+       "x": 111.6918,
+       "y": 104.2034,
        "layers": [
         "F.Cu"
        ],
        "a": "track [CAM3_PWR] on F.Cu",
        "b": "R16.2 [CAM3_POC]",
-       "got": 0.1054,
+       "got": 0.1146,
+       "need": 0.152
+      },
+      {
+       "x": 111.6408,
+       "y": 104.2508,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [CAM3_PWR] on F.Cu",
+       "b": "R16.2 [CAM3_POC]",
+       "got": 0.0971,
+       "need": 0.152
+      },
+      {
+       "x": 110.4655,
+       "y": 103.9945,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [CAM3_PWR] on F.Cu",
+       "b": "L24.2 [GMSL3_COAX]",
+       "got": 0.1424,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Track": {
-     "count": 8,
-     "worst": 0.16,
+     "count": 24,
+     "worst": 0.1005,
      "examples": [
       {
-       "x": 110.3566,
-       "y": 111.2566,
+       "x": 137.374,
+       "y": 104.7425,
        "layers": [
-        "F.Cu"
+        "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [CAM1_PWR] on F.Cu",
-       "got": 0.1797,
+       "b": "track [GND] on B.Cu",
+       "got": 0.24,
        "need": 0.254
       },
       {
@@ -370,36 +370,25 @@
        "need": 0.254
       },
       {
-       "x": 137.374,
-       "y": 104.7425,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "track [GND] on B.Cu",
-       "got": 0.24,
-       "need": 0.254
-      },
-      {
-       "x": 110.3293,
-       "y": 108.7469,
+       "x": 110.3216,
+       "y": 106.034,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
        "b": "track [CAM3_PWR] on B.Cu",
-       "got": 0.2164,
+       "got": 0.2317,
        "need": 0.254
       },
       {
-       "x": 110.3293,
-       "y": 107.2717,
+       "x": 134.664,
+       "y": 108.0575,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [CAM3_PWR] on B.Cu",
-       "got": 0.2164,
+       "b": "track [+1V8] on B.Cu",
+       "got": 0.16,
        "need": 0.254
       },
       {
@@ -414,25 +403,36 @@
        "need": 0.254
       },
       {
-       "x": 134.664,
-       "y": 108.0575,
+       "x": 116.3,
+       "y": 106.63,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [+1V8] on B.Cu",
-       "got": 0.16,
+       "b": "track [CAM1_PWR] on B.Cu",
+       "got": 0.165,
        "need": 0.254
       },
       {
-       "x": 113.2986,
-       "y": 112.651,
+       "x": 111.175,
+       "y": 107.275,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [POC_ISET] on B.Cu",
-       "got": 0.2021,
+       "b": "track [CAM1_PWR] on B.Cu",
+       "got": 0.225,
+       "need": 0.254
+      },
+      {
+       "x": 112.1,
+       "y": 106.605,
+       "layers": [
+        "B.Cu"
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "track [CAM1_PWR] on B.Cu",
+       "got": 0.115,
        "need": 0.254
       }
      ]
@@ -588,145 +588,112 @@
      ]
     },
     "Safe Spacing: Track to Via": {
-     "count": 281,
-     "worst": 0.0949,
+     "count": 282,
+     "worst": 0.0966,
      "examples": [
       {
-       "x": 118.2082,
-       "y": 116.6165,
+       "x": 111.4026,
+       "y": 115.7029,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [DES_X2] on F.Cu",
+       "a": "track [CAM0_PWR] on F.Cu",
        "b": "via [DES_XRES]",
-       "got": 0.1201,
+       "got": 0.0994,
        "need": 0.152
       },
       {
-       "x": 118.078,
-       "y": 116.5992,
+       "x": 120.7677,
+       "y": 105.8614,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [DES_X2] on F.Cu",
-       "b": "via [DES_XRES]",
-       "got": 0.0967,
-       "need": 0.152
-      },
-      {
-       "x": 118.078,
-       "y": 117.2055,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SIO1_N] on F.Cu",
+       "a": "track [DES_CFG0] on F.Cu",
        "b": "via [DES_XRES]",
        "got": 0.0967,
        "need": 0.152
       },
       {
-       "x": 118.2082,
-       "y": 116.6165,
+       "x": 135.9683,
+       "y": 116.2,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [DES_X2] on F.Cu",
-       "b": "via [DES_XRES]",
-       "got": 0.1201,
+       "a": "track [CSI0_CLK_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.138,
        "need": 0.152
       },
       {
-       "x": 136.955,
-       "y": 114.6793,
+       "x": 113.2363,
+       "y": 115.1837,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [CSI0_D1_P] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "via [GND]",
-       "got": 0.133,
+       "got": 0.1167,
        "need": 0.152
       },
       {
-       "x": 137.0649,
-       "y": 114.7116,
+       "x": 113.02,
+       "y": 115.1042,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [CSI0_D1_P] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1087,
+       "got": 0.0967,
        "need": 0.152
       },
       {
-       "x": 137.0649,
-       "y": 114.7116,
+       "x": 113.7701,
+       "y": 103.9,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [CSI0_D1_P] on F.Cu",
+       "a": "track [CAM3_POC] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1087,
+       "got": 0.1053,
        "need": 0.152
       },
       {
-       "x": 137.1736,
-       "y": 114.7814,
+       "x": 113.6942,
+       "y": 103.6758,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [CSI0_D1_P] on F.Cu",
+       "a": "track [CAM3_POC] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1098,
+       "got": 0.1391,
+       "need": 0.152
+      },
+      {
+       "x": 128.8154,
+       "y": 117.85,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [+3V3] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1442,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: SMD Pad to Via": {
-     "count": 28,
-     "worst": 0.0972,
+     "count": 26,
+     "worst": 0.0976,
      "examples": [
       {
-       "x": 137.6929,
-       "y": 121.0489,
+       "x": 120.9174,
+       "y": 105.33,
        "layers": [
         "F.Cu"
        ],
-       "a": "U7.8 [+3V3]",
-       "b": "via [GND]",
-       "got": 0.1031,
-       "need": 0.152
-      },
-      {
-       "x": 132.6695,
-       "y": 115.3534,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "C18.1 [+1V0]",
-       "b": "via [GND]",
-       "got": 0.1463,
-       "need": 0.152
-      },
-      {
-       "x": 134.8913,
-       "y": 121.0484,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "U7.1 [+3V3]",
-       "b": "via [GND]",
-       "got": 0.1046,
-       "need": 0.152
-      },
-      {
-       "x": 125.5475,
-       "y": 113.4,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "U1.33 []",
-       "b": "via [GND]",
-       "got": 0.105,
+       "a": "C3.1 [DES_X2]",
+       "b": "via [DES_XRES]",
+       "got": 0.1082,
        "need": 0.152
       },
       {
@@ -752,6 +719,28 @@
        "need": 0.152
       },
       {
+       "x": 134.8913,
+       "y": 121.0484,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "U7.1 [+3V3]",
+       "b": "via [GND]",
+       "got": 0.1046,
+       "need": 0.152
+      },
+      {
+       "x": 132.6695,
+       "y": 115.3534,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "C18.1 [+1V0]",
+       "b": "via [GND]",
+       "got": 0.1463,
+       "need": 0.152
+      },
+      {
        "x": 112.42,
        "y": 109.7,
        "layers": [
@@ -763,58 +752,91 @@
        "need": 0.152
       },
       {
-       "x": 114.2424,
-       "y": 116.216,
+       "x": 125.5475,
+       "y": 113.4,
        "layers": [
         "F.Cu"
        ],
-       "a": "R13.1 [SIO1_T]",
-       "b": "via [SIO1_P]",
-       "got": 0.1165,
+       "a": "U1.33 []",
+       "b": "via [GND]",
+       "got": 0.105,
+       "need": 0.152
+      },
+      {
+       "x": 137.6929,
+       "y": 121.0489,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "U7.8 [+3V3]",
+       "b": "via [GND]",
+       "got": 0.1031,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Via": {
-     "count": 211,
+     "count": 195,
      "worst": 0.1005,
      "examples": [
       {
-       "x": 118.9565,
-       "y": 106.5316,
+       "x": 120.7677,
+       "y": 105.8878,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
        "b": "via [DES_XRES]",
-       "got": 0.1005,
+       "got": 0.1944,
        "need": 0.254
       },
       {
-       "x": 110.4418,
-       "y": 108.7469,
+       "x": 130.6,
+       "y": 105.905,
+       "layers": [
+        "B.Cu"
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [GND]",
+       "got": 0.16,
+       "need": 0.254
+      },
+      {
+       "x": 110.4341,
+       "y": 108.9533,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
        "b": "via [CAM3_PWR]",
-       "got": 0.1164,
+       "got": 0.1317,
        "need": 0.254
       },
       {
-       "x": 117.6961,
-       "y": 106.5347,
+       "x": 116.45,
+       "y": 106.58,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [DES_X2]",
-       "got": 0.1005,
+       "b": "via [CAM1_PWR]",
+       "got": 0.19,
        "need": 0.254
       },
       {
-       "x": 118.1492,
-       "y": 117.161,
+       "x": 129.0992,
+       "y": 106.5363,
+       "layers": [
+        "B.Cu"
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [DES_CFG1]",
+       "got": 0.1026,
+       "need": 0.254
+      },
+      {
+       "x": 111.9162,
+       "y": 115.9413,
        "layers": [
         "In1.Cu"
        ],
@@ -824,8 +846,8 @@
        "need": 0.254
       },
       {
-       "x": 119.2317,
-       "y": 106.8069,
+       "x": 120.9623,
+       "y": 105.371,
        "layers": [
         "In1.Cu"
        ],
@@ -835,30 +857,8 @@
        "need": 0.254
       },
       {
-       "x": 120.003,
-       "y": 117.1305,
-       "layers": [
-        "In1.Cu"
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [SIO1_P]",
-       "got": 0.1005,
-       "need": 0.254
-      },
-      {
-       "x": 114.3249,
-       "y": 116.4237,
-       "layers": [
-        "In1.Cu"
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [SIO1_P]",
-       "got": 0.1005,
-       "need": 0.254
-      },
-      {
-       "x": 110.5074,
-       "y": 118.9618,
+       "x": 110.2474,
+       "y": 118.6946,
        "layers": [
         "In1.Cu"
        ],
@@ -870,48 +870,36 @@
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Hole": {
-     "count": 211,
-     "worst": 0.2255,
+     "count": 192,
+     "worst": 0.2005,
      "examples": [
       {
-       "x": 118.9565,
-       "y": 106.5941,
+       "x": 116.45,
+       "y": 106.605,
        "layers": [
         "B.Cu",
         12
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [DES_XRES]",
-       "got": 0.2255,
+       "b": "via [CAM1_PWR]",
+       "got": 0.24,
        "need": 0.254
       },
       {
-       "x": 110.3793,
-       "y": 108.7469,
+       "x": 129.0992,
+       "y": 106.5988,
        "layers": [
         "B.Cu",
         12
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [CAM3_PWR]",
-       "got": 0.2414,
+       "b": "via [DES_CFG1]",
+       "got": 0.2276,
        "need": 0.254
       },
       {
-       "x": 117.6961,
-       "y": 106.5972,
-       "layers": [
-        "B.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [DES_X2]",
-       "got": 0.2255,
-       "need": 0.254
-      },
-      {
-       "x": 118.1331,
-       "y": 117.1006,
+       "x": 111.8537,
+       "y": 115.9413,
        "layers": [
         "In1.Cu",
         12
@@ -922,8 +910,8 @@
        "need": 0.254
       },
       {
-       "x": 119.1692,
-       "y": 106.8069,
+       "x": 120.9181,
+       "y": 105.4152,
        "layers": [
         "In1.Cu",
         12
@@ -934,32 +922,8 @@
        "need": 0.254
       },
       {
-       "x": 120.003,
-       "y": 117.068,
-       "layers": [
-        "In1.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [SIO1_P]",
-       "got": 0.2255,
-       "need": 0.254
-      },
-      {
-       "x": 114.2624,
-       "y": 116.4237,
-       "layers": [
-        "In1.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [SIO1_P]",
-       "got": 0.2255,
-       "need": 0.254
-      },
-      {
-       "x": 110.5074,
-       "y": 118.8993,
+       "x": 110.1849,
+       "y": 118.6946,
        "layers": [
         "In1.Cu",
         12
@@ -968,24 +932,49 @@
        "b": "via [GMSL1_COAX]",
        "got": 0.2255,
        "need": 0.254
+      },
+      {
+       "x": 115.8967,
+       "y": 118.2394,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [GMSL1_COAX]",
+       "got": 0.2255,
+       "need": 0.254
+      },
+      {
+       "x": 112.8496,
+       "y": 109.5254,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [CAM3_PWR]",
+       "got": 0.2255,
+       "need": 0.254
+      },
+      {
+       "x": 110.3488,
+       "y": 108.8982,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [CAM3_PWR]",
+       "got": 0.2255,
+       "need": 0.254
       }
      ]
     },
     "Safe Spacing: Via to Via": {
-     "count": 14,
-     "worst": 0.0968,
+     "count": 9,
+     "worst": 0.0999,
      "examples": [
-      {
-       "x": 114.28,
-       "y": 114.6302,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GND]",
-       "b": "via [POC_ISET]",
-       "got": 0.11,
-       "need": 0.152
-      },
       {
        "x": 116.125,
        "y": 112.3,
@@ -998,14 +987,36 @@
        "need": 0.152
       },
       {
-       "x": 110.234,
-       "y": 118.684,
+       "x": 114.2754,
+       "y": 114.587,
        "layers": [
         "F.Cu"
        ],
-       "a": "via [GMSL1_COAX]",
-       "b": "via [CAM1_PWR]",
-       "got": 0.0968,
+       "a": "via [GND]",
+       "b": "via [POC_ISET]",
+       "got": 0.106,
+       "need": 0.152
+      },
+      {
+       "x": 118.9736,
+       "y": 114.0598,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [GND]",
+       "b": "via [DES_CAP_B]",
+       "got": 0.117,
+       "need": 0.152
+      },
+      {
+       "x": 129.9338,
+       "y": 107.3901,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [GND]",
+       "b": "via [+1V2]",
+       "got": 0.1263,
        "need": 0.152
       },
       {
@@ -1020,58 +1031,47 @@
        "need": 0.152
       },
       {
-       "x": 128.9334,
-       "y": 117.685,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [+1V0]",
-       "b": "via [GND]",
-       "got": 0.1352,
-       "need": 0.152
-      },
-      {
-       "x": 116.4004,
-       "y": 112.0102,
+       "x": 138.6559,
+       "y": 122.3397,
        "layers": [
         "F.Cu"
        ],
        "a": "via [CAM_I2C0_SCL]",
        "b": "via [CAM_I2C0_SDA]",
+       "got": 0.0999,
+       "need": 0.152
+      },
+      {
+       "x": 114.8379,
+       "y": 114.5494,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [POC_ISET]",
+       "b": "via [CAM_I2C0_SCL]",
+       "got": 0.1242,
+       "need": 0.152
+      },
+      {
+       "x": 124.9099,
+       "y": 111.1451,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [CSI0_D1_N]",
+       "b": "via [DES_CFG1]",
        "got": 0.1013,
-       "need": 0.152
-      },
-      {
-       "x": 115.4604,
-       "y": 114.7647,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [SIO2_P]",
-       "b": "via [SIO2_N]",
-       "got": 0.1185,
-       "need": 0.152
-      },
-      {
-       "x": 115.9001,
-       "y": 116.2179,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [DES_LOCK]",
-       "b": "via [CAM_RST_N]",
-       "got": 0.136,
        "need": 0.152
       }
      ]
     },
     "Track Error": {
-     "count": 402,
+     "count": 408,
      "worst": null,
      "examples": [
       {
-       "x": 119.5733,
-       "y": 116.7184,
+       "x": 122.4472,
+       "y": 105.3328,
        "layers": [
         "F.Cu"
        ],
@@ -1081,8 +1081,8 @@
        "need": null
       },
       {
-       "x": 121.8266,
-       "y": 105.9534,
+       "x": 116.6434,
+       "y": 117.2004,
        "layers": [
         "F.Cu"
        ],
@@ -1103,8 +1103,8 @@
        "need": null
       },
       {
-       "x": 119.9648,
-       "y": 106.8069,
+       "x": 113.4828,
+       "y": 115.9018,
        "layers": [
         "F.Cu"
        ],
@@ -1114,8 +1114,8 @@
        "need": null
       },
       {
-       "x": 118.7373,
-       "y": 116.8951,
+       "x": 119.4207,
+       "y": 116.8711,
        "layers": [
         "F.Cu"
        ],
@@ -1125,34 +1125,34 @@
        "need": null
       },
       {
-       "x": 114.9125,
-       "y": 112.55,
+       "x": 121.4911,
+       "y": 105.5656,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "",
        "got": null,
        "need": null
       },
       {
-       "x": 129.575,
-       "y": 117.85,
+       "x": 112.8746,
+       "y": 115.0333,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "",
        "got": null,
        "need": null
       },
       {
-       "x": 133.08,
-       "y": 105.5,
+       "x": 113.3415,
+       "y": 115.1746,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
+       "a": "track [DES_XRES] on F.Cu",
        "b": "",
        "got": null,
        "need": null
@@ -1179,7 +1179,7 @@
   },
   "ipc356": {
    "pad_records": 333,
-   "via_records": 186,
+   "via_records": 179,
    "differ": 0,
    "isolated_pads_of_open_nets": 0,
    "only_ours": [],
@@ -1192,7 +1192,6 @@
   "buildType": "unknown"
  },
  "kicad_drc_all_severities": {
-  "track_dangling (warning)": 1,
   "via_dangling (warning)": 1
  },
  "unmapped_rules": [
@@ -1236,5 +1235,6 @@
  "verdict": "AGREES",
  "reasons": [
   "same copper, same netlist, same open connections, nothing unexplained under our limits"
- ]
+ ],
+ "source_sha256": "677f03f6721d400f8c10ce85da5ba49a8788fb93da5fc58ee42f0572ce22e6c8"
 }

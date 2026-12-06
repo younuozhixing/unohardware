@@ -69,7 +69,7 @@ def close(slug):
     errors, opened = route._save_checked(board, dst)
     print(f"{slug}: {len(opened)} open, rule check {errors or 'clean'}", flush=True)
     tried = set()
-    while opened and (not errors or os.environ.get("CLOSE_WITH_ERRORS") == "1"):
+    while opened and (not errors or route._flag("CLOSE_WITH_ERRORS")):
         todo = [p for p in _open_ends(opened) if p not in tried]
         if not todo:
             break
@@ -111,6 +111,7 @@ def close(slug):
     for ext in KEPT:
         if os.path.exists(dst[:-10] + ext + ".keep"):
             os.remove(dst[:-10] + ext + ".keep")
+    route._keep(dst)                 # the run finished: route.py's exit hook must not put the board back
     return len(opened), errors
 
 
@@ -126,11 +127,30 @@ def tight():
     maze.find.__defaults__ = tuple(defaults)
 
 
+def _radii(default):
+    """The lifting radii from CLOSE_RADII ("1.6,2.0"), or a sentence saying what is wrong with it:
+    a bad setting is a typo in a shell, not a traceback from the middle of a close."""
+    raw = os.environ.get("CLOSE_RADII")
+    if not raw:
+        return default
+    try:
+        out = tuple(float(v) for v in raw.split(","))
+    except ValueError:
+        raise SystemExit(f"CLOSE_RADII must be comma-separated millimetres, as 1.6,2.0, not {raw!r}")
+    if any(v <= 0 for v in out):
+        raise SystemExit(f"CLOSE_RADII must be positive, not {raw}")
+    return out
+
+
 if __name__ == "__main__":
-    if os.environ.get("CLOSE_TIGHT") == "1":
+    if route._flag("CLOSE_TIGHT"):
         tight()
-    if os.environ.get("CLOSE_RADII"):                # e.g. "1.6,2.0": a pin whose way out is closed further off
-        RADII = tuple(float(v) for v in os.environ["CLOSE_RADII"].split(","))
+    RADII = _radii(RADII)
     for name in sys.argv[1:]:
+        if name not in route.BOARDS:
+            raise SystemExit(f"unknown board {name}; choose from {', '.join(route.BOARDS)}")
+        if not os.path.exists(os.path.join(ROOT, "routed", name + ".kicad_pcb")):
+            print(f"{name}: no routed board; run make route first")
+            continue
         left, errors = close(name)
         print(f"{name}: {left} connections left, rule check: {errors or 'none'}")

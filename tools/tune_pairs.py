@@ -15,6 +15,7 @@ by side only where the router already did, and a serpentine costs some return lo
 It brings the skew inside the tolerance, which is what the link budget needs.
 """
 import csv
+import io
 import json
 import math
 import os
@@ -252,7 +253,7 @@ def open_nets(path):
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "drc.json")
         subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path],
-                       check=True, capture_output=True)
+                       check=True, capture_output=True, timeout=1800)
         report = json.load(open(out))
     nets = set()
     for u in report.get("unconnected_items", []):
@@ -350,7 +351,7 @@ def reroute(path, slug, base, baseline, open_before):
             for first, off_planes in STYLES:
                 board, _ = _lay_again(path, slug, *layouts[n])
                 pcbnew.ZONE_FILLER(board).Fill(board.Zones())
-                pcbnew.SaveBoard(path, board)
+                kicad.save_board(board, path)
                 _teeth(path, base, first, off_planes)
                 if skews(pcbnew.LoadBoard(path))[base] <= SKEW_MAX and unrouted(path) <= open_before and not any(
                         k > baseline.get(kind, 0) for kind, k in kicad.check(path).items()):
@@ -376,7 +377,7 @@ def _teeth(path, base, first, off_planes):
             if add_detour(board, short, need, clear, first, off_planes, scale) <= 0:
                 break
             pcbnew.ZONE_FILLER(board).Fill(board.Zones())      # the planes must give way to the teeth
-            pcbnew.SaveBoard(path, board)
+            kicad.save_board(board, path)
 
 
 def tune(slug):
@@ -434,10 +435,11 @@ def save(rows, boards):
     path = os.path.join(ROOT, "routed", "pairs.csv")
     fields = ["board", "pair", "before_mm", "after_mm", "state"]
     keep = [r for r in previous() if r["board"] not in boards]
-    with open(path, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fields)
-        w.writeheader()
-        w.writerows(sorted(keep + rows, key=lambda r: (r["board"], r["pair"])))
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=fields)
+    w.writeheader()
+    w.writerows(sorted(keep + rows, key=lambda r: (r["board"], r["pair"])))
+    kicad.atomic_write(path, buf.getvalue())
 
 
 def main():

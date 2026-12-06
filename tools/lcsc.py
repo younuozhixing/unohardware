@@ -18,11 +18,14 @@ does not return is reported, not replaced.
 """
 import csv
 import datetime
+import io
 import json
 import os
 import subprocess
 import sys
 import time
+
+from model import atomic_write
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "tools", "lcsc.csv")
@@ -107,10 +110,11 @@ def refresh():
         want = plain(r["mpn"].split(" ", 1)[-1])
         if listed and want not in listed and listed not in want:
             problems.append(f"{r['part']}: {code} is listed as {c.get('componentModelEn')}, the table says {r['mpn']}")
-    with open(TABLE, "w", newline="") as f:
-        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, FIELDS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    atomic_write(TABLE, buf.getvalue())
     for p in problems:
         print("CHECK " + p)
     for p in failed:

@@ -12,6 +12,7 @@ import json
 import os
 
 import cooling
+import kicad
 from model import BH, BW, GAP_ADAPTER, GAP_COMPUTE, GAP_FRAME, PCB, ROOT, err, height, part_class
 
 C = 0.25            # clearance between board edge and wall
@@ -37,9 +38,9 @@ VENT_W, VENT_H, VENT_PITCH, VENT_SLANT = 1.4, 3.4, 3.6, 25     # slanted vent sl
 FIN_TAPER = 3.0                             # the fins' top corners are cut back at both ends
 FOOT_D, FOOT_DEPTH = 6.2, 0.5               # recesses for four 6 mm stick-on feet
 LOGO = "UNO"                                # engraved 0.15 mm deep in the face of the outer fin
-# Heat-sink fins on the lid: skived, many and thin. tools/cooling.py picked this as the best at 10 mm height
+# Heat-sink fins on the lid: skived, many and thin. tools/cooling.py picked this as the best at 12 mm height
 # with gaps no narrower than 1 mm (dust): the fan pushes about as much air and the fins have twice the area.
-FIN, FIN_T, FIN_PITCH, FIN_N = 10.0, 0.6, 1.6, 22
+FIN, FIN_T, FIN_PITCH, FIN_N = 12.0, 0.6, 1.6, 22
 R_SINK_MAX = 2.6                            # K/W, heat-sink base to air: 12 W peak then rises about 30 K
 FAN, FAN_T, FAN_HOLES = 30.0, 6.5, 24.0     # Sunon MF30060V1, 30 x 30 x 6.5 mm, recessed flush into the fins
 FAN_PART = "MF30060V1-1000U-A99"
@@ -534,8 +535,7 @@ if (part == "clash") intersection() {{ union() {{ half_a(); half_b(); lid(); doo
 }}
 """
     os.makedirs(os.path.join(ROOT, "case"), exist_ok=True)
-    with open(os.path.join(ROOT, "case", name + ".scad"), "w") as f:
-        f.write(scad)
+    kicad.atomic_write(os.path.join(ROOT, "case", name + ".scad"), scad)
     return dict(length=size[0], width=size[1], height=round(size[2], 1), fin=FIN, fan=f"{FAN:g} x {FAN:g} x {FAN_T:g}",
                 shell=round(z["top"], 1), lid=LID + FIN, fin_area=round(fin_area(size[0], size[1]), 4), cooling=cool,
                 fins=f"{FIN_N} x {FIN_T:g} mm at {FIN_PITCH:g} mm",
