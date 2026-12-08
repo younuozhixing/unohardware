@@ -16,3 +16,5 @@ cosim/build/
 lceda/
 .claude/settings.local.json
 .claude/worktrees/
+routed/~*.lck
+routed/*.keep
