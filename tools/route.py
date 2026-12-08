@@ -128,6 +128,63 @@ BOARDS = {
     "uno_som": ("compute-board", PLANES["uno_som"], 20),
 }
 
+# Nets laid and locked before the autorouter, on boards where the crossing has no room left once
+# everything else is routed: the 4-camera adapter's camera I2C bus runs from the power protector (U2)
+# to the deserializer (U1), and four complete routes, the deep close and every via treatment left
+# U2.14 stranded west of a wall of supply and SIO verticals on F.Cu and the DES picket on B.Cu. On
+# the empty board the path is clear, so it is laid first and the router works around it.
+PRE_ROUTE = {
+    "uno_adp_gmsl": [("CAM_I2C0_SCL", ("U2", "14"), ("U1", "29"))],
+    # The compute board's USB3 receive lanes were tried here: pre-laying one side pushed the open
+    # onto its partner, and pre-laying both left four open against two from a plain route. They are
+    # left to the autorouter and the close.
+    "uno_compute": [],
+    # The 12-camera card was tried with pre-routes too: five left 11 open and two shorts, two short
+    # local links left 6 open and three shorts against 5 open for a plain route. All locked paths cut
+    # the deserializer areas apart, so this card is left entirely to the router and the close.
+    "uno_adp_gmsl12": [],
+}
+
+
+def pre_route(board, slug, rules, plane_layers):
+    """Lay and lock the nets PRE_ROUTE names, before the autorouter runs."""
+    todo = PRE_ROUTE.get(slug)
+    if not todo:
+        return
+    blind = _blind_span(board)
+    enabled = set(board.GetEnabledLayers().CuStack())
+    for net, (ref_a, pin_a), (ref_b, pin_b), *rest in todo:
+        pads = []
+        for ref, pin in ((ref_a, pin_a), (ref_b, pin_b)):
+            fp = board.FindFootprintByReference(ref)
+            pads.append(next((p for p in fp.Pads() if p.GetNumber() == pin), None) if fp else None)
+        if any(p is None for p in pads):
+            print(f"{slug}: pre-route {net}: a pad is missing; left to the router")
+            continue
+        a = (pads[0].GetPosition().x / 1e6, pads[0].GetPosition().y / 1e6,
+             [l for l in pads[0].GetLayerSet().CuStack() if l in enabled][:1])
+        b = (pads[1].GetPosition().x / 1e6, pads[1].GetPosition().y / 1e6,
+             [l for l in pads[1].GetLayerSet().CuStack() if l in enabled][:1])
+        info = board.FindNet(net)
+        cls = info.GetNetClassName() if info else ""
+        width = class_widths(board, slug).get(cls)          # {layer id: mm}, its impedance
+        if not width:
+            classes = board.GetDesignSettings().m_NetSettings.GetNetclasses()
+            nc = next((v for k, v in classes.items() if str(k) == cls), None)
+            width = nc.GetTrackWidth() / 1e6 if nc else rules.track_w
+        if rest:                                             # a branch that only needs a thinner line
+            width = rest[0]
+        path = maze.find(board, net, a, b, width, rules, plane_layers, sys.modules[__name__], blind=blind)
+        if not path:
+            print(f"{slug}: pre-route {net}: no path on the empty board; left to the router")
+            continue
+        maze.draw(board, net, path, width, rules, sys.modules[__name__], blind)
+        for t in board.GetTracks():
+            if t.GetNetname() == net:
+                t.SetLocked(True)
+        print(f"{slug}: pre-routed {net} from {ref_a}.{pin_a} to {ref_b}.{pin_b}: "
+              f"{len(path)} points, locked; the router works around it")
+
 
 def add_planes(board, planes):
     box = board.GetBoardEdgesBoundingBox()
@@ -1698,6 +1755,9 @@ def _route(slug, minutes):
     dsn, ses = dst[:-10] + ".dsn", dst[:-10] + ".ses"
     board = pcbnew.LoadBoard(src)
     add_planes(board, planes)
+    # Nets that must be laid on the empty board and locked before anything else (PRE_ROUTE): the
+    # supply copper, fanout and plane vias placed after this all keep clear of their tracks.
+    pre_route(board, slug, rules_for(board), {board.GetLayerID(name) for name in planes})
     # The pads the generator kept clear under (kicad.RESERVED): a through via in each, now that no
     # other net's track passes under it; filled and capped, locked for the autorouter.
     for ref_pad in kicad.RESERVED.get(slug, []):

@@ -9,7 +9,7 @@ Common to both:
 - No mounting holes: the case grips a tab in the middle of each short edge. The generated boards here are placement and nets; the routed copies are in `routed/`. As routed on 25 Nov, with the plane layers closed to signal tracks, all three cards route completely and pass `make release`: no open connection, no rule-check error, every pair matched, no FAIL in the signal- and power-integrity audit. Each section below says first what that took, then what the card took to route at all on 22 and 23 Nov. Every card now has a few filled and capped vias (in a supply pad, a socket's ground pin or a package's exposed pad); its release README counts them, because the drill files do not say which they are.
 
 
-## ADP-H: HDMI cable, up to 1 m (40 x 24 mm)
+## ADP-H: HDMI cable, up to 1 m (60 x 24 mm)
 
 `kicad/uno_adp_hdmi.kicad_pcb`, 76 parts, **eight layers** on the capture board's build since 23 Nov.
 
@@ -36,7 +36,7 @@ Limits:
 - These sockets are not HDMI. Label them: a display plugged in by mistake could be damaged.
 - HDMI bridge chips were rejected because they pass only RGB/YUV, not RAW10.
 
-## ADP-G: GMSL2, over 1 m (40 x 24 mm)
+## ADP-G: GMSL2, over 1 m (60 x 24 mm)
 
 `kicad/uno_adp_gmsl.kicad_pcb`, 77 parts. VCAM is 12 V from the compute board, through J2 (1.18 A for four cameras at the 45.3 k current limit). The deserializer is strapped to I2C address 0x27, coax, GMSL2 at 6 Gbps. It has the same outline as the HDMI card and fits the same case.
 
@@ -47,7 +47,7 @@ Limits:
 - Power over coax per port, circuit M-2L-300-01 from ADI's GMSL2 hardware design guide (Table 5): Murata LQW18CNR65J00D (650 nH) on the line, then LQW32FT470M0HL (47 µH) in parallel with 1.5 k to the protected supply. ADI evaluated it against the channel specification but says each design must verify it.
 - Coax connectors J20 to J23: four Hirose U.FL-R-SMT-1 receptacles, 2.5 mm high when mated. Each takes a micro-coax pigtail that leaves through a plug opening of the case and ends in the panel connector the camera cable needs (FAKRA or mini-FAKRA pigtails are stock items). This replaces a 12 mm tall quad header that needed its own, taller case.
 
-## ADP-G12: twelve GMSL2 cameras (40 x 24 mm)
+## ADP-G12: twelve GMSL2 cameras (60 x 24 mm)
 
 `kicad/uno_adp_gmsl12.kicad_pcb`, 197 parts, same outline and case as the other cards, but **eight layers** on the capture board's build (0.28 mm vias on 0.15 mm drills, 0.09 mm track and gap, 嘉立创's published capability, 30 Nov), not four. Three MAX96724 each merge their four cameras onto one 2-lane CSI-2 port using virtual channels, so three of the four camera ports carry twelve cameras; the fourth stays free. All four ports go straight to the processor.
 

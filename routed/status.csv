@@ -1,7 +1,7 @@
 board,routed,unrouted,tracks,vias,violations
-uno_adp_gmsl,yes,0,968,179,none
-uno_adp_hdmi,yes,0,1462,325,none
-uno_adp_gmsl12,yes,0,2818,501,none
-uno_compute,yes,0,2226,544,none
-uno_capture,partly,4,8278,1159,hole_to_hole 13
-uno_som,partly,9,1062,365,none
+uno_adp_gmsl,yes,0,997,189,none
+uno_adp_hdmi,yes,0,1891,325,none
+uno_adp_gmsl12,partly,3,2834,488,none
+uno_compute,yes,0,2415,551,none
+uno_capture,partly,2,8502,1139,none
+uno_som,yes,0,1467,382,none

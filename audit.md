@@ -23,14 +23,14 @@ What was checked, what was found and fixed, and what is still unverified. Genera
 
 | Board | Size | Layers | Parts | Pads with a net | Nets | Connections to route |
 |---|---|---|---|---|---|---|
-| Capture | 52 x 36 mm | 12 | 284 | 1313 | 277 | 1038 |
-| HDMI adapter | 52 x 24 mm | 8 | 76 | 432 | 94 | 353 |
-| GMSL2 adapter | 52 x 24 mm | 4 | 77 | 295 | 80 | 222 |
-| 12-camera GMSL2 adapter | 52 x 24 mm | 8 | 197 | 641 | 145 | 511 |
-| Compute | 52 x 36 mm | 8 | 109 | 617 | 114 | 514 |
-| Module frame | 52 x 36 mm | 8 | 19 | 359 | 81 | 284 |
+| Capture | 60 x 40 mm | 12 | 284 | 1313 | 277 | 1038 |
+| HDMI adapter | 60 x 24 mm | 8 | 76 | 432 | 94 | 353 |
+| GMSL2 adapter | 60 x 24 mm | 4 | 77 | 295 | 80 | 222 |
+| 12-camera GMSL2 adapter | 60 x 24 mm | 8 | 197 | 641 | 145 | 511 |
+| Compute | 60 x 40 mm | 8 | 109 | 617 | 114 | 514 |
+| Module frame | 60 x 40 mm | 8 | 19 | 359 | 81 | 284 |
 
-Five of the six are routed and released (the three camera cards, the compute board and the module frame); the capture board is being routed again on the CBG256 package. The numbers above are the placed boards. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
+Four of the six are routed and released (the 4-camera GMSL2 card, the HDMI card, the compute board and the module frame). The capture board is at 2 open (CAN9_H and CAN8_T) and the 12-camera card at 3 (SIO0_P, +1V0, CAM_I2C1_SCL); both are rule-check clean otherwise, with every pair matched and hand-finish lists. The numbers above are the placed boards. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
 
 ## Fixed in this audit
 

@@ -1,0 +1,27 @@
+# Unobox hardware
+
+## Board size: 60 × 40 mm
+
+The capture board, the compute board and the module frame are **60 × 40 mm**. The
+size lives in `tools/model.py` as
+
+```python
+BW, BH = 60.0, 40.0
+```
+
+and those three generators take it from there (`Board(..., BW, BH, ...)`); do not
+override it per board or hard-code the old 52 × 36 anywhere.
+
+The three camera adapter cards are **60 × 24 mm** strips: they share `BW`, and
+`tools/adapters.py` centres a 24 mm strip on the 40 mm height (`y0 = (BH - height) / 2`)
+because their four sockets do not fit in less and their plug row mates the capture
+board's J2. Do not change their height to `BH` without moving the capture board's
+top-side parts under them and the case's plug openings.
+
+After changing or touching placement code, regenerate with `make boards` and require
+`all design checks passed`; the case, the 3D models and the viewer all follow the
+same numbers through `make models` / `make site`.
+
+Keep every placement expression edge- or cutout-relative (`BH - x`,
+`(BH - ch) / 2 + y`) rather than pinned to absolute coordinates, so the boards
+stay correct if the size changes again.

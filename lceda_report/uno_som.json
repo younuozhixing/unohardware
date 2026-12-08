@@ -44,25 +44,25 @@
    },
    {
     "what": "track segments",
-    "kicad": 1648,
-    "lceda": "1635 + 13 stubs under 2.6 um left out",
+    "kicad": 1467,
+    "lceda": "1462 + 5 stubs under 2.6 um left out",
     "same": true
    },
    {
     "what": "vias",
-    "kicad": 374,
-    "lceda": 374,
+    "kicad": 382,
+    "lceda": 382,
     "same": true
    },
    {
     "what": "blind vias",
-    "kicad": 94,
-    "lceda": 94,
+    "kicad": 88,
+    "lceda": 88,
     "same": true
    },
    {
     "what": "filled and capped vias",
-    "kicad": 101,
+    "kicad": 102,
     "lceda": 0,
     "same": false
    },
@@ -74,8 +74,8 @@
    },
    {
     "what": "zone fill area, mm2",
-    "kicad": 1865.5,
-    "lceda": 1865.5,
+    "kicad": 5971.38,
+    "lceda": 5971.38,
     "same": true
    },
    {
@@ -86,8 +86,8 @@
    },
    {
     "what": "board outline, mm",
-    "kicad": "40.000 x 34.000 at (100.000, 100.000)",
-    "lceda": "40.000 x 34.000 at (100.000, 100.000)",
+    "kicad": "60.000 x 40.000 at (100.000, 100.000)",
+    "lceda": "60.000 x 40.000 at (100.000, 100.000)",
     "same": true
    },
    {
@@ -104,9 +104,9 @@
    }
   ],
   "lost": [
-   "13 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 0.1 um, [CAPT_PGOOD] at (101.7698, 103.1890) on In2.Cu",
-   "blind vias arrived as blind: ours {'F.Cu-In3.Cu': 94}, theirs {'F.Cu-In3.Cu': 94}",
-   "101 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias",
+   "5 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 2.3 um, [CSI0_CLK_P] at (127.6000, 104.4073) on B.Cu",
+   "blind vias arrived as blind: ours {'F.Cu-In3.Cu': 88}, theirs {'F.Cu-In3.Cu': 88}",
+   "102 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias",
    "32 keep-out regions arrived prohibiting nothing: ours forbid vias only, and the importer keeps only 'no tracks' (5) and 'no pours' (7). By layer and prohibit set: {'1:[5]': 11, '1:[]': 4, '2:[]': 4, '15:[]': 4, '16:[]': 4, '17:[]': 4, '18:[]': 4, '19:[]': 4, '20:[]': 4, '2:[5]': 18, '15:[5]': 8, '16:[5]': 8, '17:[5]': 8, '18:[5]': 8, '19:[5]': 8, '20:[5]': 8, '1:[5,7]': 1, '2:[5,7]': 1, '15:[5,7]': 1, '16:[5,7]': 1, '17:[5,7]': 1, '18:[5,7]': 1, '19:[5,7]': 1, '20:[5,7]': 1}",
    "net classes: none arrive (ours: MIPI_100R, PCIE_85R, POWER, USB_90R, set by pattern in .kicad_pro)",
    "differential pairs: none arrive (ours: 20 in routed/pairs.csv)",
@@ -155,8 +155,8 @@
      "worst": 0.0,
      "examples": [
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In1.Cu"
        ],
@@ -166,8 +166,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In3.Cu"
        ],
@@ -177,8 +177,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In4.Cu"
        ],
@@ -188,8 +188,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In6.Cu"
        ],
@@ -206,15 +206,15 @@
   },
   "jlc": {
    "state": "failed",
-   "total": 5842,
+   "total": 5663,
    "classes": {
     "Safe Spacing: Copper Region(Filled) to Prohibited Region": {
      "count": 4,
      "worst": 0.0,
      "examples": [
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In1.Cu"
        ],
@@ -224,8 +224,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In3.Cu"
        ],
@@ -235,8 +235,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In4.Cu"
        ],
@@ -246,8 +246,8 @@
        "need": 0.0
       },
       {
-       "x": 103.8,
-       "y": 129.6,
+       "x": 113.8,
+       "y": 132.6,
        "layers": [
         "In6.Cu"
        ],
@@ -259,211 +259,211 @@
      ]
     },
     "Safe Spacing: Track to Track": {
-     "count": 270,
+     "count": 672,
      "worst": 0.0767,
      "examples": [
       {
-       "x": 115.6932,
-       "y": 100.8143,
+       "x": 128.4333,
+       "y": 134.643,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_RX0_P] on F.Cu",
+       "b": "track [USB0_SS_RX0_N] on F.Cu",
+       "got": 0.0882,
        "need": 0.102
       },
       {
-       "x": 115.6932,
-       "y": 100.8143,
+       "x": 128.4333,
+       "y": 134.643,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_RX0_P] on F.Cu",
+       "b": "track [USB0_SS_RX0_N] on F.Cu",
+       "got": 0.0882,
        "need": 0.102
       },
       {
-       "x": 115.9203,
-       "y": 100.5872,
+       "x": 128.4356,
+       "y": 134.6358,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_RX0_P] on F.Cu",
+       "b": "track [USB0_SS_RX0_N] on F.Cu",
+       "got": 0.0953,
        "need": 0.102
       },
       {
-       "x": 115.9792,
-       "y": 100.5628,
+       "x": 130.9375,
+       "y": 134.8375,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_TX0_N] on F.Cu",
+       "b": "track [USB0_SS_TX0_P] on F.Cu",
+       "got": 0.0908,
        "need": 0.102
       },
       {
-       "x": 117.6921,
-       "y": 100.5628,
+       "x": 130.9625,
+       "y": 134.8125,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_TX0_N] on F.Cu",
+       "b": "track [USB0_SS_TX0_P] on F.Cu",
+       "got": 0.0813,
        "need": 0.102
       },
       {
-       "x": 115.9792,
-       "y": 100.5628,
+       "x": 129.55,
+       "y": 134.85,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [PPS_IN] on F.Cu",
-       "b": "track [CFG_PROGRAMN] on F.Cu",
-       "got": 0.0767,
+       "a": "track [USB0_SS_TX0_N] on F.Cu",
+       "b": "track [USB0_SS_TX0_P] on F.Cu",
+       "got": 0.095,
        "need": 0.102
       },
       {
-       "x": 101.2938,
-       "y": 124.1245,
+       "x": 129.55,
+       "y": 134.85,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [WL_SDIO_CLK] on F.Cu",
-       "b": "track [WL_SDIO_CMD] on F.Cu",
-       "got": 0.0977,
+       "a": "track [USB0_SS_TX0_N] on F.Cu",
+       "b": "track [USB0_SS_TX0_P] on F.Cu",
+       "got": 0.1,
        "need": 0.102
       },
       {
-       "x": 101.2938,
-       "y": 124.1245,
+       "x": 129.6885,
+       "y": 134.75,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [WL_SDIO_CLK] on F.Cu",
-       "b": "track [WL_SDIO_CMD] on F.Cu",
-       "got": 0.0977,
+       "a": "track [USB0_SS_TX0_N] on F.Cu",
+       "b": "track [USB0_SS_TX0_P] on F.Cu",
+       "got": 0.1,
        "need": 0.102
       }
      ]
     },
     "Safe Spacing: SMD Pad to Track": {
-     "count": 141,
-     "worst": 0.0767,
+     "count": 95,
+     "worst": 0.0798,
      "examples": [
       {
-       "x": 111.0337,
-       "y": 132.8866,
+       "x": 128.6197,
+       "y": 134.3394,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [+1V8_SOM] on F.Cu",
-       "b": "TP6.1 [KPD_PWR_N]",
-       "got": 0.1462,
+       "a": "track [USB0_SS_RX0_N] on F.Cu",
+       "b": "U1.75 [USB0_SS_RX1_P]",
+       "got": 0.0889,
        "need": 0.152
       },
       {
-       "x": 106.3405,
-       "y": 131.3233,
+       "x": 128.5,
+       "y": 134.375,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
-       "b": "U1.55 []",
-       "got": 0.1037,
+       "a": "track [USB0_SS_RX0_N] on F.Cu",
+       "b": "U1.75 [USB0_SS_RX1_P]",
+       "got": 0.103,
        "need": 0.152
       },
       {
-       "x": 109.0595,
-       "y": 131.3233,
+       "x": 128.6197,
+       "y": 134.3394,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
-       "b": "U1.59 []",
-       "got": 0.1037,
+       "a": "track [USB0_SS_RX0_N] on F.Cu",
+       "b": "U1.75 [USB0_SS_RX1_P]",
+       "got": 0.0889,
        "need": 0.152
       },
       {
-       "x": 120.7405,
-       "y": 131.3233,
+       "x": 128.5,
+       "y": 134.375,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [GND] on F.Cu",
-       "b": "U1.79 [USB0_SS_TX0_P]",
-       "got": 0.1037,
+       "a": "track [USB0_SS_RX0_N] on F.Cu",
+       "b": "U1.75 [USB0_SS_RX1_P]",
+       "got": 0.1025,
        "need": 0.152
       },
       {
-       "x": 102.0606,
-       "y": 109.3803,
+       "x": 128.6957,
+       "y": 134.2957,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [BT_UART_RTS] on F.Cu",
-       "b": "U1.12 []",
-       "got": 0.0904,
+       "a": "track [USB0_SS_RX0_N] on F.Cu",
+       "b": "U1.75 [USB0_SS_RX1_P]",
+       "got": 0.1001,
        "need": 0.152
       },
       {
-       "x": 102.025,
-       "y": 109.5,
+       "x": 129.2021,
+       "y": 134.3465,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [BT_UART_RTS] on F.Cu",
-       "b": "U1.12 []",
-       "got": 0.105,
+       "a": "track [USB0_SS_RX0_P] on F.Cu",
+       "b": "U1.76 [USB0_SS_RX0_N]",
+       "got": 0.0812,
        "need": 0.152
       },
       {
-       "x": 102.1043,
-       "y": 109.3043,
+       "x": 146.6053,
+       "y": 105.6459,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [BT_UART_RTS] on F.Cu",
-       "b": "U1.12 []",
-       "got": 0.1086,
+       "a": "track [CSI3_D1_P] on F.Cu",
+       "b": "U1.156 [CSI3_D1_N]",
+       "got": 0.1051,
        "need": 0.152
       },
       {
-       "x": 102.0331,
-       "y": 109.6144,
+       "x": 146.0197,
+       "y": 105.6606,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [BT_UART_RTS] on F.Cu",
-       "b": "U1.12 []",
-       "got": 0.1358,
+       "a": "track [CSI3_D1_N] on F.Cu",
+       "b": "U1.157 []",
+       "got": 0.0979,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Track": {
-     "count": 66,
+     "count": 8,
      "worst": 0.1005,
      "examples": [
       {
-       "x": 131.8443,
-       "y": 104.1627,
+       "x": 131.7425,
+       "y": 103.524,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
        "b": "track [GND] on B.Cu",
-       "got": 0.1107,
+       "got": 0.24,
        "need": 0.254
       },
       {
-       "x": 131.7425,
-       "y": 104.0285,
+       "x": 124.5425,
+       "y": 136.476,
        "layers": [
         "B.Cu"
        ],
@@ -474,18 +474,7 @@
       },
       {
        "x": 129.4575,
-       "y": 130.476,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "track [GND] on B.Cu",
-       "got": 0.24,
-       "need": 0.254
-      },
-      {
-       "x": 131.7425,
-       "y": 104.0285,
+       "y": 135.914,
        "layers": [
         "B.Cu"
        ],
@@ -506,36 +495,47 @@
        "need": 0.254
       },
       {
-       "x": 131.934,
-       "y": 104.1947,
+       "x": 124.9338,
+       "y": 137.901,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [GND] on B.Cu",
+       "b": "track [USB0_HS_P] on B.Cu",
+       "got": 0.2524,
+       "need": 0.254
+      },
+      {
+       "x": 128.4717,
+       "y": 134.8381,
+       "layers": [
+        "In1.Cu"
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "track [USB0_SS_RX1_P] on In1.Cu",
        "got": 0.1005,
        "need": 0.254
       },
       {
-       "x": 124.5425,
-       "y": 130.476,
+       "x": 128.3622,
+       "y": 134.1391,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [GND] on B.Cu",
-       "got": 0.24,
+       "b": "track [USB0_SS_RX1_P] on In1.Cu",
+       "got": 0.1353,
        "need": 0.254
       },
       {
-       "x": 129.0575,
-       "y": 131.901,
+       "x": 128.3282,
+       "y": 134.205,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "track [BT_UART_RXD] on B.Cu",
-       "got": 0.24,
+       "b": "track [USB0_SS_RX1_P] on In1.Cu",
+       "got": 0.1005,
        "need": 0.254
       }
      ]
@@ -546,7 +546,7 @@
      "examples": [
       {
        "x": 124.6,
-       "y": 129.9225,
+       "y": 135.9225,
        "layers": [
         "B.Cu"
        ],
@@ -557,7 +557,7 @@
       },
       {
        "x": 129.4,
-       "y": 130.4675,
+       "y": 136.4675,
        "layers": [
         "B.Cu"
        ],
@@ -579,7 +579,7 @@
       },
       {
        "x": 131.8,
-       "y": 104.073,
+       "y": 103.5325,
        "layers": [
         "B.Cu"
        ],
@@ -601,7 +601,7 @@
       },
       {
        "x": 133.0075,
-       "y": 104.073,
+       "y": 104.086,
        "layers": [
         "B.Cu"
        ],
@@ -617,8 +617,8 @@
      "worst": 0.2505,
      "examples": [
       {
-       "x": 139.8747,
-       "y": 133.1972,
+       "x": 159.8748,
+       "y": 139.1972,
        "layers": [
         "In1.Cu"
        ],
@@ -628,8 +628,8 @@
        "need": 0.254
       },
       {
-       "x": 139.8747,
-       "y": 133.1972,
+       "x": 159.8748,
+       "y": 139.1972,
        "layers": [
         "In4.Cu"
        ],
@@ -639,8 +639,8 @@
        "need": 0.254
       },
       {
-       "x": 139.8747,
-       "y": 133.1972,
+       "x": 159.8748,
+       "y": 139.1972,
        "layers": [
         "In6.Cu"
        ],
@@ -650,8 +650,8 @@
        "need": 0.254
       },
       {
-       "x": 139.8747,
-       "y": 100.8028,
+       "x": 159.8748,
+       "y": 139.1972,
        "layers": [
         "In3.Cu"
        ],
@@ -663,404 +663,404 @@
      ]
     },
     "Safe Spacing: Track to Via": {
-     "count": 979,
-     "worst": 0.0759,
+     "count": 808,
+     "worst": 0.0761,
      "examples": [
       {
-       "x": 100.5041,
-       "y": 117.4139,
+       "x": 135.5595,
+       "y": 134.6799,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.0851,
-       "need": 0.152
-      },
-      {
-       "x": 100.5041,
-       "y": 117.4139,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.0851,
-       "need": 0.152
-      },
-      {
-       "x": 100.4673,
-       "y": 117.3,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.0896,
-       "need": 0.152
-      },
-      {
-       "x": 100.5041,
-       "y": 117.1861,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.0851,
-       "need": 0.152
-      },
-      {
-       "x": 100.5041,
-       "y": 117.1861,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.0851,
-       "need": 0.152
-      },
-      {
-       "x": 100.519,
-       "y": 117.1444,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1152,
-       "need": 0.152
-      },
-      {
-       "x": 110.9156,
-       "y": 133.0549,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [KPD_PWR_N] on F.Cu",
+       "a": "track [USB0_HS_N] on F.Cu",
        "b": "via [+1V8_SOM]",
-       "got": 0.1451,
+       "got": 0.1236,
        "need": 0.152
       },
       {
-       "x": 118.5891,
-       "y": 131.3755,
+       "x": 125.5132,
+       "y": 135.0731,
        "layers": [
         "F.Cu"
        ],
-       "a": "track [USB0_SS_RX1_P] on F.Cu",
+       "a": "track [FAN_PWM] on F.Cu",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1032,
+       "need": 0.152
+      },
+      {
+       "x": 117.3072,
+       "y": 104.6122,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [PCIE_TX_N] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1503,
+       "got": 0.126,
+       "need": 0.152
+      },
+      {
+       "x": 117.0928,
+       "y": 104.6122,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [PCIE_TX_N] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.126,
+       "need": 0.152
+      },
+      {
+       "x": 117.3072,
+       "y": 104.6122,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [PCIE_TX_N] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.126,
+       "need": 0.152
+      },
+      {
+       "x": 117.0928,
+       "y": 104.6122,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [PCIE_TX_N] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.126,
+       "need": 0.152
+      },
+      {
+       "x": 130.3,
+       "y": 103.4059,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [CSI1_D1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.0767,
+       "need": 0.152
+      },
+      {
+       "x": 130.5911,
+       "y": 136.8909,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [USB0_SS_TX1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1247,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Hole to Track": {
-     "count": 606,
-     "worst": 0.1259,
+     "count": 552,
+     "worst": 0.1267,
      "examples": [
       {
-       "x": 100.5311,
-       "y": 117.3958,
+       "x": 125.5132,
+       "y": 135.1056,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1501,
+       "a": "track [FAN_PWM] on F.Cu",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1682,
        "need": 0.176
       },
       {
-       "x": 100.5311,
-       "y": 117.3958,
+       "x": 130.3,
+       "y": 103.3734,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1501,
-       "need": 0.176
-      },
-      {
-       "x": 100.4998,
-       "y": 117.3,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1546,
-       "need": 0.176
-      },
-      {
-       "x": 100.5311,
-       "y": 117.2042,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1501,
-       "need": 0.176
-      },
-      {
-       "x": 100.5311,
-       "y": 117.2042,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [SPI_MISO] on F.Cu",
-       "b": "via [DBG_UART_TXD]",
-       "got": 0.1501,
-       "need": 0.176
-      },
-      {
-       "x": 118.6404,
-       "y": 131.562,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [USB0_SS_RX1_P] on F.Cu",
+       "a": "track [CSI1_D1_P] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1452,
+       "got": 0.1417,
        "need": 0.176
       },
       {
-       "x": 118.6404,
-       "y": 131.562,
+       "x": 130.6123,
+       "y": 136.8135,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "track [USB0_SS_RX1_P] on F.Cu",
+       "a": "track [USB0_SS_TX1_P] on F.Cu",
        "b": "via [GND]",
-       "got": 0.1452,
+       "got": 0.1723,
        "need": 0.176
       },
       {
-       "x": 118.6125,
-       "y": 131.495,
+       "x": 130.6696,
+       "y": 136.6646,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "track [USB0_SS_RX1_P] on F.Cu",
+       "a": "track [USB0_SS_TX1_P] on F.Cu",
        "b": "via [GND]",
-       "got": 0.17,
+       "got": 0.1639,
+       "need": 0.176
+      },
+      {
+       "x": 130.1718,
+       "y": 136.8641,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [USB0_SS_TX1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1654,
+       "need": 0.176
+      },
+      {
+       "x": 130.1718,
+       "y": 136.8641,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [USB0_SS_TX1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1654,
+       "need": 0.176
+      },
+      {
+       "x": 131.6,
+       "y": 103.3734,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [CSI1_D1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1417,
+       "need": 0.176
+      },
+      {
+       "x": 127.9,
+       "y": 103.3734,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [CSI1_D1_P] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1417,
        "need": 0.176
       }
      ]
     },
     "Safe Spacing: SMD Pad to Via": {
-     "count": 162,
-     "worst": 0.0775,
+     "count": 64,
+     "worst": 0.0801,
      "examples": [
       {
-       "x": 111.0946,
-       "y": 132.921,
+       "x": 135.5702,
+       "y": 134.3099,
        "layers": [
         "F.Cu"
        ],
-       "a": "TP6.1 [KPD_PWR_N]",
+       "a": "U1.87 []",
        "b": "via [+1V8_SOM]",
-       "got": 0.1312,
+       "got": 0.0935,
        "need": 0.152
       },
       {
-       "x": 119.2136,
-       "y": 131.3243,
+       "x": 112.1254,
+       "y": 106.0725,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.76 [USB0_SS_RX0_N]",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "U1.1 []",
+       "b": "via [CAPT_PGOOD]",
+       "got": 0.0908,
        "need": 0.152
       },
       {
-       "x": 133.0136,
-       "y": 131.3243,
+       "x": 112.5938,
+       "y": 138.944,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.99 []",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "TP7.1 [PM_RESIN_N]",
+       "b": "via [BT_EN]",
+       "got": 0.111,
        "need": 0.152
       },
       {
-       "x": 131.8136,
-       "y": 131.3243,
+       "x": 113.3943,
+       "y": 139.3748,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.97 []",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "TP7.1 [PM_RESIN_N]",
+       "b": "via [BT_UART_CTS]",
+       "got": 0.1079,
        "need": 0.152
       },
       {
-       "x": 132.4136,
-       "y": 131.3243,
+       "x": 112.0732,
+       "y": 129.4134,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.98 []",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "U1.40 []",
+       "b": "via [WL_SDIO_D0]",
+       "got": 0.1072,
        "need": 0.152
       },
       {
-       "x": 124.6136,
-       "y": 102.6757,
+       "x": 127.9282,
+       "y": 134.3611,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.176 []",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "U1.74 [USB0_SS_RX1_N]",
+       "b": "via [USB0_SS_RX0_N]",
+       "got": 0.1252,
        "need": 0.152
       },
       {
-       "x": 121.9864,
-       "y": 102.6757,
+       "x": 145.3281,
+       "y": 105.63,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.180 [CSI2_CLK_P]",
-       "b": "via [GND]",
-       "got": 0.1027,
+       "a": "U1.158 []",
+       "b": "via [CSI3_D1_N]",
+       "got": 0.1429,
        "need": 0.152
       },
       {
-       "x": 133.3727,
-       "y": 102.6764,
+       "x": 142.3281,
+       "y": 105.63,
        "layers": [
         "F.Cu"
        ],
-       "a": "U1.161 [CSI0_CLK_N]",
-       "b": "via [GND]",
-       "got": 0.1146,
+       "a": "U1.163 []",
+       "b": "via [CSI0_CLK_N]",
+       "got": 0.1429,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Hole to SMD Pad": {
-     "count": 133,
-     "worst": 0.1425,
+     "count": 47,
+     "worst": 0.1451,
      "examples": [
       {
-       "x": 119.2282,
-       "y": 131.3533,
+       "x": 135.5531,
+       "y": 134.3375,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.76 [USB0_SS_RX0_N]",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.87 []",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1585,
        "need": 0.176
       },
       {
-       "x": 133.0282,
-       "y": 131.3533,
+       "x": 112.1023,
+       "y": 106.0953,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.99 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.1 []",
+       "b": "via [CAPT_PGOOD]",
+       "got": 0.1558,
        "need": 0.176
       },
       {
-       "x": 131.8282,
-       "y": 131.3533,
+       "x": 113.4226,
+       "y": 139.3909,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.97 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "TP7.1 [PM_RESIN_N]",
+       "b": "via [BT_UART_CTS]",
+       "got": 0.1729,
        "need": 0.176
       },
       {
-       "x": 132.4282,
-       "y": 131.3533,
+       "x": 112.0441,
+       "y": 129.428,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.98 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.40 []",
+       "b": "via [WL_SDIO_D0]",
+       "got": 0.1722,
        "need": 0.176
       },
       {
-       "x": 124.6282,
-       "y": 102.6467,
+       "x": 121.4947,
+       "y": 106.0907,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.176 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.198 []",
+       "b": "via [PCIE_RX_P]",
+       "got": 0.1451,
        "need": 0.176
       },
       {
-       "x": 121.9718,
-       "y": 102.6467,
+       "x": 121.7063,
+       "y": 106.3024,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.180 [CSI2_CLK_P]",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.A197 [VPH_PWR]",
+       "b": "via [PCIE_RX_P]",
+       "got": 0.1535,
        "need": 0.176
       },
       {
-       "x": 133.6282,
-       "y": 131.3533,
+       "x": 121.4938,
+       "y": 106.3024,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.100 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.A198 []",
+       "b": "via [PCIE_RX_P]",
+       "got": 0.1536,
        "need": 0.176
       },
       {
-       "x": 134.2282,
-       "y": 131.3533,
+       "x": 113.0942,
+       "y": 106.9058,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "U1.101 []",
-       "b": "via [GND]",
-       "got": 0.1677,
+       "a": "U1.A3 []",
+       "b": "via [CFG_DONE]",
+       "got": 0.1493,
        "need": 0.176
       }
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Via": {
-     "count": 935,
+     "count": 952,
      "worst": 0.1005,
      "examples": [
       {
        "x": 125.2,
-       "y": 132.0575,
+       "y": 138.0575,
        "layers": [
         "B.Cu"
        ],
@@ -1071,7 +1071,7 @@
       },
       {
        "x": 128.4,
-       "y": 132.0575,
+       "y": 138.0575,
        "layers": [
         "B.Cu"
        ],
@@ -1081,128 +1081,92 @@
        "need": 0.254
       },
       {
-       "x": 133.025,
-       "y": 102.505,
+       "x": 125.0038,
+       "y": 137.5326,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [GND]",
-       "got": 0.22,
+       "b": "via [USB0_HS_P]",
+       "got": 0.1624,
        "need": 0.254
       },
       {
-       "x": 124.9625,
-       "y": 131.495,
+       "x": 133.0107,
+       "y": 103.0776,
        "layers": [
         "B.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [GND]",
-       "got": 0.245,
+       "b": "via [CSI1_D1_N]",
+       "got": 0.1914,
        "need": 0.254
       },
       {
-       "x": 128.9875,
-       "y": 131.7388,
+       "x": 109.3319,
+       "y": 120.1148,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [BT_UART_RXD]",
-       "got": 0.145,
+       "b": "via [DBG_UART_TXD]",
+       "got": 0.1005,
        "need": 0.254
       },
       {
-       "x": 125.77,
-       "y": 131.55,
+       "x": 104.421,
+       "y": 138.4449,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [WL_SDIO_CMD]",
-       "got": 0.11,
+       "b": "via [DBG_UART_TXD]",
+       "got": 0.1005,
        "need": 0.254
       },
       {
-       "x": 128.2041,
-       "y": 131.9149,
+       "x": 135.6478,
+       "y": 134.5415,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [WL_SDIO_CLK]",
-       "got": 0.1642,
+       "b": "via [+1V8_SOM]",
+       "got": 0.1005,
        "need": 0.254
       },
       {
-       "x": 132.4295,
-       "y": 101.4667,
+       "x": 135.8752,
+       "y": 132.9,
        "layers": [
-        "B.Cu"
+        "In1.Cu"
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [CSI3_D1_P]",
+       "b": "via [+1V8_SOM]",
        "got": 0.1005,
        "need": 0.254
       }
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Hole": {
-     "count": 931,
+     "count": 949,
      "worst": 0.1505,
      "examples": [
       {
-       "x": 129.02,
-       "y": 131.7388,
+       "x": 124.9713,
+       "y": 137.5326,
        "layers": [
         "B.Cu",
         12
        ],
        "a": "Copper Region(Filled)",
-       "b": "via [BT_UART_RXD]",
-       "got": 0.21,
+       "b": "via [USB0_HS_P]",
+       "got": 0.2274,
        "need": 0.254
       },
       {
-       "x": 125.795,
-       "y": 131.55,
-       "layers": [
-        "B.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [WL_SDIO_CMD]",
-       "got": 0.16,
-       "need": 0.254
-      },
-      {
-       "x": 128.1795,
-       "y": 131.9191,
-       "layers": [
-        "B.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [WL_SDIO_CLK]",
-       "got": 0.2142,
-       "need": 0.254
-      },
-      {
-       "x": 132.4171,
-       "y": 101.4968,
-       "layers": [
-        "B.Cu",
-        12
-       ],
-       "a": "Copper Region(Filled)",
-       "b": "via [CSI3_D1_P]",
-       "got": 0.1655,
-       "need": 0.254
-      },
-      {
-       "x": 102.79,
-       "y": 133.01,
+       "x": 109.3319,
+       "y": 120.0823,
        "layers": [
         "In1.Cu",
         12
@@ -1213,8 +1177,8 @@
        "need": 0.254
       },
       {
-       "x": 100.8203,
-       "y": 117.2396,
+       "x": 104.4086,
+       "y": 138.475,
        "layers": [
         "In1.Cu",
         12
@@ -1225,8 +1189,20 @@
        "need": 0.254
       },
       {
-       "x": 116.1,
-       "y": 130.6502,
+       "x": 135.6177,
+       "y": 134.5291,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1655,
+       "need": 0.254
+      },
+      {
+       "x": 135.8502,
+       "y": 132.9,
        "layers": [
         "In1.Cu",
         12
@@ -1237,8 +1213,8 @@
        "need": 0.254
       },
       {
-       "x": 125.6425,
-       "y": 130.0388,
+       "x": 126.1,
+       "y": 133.3498,
        "layers": [
         "In1.Cu",
         12
@@ -1246,307 +1222,331 @@
        "a": "Copper Region(Filled)",
        "b": "via [+1V8_SOM]",
        "got": 0.1505,
+       "need": 0.254
+      },
+      {
+       "x": 125.3675,
+       "y": 135.3476,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1655,
+       "need": 0.254
+      },
+      {
+       "x": 108.9131,
+       "y": 138.5054,
+       "layers": [
+        "In1.Cu",
+        12
+       ],
+       "a": "Copper Region(Filled)",
+       "b": "via [+1V8_SOM]",
+       "got": 0.1655,
        "need": 0.254
       }
      ]
     },
     "Safe Spacing: Via to Via": {
-     "count": 27,
-     "worst": 0.0773,
+     "count": 38,
+     "worst": 0.0895,
      "examples": [
       {
-       "x": 110.7663,
-       "y": 132.9587,
+       "x": 109.0965,
+       "y": 138.2738,
        "layers": [
         "F.Cu"
        ],
        "a": "via [+1V8_SOM]",
-       "b": "via [KPD_PWR_N]",
-       "got": 0.1277,
+       "b": "via [VPH_PWR]",
+       "got": 0.1155,
        "need": 0.152
       },
       {
-       "x": 101.7889,
-       "y": 119.3589,
+       "x": 120.6103,
+       "y": 101.6948,
        "layers": [
         "F.Cu"
        ],
        "a": "via [GND]",
-       "b": "via [SPI_SCLK]",
-       "got": 0.0792,
+       "b": "via [PCIE_RX_N]",
+       "got": 0.0994,
        "need": 0.152
       },
       {
-       "x": 138.1192,
-       "y": 126.6808,
+       "x": 121.8825,
+       "y": 134.53,
        "layers": [
         "F.Cu"
        ],
        "a": "via [GND]",
-       "b": "via [I2C_SCL]",
-       "got": 0.0836,
+       "b": "via [AUTO_PON]",
+       "got": 0.0899,
        "need": 0.152
       },
       {
-       "x": 106.5981,
-       "y": 132.5896,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GND]",
-       "b": "via [FORCE_USB_BOOT]",
-       "got": 0.096,
-       "need": 0.152
-      },
-      {
-       "x": 129.7,
-       "y": 102.4916,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GND]",
-       "b": "via [CSI0_D1_N]",
-       "got": 0.1209,
-       "need": 0.152
-      },
-      {
-       "x": 119.79,
-       "y": 101.6696,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GND]",
-       "b": "via [PCIE_RX_P]",
-       "got": 0.1033,
-       "need": 0.152
-      },
-      {
-       "x": 117.4,
-       "y": 101.6802,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GND]",
-       "b": "via [PCIE_TX_N]",
-       "got": 0.1211,
-       "need": 0.152
-      },
-      {
-       "x": 131.4,
-       "y": 132.3261,
+       "x": 131.3959,
+       "y": 138.2408,
        "layers": [
         "F.Cu"
        ],
        "a": "via [GND]",
        "b": "via [WL_WAKE]",
-       "got": 0.1222,
+       "got": 0.1323,
+       "need": 0.152
+      },
+      {
+       "x": 127.4,
+       "y": 101.6718,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [GND]",
+       "b": "via [CAPT_PGOOD]",
+       "got": 0.1227,
+       "need": 0.152
+      },
+      {
+       "x": 131.0162,
+       "y": 138.329,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [BT_EN]",
+       "b": "via [GND]",
+       "got": 0.0906,
+       "need": 0.152
+      },
+      {
+       "x": 111.9056,
+       "y": 118.3176,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [PM_RESIN_N]",
+       "b": "via [HOST_IRQ_N]",
+       "got": 0.0895,
+       "need": 0.152
+      },
+      {
+       "x": 111.8874,
+       "y": 118.6949,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [PPS_IN]",
+       "b": "via [PM_RESIN_N]",
+       "got": 0.1105,
        "need": 0.152
       }
      ]
     },
     "Other Spacing: Hole to Hole": {
-     "count": 38,
-     "worst": 0.2073,
+     "count": 43,
+     "worst": 0.2195,
      "examples": [
       {
-       "x": 110.7663,
-       "y": 132.9587,
+       "x": 109.0965,
+       "y": 138.2738,
        "layers": [
         12
        ],
        "a": "via [+1V8_SOM]",
-       "b": "via [KPD_PWR_N]",
-       "got": 0.2577,
+       "b": "via [VPH_PWR]",
+       "got": 0.2455,
        "need": 0.3
       },
       {
-       "x": 101.7889,
-       "y": 119.3589,
+       "x": 120.6103,
+       "y": 101.6948,
        "layers": [
         12
        ],
        "a": "via [GND]",
-       "b": "via [SPI_SCLK]",
-       "got": 0.2092,
+       "b": "via [PCIE_RX_N]",
+       "got": 0.2294,
        "need": 0.3
       },
       {
-       "x": 138.1192,
-       "y": 126.6808,
+       "x": 121.8825,
+       "y": 134.53,
        "layers": [
         12
        ],
        "a": "via [GND]",
-       "b": "via [I2C_SCL]",
-       "got": 0.2136,
+       "b": "via [AUTO_PON]",
+       "got": 0.2199,
        "need": 0.3
       },
       {
-       "x": 122.0,
-       "y": 102.7025,
-       "layers": [
-        12
-       ],
-       "a": "via [GND]",
-       "b": "via [CSI2_CLK_P]",
-       "got": 0.2927,
-       "need": 0.3
-      },
-      {
-       "x": 106.5981,
-       "y": 132.5896,
+       "x": 113.3613,
+       "y": 115.3347,
        "layers": [
         12
        ],
        "a": "via [GND]",
        "b": "via [FORCE_USB_BOOT]",
-       "got": 0.226,
+       "got": 0.2815,
        "need": 0.3
       },
       {
-       "x": 121.05,
-       "y": 103.6525,
+       "x": 131.3959,
+       "y": 138.2408,
        "layers": [
         12
        ],
        "a": "via [GND]",
-       "b": "via [CSI1_D1_P]",
-       "got": 0.2778,
+       "b": "via [WL_WAKE]",
+       "got": 0.2623,
        "need": 0.3
       },
       {
-       "x": 129.7,
-       "y": 102.4916,
+       "x": 127.4,
+       "y": 101.6718,
        "layers": [
         12
        ],
        "a": "via [GND]",
-       "b": "via [CSI0_D1_N]",
-       "got": 0.2509,
+       "b": "via [CAPT_PGOOD]",
+       "got": 0.2527,
        "need": 0.3
       },
       {
-       "x": 119.6468,
-       "y": 101.9119,
+       "x": 131.0162,
+       "y": 138.329,
        "layers": [
         12
        ],
-       "a": "via [GND]",
-       "b": "via [CSI2_D1_P]",
-       "got": 0.2937,
+       "a": "via [BT_EN]",
+       "b": "via [GND]",
+       "got": 0.2206,
+       "need": 0.3
+      },
+      {
+       "x": 130.1773,
+       "y": 137.7301,
+       "layers": [
+        12
+       ],
+       "a": "via [BT_UART_RTS]",
+       "b": "via [BT_UART_RXD]",
+       "got": 0.2841,
        "need": 0.3
       }
      ]
     },
     "Safe Spacing: Hole to Via": {
-     "count": 30,
-     "worst": 0.1423,
+     "count": 46,
+     "worst": 0.1545,
      "examples": [
       {
-       "x": 101.7688,
-       "y": 119.3334,
+       "x": 120.5778,
+       "y": 101.6947,
        "layers": [
         "F.Cu",
         12
        ],
        "a": "via [GND]",
-       "b": "via [SPI_SCLK]",
-       "got": 0.1442,
+       "b": "via [PCIE_RX_N]",
+       "got": 0.1644,
        "need": 0.176
       },
       {
-       "x": 101.809,
-       "y": 119.3844,
+       "x": 120.6428,
+       "y": 101.6948,
        "layers": [
         12,
         "F.Cu"
        ],
        "a": "via [GND]",
-       "b": "via [SPI_SCLK]",
-       "got": 0.1442,
+       "b": "via [PCIE_RX_N]",
+       "got": 0.1644,
        "need": 0.176
       },
       {
-       "x": 138.1226,
-       "y": 126.7131,
+       "x": 121.9146,
+       "y": 134.5352,
        "layers": [
         "F.Cu",
         12
        ],
        "a": "via [GND]",
-       "b": "via [I2C_SCL]",
-       "got": 0.1486,
+       "b": "via [AUTO_PON]",
+       "got": 0.1549,
        "need": 0.176
       },
       {
-       "x": 138.1158,
-       "y": 126.6485,
+       "x": 121.8504,
+       "y": 134.5247,
        "layers": [
         12,
         "F.Cu"
        ],
        "a": "via [GND]",
-       "b": "via [I2C_SCL]",
-       "got": 0.1486,
+       "b": "via [AUTO_PON]",
+       "got": 0.1549,
        "need": 0.176
       },
       {
-       "x": 106.615,
-       "y": 132.5619,
+       "x": 131.0485,
+       "y": 138.3248,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "via [GND]",
-       "b": "via [FORCE_USB_BOOT]",
-       "got": 0.161,
+       "a": "via [BT_EN]",
+       "b": "via [GND]",
+       "got": 0.1556,
        "need": 0.176
       },
       {
-       "x": 106.5811,
-       "y": 132.6173,
+       "x": 130.984,
+       "y": 138.3332,
        "layers": [
         12,
         "F.Cu"
        ],
-       "a": "via [GND]",
-       "b": "via [FORCE_USB_BOOT]",
-       "got": 0.161,
+       "a": "via [BT_EN]",
+       "b": "via [GND]",
+       "got": 0.1556,
        "need": 0.176
       },
       {
-       "x": 119.8222,
-       "y": 101.6652,
+       "x": 111.9108,
+       "y": 118.2856,
        "layers": [
         "F.Cu",
         12
        ],
-       "a": "via [GND]",
-       "b": "via [PCIE_RX_P]",
-       "got": 0.1683,
+       "a": "via [PM_RESIN_N]",
+       "b": "via [HOST_IRQ_N]",
+       "got": 0.1545,
        "need": 0.176
       },
       {
-       "x": 119.7577,
-       "y": 101.6739,
+       "x": 111.9003,
+       "y": 118.3497,
        "layers": [
         12,
         "F.Cu"
        ],
-       "a": "via [GND]",
-       "b": "via [PCIE_RX_P]",
-       "got": 0.1683,
+       "a": "via [PM_RESIN_N]",
+       "b": "via [HOST_IRQ_N]",
+       "got": 0.1545,
        "need": 0.176
       }
      ]
     },
     "Track Error": {
-     "count": 1139,
+     "count": 996,
      "worst": null,
      "examples": [
       {
-       "x": 103.0177,
-       "y": 133.08,
+       "x": 112.1123,
+       "y": 120.1123,
        "layers": [
         "F.Cu"
        ],
@@ -1556,8 +1556,8 @@
        "need": null
       },
       {
-       "x": 101.4873,
-       "y": 117.3,
+       "x": 110.6282,
+       "y": 119.9246,
        "layers": [
         "F.Cu"
        ],
@@ -1567,8 +1567,8 @@
        "need": null
       },
       {
-       "x": 103.5438,
-       "y": 133.15,
+       "x": 104.0,
+       "y": 139.0594,
        "layers": [
         "F.Cu"
        ],
@@ -1578,8 +1578,19 @@
        "need": null
       },
       {
-       "x": 101.8794,
-       "y": 103.189,
+       "x": 104.1741,
+       "y": 138.7948,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [DBG_UART_TXD] on F.Cu",
+       "b": "",
+       "got": null,
+       "need": null
+      },
+      {
+       "x": 112.2954,
+       "y": 106.5,
        "layers": [
         "F.Cu"
        ],
@@ -1589,8 +1600,8 @@
        "need": null
       },
       {
-       "x": 102.1445,
-       "y": 103.3445,
+       "x": 112.1421,
+       "y": 106.3514,
        "layers": [
         "F.Cu"
        ],
@@ -1600,7 +1611,7 @@
        "need": null
       },
       {
-       "x": 102.1,
+       "x": 147.9,
        "y": 107.6,
        "layers": [
         "F.Cu"
@@ -1611,19 +1622,8 @@
        "need": null
       },
       {
-       "x": 137.9,
-       "y": 104.6,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [GND] on F.Cu",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 106.25,
-       "y": 131.35,
+       "x": 147.9,
+       "y": 114.8,
        "layers": [
         "F.Cu"
        ],
@@ -1635,12 +1635,12 @@
      ]
     },
     "Via Size": {
-     "count": 371,
+     "count": 379,
      "worst": null,
      "examples": [
       {
-       "x": 102.9477,
-       "y": 133.01,
+       "x": 109.3319,
+       "y": 119.9246,
        "layers": [
         12
        ],
@@ -1650,8 +1650,8 @@
        "need": null
       },
       {
-       "x": 100.6746,
-       "y": 117.3,
+       "x": 104.3482,
+       "y": 138.6207,
        "layers": [
         12
        ],
@@ -1661,8 +1661,19 @@
        "need": null
       },
       {
-       "x": 116.1,
-       "y": 130.5,
+       "x": 135.472,
+       "y": 134.4687,
+       "layers": [
+        12
+       ],
+       "a": "via [+1V8_SOM]",
+       "b": "",
+       "got": null,
+       "need": null
+      },
+      {
+       "x": 135.7,
+       "y": 132.9,
        "layers": [
         "F.Cu",
         "In1.Cu",
@@ -1675,8 +1686,8 @@
        "need": null
       },
       {
-       "x": 125.7,
-       "y": 129.9,
+       "x": 126.1,
+       "y": 133.5,
        "layers": [
         "F.Cu",
         "In1.Cu",
@@ -1689,8 +1700,30 @@
        "need": null
       },
       {
-       "x": 115.5,
-       "y": 129.9,
+       "x": 125.5132,
+       "y": 135.2872,
+       "layers": [
+        12
+       ],
+       "a": "via [+1V8_SOM]",
+       "b": "",
+       "got": null,
+       "need": null
+      },
+      {
+       "x": 108.9131,
+       "y": 138.3477,
+       "layers": [
+        12
+       ],
+       "a": "via [+1V8_SOM]",
+       "b": "",
+       "got": null,
+       "need": null
+      },
+      {
+       "x": 125.5,
+       "y": 132.9,
        "layers": [
         "F.Cu",
         "In1.Cu",
@@ -1698,39 +1731,6 @@
         "In3.Cu"
        ],
        "a": "via [+1V8_SOM]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 133.9017,
-       "y": 133.4591,
-       "layers": [
-        12
-       ],
-       "a": "via [+1V8_SOM]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 110.9156,
-       "y": 132.8199,
-       "layers": [
-        12
-       ],
-       "a": "via [+1V8_SOM]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 101.7698,
-       "y": 103.189,
-       "layers": [
-        12
-       ],
-       "a": "via [CAPT_PGOOD]",
        "b": "",
        "got": null,
        "need": null
@@ -1757,7 +1757,7 @@
   },
   "ipc356": {
    "pad_records": 703,
-   "via_records": 280,
+   "via_records": 294,
    "differ": 0,
    "isolated_pads_of_open_nets": 0,
    "only_ours": [],
@@ -1770,8 +1770,8 @@
   "buildType": "unknown"
  },
  "kicad_drc_all_severities": {
-  "track_dangling (warning)": 16,
-  "via_dangling (warning)": 6
+  "track_dangling (warning)": 2,
+  "via_dangling (warning)": 15
  },
  "unmapped_rules": [
   {
@@ -1815,5 +1815,6 @@
  "reasons": [
   "set aside as artefacts: 4 Safe Spacing: Copper Region(Filled) to Prohibited Region",
   "same copper, same netlist, same open connections, nothing unexplained under our limits"
- ]
+ ],
+ "source_sha256": "34b2813f5295969ccf68f66adbd5c63ba86ceba6cc38d5a1d741d78400ae2307"
 }

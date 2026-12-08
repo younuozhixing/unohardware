@@ -44,15 +44,15 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Kind | Count |
 |---|---|
-| blind F.Cu to In3.Cu, 0.25 mm land, 0.15 mm drill | 10 |
-| blind F.Cu to In3.Cu, 0.25 mm land, 0.15 mm drill, filled and capped | 78 |
-| blind F.Cu to In3.Cu, 0.28 mm land, 0.15 mm drill | 6 |
-| through, 0.25 mm land, 0.15 mm drill | 42 |
-| through, 0.25 mm land, 0.15 mm drill, filled and capped | 23 |
-| through, 0.28 mm land, 0.15 mm drill | 212 |
+| blind F.Cu to In3.Cu, 0.25 mm land, 0.15 mm drill, filled and capped | 76 |
+| blind F.Cu to In3.Cu, 0.28 mm land, 0.15 mm drill | 12 |
+| through, 0.25 mm land, 0.15 mm drill | 13 |
+| through, 0.25 mm land, 0.15 mm drill, filled and capped | 22 |
+| through, 0.28 mm land, 0.15 mm drill | 252 |
+| through, 0.28 mm land, 0.15 mm drill, filled and capped | 4 |
 | through, 0.45 mm land, 0.2 mm drill | 3 |
 
-**117 of these are filled and capped, or blind: say so on the order.** The drill files do not.
+**114 of these are filled and capped, or blind: say so on the order.** The drill files do not.
 
 ## Files
 
@@ -121,7 +121,7 @@ The release proves the bare board *can* be built to these rules. It does not pla
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 191 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 186 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

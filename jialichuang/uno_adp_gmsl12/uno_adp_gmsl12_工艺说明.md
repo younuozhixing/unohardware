@@ -1,4 +1,15 @@
-# uno_adp_gmsl12: fabrication release
+# uno_adp_gmsl12: NOT FOR ORDER
+
+**This folder is not order-ready.** `make release` refuses the current board: it has **3
+unconnected nets** (SIO0_P between C63.1 and U1.23, +1V0 at C22.1, CAM_I2C1_SCL at U2.27). Rule
+check is clean otherwise, all 9 differential pairs are matched inside 0.15 mm, the SI audit has
+0 FAIL, and 嘉立创EDA's own rule check agrees with ours (only the known opens). The gerbers, BOM
+and placement file in `previous-route-not-for-order/` are from the 6 December route and must not
+be ordered.
+
+The information below describes the board's stack-up, ordering and assembly and stays valid once
+the three connections are hand-finished and the pack is regenerated from the routed board
+(`routed/uno_adp_gmsl12.kicad_pcb`, 60 x 24 mm, 8 layers).
 
 Built from `routed/uno_adp_gmsl12.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
 no unconnected nets, no rule-check error, every differential pair matched or waived, the
@@ -65,7 +76,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_adp_gmsl12_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
 | `uno_adp_gmsl12.step`, `uno_adp_gmsl12.xml` | 3D model and IPC-2581 netlist |
 | `uno_adp_gmsl12.odb` | ODB++, if the export produced it |
-| `drc.json` | the rule-check report the board passed |
+| `drc.json` | the rule-check report of the current board: 3 unconnected nets, no other errors |
 
 ## Bill of materials
 
@@ -119,7 +130,8 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 ## Still the buyer's job
 
-The release proves the bare board *can* be built to these rules. It does not place the order:
+A release would prove the bare board *can* be built to these rules; this board has not passed the
+release gate yet. The order is still the buyer's job:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,

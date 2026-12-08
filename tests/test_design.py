@@ -78,8 +78,8 @@ def test_every_generator_check_passes(design):
 def test_all_boards_share_the_outline(design):
     cap, hdmi, gmsl, cmp_, g12, frame = design["boards"]
     assert (g12.w, g12.h, g12.keep) == (hdmi.w, hdmi.h, hdmi.keep)
-    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (52.0, 36.0)
-    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (52.0, 24.0)
+    assert (cap.w, cap.h) == (cmp_.w, cmp_.h) == (frame.w, frame.h) == (model.BW, model.BH) == (60.0, 40.0)
+    assert (hdmi.w, hdmi.h) == (gmsl.w, gmsl.h) == (60.0, 24.0)
     assert hdmi.keep == gmsl.keep            # one case grips both cards in the same place
 
 
@@ -488,7 +488,7 @@ def test_case_sizes(design, tmp_path, monkeypatch):
         ai = case.write(cap, hdmi, cmp_, frame, others=[gmsl, g12], accel=True, name="uno_case_ai")
     errs = new_errors(run)
     assert errs == []
-    assert small["length"] < 61 and small["width"] < 42 and small["height"] < 38        # the small case stays small
+    assert small["length"] < 70 and small["width"] < 46 and small["height"] < 38        # the small case stays small
     z = small["board_z"]                                                                  # four levels: card, capture, compute, frame
     assert abs(z["som"] - z["cmp"] - model.PCB["uno_compute"] - model.GAP_FRAME) < 0.011
     assert abs(z["top"] - z["som"] - model.PCB["uno_som"] - case.MODULE_H - case.PAD) < 0.011
@@ -2376,7 +2376,7 @@ def test_capture_supply_copper_carries_its_budget(design):
     assert si_audit.ampacity(wide(capture.SENS_BAR), True) >= capture.SENS_RAIL_A
     per_via = si_audit.via_ampacity(route.SUPPLY_VIA[1])
     west = collections.Counter(net for net, x, y, *_ in cap.vias if x < 20)
-    east = collections.Counter(net for net, x, y, *_ in cap.vias if x > 30 and y < 25)
+    east = collections.Counter(net for net, x, y, *_ in cap.vias if x > 30)
     assert min(west["VCAM"], east["VCAM"]) * per_via >= capture.LOAD_VCAM_A
     assert west["+5V"] * per_via >= capture.LOAD_5V_A
     assert sum(net == "+5V_SENS" for net, *_ in cap.vias) * per_via >= capture.SENS_RAIL_A

@@ -37,7 +37,7 @@ def atomic_write(path, text, encoding="utf-8"):
 # 0.5 mm all round); the module now fitted is 37 x 30 mm and the outline has stayed.
 # There are no mounting holes: the case holds each board by its two short edges, so nothing may
 # sit within EDGE_KEEP of a short edge where the case grips (Board.keep).
-BW, BH = 52.0, 36.0
+BW, BH = 60.0, 40.0
 EDGE_KEEP = 1.2
 CORNER = 0.8                      # board corner radius
 REVISION = "A"

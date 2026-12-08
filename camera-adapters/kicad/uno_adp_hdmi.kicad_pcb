@@ -582,7 +582,7 @@
 	(footprint "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm"
 		(layer "F.Cu")
 		(uuid "0b2c24a5-1f12-481f-81ee-d2f4347eeea9")
-		(at 137.5 119.5)
+		(at 145.5 119.5)
 		(descr "WQFN, 28 Pin (https://mds.analog.com/api/public/content/tqfn-cu_21-0184.pdf)")
 		(tags "WQFN NoLead Maxim_T283555+1 Maxim_T283555+1C Maxim_T283A5+2F")
 		(property "Reference" "U3"
@@ -1212,7 +1212,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "0c0be154-75d0-4244-a9da-0a3d27dad021")
-		(at 139.05 115.5)
+		(at 147.05 115.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C16"
@@ -2690,7 +2690,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "24e03b8d-cf7a-4257-83bb-d5827fdeb747")
-		(at 137.5 115.5)
+		(at 145.5 115.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C15"
@@ -4317,7 +4317,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "45976cb6-c9bc-4914-a462-30f80c57e447")
-		(at 135.95 108.5)
+		(at 143.95 108.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C20"
@@ -4459,7 +4459,7 @@
 	(footprint "Package_SON:USON-10_2.5x1.0mm_P0.5mm"
 		(layer "F.Cu")
 		(uuid "45afddda-1952-439f-9744-d2b67e89d962")
-		(at 141.7 102.9 90)
+		(at 149.7 102.9 90)
 		(descr "USON-10 2.5x1.0mm_ Pitch 0.5mm http://www.ti.com/lit/ds/symlink/tpd4e02b04.pdf")
 		(tags "USON-10 2.5x1.0mm Pitch 0.5mm")
 		(property "Reference" "D8"
@@ -4739,7 +4739,7 @@
 	(footprint "Package_SON:USON-10_2.5x1.0mm_P0.5mm"
 		(layer "F.Cu")
 		(uuid "4752cf4f-5440-4c93-b1de-af100dd886ac")
-		(at 141.7 106.1 90)
+		(at 149.7 106.1 90)
 		(descr "USON-10 2.5x1.0mm_ Pitch 0.5mm http://www.ti.com/lit/ds/symlink/tpd4e02b04.pdf")
 		(tags "USON-10 2.5x1.0mm Pitch 0.5mm")
 		(property "Reference" "D7"
@@ -7077,7 +7077,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "9bb6ad4d-2122-40b7-87e2-fe361dbda176")
-		(at 139.05 108.5)
+		(at 147.05 108.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C22"
@@ -7991,7 +7991,7 @@
 	(footprint "Package_SON:USON-10_2.5x1.0mm_P0.5mm"
 		(layer "F.Cu")
 		(uuid "a0c2271c-e6ff-477b-ab00-154152359691")
-		(at 141.7 121.1 90)
+		(at 149.7 121.1 90)
 		(descr "USON-10 2.5x1.0mm_ Pitch 0.5mm http://www.ti.com/lit/ds/symlink/tpd4e02b04.pdf")
 		(tags "USON-10 2.5x1.0mm Pitch 0.5mm")
 		(property "Reference" "D5"
@@ -8271,7 +8271,7 @@
 	(footprint "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx"
 		(layer "F.Cu")
 		(uuid "a21bae0b-4798-4962-bda0-459e77869c62")
-		(at 149.06 104.5 90)
+		(at 157.06 104.5 90)
 		(descr "HDMI, Micro, Type D, SMD, 0.4mm pitch, 19 ckt, right angle (http://www.molex.com/pdm_docs/sd/467651301_sd.pdf)")
 		(tags "hdmi micro type d right angle smd")
 		(property "Reference" "J13"
@@ -8750,8 +8750,8 @@
 			)
 			(polygon
 				(pts
-					(xy 148.06 102.15) (xy 148.06 102.5) (xy 150.06 102.5) (xy 150.06 102.15) (xy 150.76 102.15) (xy 150.76 106.85)
-					(xy 150.06 106.85) (xy 150.06 106.5) (xy 148.06 106.5) (xy 148.06 106.85) (xy 146.6 106.85) (xy 146.6 102.15)
+					(xy 156.06 102.15) (xy 156.06 102.5) (xy 158.06 102.5) (xy 158.06 102.15) (xy 158.76 102.15) (xy 158.76 106.85)
+					(xy 158.06 106.85) (xy 158.06 106.5) (xy 156.06 106.5) (xy 156.06 106.85) (xy 154.6 106.85) (xy 154.6 102.15)
 				)
 			)
 		)
@@ -8771,7 +8771,7 @@
 	(footprint "Package_SON:USON-10_2.5x1.0mm_P0.5mm"
 		(layer "F.Cu")
 		(uuid "a2f802b5-0a3b-414d-be42-d0bdecf77b3d")
-		(at 141.7 117.9 90)
+		(at 149.7 117.9 90)
 		(descr "USON-10 2.5x1.0mm_ Pitch 0.5mm http://www.ti.com/lit/ds/symlink/tpd4e02b04.pdf")
 		(tags "USON-10 2.5x1.0mm Pitch 0.5mm")
 		(property "Reference" "D6"
@@ -9867,7 +9867,7 @@
 	(footprint "Connector_Video:HDMI_Micro-D_Molex_46765-0xxx"
 		(layer "F.Cu")
 		(uuid "dacfd568-b763-4931-8175-719a22ccc879")
-		(at 149.06 119.5 90)
+		(at 157.06 119.5 90)
 		(descr "HDMI, Micro, Type D, SMD, 0.4mm pitch, 19 ckt, right angle (http://www.molex.com/pdm_docs/sd/467651301_sd.pdf)")
 		(tags "hdmi micro type d right angle smd")
 		(property "Reference" "J12"
@@ -10346,8 +10346,8 @@
 			)
 			(polygon
 				(pts
-					(xy 148.06 117.15) (xy 148.06 117.5) (xy 150.06 117.5) (xy 150.06 117.15) (xy 150.76 117.15) (xy 150.76 121.85)
-					(xy 150.06 121.85) (xy 150.06 121.5) (xy 148.06 121.5) (xy 148.06 121.85) (xy 146.6 121.85) (xy 146.6 117.15)
+					(xy 156.06 117.15) (xy 156.06 117.5) (xy 158.06 117.5) (xy 158.06 117.15) (xy 158.76 117.15) (xy 158.76 121.85)
+					(xy 158.06 121.85) (xy 158.06 121.5) (xy 156.06 121.5) (xy 156.06 121.85) (xy 154.6 121.85) (xy 154.6 117.15)
 				)
 			)
 		)
@@ -10609,7 +10609,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "eaa42c3d-2ea4-4b1b-a0f0-13b40acd2ae7")
-		(at 137.5 108.5)
+		(at 145.5 108.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C21"
@@ -10751,7 +10751,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "F.Cu")
 		(uuid "ef1d414c-32b7-4b8e-a647-d7a92b22bee0")
-		(at 135.95 115.5)
+		(at 143.95 115.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C14"
@@ -10893,7 +10893,7 @@
 	(footprint "Package_DFN_QFN:WQFN-28-1EP_3.5x5.5mm_P0.5mm_EP2.05x4.05mm"
 		(layer "F.Cu")
 		(uuid "f6047760-b5d9-4d4d-b458-3122625d2b7e")
-		(at 137.5 104.5)
+		(at 145.5 104.5)
 		(descr "WQFN, 28 Pin (https://mds.analog.com/api/public/content/tqfn-cu_21-0184.pdf)")
 		(tags "WQFN NoLead Maxim_T283555+1 Maxim_T283555+1C Maxim_T283A5+2F")
 		(property "Reference" "U4"
@@ -15182,7 +15182,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "82a65cb6-930c-4d46-a932-af047b951937")
-		(at 140.4 119.5)
+		(at 145.5 119.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C17"
@@ -17940,7 +17940,7 @@
 	(footprint "Capacitor_SMD:C_0201_0603Metric"
 		(layer "B.Cu")
 		(uuid "eabdacf5-9c68-47e5-b4cd-7b3c0b4a14e2")
-		(at 140.4 104.5)
+		(at 145.5 104.5)
 		(descr "Capacitor SMD 0201 (0603 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: https://www.vishay.com/docs/20052/crcw0201e3.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C23"
@@ -18119,7 +18119,7 @@
 	)
 	(gr_line
 		(start 100.8 124)
-		(end 151.2 124)
+		(end 159.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -18128,7 +18128,7 @@
 		(uuid "337866a6-7705-4303-97b1-9f0a53b64a6e")
 	)
 	(gr_line
-		(start 151.2 100)
+		(start 159.2 100)
 		(end 100.8 100)
 		(stroke
 			(width 0.1)
@@ -18138,9 +18138,9 @@
 		(uuid "d433b3cc-b00b-4a76-bd6e-502122d6f591")
 	)
 	(gr_arc
-		(start 151.2 100)
-		(mid 151.765685 100.234315)
-		(end 152 100.8)
+		(start 159.2 100)
+		(mid 159.765685 100.234315)
+		(end 160 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -18149,9 +18149,9 @@
 		(uuid "7ae27c0e-83cc-4f2b-94f7-b0b851ead4ad")
 	)
 	(gr_arc
-		(start 152 123.2)
-		(mid 151.765685 123.765685)
-		(end 151.2 124)
+		(start 160 123.2)
+		(mid 159.765685 123.765685)
+		(end 159.2 124)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -18160,8 +18160,8 @@
 		(uuid "90bc633e-d4a3-4608-ac41-04467067811b")
 	)
 	(gr_line
-		(start 152 123.2)
-		(end 152 100.8)
+		(start 160 123.2)
+		(end 160 100.8)
 		(stroke
 			(width 0.1)
 			(type default)
@@ -18205,7 +18205,7 @@
 			(justify left)
 		)
 	)
-	(gr_text "HDMI-cable adapter (ADP-H)  52 x 24 mm  8 layers"
+	(gr_text "HDMI-cable adapter (ADP-H)  60 x 24 mm  8 layers"
 		(at 100 126 0)
 		(layer "Cmts.User")
 		(uuid "9d043c45-7a01-4c94-b818-eef69bdafb4a")

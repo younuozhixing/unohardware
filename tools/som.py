@@ -186,7 +186,7 @@ def _supply(b):
 
 def build():
     b = Board("uno_som", "compute-board", "Module frame", BW, BH, layers=8, thickness=1.2, flipped=True)
-    b.keep = [("bottom", 2.0, 32.0)]                 # rests on a ledge of the case, like the compute board
+    b.keep = [("bottom", 2.0, BH - 4.0)]              # rests on a ledge of the case, like the compute board
     cw, ch = SOM_CUTOUT
     b.cutouts = [((BW - cw) / 2, (BH - ch) / 2, cw, ch)]
     pins, nc = {}, {}
@@ -212,7 +212,8 @@ def build():
     # rest of it is at the buck's output.
     # The third and fourth stood at x = 11.6 and 8.2: the third's ground pad lay under the module's
     # PCIE_RX_N ball (pad 196, x = 12.5), which then had no via of its own and was open on 30 Nov.
-    for x, y in ((3.2, 2.4), (6.6, 2.4), (10.8, 31.6), (7.6, 31.6), (36.8, 31.6), (3.2, 31.6)):
+    edge = BH - 4.4                           # between the module opening and the plug row, beside the plugs
+    for x, y in ((3.2, 2.4), (6.6, 2.4), (10.8, edge), (7.6, edge), (36.8, edge), (3.2, edge)):
         b.two("C", "22u", "VPH_PWR", "GND", x, y, size="0603", side="bottom")
     b.row(9.6, 1.3, [("C", "100n", "VPH_PWR", "GND"), ("R", "10k", "AUTO_PON", "GND"),
                      ("C", "100n", "+1V8_SOM", "GND")], side="bottom", per_row=1, dy=1.1)

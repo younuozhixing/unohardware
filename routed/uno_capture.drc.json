@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-07T07:46:25",
+    "date": "2026-12-09T02:09:55",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -35,20 +35,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [+5V] on In2.Cu, length 2.8000 mm",
+                    "description": "Track [CAN9_H] on F.Cu, length 1.7710 mm",
                     "pos": {
-                        "x": 128.824999,
-                        "y": 122.05
+                        "x": 121.5282,
+                        "y": 137.0672
                     },
-                    "uuid": "f73db0aa-9f8d-4b6e-a713-9d30b60e434d"
+                    "uuid": "57dd8b45-d890-43a5-879c-1e342cbe2d1b"
                 },
                 {
-                    "description": "Pad 7 [+5V] of U32 on B.Cu",
+                    "description": "Pad 1 [CAN9_H] of R43 on B.Cu",
                     "pos": {
-                        "x": 129.225,
-                        "y": 121.05
+                        "x": 120.28,
+                        "y": 130.25
                     },
-                    "uuid": "69277e23-1b8c-4988-a948-f2bc23b7a592"
+                    "uuid": "4bfd64ab-2713-4414-a519-8e1cf51c8469"
                 }
             ],
             "severity": "error",
@@ -58,371 +58,25 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 1 [SENS_FAULT_N] of R68 on B.Cu",
+                    "description": "Pad 2 [CAN8_T] of R41 on B.Cu",
                     "pos": {
-                        "x": 126.83,
-                        "y": 116.1
+                        "x": 116.27,
+                        "y": 130.25
                     },
-                    "uuid": "15e38de5-d987-4049-9c8e-bf72c44747eb"
+                    "uuid": "2fa16309-3896-4e0c-8747-b2007e4d41b1"
                 },
                 {
-                    "description": "Blind via [SENS_FAULT_N] on F.Cu - In3.Cu",
+                    "description": "Pad 2 [CAN8_T] of R42 on B.Cu",
                     "pos": {
-                        "x": 126.65,
-                        "y": 121.55
+                        "x": 117.82,
+                        "y": 130.25
                     },
-                    "uuid": "6c128779-e448-4996-be1a-e88c4efe5ef5"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 23 [CSI3_CLK_N] of J1 on B.Cu",
-                    "pos": {
-                        "x": 107.7,
-                        "y": 120.46
-                    },
-                    "uuid": "8e610356-a304-4791-8606-12a2a0decde5"
-                },
-                {
-                    "description": "Pad 24 [CSI3_CLK_N] of J2 on F.Cu",
-                    "pos": {
-                        "x": 134.76,
-                        "y": 121.4
-                    },
-                    "uuid": "ce204d06-3057-49be-bb08-f3ecef2aef13"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Pad 33 [CSI3_D1_P] of J1 on B.Cu",
-                    "pos": {
-                        "x": 109.7,
-                        "y": 120.46
-                    },
-                    "uuid": "87575061-ab54-4fbd-8737-dbce63be9226"
-                },
-                {
-                    "description": "Blind via [CSI3_D1_P] on F.Cu - In3.Cu",
-                    "pos": {
-                        "x": 134.76,
-                        "y": 119.4
-                    },
-                    "uuid": "83008a0b-75a2-4f30-9d4e-0f27a1e2501a"
+                    "uuid": "c22f48dc-331e-4dd2-a612-7c763a370459"
                 }
             ],
             "severity": "error",
             "type": "unconnected_items"
         }
     ],
-    "violations": [
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1905 mm)",
-            "items": [
-                {
-                    "description": "Via [GND] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 124.07,
-                        "y": 106.5
-                    },
-                    "uuid": "005ac62a-3dfd-4479-91d3-a4e1dff0d7cf"
-                },
-                {
-                    "description": "Via [US5_ECHO_5V] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 123.7301,
-                        "y": 106.5199
-                    },
-                    "uuid": "c24c24f7-dbf9-42d6-bc64-0fbf4bb929b2"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1801 mm)",
-            "items": [
-                {
-                    "description": "Via [US11_ECHO] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 113.9919,
-                        "y": 106.6958
-                    },
-                    "uuid": "218f2cfc-891c-4849-8fe9-99a93f2f7930"
-                },
-                {
-                    "description": "Via [GND] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 114.25,
-                        "y": 106.49
-                    },
-                    "uuid": "f37c6fe1-49f2-4a13-ad75-84f1b012fc96"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1962 mm)",
-            "items": [
-                {
-                    "description": "Via [US8_ECHO_5V] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 114.5949,
-                        "y": 106.5199
-                    },
-                    "uuid": "9593cb1f-cc9a-4f94-a1ad-36c4a2640fc8"
-                },
-                {
-                    "description": "Via [GND] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 114.25,
-                        "y": 106.49
-                    },
-                    "uuid": "f37c6fe1-49f2-4a13-ad75-84f1b012fc96"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1865 mm)",
-            "items": [
-                {
-                    "description": "Via [U8_C2N] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 125.2488,
-                        "y": 133.4739
-                    },
-                    "uuid": "0d623bf1-ab98-4c37-85cf-95a1ea3bc56e"
-                },
-                {
-                    "description": "Via [GND] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 125.5,
-                        "y": 133.25
-                    },
-                    "uuid": "f61ec28d-058a-4771-836a-97685f33d44d"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1869 mm)",
-            "items": [
-                {
-                    "description": "Via [+1V8] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 105.42,
-                        "y": 116.1
-                    },
-                    "uuid": "2e4440f6-c621-4d84-9018-fae98db07510"
-                },
-                {
-                    "description": "Via [CAN2_TXD] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 105.0833,
-                        "y": 116.0877
-                    },
-                    "uuid": "735ddd55-69c9-43c0-a857-794e512fc729"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1771 mm)",
-            "items": [
-                {
-                    "description": "Via [GPIO0_F] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 125.8056,
-                        "y": 101.4883
-                    },
-                    "uuid": "965231df-cc87-4a81-a124-911aebc43f42"
-                },
-                {
-                    "description": "Via [GPIO1_F] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 125.8186,
-                        "y": 101.8151
-                    },
-                    "uuid": "d5d2331a-e747-415e-9a71-c9b4936c08b8"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1967 mm)",
-            "items": [
-                {
-                    "description": "Via [US9_TRIG_5V] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 105.705,
-                        "y": 102.3683
-                    },
-                    "uuid": "370c3651-031e-454b-b530-436a33a05b12"
-                },
-                {
-                    "description": "Via [US9_ECHO_5V] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 105.7108,
-                        "y": 102.715
-                    },
-                    "uuid": "df14ae38-50c8-4096-bb09-01fb1de6819d"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1834 mm)",
-            "items": [
-                {
-                    "description": "Via [CSI1_D1_N] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 106.527279,
-                        "y": 124.47272
-                    },
-                    "uuid": "aec5db97-e63f-4fc2-80a7-833ff2df4c33"
-                },
-                {
-                    "description": "Via [BARO_INT] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 106.7907,
-                        "y": 124.2684
-                    },
-                    "uuid": "f5eec0ab-6c68-4759-bc3d-7e7383392fd2"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1906 mm)",
-            "items": [
-                {
-                    "description": "Via [US10_TRIG] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 108.8564,
-                        "y": 104.2025
-                    },
-                    "uuid": "40a85e2d-523c-408b-8ba5-302f90a79201"
-                },
-                {
-                    "description": "Via [US9_TRIG] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 109.1165,
-                        "y": 104.4224
-                    },
-                    "uuid": "f6bb3653-8cc5-4a4f-a672-85ae00292cea"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1914 mm)",
-            "items": [
-                {
-                    "description": "Via [US8_TRIG] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 109.3785,
-                        "y": 104.2035
-                    },
-                    "uuid": "6ca19673-0808-45b9-812b-dcd0dcedccfe"
-                },
-                {
-                    "description": "Via [US9_TRIG] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 109.1165,
-                        "y": 104.4224
-                    },
-                    "uuid": "f6bb3653-8cc5-4a4f-a672-85ae00292cea"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1843 mm)",
-            "items": [
-                {
-                    "description": "Via [RS232_1_RX] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 124.0569,
-                        "y": 132.3124
-                    },
-                    "uuid": "3be996bb-f3cd-462a-800f-9ae4815839dc"
-                },
-                {
-                    "description": "Via [RS232_2_TX] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 124.3836,
-                        "y": 132.3832
-                    },
-                    "uuid": "96fae5aa-51aa-4a9c-86b2-f85cc0d27316"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1771 mm)",
-            "items": [
-                {
-                    "description": "Via [RS232_2_TX] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 124.3836,
-                        "y": 132.3832
-                    },
-                    "uuid": "96fae5aa-51aa-4a9c-86b2-f85cc0d27316"
-                },
-                {
-                    "description": "Via [RS232_2_RX] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 124.6073,
-                        "y": 132.6218
-                    },
-                    "uuid": "ee92ac18-b048-4d79-a2d2-dd4aa3e1df4b"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        },
-        {
-            "description": "Drilled hole too close to other hole (board setup constraints min 0.2000 mm; actual 0.1956 mm)",
-            "items": [
-                {
-                    "description": "Via [U9_C2N] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 135.3077,
-                        "y": 132.8877
-                    },
-                    "uuid": "3da56e00-d018-40c0-b96c-248268be5216"
-                },
-                {
-                    "description": "Via [IMU1_SYNC_F] on F.Cu - B.Cu",
-                    "pos": {
-                        "x": 135.6435,
-                        "y": 132.8058
-                    },
-                    "uuid": "7fb4c1b6-a7f6-4545-ba60-283287c02224"
-                }
-            ],
-            "severity": "error",
-            "type": "hole_to_hole"
-        }
-    ]
+    "violations": []
 }

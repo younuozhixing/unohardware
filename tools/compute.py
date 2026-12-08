@@ -181,7 +181,7 @@ def build():
     # Rests on a ledge of the case; the lid clamps it from above. The ledge is cut where the USB-C
     # receptacle and the fan header reach the end wall. The frame's ledge, in the 1.5 mm above this
     # board, is where the top side keeps its edge free.
-    b.keep = [("bottom", 2.0, 5.2), ("bottom", 15.4, 22.4), ("top", 2.0, 7.2), ("top", 29.5, 32.0)]
+    b.keep = [("bottom", 2.0, 5.2), ("bottom", 15.4, 22.4), ("top", 2.0, 7.2), ("top", BH - 6.5, BH - 4.0)]
 
     # ---- links to the other boards ----
     # the capture board hangs face-down below this board, so its J1 appears mirrored in y
@@ -198,17 +198,23 @@ def build():
     b.add("D1", "TVS36", 13.7, 17.3, {1: "VBAT_P", 2: "GND"}, rot=180, side="bottom")
     b.two("C", "100n 25V", "REV_VCAP", "VBAT_F", 22.3, 24.2, size="0402", side="top")
     b.two("C", "22n 100V", "VBAT_F", "GND", 23.2, 23.75, size="0603", side="bottom")
+    # The strip below P1 that takes VBAT_P and GND from the plug to the In3 area sits just outside the
+    # connector's lower pin row: it and its six vias follow P1 when the board grows, or the vias land
+    # in the plug's pins (at 60 x 40 they did: P1.61 VCAM, P1.59 +5V, P1.MP GND).
+    row = BH - capture.J1_XY[1] + 1.355       # board y of P1's lower pin row
     # VBAT_F: 1.1 mm wider than the three source pins of the diode, on the side away from its gate pin, so
     # the current also enters the end pin's flank (2.1 mm across the pins alone was 18 K, 26 Nov audit)
     b.pours += [("B.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4), ("In3.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4),
                 ("B.Cu", "VBAT_F", 22.5, 11.1, 25.7, 16.07),
                 ("B.Cu", "VBAT_P", 21.94, 16.7, 24.16, 18.42),
-                ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7), ("In3.Cu", "VBAT_P", 18.3, 23.65, 21.4, 25.95)]
+                ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7),
+                ("In3.Cu", "VBAT_P", 18.3, row + 0.295, 21.4, row + 2.595)]
     b.vias += [("VBAT", x, 7.9) for x in (25.2, 25.9, 26.6, 27.3, 28.0, 28.7)]
     b.vias += [("VBAT_F", 23.6, y) for y in (14.6,)]                     # where the controller's ANODE and EN are reached
     # eight in the diode's drain pad: at 5.35 A the four that were there were the narrowest place of the path (70 K, 25 Nov audit)
     b.vias += [("VBAT_P", x, y) for x in (22.2, 22.77, 23.33, 23.9) for y in (17.2, 18.0)]
-    b.vias += [("VBAT_P", 19.55, y) for y in (24.1, 24.8, 25.5)] + [("GND", 15.25, y) for y in (24.1, 24.8, 25.5)]
+    b.vias += [("VBAT_P", 19.55, row + dy) for dy in (0.745, 1.445, 2.145)] \
+        + [("GND", 15.25, row + dy) for dy in (0.745, 1.445, 2.145)]
 
     # ---- the three rails ----
     _cell(b, 2, "+5V", 35.82, 12.35, -1, "L2u2", "15.8k", None, grp=(4.4, 0.6), cout="22u 10V")
@@ -226,7 +232,8 @@ def build():
     # ground vias of the exposed pad stand in a column across it there and left 3.5 mm of its 5.2 (25 K at
     # 4.46 A, 26 Nov audit). The taller part takes in the input capacitors' vias, which are 2.7 mm from that column.
     b.pours += [("In2.Cu", "VPH_PWR", 24.0, 3.3, 33.2, 6.0), ("In2.Cu", "VPH_PWR", 29.0, 6.0, 33.2, 33.6),
-                ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, 23.2), ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, 29.0),
+                ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, BH - 12.8),
+                ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, BH - 7.0),
                 ("In5.Cu", "VCAM", 26.0, 16.6, 33.4, 24.8)]
 
     # The far ends of those two paths, which the router used to make with a 0.09 mm track or a single via
@@ -234,9 +241,13 @@ def build():
     # rows on the underside, eight vias in the block into the In5 area above it; the accelerator's
     # three pins of J12 with a via in each pad. Module supply: the twelve VPH_PWR pins of each of J5
     # and J6 under one area on the top side, and a row of vias beside each into the In2 area.
-    b.pours += [("B.Cu", "VCAM", 15.185, 18.6, 18.215, 21.685), ("B.Cu", "VCAM", 19.05, 27.75, 20.35, 28.85)]
-    b.vias += [("VCAM", x, y) for x in (15.6, 16.3, 17.0, 17.7) for y in (19.5, 20.5)]
-    b.vias += [("VCAM", x, 28.3, 0.25, 0.15) for x in (19.2, 19.7, 20.2)]
+    # Both ends of the camera supply follow their connector: the P1-side pour and its eight vias sit
+    # against P1's pin row (P1 is anchored to the top edge), the J12-side pour and its three vias
+    # against J12 (anchored to the top edge too), and the In5 band and neck stretch between them.
+    b.pours += [("B.Cu", "VCAM", 15.185, BH - 17.4, 18.215, BH - 14.315),
+                ("B.Cu", "VCAM", 19.05, BH - 8.25, 20.35, BH - 7.15)]
+    b.vias += [("VCAM", x, BH - dy) for x in (15.6, 16.3, 17.0, 17.7) for dy in (16.5, 15.5)]
+    b.vias += [("VCAM", x, BH - 7.7, 0.25, 0.15) for x in (19.2, 19.7, 20.2)]
     b.pours += [("F.Cu", "VPH_PWR", 24.7, 3.64, 29.3, 5.2),
                 ("F.Cu", "VPH_PWR", 29.45, 34.72, 32.95, 35.46),
                 ("F.Cu", "VPH_PWR", 31.85, 31.64, 32.95, 32.38),
@@ -360,15 +371,15 @@ def build():
     # The TE footprint's origin is 1.55 mm nearer its contact row than the Amphenol one it replaced
     # (row at -1.35 against -2.90), so the part sits 1.55 mm further in: the contacts stay on the
     # row at y = 28.3 the VCAM vias are drilled in, and the body ends 0.10 mm inside the long edge.
-    b.add("J12", "FFC18", 16.45, 29.65, pinmap(ffc, MP="GND"), side="bottom")
+    b.add("J12", "FFC18", 16.45, BH - 6.35, pinmap(ffc, MP="GND"), side="bottom")
     b.row(10.0, 28.0, [("R", "10k", "PCIE_CLKREQ_N", "+1V8_SOM"), ("R", "10k", "PCIE_WAKE_N", "+1V8_SOM"),
                        ("C", "100n", "+1V8_SOM", "GND")], side="top")
-    b.add("J9", "FAN_HDR", 4.3, 30.5, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")
+    b.add("J9", "FAN_HDR", 4.3, BH - 5.5, {1: "+5V", 2: "FAN_N", "MP": "GND"}, rot=90, side="bottom")
     b.add("Q2", "QFAN", 13.5, 2.3, {1: "FAN_PWM", 2: "GND", 3: "FAN_N"})
     b.row(8.6, 4.4, [("R", "100k", "FAN_PWM", "GND")], side="top")
 
-    b.fiducials("top", [(38.9, 1.0), (1.0, 33.2), (38.9, 33.2)])
-    b.fiducials("bottom", [(2.2, 16.4), (22.6, 26.3), (10.5, 25.4)])
+    b.fiducials("top", [(38.9, 1.0), (1.0, BH - 2.8), (38.9, BH - 2.8)])
+    b.fiducials("bottom", [(2.2, 16.4), (22.6, 26.3), (10.5, BH - 10.6)])
     b.label = ("UNO-CMP", 6.0, 22.0, "top")
     b.notes = ["Placement, nets and the supply copper (tools/route.py lays it). Routed copy: routed/uno_compute.kicad_pcb.",
                "Supply vias in pads are filled and capped (IPC-4761 type VII), as on the capture board."]
