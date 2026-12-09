@@ -43,6 +43,26 @@ def _cli(args, timeout=1800):
     return done
 
 
+def drc_report(path):
+    """{violation type: count} from KiCad's rule check of a board; the report replaces the old one
+    beside the board in a single rename. A checker that writes nothing stops the caller with a
+    sentence: an old report must not stand in for a check that never ran, and a run stopped while
+    it checks must not leave a truncated one."""
+    report = path[:-10] + ".drc.json"
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "drc.json")
+        _cli([CLI, "pcb", "drc", "--format", "json", "--severity-error", "-o", out, path])
+        if not os.path.exists(out):
+            raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
+        with open(out, encoding="utf-8") as f:
+            text = f.read()
+    atomic_write(report, text)
+    kinds = {}
+    for v in json.loads(text).get("violations", []):
+        kinds[v["type"]] = kinds.get(v["type"], 0) + 1
+    return kinds
+
+
 MM = pcbnew.FromMM
 OX, OY = 100.0, 100.0                       # sheet position of the board's top-left corner
 # minimum track / clearance / via / drill / hole-to-copper (mm), from 嘉立创's published capability

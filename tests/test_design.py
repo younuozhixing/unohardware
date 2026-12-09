@@ -1631,24 +1631,24 @@ def test_release_gate_dfm_checks_can_fail(monkeypatch):
 def test_release_gate_names_every_reason(monkeypatch, tmp_path):
     """An unrouted net, a rule violation and an unmatched pair each stop a release on their own."""
     import fab_release
-    path = _routed("uno_compute")
-    ok, reasons = fab_release.board_gates(path)
-    still = list(reasons)                                           # what holds the routed board as it stands, if anything
+    src = _routed("uno_compute")
+    path = tmp_path / "routed" / "uno_compute.kicad_pcb"     # a copy: checking must not write into routed/
+    path.parent.mkdir()
+    path.write_bytes(open(src, "rb").read())
+    for ext in (".kicad_pro", ".kicad_dru"):                 # the board's own rules travel with it
+        if os.path.exists(src[:-10] + ext):
+            (tmp_path / "routed" / ("uno_compute" + ext)).write_bytes(open(src[:-10] + ext, "rb").read())
+    ok, reasons = fab_release.board_gates(str(path))
+    still = list(reasons)                                    # what holds the routed board as it stands, if anything
     assert ok == (not reasons) and not any("pair X" in r for r in reasons)
     pairs = tmp_path / "routed" / "pairs.csv"
-    pairs.parent.mkdir()
     pairs.write_text("board,pair,before_mm,after_mm,state\nuno_compute,X,1,1,not fully routed\n")
-    copy = tmp_path / "routed" / "uno_compute.kicad_pcb"
-    copy.write_bytes(open(path, "rb").read())
-    for ext in (".kicad_pro", ".kicad_dru"):    # the board's own rules travel with it
-        if os.path.exists(path[:-10] + ext):
-            (tmp_path / "routed" / ("uno_compute" + ext)).write_bytes(open(path[:-10] + ext, "rb").read())
     monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
-    ok, reasons = fab_release.board_gates(str(copy))
+    ok, reasons = fab_release.board_gates(str(path))
     assert not ok and any("pair X" in r for r in reasons)
     monkeypatch.setattr(fab_release, "PAIR_WAIVERS", {"X": "test"})
     # the waiver takes exactly that reason away (the copy has its own pairs.csv, with X alone in it)
-    assert fab_release.board_gates(str(copy))[1] == [r for r in still if not r.startswith("pair ")]
+    assert fab_release.board_gates(str(path))[1] == [r for r in still if not r.startswith("pair ")]
 
 
 # ---- the signal-integrity audit (tools/si_audit.py) on boards small enough to know the answer ----

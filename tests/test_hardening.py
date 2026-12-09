@@ -120,6 +120,33 @@ def test_a_failed_cli_call_is_a_sentence():
     assert "failed" in str(stopped.value)
 
 
+def test_a_rule_check_that_writes_no_report_says_so(tmp_path, monkeypatch):
+    """KiCad's checker is an outside program. If it dies before writing, the run must say what
+    happened rather than fail later on a missing .drc.json from the middle of a close step."""
+    board = tmp_path / "b.kicad_pcb"
+    board.write_text("(kicad_pcb)")
+    monkeypatch.setattr(
+        route.subprocess, "run",
+        lambda *a, **k: route.subprocess.CompletedProcess(a, 0, "", ""))
+    with pytest.raises(SystemExit, match="wrote no report"):
+        route.rule_errors(str(board))
+
+
+def test_a_failed_rule_check_leaves_the_last_report_alone(tmp_path, monkeypatch):
+    """The report replaces the old one in a single rename, so a checker that dies half way leaves
+    the previous, whole report beside the board instead of a truncated file."""
+    board = tmp_path / "b.kicad_pcb"
+    board.write_text("(kicad_pcb)")
+    report = tmp_path / "b.drc.json"
+    report.write_text('{"violations": []}')
+    monkeypatch.setattr(
+        route.subprocess, "run",
+        lambda *a, **k: route.subprocess.CompletedProcess(a, 0, "", ""))
+    with pytest.raises(SystemExit, match="wrote no report"):
+        route.rule_errors(str(board))
+    assert report.read_text() == '{"violations": []}'
+
+
 def test_replace_dir_swaps_only_whole_directories(tmp_path):
     part, final = tmp_path / "x.part", tmp_path / "x"
     part.mkdir()

@@ -2051,14 +2051,9 @@ def lay(slug):
 
 
 def rule_errors(path):
-    """{violation type: count} from KiCad's rule check of the board file; the report is kept beside it."""
-    report = path[:-10] + ".drc.json"
-    subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-error", "-o", report, path],
-                   capture_output=True, timeout=1800)
-    kinds = {}
-    for v in json.load(open(report)).get("violations", []):
-        kinds[v["type"]] = kinds.get(v["type"], 0) + 1
-    return kinds
+    """{violation type: count} from KiCad's rule check of the board file; the report is kept beside it
+    (kicad.drc_report writes it in one rename, and says so if the checker writes nothing)."""
+    return kicad.drc_report(path)
 
 
 def _ends_at(board, net, p):

@@ -26,10 +26,8 @@ records the values it was checked against in its README, so a fabricator can con
 them before the order is placed.
 """
 import csv
-import json
 import os
 import shutil
-import subprocess
 import sys
 
 import pcbnew
@@ -72,13 +70,11 @@ def board_gates(path):
     if unrouted:
         reasons.append(f"{unrouted} unconnected nets")
 
-    report = path[:-10] + ".drc.json"
-    subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-error", "-o", report, path],
-                   capture_output=True, timeout=1800)
-    kinds = {}
-    if os.path.exists(report):
-        for v in json.load(open(report)).get("violations", []):
-            kinds[v["type"]] = kinds.get(v["type"], 0) + 1
+    try:
+        kinds = kicad.drc_report(path)
+    except SystemExit as exc:                  # the checker itself failed: no report, no release
+        reasons.append(f"rule check did not run: {exc}")
+        kinds = {}
     if kinds:
         reasons.append("rule check: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
 

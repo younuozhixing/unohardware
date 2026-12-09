@@ -18,3 +18,4 @@ lceda/
 .claude/worktrees/
 routed/~*.lck
 routed/*.keep
+routed/*.pre-run
