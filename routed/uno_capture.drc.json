@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-09T02:09:55",
+    "date": "2026-12-09T18:22:18",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -35,12 +35,12 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Track [CAN9_H] on F.Cu, length 1.7710 mm",
+                    "description": "Track [CAN9_H] on F.Cu, length 2.9354 mm",
                     "pos": {
-                        "x": 121.5282,
-                        "y": 137.0672
+                        "x": 120.2759,
+                        "y": 135.8149
                     },
-                    "uuid": "57dd8b45-d890-43a5-879c-1e342cbe2d1b"
+                    "uuid": "67af87e8-b2e5-49ec-95b3-50e1ce18dc88"
                 },
                 {
                     "description": "Pad 1 [CAN9_H] of R43 on B.Cu",
@@ -66,12 +66,12 @@
                     "uuid": "2fa16309-3896-4e0c-8747-b2007e4d41b1"
                 },
                 {
-                    "description": "Pad 2 [CAN8_T] of R42 on B.Cu",
+                    "description": "Track [CAN8_T] on B.Cu, length 0.9100 mm",
                     "pos": {
-                        "x": 117.82,
+                        "x": 118.73,
                         "y": 130.25
                     },
-                    "uuid": "c22f48dc-331e-4dd2-a612-7c763a370459"
+                    "uuid": "30689897-fab4-4980-8d38-b790e1d35a17"
                 }
             ],
             "severity": "error",

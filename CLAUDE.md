@@ -10,7 +10,7 @@ BW, BH = 60.0, 40.0
 ```
 
 and those three generators take it from there (`Board(..., BW, BH, ...)`); do not
-override it per board or hard-code the old 52 × 36 anywhere.
+override it per board or hard-code an older size anywhere.
 
 The three camera adapter cards are **60 × 24 mm** strips: they share `BW`, and
 `tools/adapters.py` centres a 24 mm strip on the 40 mm height (`y0 = (BH - height) / 2`)
@@ -25,3 +25,7 @@ same numbers through `make models` / `make site`.
 Keep every placement expression edge- or cutout-relative (`BH - x`,
 `(BH - ch) / 2 + y`) rather than pinned to absolute coordinates, so the boards
 stay correct if the size changes again.
+
+A 60 × 45 outline was tried (9 Dec) to finish the last opens: it moved 237 of the
+capture board's 290 parts by 5 mm and the rebuilt route was worse (4 open against 2),
+while the adapter cards are identical at either height. The outline is back at 60 × 40.

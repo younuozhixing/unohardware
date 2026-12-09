@@ -1,14 +1,17 @@
 # uno_adp_gmsl12: NOT FOR ORDER
 
-**This folder is not order-ready.** `make release` refuses the current board: it has **3
-unconnected nets** (SIO0_P between C63.1 and U1.23, +1V0 at C22.1, CAM_I2C1_SCL at U2.27). Rule
+**This folder is not order-ready.** `make release` refuses the current board: it has **2
+unconnected nets** (+1V0 at C22.1/C23.1, +3V3 at U3.24/C37.1). Rule
 check is clean otherwise, all 9 differential pairs are matched inside 0.15 mm, the SI audit has
-0 FAIL, and 嘉立创EDA's own rule check agrees with ours (only the known opens). The gerbers, BOM
+0 FAIL, and 嘉立创EDA's own rule check agrees with ours at our limits (only the known opens).
+嘉立创EDA's import reports one zone artefact: our B.Cu +5V copper is three small zones totalling
+7.73 mm2, and the editor merges and re-pours them under its stricter default clearances, leaving
+5.15 mm2 - the shipped gerbers carry our fill, not the editor's re-pour. The gerbers, BOM
 and placement file in `previous-route-not-for-order/` are from the 6 December route and must not
 be ordered.
 
 The information below describes the board's stack-up, ordering and assembly and stays valid once
-the three connections are hand-finished and the pack is regenerated from the routed board
+the two connections are hand-finished and the pack is regenerated from the routed board
 (`routed/uno_adp_gmsl12.kicad_pcb`, 60 x 24 mm, 8 layers).
 
 Built from `routed/uno_adp_gmsl12.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
@@ -76,7 +79,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_adp_gmsl12_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
 | `uno_adp_gmsl12.step`, `uno_adp_gmsl12.xml` | 3D model and IPC-2581 netlist |
 | `uno_adp_gmsl12.odb` | ODB++, if the export produced it |
-| `drc.json` | the rule-check report of the current board: 3 unconnected nets, no other errors |
+| `drc.json` | the rule-check report of the current board: 2 unconnected nets, no other errors |
 
 ## Bill of materials
 

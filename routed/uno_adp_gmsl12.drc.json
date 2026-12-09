@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-12-09T02:09:47",
+    "date": "2026-12-09T18:22:08",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
@@ -35,35 +35,12 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 1 [SIO0_P] of C63 on F.Cu",
+                    "description": "Track [+1V0] on B.Cu, length 0.0386 mm",
                     "pos": {
-                        "x": 102.82,
-                        "y": 112.9
+                        "x": 120.98,
+                        "y": 111.5
                     },
-                    "uuid": "eb6836aa-13f6-49d8-be54-61c92920c8d8"
-                },
-                {
-                    "description": "Pad 23 [SIO0_P] of U1 on B.Cu",
-                    "pos": {
-                        "x": 107.15,
-                        "y": 113.55
-                    },
-                    "uuid": "a48d8d19-baa0-4d10-a2a0-ff29945188c6"
-                }
-            ],
-            "severity": "error",
-            "type": "unconnected_items"
-        },
-        {
-            "description": "Missing connection between items",
-            "items": [
-                {
-                    "description": "Track [+1V0] on In2.Cu, length 0.6740 mm",
-                    "pos": {
-                        "x": 119.6596,
-                        "y": 112.9016
-                    },
-                    "uuid": "73d4de32-5ecc-4f67-b7e9-b3c576a4d63f"
+                    "uuid": "ef568e99-481f-4002-9b9b-58dd5920a210"
                 },
                 {
                     "description": "Pad 1 [+1V0] of C22 on B.Cu",
@@ -81,20 +58,20 @@
             "description": "Missing connection between items",
             "items": [
                 {
-                    "description": "Pad 27 [CAM_I2C1_SCL] of U2 on B.Cu",
+                    "description": "Pad 24 [+3V3] of U3 on B.Cu",
                     "pos": {
-                        "x": 119.65,
+                        "x": 128.55,
                         "y": 113.55
                     },
-                    "uuid": "92712ff6-9bea-46a9-8733-6f4b1a410f5e"
+                    "uuid": "45c6cffb-91f4-450f-aff8-580e76bd6b37"
                 },
                 {
-                    "description": "Track [CAM_I2C1_SCL] on In3.Cu, length 4.7241 mm",
+                    "description": "Pad 1 [+3V3] of C37 on B.Cu",
                     "pos": {
-                        "x": 126.5267,
-                        "y": 122.2106
+                        "x": 131.38,
+                        "y": 112.4
                     },
-                    "uuid": "f67b72fa-b417-46bb-96b3-13bacd7602dd"
+                    "uuid": "c74a79cb-ea31-4a85-af90-71cf8924075b"
                 }
             ],
             "severity": "error",
