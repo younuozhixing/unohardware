@@ -135,6 +135,8 @@ def cli(*args, stdin=None, timeout=900):
 
 
 def version():
+    if not os.path.exists(BIN):
+        raise LcedaError(f"LCEDA Pro not found at {BIN}; install it or set LCEDA_PRO")
     out = subprocess.run([BIN, "--help"], capture_output=True, text=True, timeout=60).stdout
     return out.split("\n", 1)[0].strip()
 

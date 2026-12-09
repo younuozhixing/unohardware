@@ -1072,6 +1072,10 @@ def fab_release(slug, routed_pcb, layers, out=None):
                    timeout=1800)
     subprocess.run([CLI, "pcb", "export", "ipc2581", "-o", os.path.join(out, slug + ".xml"), routed_pcb],
                    check=False, capture_output=True, timeout=1800)
+    for what, target in (("STEP", os.path.join(out, slug + ".step")),
+                         ("IPC-2581", os.path.join(out, slug + ".xml"))):
+        if not os.path.exists(target) or not os.path.getsize(target):
+            err(f"{slug}: {what} export produced no file")
     _cli([CLI, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--exclude-dnp",
           "--use-drill-file-origin", "-o", os.path.join(out, slug + "_pos.csv"), routed_pcb])
     # 嘉立创's SMT service takes its own column names, in the board's own frame measured from its
