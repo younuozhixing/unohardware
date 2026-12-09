@@ -30,7 +30,7 @@ What was checked, what was found and fixed, and what is still unverified. Genera
 | Compute | 60 x 40 mm | 8 | 109 | 617 | 114 | 514 |
 | Module frame | 60 x 40 mm | 8 | 19 | 359 | 81 | 284 |
 
-Four of the six are routed and released (the 4-camera GMSL2 card, the HDMI card, the compute board and the module frame). The capture board is at 2 open (CAN9_H and CAN8_T) and the 12-camera card at 2 (+1V0 at C22.1/C23.1 and +3V3 at U3.24/C37.1); both are rule-check clean otherwise, with every pair matched and hand-finish lists. The numbers above are the placed boards. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
+All six are routed and released. The capture board's last two (CAN9_H and CAN8_T) and the 12-camera card's +3V3 (U3.24/C37.1) were closed by the close's rip search re-routing the nets in the way; the 12-camera card's +1V0 (C22.1/C23.1) was closed by hand round the pad-row via fence. Both boards are rule-check clean with every pair matched. The numbers above are the placed boards. There is no schematic; the nets are the source of truth and are listed per board in `*_nets.csv`.
 
 ## Fixed in this audit
 

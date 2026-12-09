@@ -1,17 +1,17 @@
-# uno_adp_gmsl12: NOT FOR ORDER
+# uno_adp_gmsl12: order pack (工艺说明)
 
-**This folder is not order-ready.** `make release` refuses the current board: it has **2
-unconnected nets** (+1V0 at C22.1/C23.1, +3V3 at U3.24/C37.1). Rule
-check is clean otherwise, all 9 differential pairs are matched inside 0.15 mm, the SI audit has
-0 FAIL, and 嘉立创EDA's own rule check agrees with ours at our limits (only the known opens).
-嘉立创EDA's import reports one zone artefact: our B.Cu +5V copper is three small zones totalling
-7.73 mm2, and the editor merges and re-pours them under its stricter default clearances, leaving
-5.15 mm2 - the shipped gerbers carry our fill, not the editor's re-pour. The gerbers, BOM
-and placement file in `previous-route-not-for-order/` are from the 6 December route and must not
-be ordered.
+Both opens are closed. +1V0 at C22.1/C23.1 was routed by hand north of the pad row, down the
+0.45 mm slot between C22.2 and C23.1 and into C23.1's pad, with C22.2's plane tie re-tied to the
+adjacent GND via; +3V3 at U3.24/C37.1 was closed by the close's rip search, which re-routed twelve
+nets round it. `make release` passes: no unconnected nets, no rule-check error, all 9 differential
+pairs matched inside 0.15 mm, the SI audit has 0 FAIL. 嘉立创EDA's own rule check agrees with ours
+at our limits on the new copper. Its import reports one
+zone artefact: our B.Cu +5V copper is three small zones totalling 7.73 mm2, and the editor merges
+and re-pours them under its stricter default clearances, leaving 5.15 mm2 - the shipped gerbers
+carry our fill, not the editor's re-pour. The gerbers, BOM and placement file in
+`previous-route-not-for-order/` are from the 6 December route and must not be ordered.
 
-The information below describes the board's stack-up, ordering and assembly and stays valid once
-the two connections are hand-finished and the pack is regenerated from the routed board
+The information below describes the board's stack-up, ordering and assembly
 (`routed/uno_adp_gmsl12.kicad_pcb`, 60 x 24 mm, 8 layers).
 
 Built from `routed/uno_adp_gmsl12.kicad_pcb`, which passes every gate in `tools/fab_release.py`:

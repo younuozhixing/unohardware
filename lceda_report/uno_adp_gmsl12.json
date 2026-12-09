@@ -44,14 +44,14 @@
    },
    {
     "what": "track segments",
-    "kicad": 2988,
-    "lceda": "2968 + 20 stubs under 2.6 um left out",
+    "kicad": 3176,
+    "lceda": "3156 + 20 stubs under 2.6 um left out",
     "same": true
    },
    {
     "what": "vias",
-    "kicad": 498,
-    "lceda": 498,
+    "kicad": 503,
+    "lceda": 503,
     "same": true
    },
    {
@@ -74,8 +74,8 @@
    },
    {
     "what": "zone fill area, mm2",
-    "kicad": 4026.72,
-    "lceda": 4024.14,
+    "kicad": 4024.11,
+    "lceda": 4021.53,
     "same": false
    },
    {
@@ -149,69 +149,16 @@
  },
  "drc": {
   "ours": {
-   "state": "failed",
-   "total": 4,
-   "classes": {
-    "No Connection": {
-     "count": 4,
-     "worst": null,
-     "examples": [
-      {
-       "x": 119.43,
-       "y": 111.5,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C22.1 [+1V0]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 120.98,
-       "y": 111.5,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C23.1 [+1V0]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 128.55,
-       "y": 113.55,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "U3.24 [+3V3]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 131.38,
-       "y": 112.4,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C37.1 [+3V3]",
-       "b": "",
-       "got": null,
-       "need": null
-      }
-     ],
-     "judgement": "known open",
-     "evidence": "4 are the two ends of the 2 open connections (see connectivity). "
-    }
-   }
+   "state": "passed",
+   "total": 0,
+   "classes": {}
   },
   "jlc": {
    "state": "failed",
-   "total": 7699,
+   "total": 7996,
    "classes": {
     "Safe Spacing: Track to Track": {
-     "count": 234,
+     "count": 227,
      "worst": 0.0917,
      "examples": [
       {
@@ -281,7 +228,7 @@
        "need": 0.102
       },
       {
-       "x": 121.9075,
+       "x": 123.5353,
        "y": 115.6579,
        "layers": [
         "In2.Cu"
@@ -305,7 +252,7 @@
      ]
     },
     "Safe Spacing: SMD Pad to Track": {
-     "count": 312,
+     "count": 327,
      "worst": 0.0917,
      "examples": [
       {
@@ -665,7 +612,7 @@
      ]
     },
     "Safe Spacing: Track to Via": {
-     "count": 1408,
+     "count": 1536,
      "worst": 0.0916,
      "examples": [
       {
@@ -746,20 +693,20 @@
        "need": 0.152
       },
       {
-       "x": 122.12,
-       "y": 112.0899,
+       "x": 122.0312,
+       "y": 112.0958,
        "layers": [
         "F.Cu"
        ],
        "a": "track [SIO9_P] on F.Cu",
        "b": "via [GND]",
-       "got": 0.0951,
+       "got": 0.1204,
        "need": 0.152
       }
      ]
     },
     "Safe Spacing: Hole to Track": {
-     "count": 668,
+     "count": 718,
      "worst": 0.1481,
      "examples": [
       {
@@ -784,30 +731,6 @@
        "a": "track [SIO9_P] on F.Cu",
        "b": "via [GND]",
        "got": 0.1601,
-       "need": 0.176
-      },
-      {
-       "x": 120.3128,
-       "y": 111.0057,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [SIO5_P] on F.Cu",
-       "b": "via [GND]",
-       "got": 0.1715,
-       "need": 0.176
-      },
-      {
-       "x": 120.3128,
-       "y": 111.0057,
-       "layers": [
-        "F.Cu",
-        12
-       ],
-       "a": "track [SIO5_P] on F.Cu",
-       "b": "via [GND]",
-       "got": 0.1715,
        "need": 0.176
       },
       {
@@ -847,6 +770,18 @@
        "need": 0.176
       },
       {
+       "x": 118.52,
+       "y": 111.6715,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [SIO8_T] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1481,
+       "need": 0.176
+      },
+      {
        "x": 118.6421,
        "y": 111.6221,
        "layers": [
@@ -857,11 +792,23 @@
        "b": "via [GND]",
        "got": 0.1505,
        "need": 0.176
+      },
+      {
+       "x": 118.3944,
+       "y": 111.6256,
+       "layers": [
+        "F.Cu",
+        12
+       ],
+       "a": "track [SIO8_T] on F.Cu",
+       "b": "via [GND]",
+       "got": 0.1602,
+       "need": 0.176
       }
      ]
     },
     "Safe Spacing: SMD Pad to Via": {
-     "count": 190,
+     "count": 193,
      "worst": 0.0918,
      "examples": [
       {
@@ -955,7 +902,7 @@
      ]
     },
     "Safe Spacing: Hole to SMD Pad": {
-     "count": 55,
+     "count": 57,
      "worst": 0.15,
      "examples": [
       {
@@ -1057,7 +1004,7 @@
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Via": {
-     "count": 1163,
+     "count": 1180,
      "worst": 0.1005,
      "examples": [
       {
@@ -1151,7 +1098,7 @@
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Hole": {
-     "count": 1158,
+     "count": 1175,
      "worst": 0.1505,
      "examples": [
       {
@@ -1323,17 +1270,6 @@
        "need": 0.152
       },
       {
-       "x": 134.1774,
-       "y": 103.7229,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "via [GMSL11_COAX]",
-       "b": "via [GND]",
-       "got": 0.1081,
-       "need": 0.152
-      },
-      {
        "x": 133.8149,
        "y": 103.8104,
        "layers": [
@@ -1342,6 +1278,17 @@
        "a": "via [GMSL11_COAX]",
        "b": "via [GND]",
        "got": 0.1105,
+       "need": 0.152
+      },
+      {
+       "x": 134.1774,
+       "y": 103.7229,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "via [GMSL11_COAX]",
+       "b": "via [GND]",
+       "got": 0.1081,
        "need": 0.152
       }
      ]
@@ -1418,17 +1365,6 @@
       },
       {
        "x": 134.1774,
-       "y": 103.7229,
-       "layers": [
-        12
-       ],
-       "a": "via [GMSL11_COAX]",
-       "b": "via [GND]",
-       "got": 0.2381,
-       "need": 0.3
-      },
-      {
-       "x": 134.1774,
        "y": 103.9604,
        "layers": [
         12
@@ -1436,6 +1372,17 @@
        "a": "via [GMSL11_COAX]",
        "b": "via [GND]",
        "got": 0.2862,
+       "need": 0.3
+      },
+      {
+       "x": 133.8149,
+       "y": 103.8104,
+       "layers": [
+        12
+       ],
+       "a": "via [GMSL11_COAX]",
+       "b": "via [GND]",
+       "got": 0.2405,
        "need": 0.3
       }
      ]
@@ -1543,7 +1490,7 @@
      ]
     },
     "Track Error": {
-     "count": 1808,
+     "count": 1879,
      "worst": null,
      "examples": [
       {
@@ -1637,7 +1584,7 @@
      ]
     },
     "Via Size": {
-     "count": 481,
+     "count": 486,
      "worst": null,
      "examples": [
       {
@@ -1729,97 +1676,18 @@
        "need": null
       }
      ]
-    },
-    "No Connection": {
-     "count": 4,
-     "worst": null,
-     "examples": [
-      {
-       "x": 119.43,
-       "y": 111.5,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C22.1 [+1V0]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 120.98,
-       "y": 111.5,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C23.1 [+1V0]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 128.55,
-       "y": 113.55,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "U3.24 [+3V3]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 131.38,
-       "y": 112.4,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "C37.1 [+3V3]",
-       "b": "",
-       "got": null,
-       "need": null
-      }
-     ]
     }
    }
   }
  },
  "connectivity": {
-  "kicad_open": 2,
-  "kicad_open_nets": {
-   "+1V0": 1,
-   "+3V3": 1
-  },
-  "lceda_ratlines": 2,
-  "lceda_open_nets": {
-   "+1V0": 1,
-   "+3V3": 1
-  },
+  "kicad_open": 0,
+  "kicad_open_nets": {},
+  "lceda_ratlines": 0,
+  "lceda_open_nets": {},
   "lceda_ratline_engine": "active",
-  "lceda_info_unrouted": 2,
-  "ratlines": [
-   {
-    "net": "+1V0",
-    "a": [
-     119.43,
-     111.5
-    ],
-    "b": [
-     120.98,
-     111.5
-    ]
-   },
-   {
-    "net": "+3V3",
-    "a": [
-     128.55,
-     113.55
-    ],
-    "b": [
-     131.38,
-     112.4
-    ]
-   }
-  ],
+  "lceda_info_unrouted": 0,
+  "ratlines": [],
   "netlist": {
    "ours": 726,
    "theirs": 726,
@@ -1829,9 +1697,9 @@
   },
   "ipc356": {
    "pad_records": 741,
-   "via_records": 498,
+   "via_records": 503,
    "differ": 0,
-   "isolated_pads_of_open_nets": 2,
+   "isolated_pads_of_open_nets": 0,
    "only_ours": [],
    "only_theirs": []
   }
@@ -1842,8 +1710,8 @@
   "buildType": "unknown"
  },
  "kicad_drc_all_severities": {
-  "track_dangling (warning)": 17,
-  "via_dangling (warning)": 2
+  "track_dangling (warning)": 26,
+  "via_dangling (warning)": 3
  },
  "unmapped_rules": [
   {
@@ -1885,8 +1753,7 @@
  ],
  "verdict": "IMPORT DIFFERS",
  "reasons": [
-  "copper did not arrive unchanged: zone fill area, mm2",
-  "the known open connections: 4 No Connection"
+  "copper did not arrive unchanged: zone fill area, mm2"
  ],
- "source_sha256": "1845c19f294bd92d2cb113972e6e5a7a04a461a418aea6a21fae835c578d8a52"
+ "source_sha256": "962d755ccf232f086eec8b2488cbaf35641c7bdfa011a964949d982df7bb1b73"
 }

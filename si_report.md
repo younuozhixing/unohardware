@@ -15,13 +15,13 @@ engineer's judgement; **INFO** is a number for the record.
 
 | Board | Layers | Pairs | Single-ended nets | Supply rails | Nets with a FAIL | FAIL | WARN | INFO |
 |---|---|---|---|---|---|---|---|---|
-| uno_capture | 12 | 14 | 0 | 7 | 0 of 21 | 0 | 127 | 44 |
+| uno_capture | 12 | 14 | 0 | 7 | 0 of 21 | 0 | 132 | 46 |
 | uno_compute | 8 | 22 | 2 | 11 | 0 of 35 | 0 | 202 | 66 |
 | uno_som | 8 | 20 | 0 | 3 | 0 of 23 | 0 | 186 | 55 |
 | uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 32 | 42 |
-| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 109 | 128 |
+| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 109 | 129 |
 | uno_adp_hdmi | 8 | 24 | 0 | 12 | 0 of 36 | 0 | 150 | 54 |
-| **all** | | | | | | **0** | **806** | **389** |
+| **all** | | | | | | **0** | **811** | **392** |
 
 Findings by kind, all boards:
 
@@ -31,11 +31,11 @@ Findings by kind, all boards:
 | RAIL | 0 | 12 | supply copper undersized |
 | RAIL_BRANCH | 0 | 2 | one branch of a rail undersized for its share |
 | REF_POWER | 0 | 6 | referenced to a supply plane only |
-| REF_VOID | 0 | 150 | run over an opening in the reference plane |
+| REF_VOID | 0 | 153 | run over an opening in the reference plane |
 | SKEW_DELAY | 0 | 7 | delay skew |
 | STITCH | 0 | 119 | reference change without a return via |
-| UNCOUPLED | 0 | 75 | pair coupled over too little of its length |
-| UNCOUPLED_RUN | 0 | 53 | one long uncoupled stretch |
+| UNCOUPLED | 0 | 76 | pair coupled over too little of its length |
+| UNCOUPLED_RUN | 0 | 54 | one long uncoupled stretch |
 | VIA_ALONE | 0 | 240 | a via without its partner's |
 | VIA_COUNT | 0 | 28 | P and N have different via counts |
 | WIDTH | 0 | 81 | track width is not the class width |
@@ -303,30 +303,30 @@ is outside what the disagreement can explain.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | ADP_SPARE0 | MIPI_100R | 15.58 | F 4 In5 11 | 0.075/0.079/0.082/0.088/0.09 | 82.3 (-17.7%) | 85% | 0.19 | 0.09 | 0.00 | 0.00 | 2/2 | 0 | 1 | 0.083 / 0.4 | 0.20 | 0/3 |
 | ADP_SPARE1 | MIPI_100R | 17.55 | F 10 In5 7 | 0.075/0.079/0.083/0.086/0.088/0.09 | 98.2 (-1.8%) | 5% | 14.08 | 2.11 | 0.00 | 0.00 | 2/1 | 3 | 2 | 0.000 / 20.4 | 0.19 | 0/16 |
-| CSI0_CLK | MIPI_100R | 39.18 | F 2 In6 36 B 2 | 0.075/0.085/0.087/0.088/0.089/0.09/0.102/0.104/0.145/0.197/0.211/0.313/0.326/0.335 | 82.3 (-17.7%) | 95% | 0.10 | 0.00 | 2.80 | 0.00 | 2/2 | 0 | 3 | 0.139 / 1.1 | 0.51 | 0/5 |
+| CSI0_CLK | MIPI_100R | 39.81 | F 2 In6 36 B 2 | 0.075/0.085/0.087/0.088/0.089/0.09/0.102/0.104/0.145/0.197/0.211/0.313/0.326/0.335 | 84.2 (-15.8%) | 67% | 11.19 | 0.83 | 2.80 | 0.00 | 2/2 | 0 | 3 | 0.000 / 0.1 | 0.51 | 0/9 |
 | CSI0_D0 | MIPI_100R | 40.83 | F 7 In6 33 B 1 | 0.075/0.089/0.09/0.115/0.241/0.339/0.533 | 88.1 (-11.9%) | 21% | 16.12 | 2.47 | 1.86 | 0.00 | 3/3 | 2 | 5 | 0.000 / 1.2 | 0.50 | 0/20 |
 | CSI0_D1 | MIPI_100R | 40.43 | F 1 In6 38 B 2 | 0.075/0.09/0.095/0.096/0.107/0.186/0.198/0.236 | 82.5 (-17.5%) | 94% | 0.50 | 0.29 | 2.82 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.4 | 0.53 | 0/5 |
 | CSI1_CLK | MIPI_100R | 42.78 | F 1 In5 40 B 1 | 0.075/0.09/0.102/0.115/0.208/0.221 | 82.5 (-17.5%) | 95% | 0.29 | 0.20 | 2.37 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.6 | 0.56 | 0/5 |
-| CSI1_D0 | MIPI_100R | 41.88 | F 1 In5 39 B 2 | 0.075/0.09/0.179/0.188/0.19/0.239/0.248/0.329 | 82.5 (-17.5%) | 92% | 0.28 | 0.20 | 3.28 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.7 | 0.55 | 0/5 |
+| CSI1_D0 | MIPI_100R | 41.88 | F 1 In5 39 B 2 | 0.075/0.09/0.179/0.188/0.19/0.239/0.248/0.329 | 82.5 (-17.5%) | 92% | 0.28 | 0.28 | 3.28 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.7 | 0.55 | 0/5 |
 | CSI1_D1 | MIPI_100R | 40.24 | F 2 In5 37 B 2 | 0.075/0.079/0.088/0.089/0.09/0.221/0.232/0.268/0.273 | 82.7 (-17.3%) | 94% | 0.50 | 0.00 | 3.04 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.8 | 0.53 | 0/4 |
-| CSI2_CLK | MIPI_100R | 31.42 | F 2 In5 28 B 1 | 0.075/0.079/0.081/0.083/0.086/0.087/0.089/0.09/0.175/0.266/0.274/0.313/0.326 | 82.6 (-17.4%) | 92% | 0.50 | 0.20 | 2.40 | 0.00 | 2/2 | 0 | 4 | 0.000 / 0.4 | 0.40 | 0/6 |
-| CSI2_D0 | MIPI_100R | 29.49 | F 1 In6 27 B 1 | 0.075/0.088/0.089/0.14/0.175/0.202/0.274/0.313/0.326 | 82.3 (-17.7%) | 94% | 0.00 | 0.00 | 2.29 | 0.00 | 2/2 | 0 | 4 | 0.072 / 0.5 | 0.38 | 0/6 |
-| CSI2_D1 | MIPI_100R | 29.55 | F 3 In5 26 B 1 | 0.075/0.079/0.081/0.083/0.086/0.088/0.09/0.125/0.266/0.274/0.326 | 82.5 (-17.5%) | 91% | 0.40 | 0.00 | 1.87 | 0.00 | 2/2 | 0 | 4 | 0.000 / 0.6 | 0.38 | 0/6 |
+| CSI2_CLK | MIPI_100R | 31.52 | F 2 In5 28 B 1 | 0.075/0.079/0.081/0.083/0.086/0.087/0.089/0.09/0.175/0.266/0.274/0.313/0.326 | 83.0 (-17.0%) | 92% | 0.50 | 0.34 | 2.40 | 0.00 | 2/2 | 0 | 4 | 0.069 / 0.9 | 0.40 | 0/6 |
+| CSI2_D0 | MIPI_100R | 29.49 | F 1 In6 27 B 1 | 0.075/0.088/0.089/0.14/0.175/0.202/0.274/0.313/0.326 | 82.0 (-18.0%) | 94% | 0.00 | 0.20 | 2.29 | 0.00 | 2/2 | 0 | 4 | 0.069 / 0.5 | 0.38 | 0/7 |
+| CSI2_D1 | MIPI_100R | 29.55 | F 3 In5 26 B 1 | 0.075/0.079/0.081/0.083/0.086/0.088/0.09/0.125/0.266/0.274/0.326 | 81.6 (-18.4%) | 91% | 0.40 | 0.00 | 1.87 | 0.00 | 2/2 | 0 | 4 | 0.002 / 0.6 | 0.39 | 0/6 |
 | CSI3_CLK | MIPI_100R | 33.45 | F 1 In5 30 B 2 | 0.075/0.085/0.086/0.088/0.089/0.09/0.124/0.131/0.133/0.155/0.213/0.235/0.294/0.319 | 82.4 (-17.6%) | 91% | 0.50 | 0.10 | 2.93 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.5 | 0.43 | 0/4 |
 | CSI3_D0 | MIPI_100R | 42.57 | F 6 In5 13 In6 15 In8 8 B 1 | 0.075/0.079/0.086/0.087/0.088/0.089/0.09/0.115/0.118/0.281/0.309 | 90.7 (-9.3%) | 1% | 36.91 | 2.44 | 1.07 | 15.78 | 3/4 | 7 | 3 | 0.000 / 13.5 | 0.52 | 0/23 |
 | CSI3_D1 | MIPI_100R | 45.05 | F 3 In6 32 In8 10 B 1 | 0.075/0.079/0.085/0.087/0.088/0.089/0.09/0.332/0.45 | 89.0 (-11.0%) | 7% | 30.04 | 1.62 | 1.59 | 19.02 | 3/3 | 6 | 4 | 0.000 / 2.5 | 0.56 | 0/18 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
-| +1V8 | 0.4 | 0.57 | 4 | 0.09 | 0.20 | 61 | 0/0 |
-| +3V3 | 0.08 | 0.42 | 0 | 0.09 | - | 15 | 0/0 |
+| +1V8 | 0.4 | 0.57 | 4 | 0.09 | 0.20 | 62 | 0/0 |
+| +3V3 | 0.08 | 0.42 | 0 | 0.09 | - | 17 | 0/0 |
 | +5V | 1.45 | 1.80 | 6 | 0.09 | 0.97 | 27 | 0/0 |
 | +5V_SENS | 1 | 1.20 | 7 | 0.25 | 0.39 | 4 | 0/0 |
 | +5V_SENS via J3 | 0.25 | 0.44 | 3 | 0.25 | 0.39 | 4 | 0/0 |
 | +5V_SENS via J4 | 0.75 | 1.20 | 3 | 0.25 | 0.39 | 4 | 0/0 |
 | VCAM | 3.53 | 2.40 | 24 | - | 2.62 | 24 | 0/1 |
 
-### uno_capture: WARN (127)
+### uno_capture: WARN (132)
 
 **STITCH** (40): reference change without a return via
 
@@ -344,7 +344,7 @@ is outside what the disagreement can explain.
 - CSI0_D1_P: via at (106.54, 123.29) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (106.54, 123.29).*
 - ... and 28 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**REF_VOID** (28): run over an opening in the reference plane
+**REF_VOID** (31): run over an opening in the reference plane
 
 - ADP_SPARE1_P: 0.14 mm on In5 near (126.47, 120.12) with no zone copper on a neighbouring layer under it. *Fix: move ADP_SPARE1_P off the opening near (126.47, 120.12), or close the plane there (clear the vias and tracks that cut it).*
 - ADP_SPARE1_N: 0.59 mm on F near (128.95, 118.30) with no zone copper on a neighbouring layer under it. *Fix: move ADP_SPARE1_N off the opening near (128.95, 118.30), or close the plane there (clear the vias and tracks that cut it).*
@@ -352,13 +352,13 @@ is outside what the disagreement can explain.
 - ADP_SPARE1_N: 0.20 mm on F near (133.18, 120.45) with no zone copper on a neighbouring layer under it. *Fix: move ADP_SPARE1_N off the opening near (133.18, 120.45), or close the plane there (clear the vias and tracks that cut it).*
 - ADP_SPARE1_N: 0.14 mm on F near (131.47, 120.83) with no zone copper on a neighbouring layer under it. *Fix: move ADP_SPARE1_N off the opening near (131.47, 120.83), or close the plane there (clear the vias and tracks that cut it).*
 - ADP_SPARE1_N: 0.14 mm on F near (123.97, 117.42) with no zone copper on a neighbouring layer under it. *Fix: move ADP_SPARE1_N off the opening near (123.97, 117.42), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_P: 0.34 mm on In6 near (115.24, 130.75) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_P off the opening near (115.24, 130.75), or close the plane there (clear the vias and tracks that cut it).*
+- CSI0_CLK_N: 0.34 mm on In6 near (115.37, 130.32) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_CLK_N off the opening near (115.37, 130.32), or close the plane there (clear the vias and tracks that cut it).*
 - CSI0_D0_P: 0.29 mm on In6 near (120.06, 122.78) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (120.06, 122.78), or close the plane there (clear the vias and tracks that cut it).*
 - CSI0_D0_P: 0.28 mm on In6 near (128.54, 124.50) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (128.54, 124.50), or close the plane there (clear the vias and tracks that cut it).*
 - CSI0_D0_P: 0.20 mm on In6 near (121.03, 122.75) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (121.03, 122.75), or close the plane there (clear the vias and tracks that cut it).*
 - CSI0_D0_P: 0.16 mm on In6 near (119.47, 123.25) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (119.47, 123.25), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_P: 0.14 mm on In6 near (129.01, 124.88) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (129.01, 124.88), or close the plane there (clear the vias and tracks that cut it).*
-- CSI0_D0_P: 0.10 mm on In6 near (126.79, 124.35) with no zone copper on a neighbouring layer under it. *Fix: move CSI0_D0_P off the opening near (126.79, 124.35), or close the plane there (clear the vias and tracks that cut it).*
-- ... and 16 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- ... and 19 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **VIA_ALONE** (18): a via without its partner's
 
@@ -395,7 +395,7 @@ is outside what the disagreement can explain.
 **Z** (12): average impedance off target
 
 - ADP_SPARE0: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
-- CSI0_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
+- CSI0_CLK: differential impedance averages 84 ohm, -16% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 - CSI0_D0: differential impedance averages 88 ohm, -12% from the 100 ohm target (89% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 - CSI0_D1: differential impedance averages 83 ohm, -17% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 - CSI1_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
@@ -407,16 +407,18 @@ is outside what the disagreement can explain.
 - CSI3_CLK: differential impedance averages 82 ohm, -18% from the 100 ohm target (100% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 - CSI3_D1: differential impedance averages 89 ohm, -11% from the 100 ohm target (97% of its length outside +/-10%). *Fix: narrow the tracks, open the gap, or move to a layer further from its planes.*
 
-**UNCOUPLED** (4): pair coupled over too little of its length
+**UNCOUPLED** (5): pair coupled over too little of its length
 
 - ADP_SPARE1: 5% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 99 ohm differential where they are apart. *Fix: re-route ADP_SPARE1 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
+- CSI0_CLK: 67% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 94 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.15 mm from pad to pad.*
 - CSI0_D0: 21% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 93 ohm differential where they are apart. *Fix: re-route CSI0_D0 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
 - CSI3_D0: 1% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 93 ohm differential where they are apart. *Fix: re-route CSI3_D0 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
 - CSI3_D1: 7% of the pair runs side by side at the 0.15 mm class gap; the rest is two single-ended lines, about 93 ohm differential where they are apart. *Fix: re-route CSI3_D1 as a pair: both sides on one layer at 0.15 mm from pad to pad.*
 
-**UNCOUPLED_RUN** (4): one long uncoupled stretch
+**UNCOUPLED_RUN** (5): one long uncoupled stretch
 
 - ADP_SPARE1: 14.1 mm in one stretch is uncoupled, from near (133.55, 122.05) on F. *Fix: bring the two sides together from (133.55, 122.05) on.*
+- CSI0_CLK: 11.2 mm in one stretch is uncoupled, from near (120.74, 130.72) on In6. *Fix: bring the two sides together from (120.74, 130.72) on.*
 - CSI0_D0: 16.1 mm in one stretch is uncoupled, from near (108.26, 123.88) on F. *Fix: bring the two sides together from (108.26, 123.88) on.*
 - CSI3_D0: 36.9 mm in one stretch is uncoupled, from near (110.18, 122.83) on F. *Fix: bring the two sides together from (110.18, 122.83) on.*
 - CSI3_D1: 30.0 mm in one stretch is uncoupled, from near (132.24, 119.51) on In6. *Fix: bring the two sides together from (132.24, 119.51) on.*
@@ -892,7 +894,7 @@ is outside what the disagreement can explain.
 | SIO10_N | GMSL_50R | 9.60 | F 6 B 4 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 1/- | - | 1 | - | 0.23 | 0/0 |
 | SIO10_P | GMSL_50R | 10.43 | F 1 In2 7 B 3 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.25 | 0/1 |
 | SIO10_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO11_N | GMSL_50R | 16.66 | F 0 In3 15 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.39 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.39 | 0/0 |
+| SIO11_N | GMSL_50R | 18.81 | F 0 In3 17 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.44 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.44 | 0/0 |
 | SIO11_P | GMSL_50R | 15.44 | F 1 In3 7 In5 8 B 1 | 0.09/0.107 | 47.6 (-4.7%) | - | - | 0.00 | 0.00 | 0.00 | 3/- | - | 1 | - | 0.39 | 0/2 |
 | SIO11_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO1_N | GMSL_50R | 9.05 | F 1 In3 7 B 1 | 0.09/0.107 | 50.7 (+1.3%) | - | - | 0.10 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.21 | 0/0 |
@@ -907,8 +909,8 @@ is outside what the disagreement can explain.
 | SIO4_N | GMSL_50R | 32.90 | F 5 In2 17 In3 6 B 5 | 0.09/0.107 | 50.0 (+0.0%) | - | - | 0.45 | 0.00 | 0.00 | 3/- | - | 1 | - | 0.77 | 0/0 |
 | SIO4_P | GMSL_50R | 15.37 | F 1 In2 13 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.20 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.36 | 0/1 |
 | SIO4_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
-| SIO5_N | GMSL_50R | 34.78 | F 2 In3 25 In5 5 B 3 | 0.09/0.107 | 49.4 (-1.2%) | - | - | 0.48 | 0.00 | 0.00 | 3/- | - | 0 | - | 0.83 | 0/0 |
-| SIO5_P | GMSL_50R | 43.82 | F 12 In3 19 In5 11 B 1 | 0.09/0.107 | 48.7 (-2.6%) | - | - | 0.47 | 0.00 | 0.00 | 5/- | - | 0 | - | 1.07 | 0/3 |
+| SIO5_N | GMSL_50R | 55.62 | F 15 In3 34 In5 5 B 3 | 0.09/0.107 | 49.7 (-0.6%) | - | - | 0.54 | 0.00 | 0.00 | 4/- | - | 0 | - | 1.32 | 0/0 |
+| SIO5_P | GMSL_50R | 39.30 | F 12 In3 15 In5 11 B 1 | 0.09/0.107 | 48.5 (-3.0%) | - | - | 0.47 | 0.00 | 0.00 | 5/- | - | 0 | - | 0.96 | 0/3 |
 | SIO5_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO6_N | GMSL_50R | 21.42 | F 1 In2 14 In5 4 B 2 | 0.09/0.107 | 49.7 (-0.6%) | - | - | 0.38 | 0.00 | 0.00 | 3/- | - | 0 | - | 0.51 | 0/0 |
 | SIO6_P | GMSL_50R | 15.35 | F 2 In3 10 B 3 | 0.09/0.107 | 50.0 (+0.0%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.36 | 0/1 |
@@ -919,14 +921,14 @@ is outside what the disagreement can explain.
 | SIO8_N | GMSL_50R | 16.23 | In5 15 B 1 | 0.09 | 45.6 (-8.9%) | - | - | 0.36 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.43 | 0/0 |
 | SIO8_P | GMSL_50R | 23.93 | F 1 In2 17 In3 4 B 2 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.20 | 0.00 | 0.00 | 3/- | - | 1 | - | 0.56 | 0/1 |
 | SIO8_T | GMSL_50R | 1.78 | F 2 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.04 | 0/0 |
-| SIO9_N | GMSL_50R | 21.58 | F 8 In3 13 B 1 | 0.09/0.107 | 50.1 (+0.2%) | - | - | 0.07 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.51 | 0/0 |
+| SIO9_N | GMSL_50R | 21.73 | F 8 In3 13 B 1 | 0.09/0.107 | 50.1 (+0.2%) | - | - | 0.07 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.51 | 0/0 |
 | SIO9_P | GMSL_50R | 5.69 | F 4 B 2 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 1/- | - | 0 | - | 0.14 | 0/0 |
 | SIO9_T | GMSL_50R | 1.02 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.09 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 
 | Rail or branch | Budget A | Copper carries at 10 K (A) | Rise at budget (K) | Narrowest track on the net (mm) | Narrowest area on the path (mm) | Vias | F/W |
 |---|---|---|---|---|---|---|---|
 | +1V8 | 0.4 | 0.44 | 8 | 0.2302 | - | 5 | 0/0 |
-| +3V3 | 0.08 | 0.88 | 0 | 0.2302 | - | 17 | 0/0 |
+| +3V3 | 0.08 | 0.88 | 0 | 0.2302 | - | 19 | 0/0 |
 | +5V | 0.86 | 0.81 | 11 | - | 0.24 | 6 | 0/1 |
 | CAM0_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
 | CAM10_PWR | 0.294 | 0.44 | 4 | 0.25 | - | 2 | 0/0 |
@@ -1028,7 +1030,7 @@ is outside what the disagreement can explain.
 - SIO0_P: 6.1 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 - SIO11_P: 6.1 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 - SIO3_P: 26.0 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
-- SIO5_P: 17.9 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
+- SIO5_P: 13.4 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 - SIO6_P: 9.5 mm is referenced only to a supply plane, not ground. *Fix: move it to a layer beside a ground plane, or put a ground-to-supply capacitor at each end of the run.*
 
 **VIA_COUNT** (4): P and N have different via counts

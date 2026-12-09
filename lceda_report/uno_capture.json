@@ -44,20 +44,20 @@
    },
    {
     "what": "track segments",
-    "kicad": 8502,
-    "lceda": "8448 + 54 stubs under 2.6 um left out",
+    "kicad": 8735,
+    "lceda": "8681 + 54 stubs under 2.6 um left out",
     "same": true
    },
    {
     "what": "vias",
-    "kicad": 1139,
-    "lceda": 1139,
+    "kicad": 1145,
+    "lceda": 1145,
     "same": true
    },
    {
     "what": "blind vias",
-    "kicad": 111,
-    "lceda": 111,
+    "kicad": 114,
+    "lceda": 114,
     "same": true
    },
    {
@@ -74,8 +74,8 @@
    },
    {
     "what": "zone fill area, mm2",
-    "kicad": 8715.72,
-    "lceda": 8715.72,
+    "kicad": 8713.42,
+    "lceda": 8713.42,
     "same": true
    },
    {
@@ -106,7 +106,7 @@
   "lost": [
    "8 pads have a custom outline whose shape this tool does not compare",
    "54 track segments shorter than 2.6 um were not imported. No copper is lost: both ends of each lie on the end of a same-net track, or the centre of a pad or via, at least as wide. Longest: 2.3 um, [US1_TRIG_5V] at (131.0652, 101.4465) on B.Cu",
-   "blind vias arrived as blind: ours {'F.Cu-In3.Cu': 111}, theirs {'F.Cu-In3.Cu': 111}",
+   "blind vias arrived as blind: ours {'F.Cu-In3.Cu': 114}, theirs {'F.Cu-In3.Cu': 114}",
    "46 vias are marked filled and capped (via in pad); the editor has no such attribute and imports them as plain vias",
    "1 zone arrived as two: our zone outline has a cut-out (1 such on the board), the importer makes the cut-out a second zone of the same net and gives both the whole fill. The fill itself is ours, piece for piece, so the copper is unchanged and is counted once here; re-pouring in the editor would fill the cut-out",
    "50 keep-out regions arrived prohibiting nothing: ours forbid vias only, and the importer keeps only 'no tracks' (5) and 'no pours' (7). By layer and prohibit set: {'1:[5]': 29, '2:[5]': 19, '15:[5]': 8, '16:[5]': 8, '17:[5]': 8, '18:[5]': 8, '19:[5]': 8, '20:[5]': 8, '21:[5]': 8, '22:[5]': 17, '23:[5]': 8, '24:[5]': 8, '1:[]': 4, '2:[]': 4, '15:[]': 4, '16:[]': 4, '17:[]': 4, '18:[]': 4, '19:[]': 4, '20:[]': 4, '21:[]': 4, '22:[]': 6, '23:[]': 4, '24:[]': 4}",
@@ -149,69 +149,16 @@
  },
  "drc": {
   "ours": {
-   "state": "failed",
-   "total": 4,
-   "classes": {
-    "No Connection": {
-     "count": 4,
-     "worst": null,
-     "examples": [
-      {
-       "x": 116.25,
-       "y": 134.31,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "J3.23 [CAN9_H]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 120.28,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R43.1 [CAN9_H]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 116.27,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R41.2 [CAN8_T]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 117.82,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R42.2 [CAN8_T]",
-       "b": "",
-       "got": null,
-       "need": null
-      }
-     ],
-     "judgement": "known open",
-     "evidence": "4 are the two ends of the 2 open connections (see connectivity). "
-    }
-   }
+   "state": "passed",
+   "total": 0,
+   "classes": {}
   },
   "jlc": {
    "state": "failed",
-   "total": 28226,
+   "total": 28805,
    "classes": {
     "Safe Spacing: Track to Track": {
-     "count": 660,
+     "count": 672,
      "worst": 0.0757,
      "examples": [
       {
@@ -305,7 +252,7 @@
      ]
     },
     "Safe Spacing: SMD Pad to Track": {
-     "count": 954,
+     "count": 955,
      "worst": 0.075,
      "examples": [
       {
@@ -364,6 +311,17 @@
        "need": 0.152
       },
       {
+       "x": 130.2013,
+       "y": 126.2032,
+       "layers": [
+        "F.Cu"
+       ],
+       "a": "track [+3V3] on F.Cu",
+       "b": "C91.2 [GND]",
+       "got": 0.1213,
+       "need": 0.152
+      },
+      {
        "x": 110.94,
        "y": 131.3902,
        "layers": [
@@ -383,17 +341,6 @@
        "a": "track [+3V3] on F.Cu",
        "b": "R13.1 [CAM_I2C0_SDA]",
        "got": 0.0898,
-       "need": 0.152
-      },
-      {
-       "x": 130.4707,
-       "y": 114.4232,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "track [+3V3] on F.Cu",
-       "b": "R16.1 [ADP_PRSNT_N]",
-       "got": 0.1377,
        "need": 0.152
       }
      ]
@@ -813,7 +760,7 @@
       },
       {
        "x": 159.8748,
-       "y": 139.1972,
+       "y": 100.8028,
        "layers": [
         "In4.Cu"
        ],
@@ -824,7 +771,7 @@
       },
       {
        "x": 159.8748,
-       "y": 139.1972,
+       "y": 100.8028,
        "layers": [
         "In7.Cu"
        ],
@@ -836,7 +783,7 @@
      ]
     },
     "Safe Spacing: Track to Via": {
-     "count": 4898,
+     "count": 5073,
      "worst": 0.075,
      "examples": [
       {
@@ -930,7 +877,7 @@
      ]
     },
     "Safe Spacing: Hole to Track": {
-     "count": 3459,
+     "count": 3575,
      "worst": 0.125,
      "examples": [
       {
@@ -1032,7 +979,7 @@
      ]
     },
     "Safe Spacing: SMD Pad to Via": {
-     "count": 316,
+     "count": 319,
      "worst": 0.075,
      "examples": [
       {
@@ -1126,7 +1073,7 @@
      ]
     },
     "Safe Spacing: Hole to SMD Pad": {
-     "count": 133,
+     "count": 135,
      "worst": 0.125,
      "examples": [
       {
@@ -1228,7 +1175,7 @@
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Via": {
-     "count": 3988,
+     "count": 4004,
      "worst": 0.1005,
      "examples": [
       {
@@ -1322,7 +1269,7 @@
      ]
     },
     "Safe Spacing: Copper Region(Filled) to Hole": {
-     "count": 3978,
+     "count": 3994,
      "worst": 0.1505,
      "examples": [
       {
@@ -1714,7 +1661,7 @@
      ]
     },
     "Track Error": {
-     "count": 7821,
+     "count": 8057,
      "worst": null,
      "examples": [
       {
@@ -1808,7 +1755,7 @@
      ]
     },
     "Via Size": {
-     "count": 1101,
+     "count": 1107,
      "worst": null,
      "examples": [
       {
@@ -1903,97 +1850,18 @@
        "need": null
       }
      ]
-    },
-    "No Connection": {
-     "count": 4,
-     "worst": null,
-     "examples": [
-      {
-       "x": 116.25,
-       "y": 134.31,
-       "layers": [
-        "F.Cu"
-       ],
-       "a": "J3.23 [CAN9_H]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 120.28,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R43.1 [CAN9_H]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 116.27,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R41.2 [CAN8_T]",
-       "b": "",
-       "got": null,
-       "need": null
-      },
-      {
-       "x": 117.82,
-       "y": 130.25,
-       "layers": [
-        "B.Cu"
-       ],
-       "a": "R42.2 [CAN8_T]",
-       "b": "",
-       "got": null,
-       "need": null
-      }
-     ]
     }
    }
   }
  },
  "connectivity": {
-  "kicad_open": 2,
-  "kicad_open_nets": {
-   "CAN9_H": 1,
-   "CAN8_T": 1
-  },
-  "lceda_ratlines": 2,
-  "lceda_open_nets": {
-   "CAN9_H": 1,
-   "CAN8_T": 1
-  },
+  "kicad_open": 0,
+  "kicad_open_nets": {},
+  "lceda_ratlines": 0,
+  "lceda_open_nets": {},
   "lceda_ratline_engine": "active",
-  "lceda_info_unrouted": 2,
-  "ratlines": [
-   {
-    "net": "CAN9_H",
-    "a": [
-     116.25,
-     134.31
-    ],
-    "b": [
-     120.28,
-     130.25
-    ]
-   },
-   {
-    "net": "CAN8_T",
-    "a": [
-     116.27,
-     130.25
-    ],
-    "b": [
-     117.82,
-     130.25
-    ]
-   }
-  ],
+  "lceda_info_unrouted": 0,
+  "ratlines": [],
   "netlist": {
    "ours": 1393,
    "theirs": 1393,
@@ -2003,9 +1871,9 @@
   },
   "ipc356": {
    "pad_records": 1395,
-   "via_records": 1028,
+   "via_records": 1031,
    "differ": 0,
-   "isolated_pads_of_open_nets": 2,
+   "isolated_pads_of_open_nets": 0,
    "only_ours": [],
    "only_theirs": []
   }
@@ -2016,7 +1884,7 @@
   "buildType": "unknown"
  },
  "kicad_drc_all_severities": {
-  "track_dangling (warning)": 98,
+  "track_dangling (warning)": 109,
   "via_dangling (warning)": 8
  },
  "unmapped_rules": [
@@ -2059,8 +1927,7 @@
  ],
  "verdict": "AGREES",
  "reasons": [
-  "the known open connections: 4 No Connection",
   "same copper, same netlist, same open connections, nothing unexplained under our limits"
  ],
- "source_sha256": "058b67a87047338b64abf4f2b3ee78d14ca20e3b347c2fd7d716e20153d14864"
+ "source_sha256": "8628795f261b73c7a881388181d5af76c71f415d2167aec31977c7907176e8db"
 }
