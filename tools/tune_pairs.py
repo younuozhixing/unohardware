@@ -254,6 +254,8 @@ def open_nets(path):
         out = os.path.join(tmp, "drc.json")
         subprocess.run([kicad.CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path],
                        check=True, capture_output=True, timeout=1800)
+        if not os.path.exists(out):
+            raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
         report = json.load(open(out))
     nets = set()
     for u in report.get("unconnected_items", []):

@@ -921,6 +921,8 @@ def check(path):
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "drc.json")
         _cli([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path])
+        if not os.path.exists(out):
+            raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
         report = json.load(open(out))
     kinds = {}
     for v in report.get("violations", []):
