@@ -983,7 +983,7 @@ def check(slug):
             print(f"{slug}: rule check, {label} limits")
             res = drc(s, ids, names, os.path.join(out_dir, f"drc_{label}_raw.json"))
             everything = res.pop("all")
-            json.dump(everything, open(os.path.join(out_dir, f"drc_{label}.json"), "w"), indent=1)
+            atomic_write(os.path.join(out_dir, f"drc_{label}.json"), json.dumps(everything, indent=1))
             if label == "ours":
                 judge(res["classes"], everything, k, kdrc, rules,
                       [dict(a=to_kicad(*r["a"]), b=to_kicad(*r["b"])) for r in inv["ratlines"]])
@@ -1010,7 +1010,7 @@ def check(slug):
     src = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
     rep["source_sha256"] = hashlib.sha256(open(src, "rb").read()).hexdigest()
     os.makedirs(REPORT_DIR, exist_ok=True)
-    json.dump(rep, open(os.path.join(REPORT_DIR, slug + ".json"), "w"), indent=1, ensure_ascii=False)
+    atomic_write(os.path.join(REPORT_DIR, slug + ".json"), json.dumps(rep, indent=1, ensure_ascii=False))
     return rep
 
 
