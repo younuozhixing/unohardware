@@ -66,7 +66,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `daemon/` | `uno-daemon`: reads the event records and publishes each on its own `unomsg` topic, so consumers subscribe to a sensor rather than parse the wire format. Built and tested against a sibling `unomsg-rs` checkout; see `daemon/README.md` |
 | `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 196 tests: the design passes every check, each check fails on a deliberately broken copy, the tools refuse bad input, and no generated or scratch file is tracked |
+| `tests/` | 197 tests: the design passes every check, each check fails on a deliberately broken copy, the tools refuse bad input, no generated or scratch file is tracked, and the order packs must be the release's own files |
 | `lib/uno.pretty` | The 15 land patterns not in KiCad's libraries; `model.py` gives the source of each |
 | `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. It has a top-level **嘉立创** tab: per board the layer stack, vias, limits and finish to put on the order form, the SMT files, downloads of the order packs and a printable pre-order checklist. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
@@ -83,6 +83,7 @@ make route     # autoroute the boards into routed/ (needs the uno-route image an
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
 make si        # audit impedance, coupling, return path, vias and supply copper of the routed boards: si_report.md
 make release   # gate each routed board for fabrication: writes fab/release/<board>/ or says why not
+make packs     # run that gate and copy each board's gerbers, SMT BOM and placement file into jialichuang/
 make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
 make site      # static copy of the viewer, pictures and order packs in _site/, for any web host
 make lcsc      # re-read 立创商城's stock into tools/lcsc.csv (needs the network)

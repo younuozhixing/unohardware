@@ -1,8 +1,9 @@
 # UNO hardware: one entry point for everything that is generated.
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
+BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check site serve clean distclean
+.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check site serve clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -19,6 +20,11 @@ tune:          ## match the differential pairs of the routed boards; results in 
 
 release:       ## gate the routed boards for fabrication (routing, rule check, pairs, DFM, no FAIL in make si); writes fab/release/<board>/ or refuses
 	$(KIPY) -B tools/fab_release.py
+
+packs: release  ## copy each released board's gerbers, SMT BOM and placement file into jialichuang/<board>/
+	for b in $(BOARDS); do \
+	  cp fab/release/$$b/$${b}_gerbers.zip fab/release/$$b/$${b}_JLC_BOM.csv fab/release/$$b/$${b}_JLC_CPL.csv jialichuang/$$b/; \
+	done
 
 lcsc:          ## re-read stock and library type of every BOM line from 嘉立创's parts library into tools/lcsc.csv (needs the network); then make boards
 	python3 -B tools/lcsc.py

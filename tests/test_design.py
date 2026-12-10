@@ -1497,6 +1497,33 @@ def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):
             assert all(isinstance(k, str) and n > 0 for k, n in b["vias"]), b["slug"]
 
 
+def test_the_jlc_packs_are_the_release_outputs(design):
+    """What is sent to 嘉立创 must be the release's own files. The SMT pair is compared byte for byte;
+    the gerber archive by member name and CRC, because KiCad stamps every archive with the time it
+    was written. A stale pack in jialichuang/ would otherwise ship the old copper."""
+    import zipfile
+    rel = os.path.join(model.ROOT, "fab", "release")
+    if not os.path.isdir(rel):
+        pytest.skip("fab/release is not present")
+    checked = 0
+    for b in design["boards"]:
+        pack, src = os.path.join(model.ROOT, "jialichuang", b.slug), os.path.join(rel, b.slug)
+        if not (os.path.isdir(pack) and os.path.isdir(src)):
+            continue
+        for ext in ("_JLC_BOM.csv", "_JLC_CPL.csv"):
+            out = os.path.join(src, b.slug + ext)
+            if os.path.exists(out):
+                with open(os.path.join(pack, b.slug + ext), "rb") as a, open(out, "rb") as c:
+                    assert a.read() == c.read(), (b.slug, ext)
+                checked += 1
+        out = os.path.join(src, b.slug + "_gerbers.zip")
+        if os.path.exists(out):
+            with zipfile.ZipFile(os.path.join(pack, b.slug + "_gerbers.zip")) as a, zipfile.ZipFile(out) as c:
+                assert {i.filename: i.CRC for i in a.infolist()} == {i.filename: i.CRC for i in c.infolist()}, b.slug
+            checked += 1
+    assert checked >= len(design["boards"]), "every board's pack must have been compared"
+
+
 def test_the_release_via_table_is_read_out_of_the_readme(tmp_path, monkeypatch):
     rel = tmp_path / "fab" / "release" / "uno_x"
     rel.mkdir(parents=True)
