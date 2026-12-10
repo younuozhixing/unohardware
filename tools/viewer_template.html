@@ -145,8 +145,14 @@ aside::-webkit-scrollbar-thumb,main.wide::-webkit-scrollbar-thumb{background:col
 aside::-webkit-scrollbar-track,main.wide::-webkit-scrollbar-track{background:transparent}
 [hidden]{display:none!important}
 /* 嘉立创 order sheet: section pills, stack/via details, the pre-order checklist, and print */
-.pills{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);width:fit-content;max-width:100%}
+.pills{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);width:fit-content;max-width:100%;
+position:sticky;top:10px;z-index:3;backdrop-filter:blur(10px);background:color-mix(in srgb,var(--panel2) 88%,transparent)}
 .pills button{font-size:13px;padding:5px 13px}
+tr:nth-child(even):not(:hover):not(.hit) > td{background:color-mix(in srgb,var(--panel2) 45%,transparent)}
+.sha{font:10.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute);background:none;border:0;padding:0;cursor:copy;text-align:left;white-space:nowrap}
+.sha:hover{color:var(--accent);text-decoration:underline}
+.printhead{display:none}
+@media print{.printhead{display:block;font-weight:700;font-size:14px;margin:0 0 10px}}
 details{border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel2);margin:6px 0}
 details summary{cursor:pointer;padding:9px 0;font-weight:600}
 details table{margin:4px 0 10px}
@@ -443,7 +449,7 @@ function renderJlc() {
   const NAMES = Object.fromEntries(J.boards.map(b => [b.slug, b.name.replace(/ \(.*/, "")]));
   const REL = new Set(DATA.released || []), T = jlcTotals(), mark = (ok, text) => `<span style="color:var(--${ok ? "good" : "warn"})">${ok ? "✓" : "!"} ${text}</span>`;
   const rel = b => REL.has(b.slug);
-  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>${f.sha ? `<div class="mute" style="font-size:10.5px" title="SHA-256: ${esc(f.sha)}">sha ${esc(f.sha.slice(0, 12))}…</div>` : ""}` : `<span class="mute">—</span>`;
+  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>${f.sha ? `<button class="sha" data-sha="${esc(f.sha)}" title="Copy the full SHA-256, to check the upload">sha ${esc(f.sha.slice(0, 12))}…</button>` : ""}` : `<span class="mute">—</span>`;
   const fileOf = (b, what) => file((b.files || []).find(f => f.what === what));
   const dec = t => (+t).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
   const att = [].concat(...J.boards.map(b => (b.attention || []).map(a => Object.assign({board: b.name}, a)))).sort((a, b) => ["consign", "short", "thin"].indexOf(a.supply) - ["consign", "short", "thin"].indexOf(b.supply));
@@ -451,7 +457,9 @@ function renderJlc() {
   const routedN = J.boards.filter(b => { const r = DATA.routed[b.slug]; return r && r.unrouted !== "" && +r.unrouted === 0; }).length;
   const hdi = J.boards.filter(b => b.hdi);
   const SEC = [["status", "Overview"], ["fab", "Bare boards"], ["smt", "SMT assembly"], ["files", "Order files"], ["check", "Before you pay"]];
-  const pills = `<div class="fl"><span class="pills" role="tablist">${SEC.map(([k, n]) => `<button role="tab" aria-selected="${k === jlcSel}" class="${k === jlcSel ? "on" : ""}" data-jsec="${k}">${n}</button>`).join("")}</span><span class="spacer"></span><button id="jlcprint" title="Print this sheet to send with the order">Print this sheet</button></div>`;
+  const manual = `<a class="badge" style="text-decoration:none" href="../jialichuang/用户手册.pdf" target="_blank" rel="noopener">用户手册 PDF</a>`;
+  const pills = `<div class="fl"><span class="pills" role="tablist">${SEC.map(([k, n]) => `<button role="tab" aria-selected="${k === jlcSel}" class="${k === jlcSel ? "on" : ""}" data-jsec="${k}">${n}</button>`).join("")}</span><span class="spacer"></span>${manual}<button id="jlcprint" title="Print this sheet to send with the order">Print this sheet</button></div>`;
+  const printhead = `<div class="printhead">嘉立创 order sheet — revision ${esc(DATA.revision || "")} — ${REL.size} of ${J.boards.length} boards released</div>`;
   const tiles = `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
    <div class="tile"><div class="l">Boards released for fabrication</div><div class="v" style="color:var(--${REL.size === J.boards.length ? "good" : "warn"})">${REL.size} / ${J.boards.length}</div><div class="n">${routedN} fully routed; ${J.boards.filter(b => b.lceda === "AGREES" && b.lceda_current).length} confirmed by 嘉立创EDA</div></div>
    <div class="tile" style="cursor:pointer" data-jsec="smt"><div class="l">Fitted BOM lines in 嘉立创's stock</div><div class="v" style="color:var(--${T.short + T.consign ? "warn" : "good"})">${T.ok} / ${T.lines}</div><div class="n">for one order of ${J.build} boards; ${T.thin} of them thin</div></div>
@@ -536,20 +544,27 @@ function renderJlc() {
     ["Send this sheet for confirmation", "Print it and send it with the packs; ask 嘉立创's engineers to confirm the stack-up and the via plugging before paying."],
   ];
   const checkList = `<div class="checklist">${checks.map(([t, d], i) => `<label><input type="checkbox" data-check="c${i}"><span><b>${t}</b><span class="mute">${d}</span></span></label>`).join("")}</div>`;
-  const check = `<div class="card"><h3>Before you pay</h3><div class="mute" style="margin-bottom:10px;font-size:12px">The order form asks for these; ticking them here is kept in this browser for revision ${esc(DATA.revision || "")}.</div>${checkList}</div>
+  const check = `<div class="card"><h3>Before you pay</h3><div class="fl" style="margin:0 0 10px"><span class="mute" id="chk-txt" aria-live="polite">0 of ${checks.length} done</span><span class="meter" style="max-width:280px;flex:1"><i id="chk-bar" style="width:0%"></i></span></div><div class="mute" style="margin-bottom:10px;font-size:12px">The order form asks for these; ticking them here is kept in this browser for revision ${esc(DATA.revision || "")}.</div>${checkList}</div>
   <div class="card"><h3>What the release does not prove</h3><ul class="open">
    <li>The boards passed an autorouter and a rule check, not a layout engineer. The signal-integrity audit is an estimate from geometry, not a field solve; every WARN in <code>si_report.md</code> is a margin an engineer has to judge.</li>
    <li>Nothing has been built, assembled or measured. The impedance widths assume the stack-up above; the fabricator's own stack-up replaces it and the widths must be re-checked.</li>
    <li>The stock figures are a reading of 立创商城, not a reservation. Prices are distributor list prices, not a quote.</li></ul></div>`;
   const body = jlcSel === "fab" ? fab : jlcSel === "smt" ? smt : jlcSel === "files" ? files : jlcSel === "check" ? check : status;
-  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">${pills}${body}</div>`);
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">${printhead}${pills}${body}</div>`);
   main.querySelectorAll("[data-jsec]").forEach(b => act(b, () => { jlcSel = b.dataset.jsec; render(); }));
   const pr = main.querySelector("#jlcprint"); if (pr) pr.onclick = () => window.print();
-  main.querySelectorAll("[data-check]").forEach(cb => {
+  const boxes = [...main.querySelectorAll("[data-check]")];
+  const prog = () => { const n = boxes.filter(b => b.checked).length, t = main.querySelector("#chk-txt"), bar = main.querySelector("#chk-bar");
+    if (t) t.textContent = `${n} of ${boxes.length} done`; if (bar) bar.style.width = (n / Math.max(1, boxes.length) * 100).toFixed(1) + "%"; };
+  main.querySelectorAll("[data-sha]").forEach(b => { b.onclick = () => { const full = b.dataset.sha;
+    const done = () => { b.textContent = "copied"; setTimeout(() => { b.textContent = "sha " + full.slice(0, 12) + "…"; }, 900); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done).catch(() => {}); }; });
+  boxes.forEach(cb => {
     const key = `uno.jlc.${DATA.revision || ""}.${cb.dataset.check}`;
     try { cb.checked = localStorage.getItem(key) === "1"; } catch (e) {}
-    cb.onchange = () => { try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {} };
+    cb.onchange = () => { try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {} prog(); };
   });
+  prog();
 }
 function renderCost() {
   const C = DATA.cost, c = DATA.case;

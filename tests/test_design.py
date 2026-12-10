@@ -1556,6 +1556,24 @@ def test_the_buyers_manual_counts_match_the_release(design):
         assert thickness == f"{boards[slug]['thickness']:.1f} mm", (slug, thickness)
         assert via.startswith(str(filled[slug])), (slug, via)
 
+    import csv
+    for slug in order:                                   # section 7 is the SMT BOM, line for line
+        path = os.path.join(model.ROOT, "jialichuang", slug, slug + "_JLC_BOM.csv")
+        with open(path, encoding="utf-8") as f:
+            lines = list(csv.DictReader(f))
+        m = re.search(r"^### .*`" + slug + r"`）— (\d+) 行\s*$(.*?)(?=^### |^## |\Z)", text, re.M | re.S)
+        assert m and int(m.group(1)) == len(lines), slug
+        listed = []
+        for line in m.group(2).splitlines():
+            if line.startswith("| ") and not line.startswith("| 型号") and not line.startswith("|---"):
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if len(cells) == 5:
+                    listed.append((cells[0], cells[1], cells[2], int(cells[3]), cells[4].replace(" ", "")))
+        want = [(r["Comment"], r["Footprint"], r["LCSC Part #"] or "**客供**",
+                 len([x for x in r["Designator"].split(",") if x]), ",".join(x for x in r["Designator"].split(",") if x))
+                for r in lines]
+        assert sorted(listed) == sorted(want), slug
+
 
 def test_the_release_via_table_is_read_out_of_the_readme(tmp_path, monkeypatch):
     rel = tmp_path / "fab" / "release" / "uno_x"
