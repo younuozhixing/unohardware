@@ -1485,10 +1485,12 @@ def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):
         assert [tuple(r) for r in b["stack"]] == stack, b["slug"]
         assert b["finish"] == "ENIG" and b["cu_oz"] == 1, b["slug"]
         files = {f["what"]: f for f in b["files"]}
+        import hashlib
         for f in b["files"]:
             path = os.path.join(model.ROOT, f["path"])
             assert os.path.exists(path), (b["slug"], f["path"])
             assert f["kb"] > 0, (b["slug"], f["path"])
+            assert f["sha"] == hashlib.sha256(open(path, "rb").read()).hexdigest(), f["path"]
         assert {"Gerbers", "SMT BOM", "SMT placement file"} <= set(files), b["slug"]
         if b["slug"] in released:
             assert b["vias"], b["slug"]                      # read out of the release README

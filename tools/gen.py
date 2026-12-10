@@ -291,7 +291,10 @@ def viewer_jlc(boards):
                            ("Release README", f"fab/release/{b.slug}/README.md")):
             full = os.path.join(ROOT, path)
             if os.path.exists(full):
-                files.append(dict(what=what, path=path, kb=round(max(os.path.getsize(full), 1) / 1024, 2)))
+                import hashlib
+                blob = open(full, "rb").read()
+                files.append(dict(what=what, path=path, kb=round(max(len(blob), 1) / 1024, 2),
+                                  sha=hashlib.sha256(blob).hexdigest()))
         out.append(dict(
             slug=b.slug, name=b.name, folder=b.folder, layers=b.layers, thickness=PCB[b.slug], size=f"{b.w:g} x {b.h:g}",
             track=track, clearance=clearance, via=kicad.via_min(b.slug, b.layers), drill=drill,

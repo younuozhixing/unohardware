@@ -443,7 +443,7 @@ function renderJlc() {
   const NAMES = Object.fromEntries(J.boards.map(b => [b.slug, b.name.replace(/ \(.*/, "")]));
   const REL = new Set(DATA.released || []), T = jlcTotals(), mark = (ok, text) => `<span style="color:var(--${ok ? "good" : "warn"})">${ok ? "✓" : "!"} ${text}</span>`;
   const rel = b => REL.has(b.slug);
-  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>` : `<span class="mute">—</span>`;
+  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>${f.sha ? `<div class="mute" style="font-size:10.5px" title="SHA-256: ${esc(f.sha)}">sha ${esc(f.sha.slice(0, 12))}…</div>` : ""}` : `<span class="mute">—</span>`;
   const fileOf = (b, what) => file((b.files || []).find(f => f.what === what));
   const dec = t => (+t).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
   const att = [].concat(...J.boards.map(b => (b.attention || []).map(a => Object.assign({board: b.name}, a)))).sort((a, b) => ["consign", "short", "thin"].indexOf(a.supply) - ["consign", "short", "thin"].indexOf(b.supply));
@@ -1051,6 +1051,10 @@ function renderView() {
 }
 render();
 window.addEventListener("resize", render);
+// A printed order sheet wants the stack and via tables too, not a row of closed summaries.
+let printOpen = [];
+window.addEventListener("beforeprint", () => { printOpen = [...document.querySelectorAll("details")].map(d => [d, d.open]); printOpen.forEach(([d]) => d.open = true); });
+window.addEventListener("afterprint", () => { printOpen.forEach(([d, o]) => d.open = o); printOpen = []; });
 // The hash names the exact view, so a link opens it and the back button walks the history.
 window.addEventListener("hashchange", () => {
   const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc");
