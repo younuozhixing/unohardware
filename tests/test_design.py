@@ -1468,6 +1468,69 @@ def test_viewer_script_parses(tmp_path):
     assert run.returncode == 0, run.stderr
 
 
+# ---- the 嘉立创 order sheet ----
+
+def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):
+    """The viewer's 嘉立创 tab is the sheet the order is placed from: for each board the layer stack
+    and copper of model.stackup, the finish, the limits the board was drawn to, and the files the
+    order takes. Every file it lists must exist and be non-empty, a released board must list its
+    gerbers and its SMT pair, and the vias come from the release README that the fabricator reads."""
+    import model
+    j = gen.viewer_jlc(design["boards"])
+    rel = os.path.join(model.ROOT, "fab", "release")
+    released = {d for d in os.listdir(rel) if os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))} if os.path.isdir(rel) else set()
+    assert j["build"] >= 1 and j["boards"]
+    for b in j["boards"]:
+        stack = [(n, r, round(t, 4)) for n, r, t in model.stackup(b["layers"], model.PCB[b["slug"]])]
+        assert [tuple(r) for r in b["stack"]] == stack, b["slug"]
+        assert b["finish"] == "ENIG" and b["cu_oz"] == 1, b["slug"]
+        files = {f["what"]: f for f in b["files"]}
+        for f in b["files"]:
+            path = os.path.join(model.ROOT, f["path"])
+            assert os.path.exists(path), (b["slug"], f["path"])
+            assert f["kb"] > 0, (b["slug"], f["path"])
+        assert {"Gerbers", "SMT BOM", "SMT placement file"} <= set(files), b["slug"]
+        if b["slug"] in released:
+            assert b["vias"], b["slug"]                      # read out of the release README
+            assert all(isinstance(k, str) and n > 0 for k, n in b["vias"]), b["slug"]
+
+
+def test_the_release_via_table_is_read_out_of_the_readme(tmp_path, monkeypatch):
+    rel = tmp_path / "fab" / "release" / "uno_x"
+    rel.mkdir(parents=True)
+    (rel / "README.md").write_text(
+        "# x\n\n## Stack-up\n\n| Layer | Role | Thickness (mm) |\n|---|---|---|\n| F.Cu | signal, 1 oz | 0.035 |\n\n"
+        "## Vias\n\n| Kind | Count |\n|---|---|\n"
+        "| through, 0.25 mm land, filled and capped | 5 |\n"
+        "| blind F.Cu to In3.Cu, 0.15 mm drill | 74 |\n\n## Files\n")
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    assert gen.release_vias("uno_x") == [["through, 0.25 mm land, filled and capped", 5],
+                                         ["blind F.Cu to In3.Cu, 0.15 mm drill", 74]]
+    assert gen.release_vias("uno_missing") == []
+
+
+def test_the_stack_up_states_one_ounce_copper():
+    """35 um of copper is one ounce. The order sheet and the release README must say so: half an
+    ounce would ask 嘉立创 for half the copper the stack-up and the impedance widths assume."""
+    import model
+    roles = [r for _, r, t in model.stackup(8, 1.6) if abs(t - model.CU_MM) < 1e-9]
+    assert roles and all("1 oz" in r and "0.5 oz" not in r for r in roles)
+    readme = open(os.path.join(model.ROOT, "fab", "release", "uno_compute", "README.md"), encoding="utf-8").read()
+    assert "0.5 oz" not in readme and "1 oz" in readme
+
+
+def test_the_viewer_has_a_jialichuang_tab_of_its_own():
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert '["jlc", "嘉立创", null]' in page
+    assert '["build", "Build", ["bom", "cost"]]' in page
+
+
+def test_the_site_copy_carries_the_order_files():
+    text = open(os.path.join(os.path.dirname(__file__), "..", "Makefile"), encoding="utf-8").read()
+    for pattern in ("jialichuang/*/*.zip", "jialichuang/*/*.csv", "jialichuang/*/*.md", "jialichuang/*.pdf"):
+        assert pattern in text, pattern
+
+
 # ---- BOM cost ----
 
 def test_cost_prices_passives_but_never_guesses_an_ic():
@@ -2355,7 +2418,7 @@ def test_release_readme_gives_each_layer_the_role_the_board_gives_it(tmp_path):
     fab_release._write_readme(str(tmp_path), "uno_capture", 10, board, [])
     text = open(tmp_path / "README.md").read()
     for layer, plane in (("In1.Cu", True), ("In4.Cu", True), ("In7.Cu", True), ("In6.Cu", False), ("In8.Cu", False), ("F.Cu", False)):
-        assert f"| {layer} | {'ground plane' if plane else 'signal'}, 0.5 oz |" in text, layer
+        assert f"| {layer} | {'ground plane' if plane else 'signal'}, 1 oz |" in text, layer
 
 
 def test_capture_supply_copper_carries_its_budget(design):

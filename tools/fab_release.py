@@ -311,7 +311,7 @@ def _write_readme(out, slug, layers, board, blockers, warns=0, supply=()):
     for name, role, t in stackup(layers, mm(ds.GetBoardThickness())):
         if name.endswith(".Cu") and planes:           # the board's own plane assignment, not the generic one
             net = planes.get(name)
-            role = ("signal" if net is None else "ground plane" if net == "GND" else f"{net} plane") + ", 0.5 oz"
+            role = ("signal" if net is None else "ground plane" if net == "GND" else f"{net} plane") + ", 1 oz"
         stack.append(f"| {name} | {role} | {t:g} |")
     with open(os.path.join(out, "README.md"), "w") as f:
         f.write(f"""# {slug}: fabrication release

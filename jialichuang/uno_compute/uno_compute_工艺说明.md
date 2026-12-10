@@ -24,21 +24,21 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Layer | Role | Thickness (mm) |
 |---|---|---|
-| F.Cu | signal, 0.5 oz | 0.035 |
+| F.Cu | signal, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.07 |
-| In1.Cu | ground plane, 0.5 oz | 0.035 |
+| In1.Cu | ground plane, 1 oz | 0.035 |
 | core | FR-4 | 0.156 |
-| In2.Cu | signal, 0.5 oz | 0.035 |
+| In2.Cu | signal, 1 oz | 0.035 |
 | core | FR-4 | 0.156 |
-| In3.Cu | signal, 0.5 oz | 0.035 |
+| In3.Cu | signal, 1 oz | 0.035 |
 | core | FR-4 | 0.156 |
-| In4.Cu | +5V plane, 0.5 oz | 0.035 |
+| In4.Cu | +5V plane, 1 oz | 0.035 |
 | core | FR-4 | 0.156 |
-| In5.Cu | signal, 0.5 oz | 0.035 |
+| In5.Cu | signal, 1 oz | 0.035 |
 | core | FR-4 | 0.156 |
-| In6.Cu | ground plane, 0.5 oz | 0.035 |
+| In6.Cu | ground plane, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.07 |
-| B.Cu | signal, 0.5 oz | 0.035 |
+| B.Cu | signal, 1 oz | 0.035 |
 
 ## Vias
 

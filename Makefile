@@ -70,7 +70,9 @@ check: lint boards test rtl rtl-units cosim gmsl-test dts case   ## everything: 
 site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site
 	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
-	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' --exclude='*' --exclude='_site' ./ _site/
+	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
+	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
+	  --include='jialichuang/*/*.zip' --include='fab/release/*/*.md' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
 
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/

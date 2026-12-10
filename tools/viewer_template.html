@@ -144,6 +144,30 @@ aside::-webkit-scrollbar,main.wide::-webkit-scrollbar{width:10px;height:10px}
 aside::-webkit-scrollbar-thumb,main.wide::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--mute) 32%,transparent);border-radius:99px}
 aside::-webkit-scrollbar-track,main.wide::-webkit-scrollbar-track{background:transparent}
 [hidden]{display:none!important}
+/* 嘉立创 order sheet: section pills, stack/via details, the pre-order checklist, and print */
+.pills{display:flex;gap:4px;flex-wrap:wrap;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);width:fit-content;max-width:100%}
+.pills button{font-size:13px;padding:5px 13px}
+details{border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel2);margin:6px 0}
+details summary{cursor:pointer;padding:9px 0;font-weight:600}
+details table{margin:4px 0 10px}
+.stackgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
+.checklist{display:grid;gap:8px;max-width:900px}
+.checklist label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer;transition:border-color .15s}
+.checklist label:hover{border-color:color-mix(in srgb,var(--accent) 34%,var(--line))}
+.checklist input{margin-top:3px;accent-color:var(--accent);flex:none}
+.checklist b{display:block}
+.fl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@media print{
+  body{height:auto;display:block;background:#fff}
+  header,aside,.stage,.tools,.ctl,.tip,.subnav,.pills,#jlcprint,button{display:none!important}
+  main{display:block;padding:0;gap:0}
+  .ov{display:block}
+  .card,.tile{box-shadow:none;border:1px solid #bbb;break-inside:avoid;margin-bottom:8px}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr)}
+  details{break-inside:avoid;border-color:#bbb}
+  a{color:#000;text-decoration:underline}
+  .hero img{max-height:300px}
+}
 </style>
 </head>
 <body>
@@ -173,7 +197,10 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"
 const H = new URLSearchParams(location.hash.slice(1));
 let view = H.get("view") || "home", sideSel = H.get("side") || "top", vb = null;
 const main = document.getElementById("main"), stage = document.getElementById("stage"), scene = document.getElementById("scene"), ctl = document.getElementById("ctl"), tip = document.getElementById("tip");
-document.getElementById("theme").onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; };
+const themeBtn = document.getElementById("theme");
+try { const t = localStorage.getItem("uno.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+themeBtn.onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("uno.theme", r.dataset.theme); } catch (e) {} };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip(); if (view === "model" && M3.pick) choose(null, false); } });
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
@@ -184,7 +211,7 @@ const LABEL = Object.fromEntries(VIEWS);
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
                 ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
-                ["build", "Build", ["bom", "jlc", "cost"]], ["case", "Case", null]];
+                ["jlc", "嘉立创", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
 const nav = document.getElementById("nav");
 const groupSel = {};
 GROUPS.forEach(([k, label, members]) => {
@@ -194,7 +221,7 @@ GROUPS.forEach(([k, label, members]) => {
   nav.appendChild(b);
 });
 function groupOf(v) { return GROUPS.find(([k, , m]) => (m && m.includes(v)) || k === v) || GROUPS[0]; }
-function highlight() { nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", groupOf(view)[0] === b.dataset.v)); }
+function highlight() { nav.querySelectorAll("button").forEach(b => { const on = groupOf(view)[0] === b.dataset.v; b.classList.toggle("on", on); b.setAttribute("aria-current", on ? "page" : "false"); }); }
 function addSubnav(g) {
   if (!g || !g[2]) return;
   const d = document.createElement("div");
@@ -212,7 +239,9 @@ svg.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, v
 svg.addEventListener("pointermove", e => { if (!drag) return; const r = svg.getBoundingClientRect(); setVB(drag.vx - (e.clientX - drag.x) / r.width * vb.w, drag.vy - (e.clientY - drag.y) / r.height * vb.h, vb.w, vb.h); });
 svg.addEventListener("pointerup", () => drag = null);
 
-function toolBtn(label, on, fn) { const b = document.createElement("button"); b.textContent = label; if (on) b.className = "on"; b.onclick = fn; tools.appendChild(b); }
+function toolBtn(label, on, fn) { const b = document.createElement("button"); b.textContent = label; if (on) b.className = "on"; b.setAttribute("aria-pressed", String(!!on)); b.onclick = fn; tools.appendChild(b); }
+// Anything that behaves as a button gets the keyboard it promises: Enter or Space runs it.
+const act = (e, fn) => { e.onclick = fn; e.tabIndex = 0; e.setAttribute("role", "button"); e.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); fn(); } }; };
 
 function label(g, x, y, w, h, text, ink) {
   const lines = text.split("|"), longest = Math.max(...lines.map(l => l.length), 1);
@@ -398,8 +427,8 @@ function renderBom() {
          : `<tr><td colspan="11" class="mute">No line matches that.</td></tr>`);
   };
   document.getElementById("bomq").oninput = draw;
-  main.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => { view = b.dataset.goto; render(); });
-  main.querySelectorAll("[data-btab]").forEach(b => b.onclick = () => { bomSel = b.dataset.btab; render(); });
+  main.querySelectorAll("[data-goto]").forEach(b => act(b, () => { view = b.dataset.goto; render(); }));
+  main.querySelectorAll("[data-btab]").forEach(b => act(b, () => { bomSel = b.dataset.btab; render(); }));
   draw();
 }
 function lcscLink(c) { return c ? `<a href="https://www.lcsc.com/product-detail/${esc(c)}.html" target="_blank" rel="noopener"><code>${esc(c)}</code></a>` : `<span class="mute">—</span>`; }
@@ -413,47 +442,114 @@ function renderJlc() {
   if (!J) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>嘉立创 order</h2><div class="mute">No order data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   const NAMES = Object.fromEntries(J.boards.map(b => [b.slug, b.name.replace(/ \(.*/, "")]));
   const REL = new Set(DATA.released || []), T = jlcTotals(), mark = (ok, text) => `<span style="color:var(--${ok ? "good" : "warn"})">${ok ? "✓" : "!"} ${text}</span>`;
-  const rows = J.boards.map(b => { const rt = DATA.routed[b.slug], open = rt && rt.unrouted !== "" ? +rt.unrouted : null, rel = REL.has(b.slug), c = b.count, away = c.consign + c.short;
+  const rel = b => REL.has(b.slug);
+  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>` : `<span class="mute">—</span>`;
+  const fileOf = (b, what) => file((b.files || []).find(f => f.what === what));
+  const dec = t => (+t).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  const att = [].concat(...J.boards.map(b => (b.attention || []).map(a => Object.assign({board: b.name}, a)))).sort((a, b) => ["consign", "short", "thin"].indexOf(a.supply) - ["consign", "short", "thin"].indexOf(b.supply));
+  const WHAT = {consign: "嘉立创 does not stock it: buy it and send it in (客供料) before the SMT order", short: `stock does not cover ${J.build} boards`, thin: `covers ${J.build} boards; under ${J.thin} orders' worth left`};
+  const routedN = J.boards.filter(b => { const r = DATA.routed[b.slug]; return r && r.unrouted !== "" && +r.unrouted === 0; }).length;
+  const hdi = J.boards.filter(b => b.hdi);
+  const SEC = [["status", "Overview"], ["fab", "Bare boards"], ["smt", "SMT assembly"], ["files", "Order files"], ["check", "Before you pay"]];
+  const pills = `<div class="fl"><span class="pills" role="tablist">${SEC.map(([k, n]) => `<button role="tab" aria-selected="${k === jlcSel}" class="${k === jlcSel ? "on" : ""}" data-jsec="${k}">${n}</button>`).join("")}</span><span class="spacer"></span><button id="jlcprint" title="Print this sheet to send with the order">Print this sheet</button></div>`;
+  const tiles = `<div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+   <div class="tile"><div class="l">Boards released for fabrication</div><div class="v" style="color:var(--${REL.size === J.boards.length ? "good" : "warn"})">${REL.size} / ${J.boards.length}</div><div class="n">${routedN} fully routed; ${J.boards.filter(b => b.lceda === "AGREES" && b.lceda_current).length} confirmed by 嘉立创EDA</div></div>
+   <div class="tile" style="cursor:pointer" data-jsec="smt"><div class="l">Fitted BOM lines in 嘉立创's stock</div><div class="v" style="color:var(--${T.short + T.consign ? "warn" : "good"})">${T.ok} / ${T.lines}</div><div class="n">for one order of ${J.build} boards; ${T.thin} of them thin</div></div>
+   <div class="tile" style="cursor:pointer" data-jsec="smt"><div class="l">Consigned lines</div><div class="v">${T.consign}</div><div class="n">not stocked by 嘉立创: bought elsewhere and sent in</div></div>
+   <div class="tile" style="cursor:pointer" data-jsec="smt"><div class="l">Short of stock</div><div class="v" style="color:var(--${T.short ? "warn" : "good"})">${T.short}</div><div class="n">listed, but under ${J.build} boards' worth</div></div>
+   <div class="tile"><div class="l">Basic / Extended library</div><div class="v">${T.basic} / ${T.lines - T.basic - T.consign}</div><div class="n">an Extended line carries 嘉立创's loading fee</div></div>
+   <div class="tile"><div class="l">Stock read</div><div class="v" style="font-size:20px">${esc(J.date || "never")}</div><div class="n"><code>make lcsc</code> reads it again</div></div>
+  </div>`;
+  const rows = J.boards.map(b => { const rt = DATA.routed[b.slug], open = rt && rt.unrouted !== "" ? +rt.unrouted : null, c = b.count, away = c.consign + c.short;
     return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code>, ${esc(b.size)} mm</div></td>
      <td>${b.layers} layers, ${b.thickness} mm<div class="mute" style="font-size:11px">${b.hdi ? "HDI service: blind vias" : "multilayer service"}</div></td>
      <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} on ${b.drill} mm drill</div></td>
      <td>${open == null ? mark(false, rt && rt.routed === "running" ? "routing, no result yet" : "no routed result") : mark(open === 0, open === 0 ? "routed" : open + " open")}</td>
-     <td>${rel ? mark(true, "released") : mark(false, "held")}${rel ? `<div class="mute" style="font-size:11px"><code>fab/release/${esc(b.slug)}/</code></div>` : ""}${b.note ? `<div class="mute" style="font-size:11px;max-width:260px">${esc(b.note)}</div>` : ""}</td>
+     <td>${rel(b) ? mark(true, "released") : mark(false, "held")}${rel(b) ? `<div class="mute" style="font-size:11px"><code>fab/release/${esc(b.slug)}/</code></div>` : ""}${b.note ? `<div class="mute" style="font-size:11px;max-width:260px">${esc(b.note)}</div>` : ""}</td>
      <td>${!b.lceda ? `<span class="mute">not run</span>` : !b.lceda_current ? `<span class="mute">stale: board changed since</span>` : mark(b.lceda === "AGREES", b.lceda === "AGREES" ? "agrees" : esc(b.lceda.toLowerCase()))}</td>
      <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} lines in stock`)}<div class="mute" style="font-size:11px">${b.placements} placements, ${b.sides.length === 2 ? "both sides" : b.sides[0] + " side"}; ${b.basic} Basic, ${b.lines - b.basic - c.consign} Extended${c.thin ? `; ${c.thin} thin` : ""}${c.short ? `; ${c.short} short` : ""}${c.consign ? `; ${c.consign} consigned` : ""}</div></td>
-     <td><code>${esc(b.folder)}/${esc(b.slug)}_JLC_BOM.csv</code><br><code>${esc(b.folder)}/${esc(b.slug)}_JLC_CPL.csv</code></td></tr>`; }).join("");
-  const att = [].concat(...J.boards.map(b => b.attention.map(a => Object.assign({board: b.name}, a)))).sort((a, b) => ["consign", "short", "thin"].indexOf(a.supply) - ["consign", "short", "thin"].indexOf(b.supply));
-  const WHAT = {consign: "嘉立创 does not stock it: buy it and send it in (客供料) before the SMT order", short: `stock does not cover ${J.build} boards`, thin: `covers ${J.build} boards; under ${J.thin} orders' worth left`};
-  const routedN = J.boards.filter(b => { const r = DATA.routed[b.slug]; return r && r.unrouted !== "" && +r.unrouted === 0; }).length;
-  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
-  <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-   <div class="tile"><div class="l">Boards released for fabrication</div><div class="v" style="color:var(--${REL.size === J.boards.length ? "good" : "warn"})">${REL.size} / ${J.boards.length}</div><div class="n">${routedN} fully routed; ${J.boards.filter(b => b.lceda === "AGREES" && b.lceda_current).length} confirmed by 嘉立创EDA</div></div>
-   <div class="tile"><div class="l">Fitted BOM lines in 嘉立创's stock</div><div class="v" style="color:var(--${T.short + T.consign ? "warn" : "good"})">${T.ok} / ${T.lines}</div><div class="n">for one order of ${J.build} boards; ${T.thin} of them thin</div></div>
-   <div class="tile"><div class="l">Consigned lines</div><div class="v">${T.consign}</div><div class="n">not stocked by 嘉立创: bought elsewhere and sent in</div></div>
-   <div class="tile"><div class="l">Short of stock</div><div class="v" style="color:var(--${T.short ? "warn" : "good"})">${T.short}</div><div class="n">listed, but under ${J.build} boards' worth</div></div>
-   <div class="tile"><div class="l">Basic / Extended library</div><div class="v">${T.basic} / ${T.lines - T.basic - T.consign}</div><div class="n">an Extended line carries 嘉立创's loading fee</div></div>
-   <div class="tile"><div class="l">Stock read</div><div class="v" style="font-size:20px">${esc(J.date || "never")}</div><div class="n"><code>make lcsc</code> reads it again</div></div>
-  </div>
+     <td>${fileOf(b, "SMT BOM")}<br>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
+  const status = `${tiles}
   <div class="card"><h3>What can be ordered today</h3><table><tr><th>Stack</th><th>Boards</th><th>State</th></tr>
    ${(J.stacks || []).map(k => `<tr><td><b>${esc(k.name)}</b></td><td>${k.boards.map(s => `<span style="color:var(--${REL.has(s) ? "good" : "warn"})">${REL.has(s) ? "✓" : "!"} ${esc(NAMES[s] || s)}</span>`).join(" &nbsp; ")}</td><td>${k.missing.length ? mark(false, `waits for ${k.missing.map(s => esc(NAMES[s] || s)).join(", ")}`) : mark(true, "every board released")}</td></tr>`).join("")}</table>
    <div class="mute" style="margin-top:8px;font-size:12px">A stack is the capture board, the compute board, the module frame and one adapter card. Twelve cameras without the 12-camera card: three stacks on the 4-camera cards, GMSL2, MIPI or a mix; one stack takes one card.</div></div>
   <div class="card"><h3>Board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Build</th><th>Track / space</th><th>Routing</th><th>Bare board</th><th>嘉立创EDA check</th><th>Parts at 嘉立创</th><th>SMT order files</th></tr>${rows}</table></div>
    <div class="mute" style="margin-top:8px;font-size:12px">Revision ${esc(DATA.revision || "")}. The limits are 嘉立创's published capability the boards are generated to (<code>tools/kicad.py</code>, <code>tools/fab_release.py</code>). A released board's directory also holds its gerbers and drill files zipped, the stack-up, and the BOM and placement files written from the routed board.</div></div>
   <div class="card"><h3>Lines that need attention before an SMT order</h3>${att.length ? `<div style="max-height:50vh;overflow:auto"><table><tr><th>Board</th><th>Part</th><th>Ordered as</th><th>立创 part</th><th class="num">Stock</th><th class="num">Per board</th><th class="num">For ${J.build}</th><th>What to do</th></tr>
+   ${att.map(a => `<tr><td>${esc(a.board)}</td><td>${esc(a.part)}</td><td>${esc(a.mpn)}</td><td>${lcscLink(a.lcsc)}</td><td class="num">${a.stock == null ? "—" : (+a.stock).toLocaleString()}</td><td class="num">${a.qty}</td><td class="num">${a.qty * J.build}</td><td><span style="color:var(--warn)">${SUPPLY[a.supply][0]}</span>: ${esc(WHAT[a.supply])}${a.note ? `<div class="mute" style="font-size:11px">${esc(a.note)}</div>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="mute">None: every fitted line is in 嘉立创's stock with at least ${J.thin} orders' worth.</div>`}</div>`;
+  const fabRows = J.boards.map(b => `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code>, ${b.size} mm</div></td>
+   <td>${b.layers} layers<div class="mute" style="font-size:11px">${b.hdi ? "HDI, 三阶: three laser build-ups" : "standard multilayer"}</div></td>
+   <td>${b.thickness} mm, ${b.cu_oz} oz<div class="mute" style="font-size:11px">${esc(b.finish)} finish</div></td>
+   <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} mm on ${b.drill} mm drill</div></td>
+   <td>${fileOf(b, "Gerbers")}</td><td>${rel(b) ? mark(true, "released") : mark(false, "held")}</td></tr>`).join("");
+  const stacks = J.boards.map(b => { const nv = (b.vias || []).reduce((s, v) => s + v[1], 0);
+    return `<details><summary>${esc(b.name)}: ${b.layers} layers, ${b.thickness} mm${nv ? `, ${nv} vias in ${b.vias.length} kinds` : ""}</summary><div class="stackgrid">
+     <table><tr><th>Layer</th><th>Role</th><th class="num">mm</th></tr>${b.stack.map(([n, r, t]) => `<tr><td>${esc(n)}</td><td>${esc(r)}</td><td class="num">${dec(t)}</td></tr>`).join("")}</table>
+     <table><tr><th>Vias, from the release README</th><th class="num">Count</th></tr>${(b.vias || []).length ? b.vias.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join("") : `<tr><td colspan="2" class="mute">Written by <code>make release</code>; this board is not released yet.</td></tr>`}</table></div></details>`; }).join("");
+  const fab = `<div class="card"><h3>What goes on 嘉立创's board order form</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Layers / service</th><th>Thickness / copper</th><th>Track / space, via</th><th>Gerbers</th><th>State</th></tr>${fabRows}</table></div>
+   <div class="mute" style="margin-top:8px;font-size:12px">The size is the outline; the track, space and via figures are the board's own rules, drawn to 嘉立创's published capability for multilayer FR4. A held board has no pack to upload yet.</div></div>
+  <div class="card"><h3>Layer stack and vias, board by board</h3>${stacks}
+   <div class="mute" style="margin-top:8px;font-size:12px">The stack is <code>model.stackup()</code>, the same one the impedance widths and the release READMEs are computed from: 1 oz (35 µm) copper on every layer, Er 4.2, 1.6 mm or 1.2 mm finished. 嘉立创's own stack-up replaces it, and the impedance widths have to be re-checked against the one chosen.</div></div>
+  <div class="card"><h3>Say so on the order</h3><table>
+   <tr><td>Surface finish</td><td>ENIG (沉金) on every board: they carry 0.4 or 0.5 mm pitch lands, and 嘉立创 does not tin boards of six layers or more.</td></tr>
+   <tr><td>HDI</td><td>${hdi.length ? `${hdi.map(b => esc(b.name)).join(" and ")}: <b>third-order (三阶)</b> HDI. Their blind vias run F.Cu to In3.Cu across three dielectrics, so each is three stacked laser vias, not one mechanical drill.` : "None of the boards is HDI."}</td></tr>
+   <tr><td>Via plugging</td><td>On six or more layers 嘉立创 plugs vias with resin and caps them by default. Every via inside a pad must be filled and capped; the drill file cannot mark them, so the count is in each via table above.</td></tr>
+   <tr><td>Controlled impedance</td><td>Yes, on every board: pair and line widths are computed for the stack above. Pick 嘉立创's closest stack-up and check the widths its calculator gives against the board's.</td></tr>
+   <tr><td>Drill</td><td>0.15 mm is a non-standard, costly drill; every board but the 4-layer card uses it.</td></tr>
+   <tr><td>Copper to edge</td><td>0.25 mm or more everywhere, which the DFM check holds.</td></tr>
+   <tr><td>Mask colour</td><td>Green, red, yellow, blue or purple: 嘉立创's smallest mask bridge there is 0.10 mm, the width the boards are checked at.</td></tr></table></div>`;
+  const awayText = c => [c.thin ? `${c.thin} thin` : "", c.short ? `${c.short} short` : "", c.consign ? `${c.consign} consigned` : ""].filter(Boolean).join("; ") || "every line in stock";
+  const smtRows = J.boards.map(b => { const c = b.count, away = c.short + c.consign;
+    return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code></div></td>
+     <td class="num">${b.lines}</td><td class="num">${b.placements}</td><td>${b.sides.length === 2 ? "both sides" : b.sides[0] + " side"}</td>
+     <td>${b.basic} Basic<div class="mute" style="font-size:11px">${b.lines - b.basic - c.consign} Extended</div></td>
+     <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} in stock`)}<div class="mute" style="font-size:11px">${awayText(c)}</div></td>
+     <td>${fileOf(b, "SMT BOM")}<div style="height:4px"></div>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
+  const smt = `<div class="card"><h3>嘉立创 SMT order, board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th class="num">Lines</th><th class="num">Placements</th><th>Sides</th><th>Library</th><th>Stock for ${J.build}</th><th>Files</th></tr>${smtRows}</table></div>
+   <div class="mute" style="margin-top:8px;font-size:12px">The BOM is <code>&lt;board&gt;_JLC_BOM.csv</code> (Comment, Designator, Footprint, LCSC Part #); the placement file is <code>&lt;board&gt;_JLC_CPL.csv</code> (Designator, Mid X, Mid Y, Layer, Rotation). Order standard (not economic) SMT: every board is populated on both sides and the smallest parts are 0201.</div></div>
+  <div class="card"><h3>Lines that need attention before the SMT order</h3>${att.length ? `<div style="max-height:50vh;overflow:auto"><table><tr><th>Board</th><th>Part</th><th>Ordered as</th><th>立创 part</th><th class="num">Stock</th><th class="num">Per board</th><th class="num">For ${J.build}</th><th>What to do</th></tr>
    ${att.map(a => `<tr><td>${esc(a.board)}</td><td>${esc(a.part)}</td><td>${esc(a.mpn)}</td><td>${lcscLink(a.lcsc)}</td><td class="num">${a.stock == null ? "—" : (+a.stock).toLocaleString()}</td><td class="num">${a.qty}</td><td class="num">${a.qty * J.build}</td><td><span style="color:var(--warn)">${SUPPLY[a.supply][0]}</span>: ${esc(WHAT[a.supply])}${a.note ? `<div class="mute" style="font-size:11px">${esc(a.note)}</div>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="mute">None: every fitted line is in 嘉立创's stock with at least ${J.thin} orders' worth.</div>`}</div>
-  <div class="ov" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
-   <div class="card"><h3>Bare boards</h3><table>
-    <tr><td>Upload</td><td><code>fab/release/&lt;board&gt;/&lt;board&gt;_gerbers.zip</code>: every copper layer, mask, paste, silk, outline and both drill files.</td></tr>
-    <tr><td>Service</td><td>${J.boards.filter(b => b.hdi).map(b => esc(b.name)).join(" and ")}: HDI, for their blind vias. The others: standard multilayer.</td></tr>
-    <tr><td>Vias</td><td>Vias inside pads are filled and capped; the drill file cannot say which, so each release README counts them.</td></tr>
-    <tr><td>Impedance</td><td>Pair widths are computed for the stack-up in each release README; pick 嘉立创's closest stack-up and check its calculator's widths against them.</td></tr>
-    <tr><td>Finish</td><td>ENIG: every board has 0.4 or 0.5 mm pitch lands. Not written in any file; chosen on the order form.</td></tr></table></div>
-   <div class="card"><h3>Assembly</h3><table>
-    <tr><td>Upload</td><td><code>&lt;board&gt;_JLC_BOM.csv</code> (Comment, Designator, Footprint, LCSC Part #) and <code>&lt;board&gt;_JLC_CPL.csv</code> (Designator, Mid X, Mid Y, Layer, Rotation).</td></tr>
-    <tr><td>Service</td><td>Standard SMT, both sides: every board is populated on both, and the smallest parts are 0201.</td></tr>
-    <tr><td>Consigned</td><td>${T.consign} lines have an empty part number: they are bought from their makers' distributors and sent to 嘉立创 first.</td></tr>
-    <tr><td>Orientation</td><td>Rotations are KiCad's. 嘉立创's library holds some packages a quarter or half turn from KiCad's drawing, so check every part in its placement preview before paying; no order has been previewed yet.</td></tr></table></div>
-  </div></div>`);
+  <div class="card"><h3>Assembly notes</h3><table>
+   <tr><td>Consigned parts</td><td>${T.consign} line${T.consign === 1 ? "" : "s"} carry no 立创 part number: buy them from the maker's distributor and send them to 嘉立创 (客供料) before the SMT order, or the order is held.</td></tr>
+   <tr><td>Orientation</td><td>Rotations are KiCad's. 嘉立创's library holds some packages a quarter or half turn from KiCad's drawing, so check every part in the placement preview before paying; no order has been previewed yet.</td></tr>
+   <tr><td>Stock date</td><td>Read ${esc(J.date || "never")}. <code>make lcsc</code> reads 立创商城's stock again and rebuilds this page.</td></tr></table></div>`;
+  const fileRows = J.boards.map(b => `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px">${rel(b) ? "released" : "held"}</div></td>
+   <td>${fileOf(b, "Gerbers")}</td><td>${fileOf(b, "SMT BOM")}</td><td>${fileOf(b, "SMT placement file")}</td><td>${fileOf(b, "工艺说明")}</td><td>${fileOf(b, "Release README")}</td></tr>`).join("");
+  const files = `<div class="card"><h3>Order files, board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Gerbers (zip)</th><th>SMT BOM</th><th>SMT placement</th><th>工艺说明</th><th>Release README</th></tr>${fileRows}</table></div>
+   <div class="mute" style="margin-top:8px;font-size:12px">The gerbers zip holds every copper layer, mask, paste, silk, the outline and both drill files, as 嘉立创's board order takes it. The SMT pair is the BOM and placement file written from the routed board. 工艺说明 is the one-page process note to send with the pack; the release README adds the check table, stack-up, via counts and the signal-integrity warnings.</div></div>
+  <div class="card"><h3>Beside the board packs</h3><table>
+   <tr><td>User manual</td><td><a href="../jialichuang/用户手册.pdf" target="_blank" rel="noopener"><code>用户手册.pdf</code></a>, regenerated from <code>用户手册.md</code>: the box, its connectors and its power.</td></tr>
+   <tr><td>Release gate</td><td>Each released board passed <code>make release</code>: no open connection, no rule-check error, every differential pair matched or waived, the DFM checks, and no FAIL in <code>make si</code>. The README in its directory records what was checked and what the buyer still has to do.</td></tr>
+   <tr><td>Not in any file</td><td>Surface finish, mask colour, copper weight and the panel's own options are chosen on 嘉立创's order form; the sheet above says which choice the board needs.</td></tr></table></div>`;
+  const consign = [...new Set(att.filter(a => a.supply === "consign").map(a => `${esc(a.part)} (${esc(a.board)})`))];
+  const hdiNames = hdi.map(b => esc(b.name)).join(", ");
+  const checks = [
+    ["Upload the bare boards", `${REL.size} of ${J.boards.length} boards are released. Upload each board's <code>_gerbers.zip</code> from the order files tab; a held board waits for its release.`],
+    ["Set the build", `Layers, thickness and copper per board from the table: ${J.boards.map(b => `${esc(b.name.replace(/ \(.*/, ""))} ${b.layers}-layer ${b.thickness} mm`).join(", ")}.`],
+    ["Finish and mask", "ENIG (沉金), and a mask colour with a 0.10 mm bridge: green, red, yellow, blue or purple. Not black or white."],
+    ["Controlled impedance", "Order it, pick 嘉立创's closest stack-up, and check the widths its calculator gives against the board's pair widths in the release README."],
+    ["HDI statement", hdi.length ? `${hdiNames}: third-order (三阶), three stacked 0.15 mm laser vias from F.Cu to In3.Cu. Have 嘉立创's engineers confirm the three outer dielectrics are thin enough.` : "No board is HDI; standard multilayer for all six."],
+    ["Via plugging", "Say which vias are filled and capped: the drill file cannot. The count per board is in the via table of the bare-boards tab."],
+    ["Upload the SMT files", `Each board's <code>_JLC_BOM.csv</code> and <code>_JLC_CPL.csv</code>, standard SMT service, both sides, 0201 smallest.`],
+    ["Consigned parts", consign.length ? `Buy and send in before the order: ${consign.join(", ")}.` : "No line is consigned: every fitted part is placed from 嘉立创's stock."],
+    ["Check the placement preview", "Every part, every rotation: 嘉立创's library turns some packages against KiCad's drawing. No order has been previewed yet."],
+    ["Send this sheet for confirmation", "Print it and send it with the packs; ask 嘉立创's engineers to confirm the stack-up and the via plugging before paying."],
+  ];
+  const checkList = `<div class="checklist">${checks.map(([t, d], i) => `<label><input type="checkbox" data-check="c${i}"><span><b>${t}</b><span class="mute">${d}</span></span></label>`).join("")}</div>`;
+  const check = `<div class="card"><h3>Before you pay</h3><div class="mute" style="margin-bottom:10px;font-size:12px">The order form asks for these; ticking them here is kept in this browser for revision ${esc(DATA.revision || "")}.</div>${checkList}</div>
+  <div class="card"><h3>What the release does not prove</h3><ul class="open">
+   <li>The boards passed an autorouter and a rule check, not a layout engineer. The signal-integrity audit is an estimate from geometry, not a field solve; every WARN in <code>si_report.md</code> is a margin an engineer has to judge.</li>
+   <li>Nothing has been built, assembled or measured. The impedance widths assume the stack-up above; the fabricator's own stack-up replaces it and the widths must be re-checked.</li>
+   <li>The stock figures are a reading of 立创商城, not a reservation. Prices are distributor list prices, not a quote.</li></ul></div>`;
+  const body = jlcSel === "fab" ? fab : jlcSel === "smt" ? smt : jlcSel === "files" ? files : jlcSel === "check" ? check : status;
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">${pills}${body}</div>`);
+  main.querySelectorAll("[data-jsec]").forEach(b => act(b, () => { jlcSel = b.dataset.jsec; render(); }));
+  const pr = main.querySelector("#jlcprint"); if (pr) pr.onclick = () => window.print();
+  main.querySelectorAll("[data-check]").forEach(cb => {
+    const key = `uno.jlc.${DATA.revision || ""}.${cb.dataset.check}`;
+    try { cb.checked = localStorage.getItem(key) === "1"; } catch (e) {}
+    cb.onchange = () => { try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {} };
+  });
 }
 function renderCost() {
   const C = DATA.cost, c = DATA.case;
@@ -499,9 +595,9 @@ function renderCost() {
    <tr><td>Volume</td><td>One unit, at a small-quantity break. A production order would price the FPGA, the deserializers and the connectors far better; nothing here models that.</td></tr></table>
    <ul class="open" style="margin-top:8px">${estNote}<li>The case parts, screws and thermal pad are listed in <code>bom_analysis.md</code> without prices.</li></ul></div>
   </div></div>`);
-  main.querySelectorAll("[data-sys]").forEach(e => e.onclick = () => { view = "pcb"; pcbSel = e.dataset.sys.split(",")[0]; render(); });
+  main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { view = "pcb"; pcbSel = e.dataset.sys.split(",")[0]; render(); }));
 }
-function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug].unrouted; return r && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
+function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug] && DATA.status[slug].unrouted; return r && t && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
 function releasedLine() {
   const REL = DATA.released || [], NAME = {uno_capture: "capture", uno_compute: "compute", uno_som: "module frame", uno_adp_hdmi: "HDMI", uno_adp_gmsl: "GMSL2", uno_adp_gmsl12: "12-camera"};
   const left = Object.entries(DATA.routed).filter(([k, r]) => r.unrouted !== "" && +r.unrouted > 0)
@@ -539,11 +635,11 @@ function renderHome() {
    <li>Nothing is built or measured: thermal, EMC and the URS performance items need hardware.</li>
    <li>Cost is a distributor price list, not a quote; the case, bare boards, assembly and the module are not in it.</li></ul></div>
   </div></div>`);
-  main.querySelectorAll("[data-go]").forEach(e => e.onclick = () => { view = "pcb"; pcbSel = e.dataset.go; render(); });
-  document.getElementById("go3d").onclick = () => { view = "model"; M3.sel = "uno_case_ai"; render(); };
-  main.querySelectorAll("[data-sys]").forEach(e => { e.style.cursor = "pointer"; e.onclick = () => { view = "sys"; render(); }; });
-  main.querySelectorAll("[data-go-jlc]").forEach(e => e.onclick = () => { view = "jlc"; render(); });
-  main.querySelectorAll("[data-go-cost]").forEach(e => e.onclick = () => { view = "cost"; render(); });
+  main.querySelectorAll("[data-go]").forEach(e => act(e, () => { view = "pcb"; pcbSel = e.dataset.go; render(); }));
+  act(document.getElementById("go3d"), () => { view = "model"; M3.sel = "uno_case_ai"; render(); });
+  main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { view = "sys"; render(); }));
+  main.querySelectorAll("[data-go-jlc]").forEach(e => act(e, () => { view = "jlc"; render(); }));
+  main.querySelectorAll("[data-go-cost]").forEach(e => act(e, () => { view = "cost"; render(); }));
 }
 function renderSys() {
   const s = DATA.system, c = DATA.case;
@@ -647,6 +743,8 @@ function renderPower() {
 }
 
 let rot = {x: 60, z: -38}, explode = 1.1, adpSel = "adp_h", bomSel = "uno_capture";
+const JLCSEC = ["status", "fab", "smt", "files", "check"];
+let jlcSel = JLCSEC.includes(H.get("jlc")) ? H.get("jlc") : "status";
 function render3d() {
   toolBtn("HDMI card", adpSel === "adp_h", () => { adpSel = "adp_h"; render(); });
   toolBtn("GMSL2 card", adpSel === "adp_g", () => { adpSel = "adp_g"; render(); });
@@ -914,7 +1012,22 @@ function renderModel() {
   kick();
 }
 
+function setHash() {
+  const hash = "#view=" + view + (view === "jlc" ? "&jlc=" + jlcSel : "")
+    + (view === "model" ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : "");
+  if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
+}
 function render() {
+  try { renderView(); }
+  catch (err) {
+    console.error(err);
+    const ov = document.getElementById("ov"); if (ov) ov.remove();
+    side.innerHTML = "";
+    main.classList.add("wide"); stage.hidden = side.hidden = true;
+    main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>This view could not be drawn</h2><div class="mute">${esc(err && err.message ? err.message : String(err))}</div><div class="mute" style="margin-top:8px">The page was asked for <code>${esc(view)}</code>. Reloading usually clears a half-loaded model; if it keeps happening it is a bug in <code>tools/viewer_template.html</code>, not your browser.</div></div></div>`);
+  }
+}
+function renderView() {
   svg.innerHTML = ""; tools.innerHTML = ""; scene.innerHTML = ""; hideTip(); side.onclick = side.onchange = null;
   const ov = document.getElementById("ov"); if (ov) ov.remove();
   document.querySelectorAll(".subnav").forEach(e => e.remove());
@@ -922,8 +1035,9 @@ function render() {
   highlight();
   const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc", three = view === "3d", model = view === "model";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
+  if (home) main.scrollTop = 0;                       // a new section opens at its top, not where the last one was left
   gl3.hidden = !model; lbl.hidden = true;
-  history.replaceState(null, "", "#view=" + view + (model ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : ""));
+  setHash();
   if (model) { renderModel(); return addSubnav(g); }
   if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
   if (three) { render3d(); return addSubnav(g); }
@@ -937,13 +1051,23 @@ function render() {
 }
 render();
 window.addEventListener("resize", render);
+// The hash names the exact view, so a link opens it and the back button walks the history.
+window.addEventListener("hashchange", () => {
+  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc");
+  if (!v || !LABEL[v]) return;
+  if (v === view && (!jc || jc === jlcSel)) return;
+  view = v; sideSel = q.get("side") || sideSel;
+  if (v === "jlc" && JLCSEC.includes(jc)) jlcSel = jc;
+  if (v === "model" && MODELS.some(m => m[0] === q.get("model"))) { M3.sel = q.get("model"); M3.pick = q.get("part") || null; }
+  render();
+});
 // Routing results change without a regeneration: read them live, so a browser refresh is always current.
 function loadRouted() {
   fetch("../routed/status.csv", {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
     const rows = t.trim().split("\n").map(l => l.split(",")); if (rows.length < 2) return;
     const head = rows[0], out = {};
     rows.slice(1).forEach(c => { const o = {}; head.forEach((h, i) => o[h] = c.slice(i, i === head.length - 1 ? undefined : i + 1).join(",")); out[o.board] = o; });
-    if (JSON.stringify(out) !== JSON.stringify(DATA.routed)) { DATA.routed = out; if (view === "home" || view === "pcb") render(); }
+    if (JSON.stringify(out) !== JSON.stringify(DATA.routed)) { DATA.routed = out; if (view === "home" || view === "pcb" || view === "jlc") render(); }
   }).catch(() => {});
 }
 loadRouted(); setInterval(loadRouted, 15000);

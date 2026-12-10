@@ -32,7 +32,8 @@ import som
 import kicad
 import lcsc as lcscmod
 import route
-from model import BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, errors, height, part_class, rail_volts
+from model import (BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, errors, height,
+                   part_class, rail_volts, stackup)
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
 POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1",
@@ -254,21 +255,51 @@ def lceda_verdicts():
     return out
 
 
+def release_vias(slug):
+    """The via table of a board's release README as [kind, count]: what 嘉立创 has to make, and which
+    of them the drill file cannot mark as filled and capped. Written by tools/fab_release.py."""
+    path = os.path.join(ROOT, "fab", "release", slug, "README.md")
+    if not os.path.exists(path):
+        return []
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"^## Vias\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
+    if not m:
+        return []
+    rows = []
+    for line in m.group(1).splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 2 and cells[1].isdigit():
+            rows.append([cells[0], int(cells[1])])
+    return rows
+
+
 def viewer_jlc(boards):
     """What 嘉立创 is asked to make, board by board: the build and the limits it is drawn to, the
-    service that takes it, and how its fitted BOM lines stand in 嘉立创's parts library. From the
-    same rules the boards are written with and the same bom_lines() the order files are."""
+    service that takes it, the layer stack, and how its fitted BOM lines stand in 嘉立创's parts
+    library. From the same rules the boards are written with, the same stackup() they are drawn to
+    and the same bom_lines() the order files are."""
     out, checked = [], lceda_verdicts()
     for b in boards:
         track, clearance, via, drill, _ = kicad.rules(b.slug, b.layers)
         lines = [r for r in bom_lines(b) if not r["dnp"] and r["cls"] != "copper"]
         count = {s: sum(1 for r in lines if r["supply"] == s) for s in ("stock", "thin", "short", "consign")}
+        files = []
+        for what, path in (("Gerbers", f"jialichuang/{b.slug}/{b.slug}_gerbers.zip"),
+                           ("SMT BOM", f"jialichuang/{b.slug}/{b.slug}_JLC_BOM.csv"),
+                           ("SMT placement file", f"jialichuang/{b.slug}/{b.slug}_JLC_CPL.csv"),
+                           ("工艺说明", f"jialichuang/{b.slug}/{b.slug}_工艺说明.md"),
+                           ("Release README", f"fab/release/{b.slug}/README.md")):
+            full = os.path.join(ROOT, path)
+            if os.path.exists(full):
+                files.append(dict(what=what, path=path, kb=round(max(os.path.getsize(full), 1) / 1024, 2)))
         out.append(dict(
             slug=b.slug, name=b.name, folder=b.folder, layers=b.layers, thickness=PCB[b.slug], size=f"{b.w:g} x {b.h:g}",
             track=track, clearance=clearance, via=kicad.via_min(b.slug, b.layers), drill=drill,
             hdi=b.slug in kicad.BOARD_RULES, lines=len(lines), placements=sum(r["qty"] for r in lines),
             sides=sorted({p.side for p in b.parts if p.key != "FID"}),
             basic=sum(1 for r in lines if r["library"] == "Basic"), count=count,
+            stack=[[n, r, round(t, 4)] for n, r, t in stackup(b.layers, PCB[b.slug])],
+            cu_oz=1, finish="ENIG", vias=release_vias(b.slug), files=files,
             note=ORDER_NOTES.get(b.slug, ""), lceda=checked.get(b.slug, ("", False))[0],
             lceda_current=checked.get(b.slug, ("", False))[1],
             attention=[dict(part=r["part"], mpn=r["mpn"], lcsc=r["lcsc"], stock=r["stock"], qty=r["qty"],

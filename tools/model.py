@@ -457,7 +457,7 @@ PLANES = {
 
 
 def stackup(layers, thickness):
-    """Assumed layer stack for a board, as (layer, role, thickness mm). Copper is 0.5 oz (35 um), the
+    """Assumed layer stack for a board, as (layer, role, thickness mm). Copper is 1 oz (35 um), the
     outer dielectric is IMPEDANCE[layers][0], and the cores make up whatever is left of the board
     thickness. A fabricator's own stack-up replaces this."""
     prepreg = IMPEDANCE[layers][0]
@@ -469,10 +469,10 @@ def stackup(layers, thickness):
     pairs = layers - 1                                  # dielectric between each pair of copper layers
     inner = (thickness - 0.035 * layers - 2 * prepreg) / (pairs - 2)
     if inner < 0.05:
-        err(f"{layers}-layer stack: {thickness} mm is too thin for 0.5 oz copper and {prepreg} mm prepreg")
+        err(f"{layers}-layer stack: {thickness} mm is too thin for 1 oz copper and {prepreg} mm prepreg")
     out = []
     for i, name in enumerate(names):
-        out.append((name, roles[i] + ", 0.5 oz", 0.035))
+        out.append((name, roles[i] + ", 1 oz", 0.035))
         if i < len(names) - 1:
             outer = i in (0, pairs - 1)                         # the outer dielectric sets the trace impedance
             out.append(("prepreg" if outer else "core", f"Er {IMPEDANCE[layers][1]}" if outer else "FR-4",
