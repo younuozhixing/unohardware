@@ -2,8 +2,11 @@
 KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PORT ?= 8137
 
-.PHONY: all boards route tune si release lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check site serve clean
+.PHONY: help all boards route tune si release lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check site serve clean distclean
 all: boards case
+
+help:          ## list the targets and what they do
+	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/'
 
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
 	$(KIPY) -B tools/gen.py
@@ -78,5 +81,10 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/
 	python3 -m http.server $(PORT) --bind 127.0.0.1
 
-clean:
+clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches
 	$(MAKE) -C src clean
+	rm -rf _site viewer/3d .pytest_cache
+	find . -type d -name __pycache__ -prune -exec rm -rf -- {} +
+
+distclean: clean  ## also drop the fabrication releases (make release writes them again)
+	rm -rf fab/release

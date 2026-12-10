@@ -19,3 +19,15 @@ lceda/
 routed/~*.lck
 routed/*.keep
 routed/*.pre-run
+routed/*.lay.*
+routed/*.d3via
+routed/*.try
+src/**/*.o
+src/**/*.ko
+src/**/*.mod
+src/**/*.mod.c
+src/**/*.mod.o
+src/**/.*.cmd
+src/**/modules.order
+src/**/Module.symvers
+src/**/.tmp_versions/

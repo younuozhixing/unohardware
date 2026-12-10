@@ -1,0 +1,67 @@
+"""The repository stays clean: no generated or scratch file is tracked, the ignore list covers what
+the tools write, the clean target removes output that regenerates, and no blob is accidentally huge."""
+import os
+import re
+import subprocess
+
+import pytest
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+
+# Anything the tools or an editor leave behind: build output, caches, and the router's trial boards.
+SCRATCH = [
+    r"(^|/)__pycache__/", r"(^|/)\.pytest_cache/", r"^_site/", r"^viewer/3d/", r"^fab/",
+    r"^daemon/target/", r"^lceda/", r"(^|/)\.DS_Store$", r"\.py[co]$", r"\.orig$", r"\.rej$",
+    r"\.bak$", r"\.swp$", r"\.tmp$", r"^routed/[^/]+\.d3via$", r"^routed/[^/]+\.try$",
+    r"^routed/[^/]+\.keep$", r"^routed/[^/]+\.pre-run$", r"^routed/[^/]+\.lay\.",
+    r"^routed/[^/]+\.(dsn|ses|log)$",
+]
+
+
+def tracked():
+    if not os.path.isdir(os.path.join(ROOT, ".git")):
+        pytest.skip("not a git checkout")
+    out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
+    return [p.decode() for p in out.split(b"\0") if p]
+
+
+def test_no_generated_or_scratch_file_is_tracked():
+    bad = [p for p in tracked() for pat in SCRATCH if re.search(pat, p)]
+    assert bad == [], bad
+
+
+def test_gitignore_covers_what_the_tools_write():
+    text = open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read()
+    for pat in ("_site/", "viewer/3d/", "fab/", "routed/*.lay.*", "routed/*.d3via", "routed/*.try", "src/**/*.o"):
+        assert pat in text, pat
+
+
+def test_clean_removes_the_generated_output():
+    text = open(os.path.join(ROOT, "Makefile"), encoding="utf-8").read()
+    body = text.split("\nclean:", 1)[1].split("\n\n", 1)[0]
+    for what in ("_site", "viewer/3d", "__pycache__"):
+        assert what in body, what
+
+
+def test_make_help_lists_the_targets():
+    run = subprocess.run(["make", "-C", ROOT, "help"], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    for target in ("boards", "release", "test", "clean", "distclean"):
+        assert target in run.stdout, target
+
+
+def test_the_module_clean_does_not_need_a_kernel_tree():
+    """Cleaning a checkout must not need kernel headers: `make` forwards to KDIR, and a laptop with
+    none used to stop `make clean` before it removed anything."""
+    run = subprocess.run(["make", "-C", os.path.join(ROOT, "src"), "clean", "KDIR=/nonexistent"],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+
+
+def test_no_tracked_file_is_oversized():
+    big = []
+    for p in tracked():
+        full = os.path.join(ROOT, p)
+        if os.path.exists(full) and os.path.getsize(full) > 8 * 1024 * 1024:
+            big.append((p, os.path.getsize(full)))
+    assert big == [], big
