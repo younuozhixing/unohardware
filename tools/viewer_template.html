@@ -474,7 +474,7 @@ function renderJlc() {
      <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} on ${b.drill} mm drill</div></td>
      <td>${open == null ? mark(false, rt && rt.routed === "running" ? "routing, no result yet" : "no routed result") : mark(open === 0, open === 0 ? "routed" : open + " open")}</td>
      <td>${rel(b) ? mark(true, "released") : mark(false, "held")}${rel(b) ? `<div class="mute" style="font-size:11px"><code>fab/release/${esc(b.slug)}/</code></div>` : ""}${b.note ? `<div class="mute" style="font-size:11px;max-width:260px">${esc(b.note)}</div>` : ""}</td>
-     <td>${!b.lceda ? `<span class="mute">not run</span>` : !b.lceda_current ? `<span class="mute">stale: board changed since</span>` : mark(b.lceda === "AGREES", b.lceda === "AGREES" ? "agrees" : esc(b.lceda.toLowerCase()))}</td>
+     <td>${!b.lceda ? `<span class="mute">not run</span>` : !b.lceda_current ? `<span class="mute">stale: board changed since</span>` : mark(b.lceda === "AGREES", b.lceda === "AGREES" ? "agrees" : esc(b.lceda.toLowerCase())) + (b.lceda_reasons || []).map(r => `<div class="mute" style="font-size:11px">${esc(r)}</div>`).join("")}</td>
      <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} lines in stock`)}<div class="mute" style="font-size:11px">${b.placements} placements, ${b.sides.length === 2 ? "both sides" : b.sides[0] + " side"}; ${b.basic} Basic, ${b.lines - b.basic - c.consign} Extended${c.thin ? `; ${c.thin} thin` : ""}${c.short ? `; ${c.short} short` : ""}${c.consign ? `; ${c.consign} consigned` : ""}</div></td>
      <td>${fileOf(b, "SMT BOM")}<br>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
   const status = `${tiles}
@@ -503,6 +503,7 @@ function renderJlc() {
    <tr><td>HDI</td><td>${hdi.length ? `${hdi.map(b => esc(b.name)).join(" and ")}: <b>third-order (三阶)</b> HDI. Their blind vias run F.Cu to In3.Cu across three dielectrics, so each is three stacked laser vias, not one mechanical drill.` : "None of the boards is HDI."}</td></tr>
    <tr><td>Via plugging</td><td>On six or more layers 嘉立创 plugs vias with resin and caps them by default. Every via inside a pad must be filled and capped; the drill file cannot mark them, so the count is in each via table above.</td></tr>
    <tr><td>Controlled impedance</td><td>Yes, on every board: pair and line widths are computed for the stack above. Pick 嘉立创's closest stack-up and check the widths its calculator gives against the board's.</td></tr>
+   <tr><td>Track and space</td><td>0.09 mm on the four multilayer boards, 0.075 mm on the two HDI boards: 嘉立创's published capability. Its 嘉立创EDA preset is stricter (0.102 mm track to track, 0.152 mm pad to track) and flags these boards; order the published 0.09 mm tier and have CAM confirm it.</td></tr>
    <tr><td>Drill</td><td>0.15 mm is a non-standard, costly drill; every board but the 4-layer card uses it.</td></tr>
    <tr><td>Copper to edge</td><td>0.25 mm or more everywhere, which the DFM check holds.</td></tr>
    <tr><td>Mask colour</td><td>Green, red, yellow, blue or purple: 嘉立创's smallest mask bridge there is 0.10 mm, the width the boards are checked at.</td></tr></table></div>`;

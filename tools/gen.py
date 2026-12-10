@@ -251,7 +251,7 @@ def lceda_verdicts():
             current = hashlib.sha256(open(routed, "rb").read()).hexdigest() == want
         else:
             current = os.path.getmtime(report) + 2 >= os.path.getmtime(routed)
-        out[slug] = (rep.get("verdict", ""), current)
+        out[slug] = (rep.get("verdict", ""), current, rep.get("reasons", []))
     return out
 
 
@@ -303,8 +303,9 @@ def viewer_jlc(boards):
             basic=sum(1 for r in lines if r["library"] == "Basic"), count=count,
             stack=[[n, r, round(t, 4)] for n, r, t in stackup(b.layers, PCB[b.slug])],
             cu_oz=1, finish="ENIG", vias=release_vias(b.slug), files=files,
-            note=ORDER_NOTES.get(b.slug, ""), lceda=checked.get(b.slug, ("", False))[0],
-            lceda_current=checked.get(b.slug, ("", False))[1],
+            note=ORDER_NOTES.get(b.slug, ""), lceda=checked.get(b.slug, ("", False, []))[0],
+            lceda_current=checked.get(b.slug, ("", False, []))[1],
+            lceda_reasons=checked.get(b.slug, ("", False, []))[2],
             attention=[dict(part=r["part"], mpn=r["mpn"], lcsc=r["lcsc"], stock=r["stock"], qty=r["qty"],
                             supply=r["supply"], note=r.get("supply_note", "")) for r in lines if r["supply"] != "stock"]))
     # Stacks that can be ordered today: a stack is capture + compute + module frame + one adapter card.
