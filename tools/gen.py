@@ -145,7 +145,11 @@ def check_driver(b):
     most = max(c.cameras for c in (adapters.hdmi(), adapters.gmsl(), adapters.gmsl12()))
     if num.get("UNO_NUM_CAMERAS") != most:
         err(f"driver: UNO_NUM_CAMERAS is {num.get('UNO_NUM_CAMERAS')} but the largest adapter card has {most} cameras")
-    for define, pattern in (("UNO_NUM_GPIO", r"GPIO\d+$"), ("UNO_NUM_I2C", r"(CAM_I2C\d+|IMU0_AUX)_SCL$")):
+    for define, pattern in (("UNO_NUM_GPIO", r"GPIO\d+$"),
+                            ("UNO_NUM_I2C", r"(CAM_I2C\d+|IMU0_AUX)_SCL$"),
+                            ("UNO_NUM_UART", r"UART\d+_TXD$"),
+                            ("UNO_NUM_CAN", r"CAN\d+_TXD$"),
+                            ("UNO_NUM_US", r"US\d+_TRIG$")):
         have = sum(1 for n in b.nets() if re.match(pattern, n))
         if num.get(define) != have:
             err(f"driver: {define} is {num.get(define)} but the capture board has {have}")
@@ -723,10 +727,13 @@ def stack_rows(z, size, boards):
     sink_top = z["top"] + case.LID + case.FIN
     hdmi_x, hdmi_w = span(hdmi, "J10")
     rows = (
-        (f"Fan 30 x 30 x {case.FAN_T:g} mm, flush in the fins", "Fan", 5.0, 30.0, sink_top - case.FAN_T, sink_top, "#8a9099"),
+        (f"Fan guard, flush in the fins ({case.guard_open():.0%} of the fan open)", "Guard", 5.0, 30.0,
+         sink_top - case.GUARD, sink_top, "#6b7178"),
+        (f"Fan 30 x 30 x {case.FAN_T:g} mm, under its guard", "Fan", 5.0, 30.0,
+         sink_top - case.GUARD - case.FAN_T, sink_top - case.GUARD, "#8a9099"),
         (f"Heat-sink lid: {case.LID:g} mm base, {case.FIN_N} fins of {case.FIN:g} mm", "Heat sink",
          -case.C - case.WALL_END, size["length"], z["top"],
-         sink_top - case.FAN_T, "#b7bec6"),
+         sink_top - case.FAN_T - case.GUARD, "#b7bec6"),
         (f"Compute module ({case.MODULE_H:g} mm above its frame) under a {case.PAD_FREE:g} mm thermal pad pressed to "
          f"{case.PAD:g} mm", "QCS8550 module", round(mx0, 2), round(mx1 - mx0, 2), som_top, z["top"] - case.PAD, "#d9ead3"),
         (f"Module frame PCB ({PCB['uno_som']:g} mm), open under the module", "Module frame", 0.0, BW, z["som"], som_top,

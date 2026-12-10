@@ -374,7 +374,8 @@ static int uno_can_tx(struct uno_capture *uno, u8 channel, u32 id, bool ext, con
 {
 	unsigned int bit_us;
 
-	if (channel >= UNO_NUM_CAN || len > 8 || (id & ~(ext ? 0x1fffffffu : 0x7ffu)))
+	if (channel >= UNO_NUM_CAN || len > UNO_CAN_DATA_MAX ||
+	    (id & ~(ext ? UNO_CAN_ID_EXT_MASK : UNO_CAN_ID_STD_MASK)))
 		return -EINVAL;
 	bit_us = READ_ONCE(uno->can_hz);	/* read once: a rate change to 0 must not reach the division */
 	if (!bit_us)

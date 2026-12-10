@@ -37,11 +37,16 @@ def _nu(a):
     return 7.541 * _poly(a, (1, -2.610, 4.970, -5.119, 2.702, -0.548))
 
 
-def evaluate(fin, fin_t, pitch, n, plenum, pocket, run, fan="MF30060V1-1000U-A99"):
+def evaluate(fin, fin_t, pitch, n, plenum, pocket, run, fan="MF30060V1-1000U-A99",
+             guard_open=1.0, fan_mm=30.0):
     """Operating point and resistance. Lengths in mm: fin height, fin thickness, fin pitch, number of
-    fins, height of the channel left under the fan, side of the fan pocket, length of the fins."""
+    fins, height of the channel left under the fan, side of the fan pocket, length of the fins.
+    `guard_open` is the fraction of the fan's face the guard leaves open (1 = no guard): the pressure
+    drop across it is charged to the fan's curve, 1.5 velocity heads through its holes."""
     if fan not in FANS:
         raise ValueError(f"unknown fan {fan!r}; known: {', '.join(FANS)}")
+    if not 0.3 <= guard_open <= 1.0:
+        raise ValueError("guard_open must be between 0.3 and 1")
     if min(fin, fin_t, n, plenum, pocket) <= 0 or pitch <= fin_t or run <= pocket:
         raise ValueError("fins need a positive size, a gap between them and a run longer than the fan pocket")
     gap = pitch - fin_t
@@ -55,6 +60,7 @@ def evaluate(fin, fin_t, pitch, n, plenum, pocket, run, fan="MF30060V1-1000U-A99
     def loss(v):
         dh, a = duct(plenum)
         dp = 0.5 * RHO * v * v * 1.5 + _fre(a) * MU * (under / 1e3) * v / (2 * dh * dh)
+        dp += 0.5 * RHO * (area * v / (fan_mm / 1e3) ** 2 / guard_open) ** 2 * 1.5   # the guard's open area
         v2 = v * plenum / fin
         dh, a = duct(fin)
         return dp + _fre(a) * MU * (beyond / 1e3) * v2 / (2 * dh * dh) + 0.5 * RHO * v2 * v2

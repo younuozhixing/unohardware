@@ -69,6 +69,7 @@
 #define UNO_REG_US_PERIOD	0x060		/* ns between trigger bursts; 0 = off */
 #define UNO_REG_US_MASK		0x064		/* bit n = channel n is triggered; reset all twelve */
 #define UNO_REG_US_WIDTH	0x068		/* ns the trigger stays high; reset 10000 */
+#define UNO_NUM_US		12		/* channels 0-11: the mask's bits */
 
 /* Receive: records wait in a queue in the FPGA until the host reads them with UNO_SPI_EVENTS. */
 #define UNO_REG_EVT_LEVEL	0x100		/* records waiting (read only) */
@@ -100,6 +101,9 @@
 #define UNO_REG_CAN_TIMING	0x074		/* bit 31 = enable, bits 15:0 clocks per bit; reset off */
 #define UNO_REG_CAN_LISTEN	0x078		/* bit n = channel n is listen-only; reset all ten */
 #define UNO_NUM_CAN		10
+#define UNO_CAN_DATA_MAX	8		/* classic CAN frame: 0 to 8 bytes */
+#define UNO_CAN_ID_STD_MASK	0x7ff		/* an 11-bit identifier */
+#define UNO_CAN_ID_EXT_MASK	0x1ffffff	/* a 29-bit identifier */
 
 /* Sensor SPI. The FPGA is the SPI master on the on-board IMU (port 0) and the J3 IMU (port 1),
  * so one transfer is described in registers rather than bit-banged from the host. A read transfer

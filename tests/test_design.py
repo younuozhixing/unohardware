@@ -457,8 +457,9 @@ def test_asymmetric_channel_is_written_with_its_own_s22():
 # ---- cooling and case ----
 
 def lid(**kw):
-    args = dict(fin=case.FIN, fin_t=case.FIN_T, pitch=case.FIN_PITCH, n=case.FIN_N, plenum=case.FIN - case.FAN_T,
-                pocket=case.FAN + 0.6, run=39.3, fan=case.FAN_PART)
+    args = dict(fin=case.FIN, fin_t=case.FIN_T, pitch=case.FIN_PITCH, n=case.FIN_N,
+                plenum=case.FIN - case.FAN_T - case.GUARD, pocket=case.FAN + 0.6, run=39.3,
+                fan=case.FAN_PART, guard_open=case.guard_open())
     args.update(kw)
     return cooling.evaluate(**args)
 
@@ -471,9 +472,12 @@ def test_heat_sink_meets_its_limit():
 
 
 def test_cooling_model_trends():
-    assert lid(fin=case.FIN + 2, plenum=case.FIN + 2 - case.FAN_T)["r_sink"] < lid()["r_sink"]   # taller fins cool better
+    taller = lid(fin=case.FIN + 2, plenum=case.FIN + 2 - case.FAN_T - case.GUARD)
+    assert taller["r_sink"] < lid()["r_sink"]                                            # taller fins cool better
     assert lid(fan="MF30060V2-1000U-A99")["r_sink"] > lid()["r_sink"]                    # the quiet fan cools worse
     assert lid(fin_t=1.2, pitch=3.0, n=12)["r_sink"] > lid()["r_sink"]                   # the old coarse fins were worse
+    assert lid(guard_open=1.0)["r_sink"] < lid()["r_sink"]                                # the guard costs airflow
+    assert lid(guard_open=1.0)["flow_cfm"] > lid()["flow_cfm"]
 
 
 def test_case_sizes(design, tmp_path, monkeypatch):
@@ -508,12 +512,15 @@ def test_case_sizes(design, tmp_path, monkeypatch):
         for p in (j7, j9):
             assert hi <= p.box[1] or lo >= p.box[1] + p.box[3], (line, p.ref)
     assert "ZF - LG - LT" in scad
+    assert "module fan_guard()" in scad and "GUARD_SQ" in scad                          # the flush fan guard
     small_scad = (tmp_path / "case" / "uno_case.scad").read_text()
-    assert "module door() {}" in small_scad and "recesses for the feet" in small_scad
+    assert "module door() {}" in small_scad and "stepped foot recesses" in small_scad
+    assert "module fan_guard()" in small_scad
     assert "relief where the flex" not in small_scad
     assert f'text("{case.LOGO}"' in scad and f"rotate({case.VENT_SLANT})" in scad      # name and slanted vents are there
     web = case.VENT_PITCH - (case.VENT_H * 0.4226 + case.VENT_W * 0.9063)               # plastic left between slanted slots
     assert web >= 0.8 and (case.WALL_END - case.SCREW_PILOT) / 2 >= 1.0
+    assert 0.55 <= case.guard_open() <= 1.0 and case.GUARD <= case.FIN - case.FAN_T     # the guard leaves air and the fan seat
 
 
 def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
