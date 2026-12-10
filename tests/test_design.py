@@ -1524,6 +1524,39 @@ def test_the_jlc_packs_are_the_release_outputs(design):
     assert checked >= len(design["boards"]), "every board's pack must have been compared"
 
 
+def test_the_buyers_manual_counts_match_the_release(design):
+    """The manual's tables are what the buyer types into 嘉立创's order form: layers, thickness, the
+    vias to be filled and capped, and the SMT line and placement counts. They are compared with the
+    same data the viewer uses and each release README's via table, so a regenerated board cannot
+    leave the manual telling the buyer the wrong numbers."""
+    rel = os.path.join(model.ROOT, "fab", "release")
+    if not os.path.isdir(rel):
+        pytest.skip("fab/release is not present")
+    text = open(os.path.join(model.ROOT, "jialichuang", "用户手册.md"), encoding="utf-8").read()
+    boards = {b["slug"]: b for b in gen.viewer_jlc(design["boards"])["boards"]}
+    order = ["uno_capture", "uno_compute", "uno_som", "uno_adp_hdmi", "uno_adp_gmsl12", "uno_adp_gmsl"]
+    filled = {s: sum(n for k, n in gen.release_vias(s) if "filled and capped" in k) for s in order}
+    rows = {}
+    for line in text.splitlines():
+        for slug in order:
+            if f"| `{slug}/` |" in line:                 # the table cell, not a prose mention
+                rows[slug] = [c.strip() for c in line.strip().strip("|").split("|")]
+    for slug in order:
+        b, cells = boards[slug], rows[slug]
+        assert cells[2].startswith(str(b["layers"])), (slug, cells)
+        assert cells[3] == f"{b['thickness']:.1f} mm", (slug, cells)
+        assert cells[4].startswith(str(filled[slug])), (slug, cells)
+        assert f"{b['lines']} 行" in cells[5] and f"{b['placements']} 个位号" in cells[5], (slug, cells)
+
+    def item(label):
+        line = next(ln for ln in text.splitlines() if ln.startswith(f"| {label} |"))
+        return [c.strip() for c in line.strip().strip("|").split("|")][1:]
+    for slug, layers, thickness, via in zip(order, item("层数"), item("板厚"), item("需填孔盖帽的过孔")):
+        assert layers.startswith(str(boards[slug]["layers"])), (slug, layers)
+        assert thickness == f"{boards[slug]['thickness']:.1f} mm", (slug, thickness)
+        assert via.startswith(str(filled[slug])), (slug, via)
+
+
 def test_the_release_via_table_is_read_out_of_the_readme(tmp_path, monkeypatch):
     rel = tmp_path / "fab" / "release" / "uno_x"
     rel.mkdir(parents=True)
