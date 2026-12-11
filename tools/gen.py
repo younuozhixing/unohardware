@@ -321,6 +321,19 @@ def viewer_jlc(boards):
                 date=max((r["date"] for r in lcscmod.load().values() if r["date"]), default=""))
 
 
+def viewer_drivers():
+    """The out-of-tree modules and what each drives, for the viewer's System tab. A test checks these
+    names against src/Kbuild, so the page cannot list a module the build does not make."""
+    return [
+        dict(module="uno_capture", what="Capture-board FPGA: event records, GPIO, three I2C buses, sensor SPI, supplies and reset",
+             state="cosim, logic in simulation"),
+        dict(module="uno_can", what="Ten CAN channels as SocketCAN interfaces", state="cosim"),
+        dict(module="uno_tty", what="Eight UARTs, RS-232 and RS-485", state="cosim"),
+        dict(module="uno_max96724", what="GMSL2 deserializer on the 4- and 12-camera cards", state="gmsl-test, 179 checks"),
+        dict(module="uno_max20087", what="Camera power protector, as hwmon", state="gmsl-test, 56 checks"),
+    ]
+
+
 def viewer_sources():
     """The sensor path as the driver, the FPGA logic and the bridge actually implement it.
 
@@ -868,6 +881,7 @@ def main():
     data["adp_y0"] = boards[1].y0
     data["system"] = compute.SYSTEM
     data["sources"] = viewer_sources()
+    data["drivers"] = viewer_drivers()
     data["bom"] = viewer_bom(boards)
     data["case_ai"] = ai
     data["jlc"] = viewer_jlc(boards)

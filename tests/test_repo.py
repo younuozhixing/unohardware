@@ -43,6 +43,18 @@ def test_clean_removes_the_generated_output():
         assert what in body, what
 
 
+def test_the_order_pack_holds_only_the_current_release():
+    """jialichuang/ is what is sent to 嘉立创: one folder per board with its four current files, and
+    nothing older beside them."""
+    root = os.path.join(ROOT, "jialichuang")
+    slugs = ("uno_capture", "uno_compute", "uno_som", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12")
+    assert set(os.listdir(root)) == set(slugs) | {"用户手册.md", "用户手册.pdf", "logo.png"}, sorted(os.listdir(root))
+    for slug in slugs:
+        pack = os.path.join(root, slug)
+        want = {f"{slug}_gerbers.zip", f"{slug}_JLC_BOM.csv", f"{slug}_JLC_CPL.csv", f"{slug}_工艺说明.md"}
+        assert set(os.listdir(pack)) == want, (slug, sorted(os.listdir(pack)))
+
+
 def test_make_help_lists_the_targets():
     run = subprocess.run(["make", "-C", ROOT, "help"], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr

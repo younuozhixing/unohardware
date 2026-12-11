@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check site serve clean distclean
+.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check check-native site serve clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -73,6 +73,9 @@ example:       ## run a GPU network (tinygrad) and an NPU network together; need
 
 test:          ## unit tests of the generator and its checks (pytest, with KiCad's Python)
 	$(KIPY) -B -m pytest -c pytest.ini --rootdir=$(CURDIR) --confcutdir=$(CURDIR)
+
+check-native:  ## everything that needs no container: style, design checks, tests, camera-driver tests
+	$(MAKE) lint boards test gmsl-test
 
 check: lint boards test rtl rtl-units cosim gmsl-test dts case   ## everything: style, design checks, tests, case clash checks
 

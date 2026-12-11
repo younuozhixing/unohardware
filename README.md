@@ -66,9 +66,9 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `daemon/` | `uno-daemon`: reads the event records and publishes each on its own `unomsg` topic, so consumers subscribe to a sensor rather than parse the wire format. Built and tested against a sibling `unomsg-rs` checkout; see `daemon/README.md` |
 | `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
-| `tests/` | 197 tests: the design passes every check, each check fails on a deliberately broken copy, the tools refuse bad input, no generated or scratch file is tracked, and the order packs must be the release's own files |
+| `tests/` | 200 tests: the design passes every check, each check fails on a deliberately broken copy, the tools refuse bad input, no generated or scratch file is tracked, the order packs hold only the current release, and they must be the release's own files |
 | `lib/uno.pretty` | The 15 land patterns not in KiCad's libraries; `model.py` gives the source of each |
-| `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. It has a top-level **嘉立创** tab: per board the layer stack, vias, limits and finish to put on the order form, the SMT files, downloads of the order packs and a printable pre-order checklist. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
+| `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/. It has a top-level **嘉立创** tab: per board the layer stack, vias, limits and finish to put on the order form, the SMT files, downloads of the order packs and a printable pre-order checklist; its **System** tab carries the kernel-driver table. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git) |
 | `vendor/` | Lattice pinout file used for the FPGA |
 
 Regenerate after any change (needs KiCad 10 installed in `/Applications`):
@@ -96,6 +96,7 @@ make gmsl-test # run the unmodified camera-card drivers (deserializer, power pro
 make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)
 make test      # unit tests of the generator and its checks (pytest)
 make check     # lint, boards, tests and the case clash checks in one go
+make check-native # lint, boards, tests and the camera-driver tests, without any container
 make serve     # local viewer at http://127.0.0.1:8137/viewer/
 make clean     # drop the site copy, 3D models, caches and compiled modules
 make distclean # also drop fab/release; make release writes it again

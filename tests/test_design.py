@@ -1468,6 +1468,16 @@ def test_viewer_script_parses(tmp_path):
     assert run.returncode == 0, run.stderr
 
 
+def test_the_viewer_driver_table_is_the_builds_own_modules():
+    """The System tab's driver table must name exactly the modules src/Kbuild builds."""
+    text = open(os.path.join(model.ROOT, "src", "Kbuild"), encoding="utf-8").read()
+    line = re.search(r"^obj-m\s*:?=\s*(.+)$", text, re.M).group(1)
+    modules = {os.path.basename(tok).removesuffix(".o") for tok in line.split()}
+    rows = gen.viewer_drivers()
+    assert {r["module"] for r in rows} == modules
+    assert all(r["what"] and r["state"] for r in rows)
+
+
 # ---- the 嘉立创 order sheet ----
 
 def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):

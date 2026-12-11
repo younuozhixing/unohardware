@@ -694,7 +694,7 @@ function renderSys() {
    <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
-  </div>${sensorPanel()}</div>`);
+  </div>${sensorPanel()}${driverPanel()}</div>`);
 }
 function sensorPanel() {
   const S = DATA.sources;
@@ -716,6 +716,15 @@ function sensorPanel() {
    <div class="mute" style="margin-top:8px;font-size:12px">On the board: ${S.sensors.map(x => `${esc(x[0])} (${esc(x[1])})`).join("; ")}.</div>
    <div class="mute" style="margin-top:6px;font-size:12px">Sysfs knobs: ${S.sysfs.map(x => `<code>${esc(x)}</code>`).join(", ")}.</div>
    <div class="mute" style="margin-top:10px;font-size:12px">The driver has not run on hardware. It is compiled for two kernels and run unmodified against the logic in the simulator (<code>make cosim</code>: probe, interrupt, read, every sysfs attribute, GPIO, I2C, unbind).</div></div>`;
+}
+function driverPanel() {
+  const D = DATA.drivers;
+  if (!D) return "";
+  return `<div class="card"><h3>Kernel drivers</h3>
+   <div class="mute" style="font-size:12px;margin-bottom:8px">Five out-of-tree modules for the compute module's Linux, compiled for 5.15 and 6.8 and not yet run on hardware. The camera-card drivers run unmodified against register models on the host; the FPGA, CAN and UART paths run against the logic in the simulator.</div>
+   <table><tr><th>Module</th><th>What it drives</th><th>Verified by</th></tr>
+   ${D.map(d => `<tr><td><code>${esc(d.module)}</code></td><td>${esc(d.what)}</td><td class="mute">${esc(d.state)}</td></tr>`).join("")}</table>
+   <div class="mute" style="margin-top:8px;font-size:12px">Open: an IIO driver for the ICM-45686, BMM350 and BMP581, whose register maps are not in this repository; the flash has no host programming path, and the radio and accelerator are driven by their vendors' code.</div></div>`;
 }
 function renderPower() {
   const P = DATA.power || [], c = DATA.case;
