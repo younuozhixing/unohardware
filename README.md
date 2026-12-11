@@ -96,7 +96,7 @@ make cosim     # run the unmodified Linux driver against the FPGA logic (uno-kbu
 make gmsl-test # run the unmodified camera-card drivers (deserializer, power protector) against models of their chips
 make example   # GPU and NPU networks together (AI_PY=python with examples/requirements.txt)
 make test      # unit tests of the generator and its checks (pytest)
-make check     # lint, boards, tests and the case clash checks in one go
+make check     # every gate in one go: lint, boards, tests, RTL and cosim, camera drivers, DTS, kernel modules, case clash checks
 make check-native # lint, boards, tests and the camera-driver tests, without any container
 make serve     # local viewer at http://127.0.0.1:8137/viewer/
 make deploy    # build the site and push it to the public repository GitHub Pages serves

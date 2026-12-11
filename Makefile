@@ -84,7 +84,7 @@ test:          ## unit tests of the generator and its checks (pytest, with KiCad
 check-native:  ## everything that needs no container: style, design checks, tests, camera-driver tests
 	$(MAKE) lint boards test gmsl-test
 
-check: lint boards test rtl rtl-units cosim gmsl-test dts case   ## everything: style, design checks, tests, case clash checks
+check: lint boards test rtl rtl-units cosim gmsl-test dts drivers-docker case   ## everything: style, design checks, tests, kernel modules, case clash checks
 
 site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site

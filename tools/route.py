@@ -3664,7 +3664,8 @@ def main():
     before = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
     failed = []
     for slug in names:
-        save([dict(board=slug, routed="running", unrouted="", tracks=0, vias=0, violations="")])
+        save([dict(board=slug, routed="running", unrouted="", tracks=0, vias=0, violations="",
+                   router=router_for(slug))])
         try:
             row = route(slug, minutes)
         except BaseException:

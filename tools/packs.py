@@ -2,7 +2,8 @@
 """Write the order pack's manifest and checksums: jialichuang/MANIFEST.csv and jialichuang/SHA256SUMS.
 
 Every file the buyer sends to 嘉立创 is listed with its size and SHA-256, so an upload can be checked
-against what the release wrote. Fails if a board folder lacks one of its four current files.
+against what the release wrote. Fails if a board folder lacks one of its four current files, or if the
+manual beside them is missing: a line left out of the manifest is a gap the buyer cannot see.
 """
 import csv
 import hashlib
@@ -23,9 +24,9 @@ def pack_files():
                 raise SystemExit(f"packs: {slug} has no {slug + ext}")
             out.append((slug, os.path.relpath(path, PACK)))
     for name in ("用户手册.md", "用户手册.pdf"):
-        path = os.path.join(PACK, name)
-        if os.path.exists(path):
-            out.append(("manual", name))
+        if not os.path.exists(os.path.join(PACK, name)):
+            raise SystemExit(f"packs: the order pack has no {name}")
+        out.append(("manual", name))
     return out
 
 
