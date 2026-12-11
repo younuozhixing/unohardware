@@ -8,8 +8,8 @@
 # uno-kbuild22 is Ubuntu 22.04 with gcc and the 5.15 kernel headers, for make cosim and make drivers.
 # The 6.8 kernel-build image (uno-kbuild) is not built here.
 #
-# Freerouting 2.6.0, which routes the capture board (tools/route.py, ROUTER), is no image: it is the
-# project's native command-line build, one binary, run without Docker or Java.
+# Freerouting 2.6.0, which tools/route.py can run for a trial (ROUTE_ROUTER=2.6.0, or the ROUTER table),
+# is no image: it is the project's native command-line build, one binary, run without Docker or Java.
 #   asset:   freerouting-cli-2.6.0-macos-arm64.tar.gz, from the v2.6.0 release (25 Nov 2026) of
 #            github.com/freerouting/freerouting
 #   sha256:  3ddca95100520dcb8390e88c6b35ea0609a33e58c4c1892cc78f37f7a645ff5e

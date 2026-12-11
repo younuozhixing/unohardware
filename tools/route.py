@@ -106,10 +106,10 @@ atexit.register(_put_back)
 
 JAR = os.environ.get("FREEROUTING_JAR", os.path.expanduser("~/.cache/uno/freerouting-1.9.0.jar"))
 IMAGE = "uno-route"
-# Two autorouters. Freerouting 1.9.0 is a jar run in the uno-route container; the five released boards
-# were routed with it and are reproduced with it. Freerouting 2.6.0 (25 Nov 2026) runs natively, with no
-# container: its command-line build for this machine, fetched as tools/images.sh says. A board named in
-# ROUTER uses that version; ROUTE_ROUTER=1.9.0 or 2.6.0 overrides it for one run.
+# Two autorouters. Freerouting 1.9.0 is a jar run in the uno-route container; it routed all six released
+# boards and reproduces them. Freerouting 2.6.0 (25 Nov 2026) runs natively, with no container: its
+# command-line build for this machine, fetched as tools/images.sh says. A board named in ROUTER uses that
+# version; ROUTE_ROUTER=1.9.0 or 2.6.0 picks one for a run.
 CLI = os.environ.get("FREEROUTING_CLI", os.path.expanduser("~/.cache/uno-fr2/cli/freerouting-cli"))
 # Empty: every released board, the capture board included, was routed with 1.9.0 and is reproduced with
 # it. 2.6.0 is chosen for a board with ROUTE_ROUTER=2.6.0, or by naming it here for a trial.
