@@ -17,7 +17,7 @@
 #            checks the sum and unpacks to ~/.cache/uno-fr2/cli/freerouting-cli (FREEROUTING_CLI names another place)
 # The 2.6.0 jar needs Java 25 and the uno-route image has Java 21, so the jar is not used.
 # Freerouting 1.9.0 stays as it was (the jar at ~/.cache/uno/freerouting-1.9.0.jar, run in uno-route):
-# the five released boards were routed with it.
+# it routed all six released boards and they are reproduced with it.
 set -e
 if [ "$1" = router ]; then
   [ -f "$2" ] || { echo "usage: tools/images.sh router freerouting-cli-2.6.0-macos-arm64.tar.gz"; exit 1; }
