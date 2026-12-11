@@ -1,8 +1,8 @@
 # Linux drivers
 
-Four out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
+Five out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
 
-**Nothing here has run on hardware.** All four modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
+**Nothing here has run on hardware.** All five modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
 
 | Path | What it is |
 |---|---|
@@ -102,7 +102,7 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 - **No hardware flow control, no break, no parity:** 8N1 is what the FPGA does.
 - `make cosim` builds `uno_tty.c` too and checks the path: a tty write goes out on the looped-back channel and comes back into that channel's tty, and closing it removes it.
 
-## Every active part, and what drives it (3 Dec)
+## Every active part, and what drives it
 
 "Simulated" means the unmodified driver ran against the FPGA logic or a model of the chip (`make cosim`, `make gmsl-test`); nothing has run on a board.
 
@@ -114,12 +114,12 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 | Capture | 5 x TCAN1046 (ten CAN buses) | `uno_can`: `unocan0`-`unocan9`, send and receive | simulated; classic CAN, one bit rate for all ten |
 | Capture | 2 x TRSF3232 (UART 0-3), 4 x THVD1420 (UART 4-7, RS-485) | `uno_tty`: `ttyUNO0`-`ttyUNO7`; `uno_capture` records and `write()` also work | simulated; 8N1, any common rate per channel (`uart_baud`); no hardware flow control |
 | Capture | 4 x SN74LV8T245 (twelve ultrasonic sensors) | `uno_capture`: trigger generator, echo records | simulated |
-| Capture | TDK ICM-45686 and the IMU on J3 | `uno_capture`: `sensor_spi`, `imu_poll_ns`, raw records, `sensor_int` | simulated as raw bytes; **no IIO driver, no scaling** |
-| Capture | Bosch BMM350, BMP581 | I2C devices on the sensor bus | **need their own IIO drivers, which Linux 5.15 does not have** |
+| Capture | TDK ICM-45686 and the IMU on J3 | `uno_capture`: `sensor_spi`, `imu_poll_ns`, raw records, `sensor_int` | raw bytes; **no IIO driver and no scaling** — its register map has to come from TDK's data sheet, which is not in this repository |
+| Capture | Bosch BMM350, BMP581 | I2C devices on the sensor bus | **no driver in Linux 5.15; their register maps are not in this repository, so none is written here** |
 | Capture | TPS2553 sensor supply, GPIO0-7, LED, PPS out | `uno_capture`: `sensor_power`, `status`, GPIO chip, `led`; `pps-gpio` | simulated |
 | GMSL2 cards | MAX96724 (1 or 3) | `uno_max96724` | against a register model |
 | GMSL2 cards | MAX20087 (1 or 3) | `uno_max20087` (hwmon) | against a register model |
-| All cards | ST M24C02 identity EEPROM | mainline `at24`, device created by `uno_capture` | not tried; **nothing reads the identity yet** |
+| All cards | ST M24C02 identity EEPROM | mainline `at24`, device created by `uno_capture`; `uno_capture`'s `card` attribute reads the identity block directly | not tried on hardware |
 | HDMI card | TCA9546A multiplexer | mainline `pca954x`, device created by `uno_capture` | not tried |
 | HDMI card | 4 x SN65DPHY440, 4 x TPS2553 | none: strap-configured, always on | no software |
 | Cameras | GMSL2 serializers and image sensors; HDMI sources | none here | **camera drivers are the module BSP's and the camera maker's** |
@@ -129,6 +129,8 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 | Compute | Axelera accelerator on J12 | Axelera's driver and SDK | not in these sources |
 | Compute | LM74700, 3 x LM65645, 2 x TPS62823 | none: no software interface | |
 | Module | IMDT IM-SOM-8553 | IMDT's BSP | |
+
+`make gmsl-test` runs on the host, without a container: the deserializer passes 179 checks and the power protector 56, all against register models. `make cosim` and `make rtl` need the `uno-kbuild22` and `uno-rtl` images.
 
 `dts/unobox.dtso` is generated from the module's pin table (`tools/som.py`) and compiles (`make dts`). Its GPIO numbers are the board's; its four controller labels are placeholders for the BSP's, which these sources do not have.
 
