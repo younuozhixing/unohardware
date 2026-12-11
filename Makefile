@@ -98,6 +98,9 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/
 	python3 -m http.server $(PORT) --bind 127.0.0.1
 
+deploy: site   ## build the site and push it to the public repository GitHub Pages serves
+	python3 tools/deploy_site.py
+
 clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches
 	$(MAKE) -C src clean
 	rm -rf _site viewer/3d .pytest_cache
