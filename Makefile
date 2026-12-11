@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve clean distclean
+.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -25,6 +25,10 @@ packs: release  ## copy each released board's gerbers, SMT BOM and placement fil
 	for b in $(BOARDS); do \
 	  cp fab/release/$$b/$${b}_gerbers.zip fab/release/$$b/$${b}_JLC_BOM.csv fab/release/$$b/$${b}_JLC_CPL.csv jialichuang/$$b/; \
 	done
+	python3 tools/packs.py
+
+manifest:      ## rewrite jialichuang/MANIFEST.csv and SHA256SUMS from the files present
+	python3 tools/packs.py
 
 lcsc:          ## re-read stock and library type of every BOM line from 嘉立创's parts library into tools/lcsc.csv (needs the network); then make boards
 	python3 -B tools/lcsc.py
@@ -87,7 +91,8 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
-	  --include='jialichuang/*/*.zip' --include='fab/release/*/*.md' --exclude='*' --exclude='_site' ./ _site/
+	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
+	  --include='fab/release/*/*.md' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
 
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/
