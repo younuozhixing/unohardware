@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers rtl example lint test check check-native site serve clean distclean
+.PHONY: help all boards route tune si release packs lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -41,6 +41,9 @@ case: boards   ## STL files and renders of the case (needs the uno-scad containe
 drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
 
+drivers-docker: ## compile the modules in the uno-kbuild22 image against its own 5.15 headers
+	docker run --rm -v $(CURDIR):/w -w /w uno-kbuild22 sh -c 'rm -rf /tmp/src && cp -r src /tmp/src && make -C /tmp/src KDIR=$$(ls -d /usr/src/linux-headers-*-generic | head -1)'
+
 rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
 	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v uno_uart_tx.v uno_can_rx.v uno_can_tx.v uno_sensor_spi.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
 
@@ -54,8 +57,8 @@ rtl-units:     ## simulate the RTL blocks on their own testbenches (CAN receiver
 cosim:         ## run the unmodified Linux driver against the FPGA logic in the simulator (uno-kbuild22 + uno-rtl images)
 	cosim/run.sh records.bin | tee /dev/stderr | grep -q '^PASS'
 
-dts:           ## compile the device-tree overlay of the box (src/dts/unobox.dtso) with the 5.15 headers' dtc; syntax only
-	docker run --rm -v $(CURDIR)/src/dts:/d:ro uno-kbuild22 sh -c 'H=/usr/src/linux-headers-5.15.0-204; \
+dts:           ## compile the device-tree overlay of the box (src/dts/unobox.dtso) with the image's headers' dtc; syntax only
+	docker run --rm -v $(CURDIR)/src/dts:/d:ro uno-kbuild22 sh -c 'H=$$(ls -d /usr/src/linux-headers-* | grep -v generic | head -1); \
 	  cpp -nostdinc -undef -x assembler-with-cpp -I $$H/include /d/unobox.dtso | $$H-generic/scripts/dtc/dtc -@ -I dts -O dtb -o /tmp/unobox.dtbo - && echo "PASS: overlay compiles"' | tee /dev/stderr | grep -q '^PASS'
 
 gmsl-test:     ## run the unmodified camera-card drivers (deserializer, power protector) against models of their chips

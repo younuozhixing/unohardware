@@ -78,6 +78,7 @@ make help      # list every target and what it does
 make boards    # KiCad projects, BOMs, netlists, placement files, fabrication files, viewer
 make case      # STL files and renders of the case (needs the local uno-scad container image)
 make drivers   # Linux modules, against the kernel headers in KDIR
+make drivers-docker # the same compile in the uno-kbuild22 image, no host headers needed
 sh tools/images.sh   # once: build the local uno-route, uno-scad, uno-rtl and uno-kbuild22 container images
 make route     # autoroute the boards into routed/ (needs the uno-route image and the Freerouting jar)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv
