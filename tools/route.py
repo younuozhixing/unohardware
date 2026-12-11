@@ -106,6 +106,47 @@ atexit.register(_put_back)
 
 JAR = os.environ.get("FREEROUTING_JAR", os.path.expanduser("~/.cache/uno/freerouting-1.9.0.jar"))
 IMAGE = "uno-route"
+# Two autorouters. Freerouting 1.9.0 is a jar run in the uno-route container; the five released boards
+# were routed with it and are reproduced with it. Freerouting 2.6.0 (25 Nov 2026) runs natively, with no
+# container: its command-line build for this machine, fetched as tools/images.sh says. A board named in
+# ROUTER uses that version; ROUTE_ROUTER=1.9.0 or 2.6.0 overrides it for one run.
+CLI = os.environ.get("FREEROUTING_CLI", os.path.expanduser("~/.cache/uno-fr2/cli/freerouting-cli"))
+# Empty: every released board, the capture board included, was routed with 1.9.0 and is reproduced with
+# it. 2.6.0 is chosen for a board with ROUTE_ROUTER=2.6.0, or by naming it here for a trial.
+ROUTER = {}
+ROUTER_DEFAULT = "1.9.0"
+# What 2.6.0 is told besides the two files and the passes (measured on the capture board, 29 Nov; see
+# audit.md): no optimisation stage, one thread, no window, and nothing sent or written outside routed/.
+CLI_FLAGS = ["--gui.enabled=false", "--router.optimizer.enabled=false", "--router.max_threads=1",
+             "--usage_and_diagnostic_data.disable_analytics=true", "--logging.file.enabled=false"]
+# 2.6.0 goes on line twice at its start: its usage analytics, which the flag above turns off, and a
+# look at api.github.com for a newer release, which has no switch. Its HTTP is therefore pointed at a
+# closed port of this machine (the discard port), and it opens no connection at all (watched with
+# lsof on 29 Nov: two hosts without either, one with the flag alone, none with both).
+CLI_OFFLINE = ["-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=9", "-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=9"]
+CLI_PASSES = {}             # board -> passes for 2.6.0, where they differ from BOARDS' (which are 1.9.0's)
+
+
+def router_for(slug):
+    """The autorouter version a board is routed with: "1.9.0" or "2.6.0"."""
+    version = os.environ.get("ROUTE_ROUTER") or ROUTER.get(slug, ROUTER_DEFAULT)
+    if version not in ("1.9.0", "2.6.0"):
+        raise SystemExit(f"unknown autorouter version {version}; 1.9.0 and 2.6.0 are known")
+    return version
+
+
+def router_missing(version):
+    """Why the autorouter of this version cannot be started, or None if it can."""
+    if version == "2.6.0":
+        return None if os.path.isfile(CLI) and os.access(CLI, os.X_OK) else \
+            f"Freerouting 2.6.0 not found at {CLI}; set FREEROUTING_CLI (tools/images.sh says where it comes from)"
+    if not os.path.exists(JAR):
+        return f"Freerouting jar not found at {JAR}; set FREEROUTING_JAR"
+    if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
+        return f"container image {IMAGE} not found, or Docker is not running"
+    return None
+
+
 EDGE_TRACK = 0.30         # mm: tracks stay this far from the board edge (the rule is 0.25 mm)
 # Extra clearance the router can be asked for, by layer count (or ROUTE_MARGIN in mm). It is off:
 # 0.015 mm on the 4-layer cards left more connections open (GMSL2 9 instead of 4, HDMI 38 instead of
@@ -1888,16 +1929,29 @@ def _route(slug, minutes):
     board = pcbnew.LoadBoard(dst)                    # the real rules, for the import and the check
     if os.path.exists(ses):
         os.remove(ses)
+    version = router_for(slug)
     name = f"uno-route-{slug}-{os.getpid()}"
-    cmd = ["docker", "run", "--rm", "--name", name, "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
-           "timeout", str(minutes * 60), "xvfb-run", "-a", "java", "-jar", "/jar/" + os.path.basename(JAR),
-           "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", str(_env_num("ROUTE_PASSES", passes, int, 1, 100))]
-    # The optimisation pass is off by default: across the whole set it gained 0.1% and sometimes
-    # never finished. ROUTE_OPTIMIZE=1 turns it on for one board, where a pocket the first passes
-    # closed can only be opened by reworking the existing tracks.
-    if not _flag("ROUTE_OPTIMIZE"):
-        cmd += ["-mt", "0"]
-    log, stalled = run_router(cmd, name)
+    count = _env_num("ROUTE_PASSES", CLI_PASSES.get(slug, passes) if version == "2.6.0" else passes, int, 1, 100)
+    if version == "2.6.0":
+        cmd = [CLI] + CLI_OFFLINE + ["-de", dsn, "-do", ses, f"--router.autorouter.max_passes={count}",
+                                     f"--user_data_path={dsn[:-4]}.router"] + CLI_FLAGS
+        if _flag("ROUTE_OPTIMIZE"):
+            cmd[cmd.index("--router.optimizer.enabled=false")] = "--router.optimizer.enabled=true"
+        cmd += os.environ.get("ROUTE_FLAGS", "").split()
+        name = None                                  # a process of this machine, not a container
+    else:
+        cmd = ["docker", "run", "--rm", "--name", name, "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
+               "timeout", str(minutes * 60), "xvfb-run", "-a", "java", "-jar", "/jar/" + os.path.basename(JAR),
+               "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", str(count)]
+        # The optimisation pass is off by default: across the whole set it gained 0.1% and sometimes
+        # never finished. ROUTE_OPTIMIZE=1 turns it on for one board, where a pocket the first passes
+        # closed can only be opened by reworking the existing tracks.
+        if not _flag("ROUTE_OPTIMIZE"):
+            cmd += ["-mt", "0"]
+    print(f"{slug}: autorouter Freerouting {version}", flush=True)
+    log, stalled = run_router(cmd, name, minutes * 60)
+    if version == "2.6.0":
+        shutil.rmtree(dsn[:-4] + ".router", ignore_errors=True)
     with open(dst[:-10] + ".route.log", "w") as f:
         f.write(log.stdout[-20000:] + log.stderr[-20000:])
     if not os.path.exists(ses):
@@ -1909,39 +1963,66 @@ def _route(slug, minutes):
         return dict(board=slug, routed="no session written", unrouted="", tracks=0, vias=0, violations="")
     if not pcbnew.ImportSpecctraSES(board, ses):
         return dict(board=slug, routed="session import failed", unrouted="", tracks=0, vias=0, violations="")
-    return finish(slug, board, dst, planes, fresh=True)
+    necks = drop_necks(board)
+    if necks:
+        print(f"{slug}: the router drew tracks of {', '.join(necks)} under the minimum width; taken out for the path search", flush=True)
+    return dict(finish(slug, board, dst, planes, fresh=True), router=version)
 
 
 STALL_S, STALL_CPU, STALL_POLL = 300, 2.0, 30      # a router this idle for this long is not routing: seconds, % of one processor
 
 
-def run_router(cmd, name):
-    """Run the autorouter's container and watch it: Freerouting that has stopped working sits there
-    until its time is up (on 25 Nov two runs sat for 1 h 49 min with 17 s of processor time, on a
-    file with vias of a net it was not told of). A container under STALL_CPU for STALL_S is stopped.
+def run_router(cmd, name, limit=None):
+    """Run the autorouter and watch it: Freerouting that has stopped working sits there until its
+    time is up (on 25 Nov two runs sat for 1 h 49 min with 17 s of processor time, on a file with
+    vias of a net it was not told of). One under STALL_CPU for STALL_S is stopped. `name` is the
+    container's, for 1.9.0; None for 2.6.0, which is a process of this machine and has no time limit
+    of its own, so it is stopped after `limit` seconds too (return code 124, as `timeout` gives).
     Returns (the finished process with its output, whether it was stopped as stalled)."""
     import threading
-    done, stalled = {}, [False]
+    done, stalled, child = {}, [False], []
 
     def work():
-        done["log"] = subprocess.run(cmd, capture_output=True, text=True)
+        if name:
+            done["log"] = subprocess.run(cmd, capture_output=True, text=True)
+            return
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        child.append(proc)
+        out, err = proc.communicate()
+        done["log"] = subprocess.CompletedProcess(cmd, 124 if done.get("late") else proc.returncode, out, err)
+
+    def load():
+        if name:
+            seen = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.CPUPerc}}", name], capture_output=True, text=True)
+            return float(seen.stdout.strip().rstrip("%"))
+        seen = subprocess.run(["ps", "-o", "%cpu=", "-p", str(child[0].pid)], capture_output=True, text=True)
+        return float(seen.stdout.strip())
+
+    def stop():
+        if name:
+            subprocess.run(["docker", "kill", name], capture_output=True)
+        elif child:
+            child[0].kill()
 
     t = threading.Thread(target=work)
     t.start()
-    idle = 0
+    idle, start = 0, time.time()
     while t.is_alive():
         t.join(STALL_POLL)
         if not t.is_alive():
             break
-        seen = subprocess.run(["docker", "stats", "--no-stream", "--format", "{{.CPUPerc}}", name], capture_output=True, text=True)
+        if not name and limit and time.time() - start > limit:
+            done["late"] = True
+            stop()
+            continue
         try:
-            busy = float(seen.stdout.strip().rstrip("%"))
-        except ValueError:
+            busy = load()
+        except (ValueError, IndexError):
             continue                                  # not started yet, or just gone
         idle = idle + STALL_POLL if busy < STALL_CPU else 0
         if idle >= STALL_S:
             stalled[0] = True
-            subprocess.run(["docker", "kill", name], capture_output=True)
+            stop()
     return done["log"], stalled[0]
 
 
@@ -2172,6 +2253,20 @@ def drop_free_islands(board):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())     # refilled under ALWAYS: what connects to nothing goes
     board.BuildConnectivity()
     return changed
+
+
+def drop_necks(board):
+    """Freerouting 2.6.0 narrows a track to get it through a gap its own width does not fit (its
+    automatic neck-down, which no command-line setting turns off): down to 0.054 mm on the capture
+    board, beside the buffers' centre pads, where the board's minimum is 0.075 mm and KiCad's rule
+    check counts each as an error. Drawn at the minimum they come too close to their neighbours
+    (8 clearance errors for 10 such tracks, 29 Nov), so they are taken out and the connection is left
+    to the path search, which lays it at a legal width or not at all. Returns the nets."""
+    least = board.GetDesignSettings().m_TrackMinWidth
+    narrow = [t for t in board.GetTracks() if t.Type() in (pcbnew.PCB_TRACE_T, pcbnew.PCB_ARC_T) and t.GetWidth() < least]
+    for track in narrow:
+        board.Remove(track)
+    return sorted({t.GetNetname() for t in narrow})
 
 
 def refresh_minimums(board):
@@ -3466,9 +3561,10 @@ def save(rows):
     with open(path + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         old = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
-        old.update({r["board"]: r for r in rows})
+        # a row written without the router's run (--finish) keeps the version the board was routed with
+        old.update({r["board"]: dict(r, router=r.get("router") or old.get(r["board"], {}).get("router", "")) for r in rows})
         buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=["board", "routed", "unrouted", "tracks", "vias", "violations"])
+        w = csv.DictWriter(buf, fieldnames=["board", "routed", "unrouted", "tracks", "vias", "violations", "router"], restval="")
         w.writeheader()
         w.writerows(old[k] for k in BOARDS if k in old)
         kicad.atomic_write(path, buf.getvalue())
@@ -3559,10 +3655,10 @@ def main():
     unknown = [n for n in names if n not in BOARDS]
     if unknown:
         raise SystemExit(f"unknown board {', '.join(unknown)}; choose from {', '.join(BOARDS)}")
-    if not os.path.exists(JAR):
-        raise SystemExit(f"Freerouting jar not found at {JAR}; set FREEROUTING_JAR")
-    if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
-        raise SystemExit(f"container image {IMAGE} not found, or Docker is not running")
+    for version in sorted({router_for(slug) for slug in names}):
+        why = router_missing(version)
+        if why:
+            raise SystemExit(why)
     minutes = _env_num("ROUTE_MINUTES", 20, int, 1, 720)
     path = os.path.join(ROOT, "routed", "status.csv")
     before = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}

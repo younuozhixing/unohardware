@@ -7,7 +7,25 @@
 # in place: run the script again.
 # uno-kbuild22 is Ubuntu 22.04 with gcc and the 5.15 kernel headers, for make cosim and make drivers.
 # The 6.8 kernel-build image (uno-kbuild) is not built here.
+#
+# Freerouting 2.6.0, which routes the capture board (tools/route.py, ROUTER), is no image: it is the
+# project's native command-line build, one binary, run without Docker or Java.
+#   asset:   freerouting-cli-2.6.0-macos-arm64.tar.gz, from the v2.6.0 release (25 Nov 2026) of
+#            github.com/freerouting/freerouting
+#   sha256:  3ddca95100520dcb8390e88c6b35ea0609a33e58c4c1892cc78f37f7a645ff5e
+#   install: tools/images.sh router <the downloaded tar.gz>
+#            checks the sum and unpacks to ~/.cache/uno-fr2/cli/freerouting-cli (FREEROUTING_CLI names another place)
+# The 2.6.0 jar needs Java 25 and the uno-route image has Java 21, so the jar is not used.
+# Freerouting 1.9.0 stays as it was (the jar at ~/.cache/uno/freerouting-1.9.0.jar, run in uno-route):
+# the five released boards were routed with it.
 set -e
+if [ "$1" = router ]; then
+  [ -f "$2" ] || { echo "usage: tools/images.sh router freerouting-cli-2.6.0-macos-arm64.tar.gz"; exit 1; }
+  echo "3ddca95100520dcb8390e88c6b35ea0609a33e58c4c1892cc78f37f7a645ff5e  $2" | shasum -a 256 -c -
+  mkdir -p "$HOME/.cache/uno-fr2/cli" && tar -xzf "$2" -C "$HOME/.cache/uno-fr2/cli"
+  ls -la "$HOME/.cache/uno-fr2/cli/freerouting-cli"
+  exit 0
+fi
 MIRROR=${MIRROR:-http://mirrors.tuna.tsinghua.edu.cn}
 PRE="sed -i 's#http://ports.ubuntu.com#$MIRROR#; s#http://archive.ubuntu.com#$MIRROR#; s#http://security.ubuntu.com#$MIRROR#' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=5 update && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends"
 POST="rm -rf /var/lib/apt/lists/*"

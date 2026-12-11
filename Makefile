@@ -12,7 +12,7 @@ help:          ## list the targets and what they do
 boards:        ## KiCad projects, BOMs, netlists, placement files, fabrication files, viewer, case source
 	$(KIPY) -B tools/gen.py
 
-route:         ## autoroute the generated boards into routed/ (needs the uno-route image and the Freerouting jar)
+route:         ## autoroute the generated boards into routed/ (Freerouting 1.9.0 in the uno-route image; 2.6.0 natively for the capture board, see tools/images.sh)
 	$(KIPY) -B tools/route.py
 
 tune:          ## match the differential pairs of the routed boards; results in routed/pairs.csv
