@@ -1,6 +1,6 @@
 # Case
 
-One enclosure for the board stack (adapter card, capture, compute, module frame) with either camera adapter card: two dark shells, a skived aluminium heat-sink lid with rounded fin tops, a 30 mm fan recessed flush into the fins and a flush guard over it. Outside 67.3 x 43.7 x 36.6 mm, 108 cm³. The boards grew from 40 x 34 first to 52 x 36 and now to 60 x 40 mm (the adapter cards are 60 x 24 mm strips), so the capture board could close its last links and the module frame's pad ring got edge room; the case follows the outline, and the fins went from 10 to 12 mm for thermal margin. The module frame added 2.5 mm to the height: 1.5 mm connector stack, 1.2 mm frame board, 0.5 mm more thermal pad for the module's unmeasured height, less 0.7 mm because the IMDT module is thinner than the old one.
+One enclosure for the board stack (adapter card, capture, compute, module frame) with either camera adapter card: two dark shells with a shadow waistline, a skived aluminium heat-sink lid with rounded fin tops and a raised rim, a 30 mm fan recessed flush into the fins and a flush guard with a machined face ring. Outside 67.3 x 43.7 x 36.6 mm, 108 cm³. The boards grew from 40 x 34 first to 52 x 36 and now to 60 x 40 mm (the adapter cards are 60 x 24 mm strips), so the capture board could close its last links and the module frame's pad ring got edge room; the case follows the outline, and the fins went from 10 to 12 mm for thermal margin. The module frame added 2.5 mm to the height: 1.5 mm connector stack, 1.2 mm frame board, 0.5 mm more thermal pad for the module's unmeasured height, less 0.7 mm because the IMDT module is thinner than the old one.
 
 **Modelled only. Nothing has been built, test-fitted or thermally measured.**
 
@@ -19,10 +19,12 @@ Regenerate: `tools/gen.py` writes the `.scad`; `tools/render_case.sh` renders th
 
 - **Corners:** 3 mm outside radius, the most the lid screws allow, with chamfered top and bottom edges.
 - **Shadow line:** the lid carries a 0.5 mm reveal above the shells before its chamfer starts, and the shells meet on a 0.35 mm groove, so the joints read as fine dark lines.
+- **Waistline:** a 0.9 mm band cut 0.35 mm into the shells just above the foot chamfer, so the lower edge reads as a separate plinth.
+- **Lid rim:** a raised 0.45 mm bead, 1.1 mm wide, frames the fin field inside the chamfered edge.
 - **Vents:** ten slots on one long wall and five on the other, where the ports leave less room; slanted 25 degrees, 1.4 x 3.4 mm at 3.6 mm pitch, level with the gap between the capture and compute boards.
 - **Fins:** the top corners are cut back 3 mm at both ends. The cooling model does not account for this; it removes about 1% of the fin area.
 - **Name:** "UNO" engraved 0.15 mm deep in the face of the outer fin, and again 0.25 mm deep in the fan guard's hub (laser marking on the real part).
-- **Fan guard:** a 1.6 mm plastic plate drops into a stepped recess in the fin tops, so the lid stays 0.6 mm clear around it and nothing stands proud. Its rings, four spokes and hub leave 62 % of the 30 mm fan open; the four lugs share the fan's M3 screws. The cooling model charges that open area to the fan curve, which costs about 0.1 K/W at the sink.
+- **Fan guard:** a 1.6 mm plastic plate drops into a stepped recess in the fin tops, so the lid stays 0.6 mm clear around it and nothing stands proud. Its rings, four spokes and hub leave 62 % of the 30 mm fan open; a 0.8 mm ring, 0.25 mm deep, runs round its face; the four lugs share the fan's M3 screws. The cooling model charges that open area to the fan curve, which costs about 0.1 K/W at the sink.
 - **Feet:** four two-step recesses under the case (6.2 mm to 0.5 mm deep, 7.0 mm to 0.25 mm) for stick-on feet.
 
 ## Two cases

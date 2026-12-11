@@ -34,9 +34,9 @@ OUT = os.path.join(ROOT, "viewer", "3d")
 BOARDS = {"uno_capture": "capture-board", "uno_adp_hdmi": "camera-adapters", "uno_adp_gmsl": "camera-adapters",
           "uno_adp_gmsl12": "camera-adapters", "uno_compute": "compute-board", "uno_som": "compute-board"}
 # case parts: file suffix -> (name in the viewer, colour)
-SHELL, METAL, FAN = (0.165, 0.176, 0.196), (0.72, 0.74, 0.77), (0.09, 0.10, 0.11)
+SHELL, METAL, FAN, PLASTIC = (0.137, 0.149, 0.169), (0.827, 0.855, 0.886), (0.09, 0.10, 0.11), (0.090, 0.098, 0.114)
 CASE_PARTS = [("half_a", "Shell A", SHELL), ("half_b", "Shell B", SHELL), ("lid", "Heat-sink lid", METAL),
-              ("fan", "Fan", FAN), ("door", "Door", SHELL)]
+              ("fan_guard", "Fan guard", PLASTIC), ("fan", "Fan", FAN), ("door", "Door", SHELL)]
 BUDGET = 200_000                    # triangles per board: about 4 MB of script, and smooth on a laptop GPU
 REF = re.compile(r"^[A-Z]+[0-9]+$")
 COMPONENT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}

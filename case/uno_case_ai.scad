@@ -70,6 +70,8 @@ module openings() {
         linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
     for (i = VENTS_Y1) translate([i, BH + C - 0.2 + WS + 1.2, VENT_Z]) rotate([90, 0, 0])
         linear_extrude(WS + 1.2) rotate(25) rr(1.4, 3.4, 0.6499999999999999);
+    translate([CX, CY, 2.4]) linear_extrude(0.9)            // waistline: a shadow band round the shells
+        difference() { rr(X1 - X0 + 2, Y1 - Y0 + 2, R + 1); rr(X1 - X0 - 0.7, Y1 - Y0 - 0.7, R - 0.35); }
     for (dx = [-1, 1]) for (dy = [-1, 1])                           // door screws, M1.6 thread-forming
         translate([CX + dx * 30.0, CY + dy * 14.4, -0.1]) cylinder(d = 1.3, h = 5);
     for (i = [-3 : 3])                                       // floor vents, centred on the fan
@@ -137,6 +139,10 @@ module lid() difference() {
     union() {
         plate(ZT, ZT + 0.5, 0.5);                                   // a 0.5 mm reveal: shadow line above the shells
         hull() { plate(ZT + 0.5, ZT + LID - 0.5); plate(ZT + LID - 0.01, ZT + LID, 0.5); }    // chamfered top edge
+        difference() {                                             // a raised bead frames the fin field
+            hull() { plate(ZT + LID - 0.01, ZT + LID + 0.01, 0.5); plate(ZT + LID + 0.45 - 0.01, ZT + LID + 0.45, 0.9); }
+            plate(ZT + LID - 0.5, ZT + LID + 0.45 + 1, 2.1);
+        }
         intersection() {                                           // fins along the board, rounded with the lid
             plate(ZT, ZT + LID + FIN, 0.6);
             hull() {                                               // top corners of the fins cut back at both ends
@@ -187,6 +193,11 @@ module fan_guard() translate([CX, CY, ZT + LID + FIN - GUARD]) {
             translate([dx * FAN_HOLES / 2, dy * FAN_HOLES / 2, -1]) cylinder(d = 3.4, h = GUARD + 2, $fn = 24);
             translate([dx * FAN_HOLES / 2, dy * FAN_HOLES / 2, GUARD - 1.1]) cylinder(d = 5.6, h = 1.2, $fn = 24);
         }
+        translate([0, 0, GUARD - 0.25]) linear_extrude(0.25 + 0.2)   // a machined ring on the face
+            difference() {
+                circle(d = 32.8, $fn = 96);
+                circle(d = 31.2, $fn = 96);
+            }
     }
     for (d = GUARD_RINGS)                                       // concentric rings inside the opening
         difference() {
@@ -698,7 +709,7 @@ module references() {
     color("#8c8c8c") translate([X1 + 20, Y0 + 43, 7.25]) rotate([-90, 0, 0]) cylinder(d = 5.5, h = 1.5);
 }
 
-SHELL = "#2a2d33"; METAL = "#c3c9d0"; PLASTIC = "#3a3f46";
+SHELL = "#23262b"; METAL = "#d3dae2"; PLASTIC = "#17191d";
 if (part == "half_a") half_a();
 if (part == "half_b") half_b();
 if (part == "lid") lid();
