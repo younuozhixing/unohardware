@@ -33,10 +33,12 @@ def test_every_module_is_loaded_at_boot_and_uno_capture_first():
 
 def test_the_kernel_fragment_carries_what_the_drivers_need():
     text = read(OS, "kernel", "unobox.fragment")
-    for option in ("CONFIG_SPI=y", "CONFIG_I2C=y", "CONFIG_I2C_CHARDEV=y", "CONFIG_REGMAP_I2C=m",
+    for option in ("CONFIG_SPI=y", "CONFIG_I2C=y", "CONFIG_I2C_CHARDEV=y", "CONFIG_I2C_ALGOBIT=y",
+                   "CONFIG_I2C_HELPER_AUTO=n", "CONFIG_REGMAP_I2C=m",
                    "CONFIG_CAN=y", "CONFIG_CAN_DEV=m", "CONFIG_CAN_RAW=m", "CONFIG_TTY=y",
                    "CONFIG_PPS=y", "CONFIG_PPS_GPIO=m", "CONFIG_PWM=y", "CONFIG_PWM_FAN=m",
-                   "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=y", "CONFIG_VIDEO_DEV=y",
+                   "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=y", "CONFIG_MEDIA_SUPPORT_FILTER=n",
+                   "CONFIG_MEDIA_CONTROLLER=y", "CONFIG_VIDEO_DEV=y", "CONFIG_V4L2_SUBDEV_API=y",
                    "CONFIG_OF_OVERLAY=y", "CONFIG_TYPEC_FUSB302=m"):
         assert option in text, option
     for line in text.splitlines():
@@ -57,7 +59,8 @@ def test_the_buildroot_tree_is_wired_together():
     assert "uno-drivers/Config.in" in read(tree, "Config.in")
     assert "uno-middleware/Config.in" in read(tree, "Config.in")
     mk = read(tree, "package", "uno-drivers", "uno-drivers.mk")
-    for needed in ("UNO_DRIVERS_SITE", "KDIR", "modules_install", "INSTALL_MOD_PATH"):
+    for needed in ("UNO_DRIVERS_SITE", "KDIR", "modules_install", "INSTALL_MOD_PATH",
+                   "UNO_DRIVERS_KMAKE", "CROSS_COMPILE"):
         assert needed in mk, needed
     cfg = read(tree, "configs", "unobox_defconfig")
     for line in ("BR2_aarch64=y", "BR2_PACKAGE_UNO_DRIVERS=y", "BR2_ROOTFS_OVERLAY=",
