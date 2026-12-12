@@ -66,9 +66,15 @@ def test_the_buildroot_tree_is_wired_together():
     assert "rootfs-overlay" in cfg
     # the validation image: mainline kernel + QEMU, and the boot-time check of the modules
     qemu = read(tree, "configs", "unobox_qemu_defconfig")
-    for line in ("BR2_LINUX_KERNEL=y", "BR2_PACKAGE_HOST_QEMU=y", "BR2_PACKAGE_UNO_DRIVERS=y"):
+    for line in ("BR2_LINUX_KERNEL=y", "BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE=",
+                 "BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES=", "BR2_PACKAGE_HOST_QEMU=y",
+                 "BR2_PACKAGE_UNO_DRIVERS=y"):
         assert line in qemu, line
-    assert "qemu-overlay" in qemu
+    assert "qemu-overlay" in qemu and "qemu-linux.config" in qemu
+    assert "kernel/unobox.fragment" in qemu
+    # the kernel config the defconfig names is here, and it can load modules
+    kconfig = read(tree, "board", "unobox", "qemu-linux.config")
+    assert "CONFIG_MODULES=y" in kconfig and "CONFIG_VIRTIO_BLK=y" in kconfig
     # the module build the package calls must offer the two targets it uses
     makefile = read(ROOT, "src", "Makefile")
     assert "modules_install" in makefile and "INSTALL_MOD_PATH" in makefile
