@@ -51,14 +51,15 @@ def test_the_order_pack_holds_only_the_current_release():
     import hashlib
     root = os.path.join(ROOT, "jialichuang")
     slugs = ("uno_capture", "uno_compute", "uno_som", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12")
-    assert set(os.listdir(root)) == set(slugs) | {"用户手册.md", "用户手册.pdf", "logo.png", "MANIFEST.csv", "SHA256SUMS"}, sorted(os.listdir(root))
+    wanted = set(slugs) | {"用户手册.md", "用户手册.pdf", "发布说明.md", "logo.png", "MANIFEST.csv", "SHA256SUMS"}
+    assert set(os.listdir(root)) == wanted, sorted(os.listdir(root))
     order = set()
     for slug in slugs:
         pack = os.path.join(root, slug)
         want = {f"{slug}_gerbers.zip", f"{slug}_JLC_BOM.csv", f"{slug}_JLC_CPL.csv", f"{slug}_工艺说明.md"}
         assert set(os.listdir(pack)) == want, (slug, sorted(os.listdir(pack)))
         order |= {f"{slug}/{f}" for f in want}
-    order |= {"用户手册.md", "用户手册.pdf"}
+    order |= {"用户手册.md", "用户手册.pdf", "发布说明.md"}
     rows = list(csv.DictReader(open(os.path.join(root, "MANIFEST.csv"), encoding="utf-8")))
     assert {r["path"] for r in rows} == order
     sums = {}

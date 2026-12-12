@@ -4,10 +4,14 @@
 The source repository is private and its plan has no Pages; the public site repository holds only what
 `make site` writes (viewer, 3D models, renders, manual, order packs), so the design sources stay
 private. Push with git's own authentication; SITE_REPO names another repository.
+
+`--check` says what a deploy would change and exits 1 if anything would: a gate for a build that is
+meant to be live, without pushing.
 """
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +30,8 @@ def git(*args, cwd=None):
     return run.stdout
 
 
-def main():
+def main(argv=None):
+    check = "--check" in (argv if argv is not None else sys.argv[1:])
     src = os.path.join(ROOT, "_site")
     if not os.path.isdir(src):
         raise SystemExit("deploy: _site is missing; run make site first")
@@ -50,6 +55,10 @@ def main():
         if not changed:
             print("deploy: the site repository is already current")
             return
+        if check:
+            print(f"deploy: {len(changed.splitlines())} files would change:")
+            print(changed)
+            raise SystemExit(1)
         git("commit", "-m", "Publish the built site", cwd=clone)
         git("push", "origin", "HEAD", cwd=clone)
         local = git("rev-parse", "HEAD", cwd=clone).strip()

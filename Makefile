@@ -101,6 +101,9 @@ serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/
 deploy: site   ## build the site and push it to the public repository GitHub Pages serves
 	python3 tools/deploy_site.py
 
+deploy-check: site   ## say what a deploy would change; fails when the published site is not current
+	python3 tools/deploy_site.py --check
+
 clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches
 	$(MAKE) -C src clean
 	rm -rf _site viewer/3d .pytest_cache

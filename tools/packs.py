@@ -23,10 +23,10 @@ def pack_files():
             if not os.path.exists(path):
                 raise SystemExit(f"packs: {slug} has no {slug + ext}")
             out.append((slug, os.path.relpath(path, PACK)))
-    for name in ("用户手册.md", "用户手册.pdf"):
+    for board, name in (("manual", "用户手册.md"), ("manual", "用户手册.pdf"), ("release", "发布说明.md")):
         if not os.path.exists(os.path.join(PACK, name)):
             raise SystemExit(f"packs: the order pack has no {name}")
-        out.append(("manual", name))
+        out.append((board, name))
     return out
 
 
