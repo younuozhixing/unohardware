@@ -37,25 +37,29 @@ here.
 
 ## Build
 
-Buildroot itself is not vendored (it is a separate project). Fetch it once, then build out of tree:
+Buildroot itself is not vendored. Fetch a source tree (the scripts look in `~/buildroot-2025.11`
+unless `BR_SRC` says otherwise), then:
 
 ```sh
-git clone https://github.com/buildroot/buildroot ../buildroot    # or your mirror
-make -C ../buildroot BR2_EXTERNAL=$PWD/src/os/buildroot O=$PWD/out/os unobox_defconfig
+src/os/build.sh unobox_defconfig
 ```
 
-Point the modules at the BSP kernel build (the directory that has `Module.symvers` and `include/`):
+`src/os/build.sh` runs Buildroot in a Linux container (`docker/Dockerfile`), because Buildroot does
+not support macOS, and keeps the output and download trees in Docker volumes: macOS' filesystem is
+case-insensitive and the kernel source has paths that differ only in case, which tar cannot extract
+onto it. The finished images are copied to `~/uno-os-out/images/` (`EXTRACT` overrides that).
+
+For the BSP kernel, mount its build directory (the one with `Module.symvers` and `include/`) and
+point the package at it:
 
 ```sh
-make -C ../buildroot BR2_EXTERNAL=$PWD/src/os/buildroot O=$PWD/out/os \
-     BR2_PACKAGE_UNO_DRIVERS_KDIR=/path/to/c8550-kernel menuconfig   # then save
-make -C ../buildroot BR2_EXTERNAL=$PWD/src/os/buildroot O=$PWD/out/os -j$(sysctl -n hw.ncpu)
+src/os/build.sh unobox_defconfig KDIR_MOUNT=/path/to/c8550-kernel \
+    BR2_PACKAGE_UNO_DRIVERS_KDIR=/bsp
 ```
 
-With no `BR2_PACKAGE_UNO_DRIVERS_KDIR`, the package builds against Buildroot's own kernel, for a
-mainline-kernel board. The output is `out/os/images/rootfs.ext4` (and `rootfs.tar`). Put it on the
-module's eMMC or an SD card, apply `src/dts/unobox.dtso` in the BSP's boot configuration, and boot
-the BSP kernel.
+With no `BR2_PACKAGE_UNO_DRIVERS_KDIR` and no BSP option, the modules build against Buildroot's own
+kernel, for a mainline-kernel board. Put `images/rootfs.ext4` on the module's eMMC or an SD card,
+apply `src/dts/unobox.dtso` in the BSP's boot configuration, and boot the BSP kernel.
 
 The image does not include a bootloader or a kernel: IMDT's BSP owns those, and its kernel version
 must be the one the modules were built against. `make drivers-docker` compiles the same modules
