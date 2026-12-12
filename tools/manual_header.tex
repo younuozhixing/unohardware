@@ -1,0 +1,11 @@
+% LaTeX preamble additions for the 嘉立创 manual: code blocks wrap, long inline code breaks with
+% seqsplit (tools/manual_filter.lua), tables are set a step smaller, and TeX has room to stretch
+% rather than overrun the margin.
+\usepackage{fvextra}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},breaklines=true,breakanywhere=true}
+\usepackage{seqsplit}
+\usepackage{microtype}
+\usepackage{etoolbox}
+\setlength{\emergencystretch}{3em}
+\AtBeginEnvironment{longtable}{\small}
+\renewcommand{\arraystretch}{1.15}

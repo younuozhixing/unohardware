@@ -86,6 +86,7 @@ make tune      # length-match the differential pairs of the routed boards; resul
 make si        # audit impedance, coupling, return path, vias and supply copper of the routed boards: si_report.md
 make release   # gate each routed board for fabrication: writes fab/release/<board>/ or says why not
 make packs     # run that gate and copy each board's gerbers, SMT BOM and placement file into jialichuang/
+make manual    # rebuild jialichuang/用户手册.pdf from 用户手册.md (needs pandoc and xelatex)
 make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
 make site      # static copy of the viewer, pictures and order packs in _site/, for any web host
 make lcsc      # re-read 立创商城's stock into tools/lcsc.csv (needs the network)

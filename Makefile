@@ -30,6 +30,9 @@ packs: release  ## copy each released board's gerbers, SMT BOM and placement fil
 manifest:      ## rewrite jialichuang/MANIFEST.csv and SHA256SUMS from the files present
 	python3 tools/packs.py
 
+manual:        ## rebuild the 嘉立创 manual PDF from 用户手册.md (needs pandoc and xelatex)
+	python3 tools/manual.py
+
 lcsc:          ## re-read stock and library type of every BOM line from 嘉立创's parts library into tools/lcsc.csv (needs the network); then make boards
 	python3 -B tools/lcsc.py
 
