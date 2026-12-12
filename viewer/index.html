@@ -696,7 +696,7 @@ function renderSys() {
    <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
-  </div>${sensorPanel()}${driverPanel()}</div>`);
+  </div>${sensorPanel()}${driverPanel()}${osPanel()}</div>`);
 }
 function sensorPanel() {
   const S = DATA.sources;
@@ -727,6 +727,13 @@ function driverPanel() {
    <table><tr><th>Module</th><th>What it drives</th><th>Verified by</th></tr>
    ${D.map(d => `<tr><td><code>${esc(d.module)}</code></td><td>${esc(d.what)}</td><td class="mute">${esc(d.state)}</td></tr>`).join("")}</table>
    <div class="mute" style="margin-top:8px;font-size:12px">Open: an IIO driver for the ICM-45686, BMM350 and BMP581, whose register maps are not in this repository; the flash has no host programming path, and the radio and accelerator are driven by their vendors' code.</div></div>`;
+}
+function osPanel() {
+  return `<div class="card"><h3>Operating system and middleware</h3>
+   <div class="mute" style="font-size:12px;margin-bottom:8px">The box's Linux userland is built from <code>src/os/</code> with Buildroot: an arm64 image with busybox and the hardware tools, the five modules as one package, and <code>S99uno</code> loading them in dependency order. The BSP keeps the bootloader and kernel; <code>src/os/kernel/unobox.fragment</code> lists the kernel options the capture board needs. The image builds and boots under QEMU, and its own boot check passes: every module loads, unloads and reloads with no oops.</div>
+   <table><tr><td>Image</td><td><code>src/os/build.sh unobox_defconfig</code> for the BSP kernel, <code>unobox_qemu_defconfig</code> for the validation image</td></tr>
+   <tr><td>Validation</td><td><code>src/os/run-qemu.sh</code> boots the image and fails unless the guest prints PASS</td></tr>
+   <tr><td>Middleware</td><td>unomsg (<code>libunomsg_capi.so</code>, <code>unomsg.h</code>) and <code>uno-daemon</code>, built by <code>src/os/unomsg/build.sh</code> and installed by the <code>uno-middleware</code> package; the guest lists 46 topics</td></tr></table></div>`;
 }
 function renderPower() {
   const P = DATA.power || [], c = DATA.case;
