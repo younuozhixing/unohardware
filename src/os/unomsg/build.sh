@@ -15,6 +15,7 @@ repo=$(cd "$(dirname "$0")/../../.." && pwd)
 UNOMSG_SRC=${UNOMSG_SRC:-$HOME/unomsg-rs}
 OUT=${OUT:-$HOME/uno-os-out/unomsg-root}
 
+command -v docker >/dev/null 2>&1 || { echo "unomsg: docker is not available" >&2; exit 1; }
 [ -f "$UNOMSG_SRC/Cargo.toml" ] || { echo "unomsg: no workspace at $UNOMSG_SRC" >&2; exit 1; }
 mkdir -p "$OUT/usr/lib" "$OUT/usr/include" "$OUT/usr/bin"
 
@@ -37,4 +38,7 @@ docker run --rm \
 		LD_LIBRARY_PATH=/stage/usr/lib /stage/usr/bin/unomsg-smoke
 	'
 
+for f in usr/lib/libunomsg_capi.so usr/include/unomsg.h usr/bin/uno-daemon usr/bin/unomsg-smoke; do
+	[ -s "$OUT/$f" ] || { echo "unomsg: nothing staged at $OUT/$f" >&2; exit 1; }
+done
 echo "unomsg: staged in $OUT"
