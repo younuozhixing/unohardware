@@ -1,0 +1,36 @@
+# UNO box: arm64 userland and the capture board's modules.
+#
+# The kernel and bootloader are the IMDT C8550 BSP's. Set
+# BR2_PACKAGE_UNO_DRIVERS_KDIR to that kernel's build directory (menuconfig,
+# "uno-drivers"), or leave it empty when building a mainline-kernel board.
+
+# Architecture and C library
+BR2_aarch64=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+
+# Init
+BR2_INIT_BUSYBOX=y
+BR2_PACKAGE_BUSYBOX=y
+
+# Tools the box talks to its hardware with
+BR2_PACKAGE_KMOD=y
+BR2_PACKAGE_KMOD_TOOLS=y
+BR2_PACKAGE_IPROUTE2=y
+BR2_PACKAGE_CAN_UTILS=y
+BR2_PACKAGE_I2C_TOOLS=y
+BR2_PACKAGE_LIBGPIOD=y
+BR2_PACKAGE_LIBGPIOD_TOOLS=y
+BR2_PACKAGE_V4L_UTILS=y
+BR2_PACKAGE_LM_SENSORS=y
+
+# The capture board's modules and their init script
+BR2_PACKAGE_UNO_DRIVERS=y
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_UNOBOX_PATH)/board/unobox/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_UNOBOX_PATH)/board/unobox/post-build.sh"
+
+# Identity and images
+BR2_TARGET_GENERIC_HOSTNAME="unobox"
+BR2_TARGET_GENERIC_ISSUE="UNO box: capture board, cameras and sensors"
+BR2_TARGET_ROOTFS_EXT2=y
+BR2_TARGET_ROOTFS_EXT2_4=y
+BR2_TARGET_ROOTFS_TAR=y

@@ -1,0 +1,20 @@
+config BR2_PACKAGE_UNO_DRIVERS
+	bool "uno-drivers"
+	help
+	  The UNO capture board's out-of-tree kernel modules: the SPI FPGA
+	  driver, its SocketCAN and tty children, the MAX96724 deserializer
+	  and the MAX20087 camera power protector.
+
+	  The modules build against the BSP kernel, whose build directory is
+	  set below, or against Buildroot's own kernel when that is enabled.
+
+if BR2_PACKAGE_UNO_DRIVERS
+
+config BR2_PACKAGE_UNO_DRIVERS_KDIR
+	string "kernel build directory"
+	help
+	  The directory the BSP kernel's build left behind: the one holding
+	  Module.symvers and include/. Leave empty to use Buildroot's own
+	  kernel build (BR2_LINUX_KERNEL).
+
+endif

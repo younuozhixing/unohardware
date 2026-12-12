@@ -4,6 +4,14 @@ KDIR ?= /lib/modules/$(shell uname -r)/build
 all:
 	$(MAKE) -C $(KDIR) M=$(CURDIR) modules
 
+# Used by the Buildroot package (src/os/): install into an image's root, not the host's /lib/modules.
+modules_install:
+	$(MAKE) -C $(KDIR) M=$(CURDIR) INSTALL_MOD_PATH=$(INSTALL_MOD_PATH) modules_install
+
+help:
+	@echo "make KDIR=/path/to/kernel/build                build the five modules"
+	@echo "make KDIR=... modules_install INSTALL_MOD_PATH=...  install them into an image"
+
 # `make` needs the kernel tree; `make clean` does not, because it removes the artefacts by name.
 # A machine with no kernel headers (a laptop, a fresh checkout) must still be able to clean.
 clean:

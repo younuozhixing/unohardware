@@ -10,18 +10,26 @@ Five out-of-tree kernel modules for the compute board's Linux, plus the register
 | `kernel/uno_capture.c` | SPI driver for the capture-board FPGA |
 | `kernel/uno_dump.c` | User-space example: prints event records |
 | `include/uno_capture_tap.h` | What `uno_capture` offers other kernel drivers: a share of one source's records, and CAN control |
+| `include/uno_compat.h` | The kernel-version boundaries the five modules share — remove and probe callback shapes, `netif_rx` — in one place, for the 5.15 BSP kernel and current kernels |
 | `kernel/uno_can.c` | The ten CAN channels as SocketCAN interfaces, classic CAN |
 | `kernel/uno_tty.c` | The eight UARTs as tty devices, `ttyUNO0`-`ttyUNO7` |
 | `gmsl/uno_max96724.c` | MAX96724 deserializer on the GMSL2 adapter cards (4 and 12 cameras) |
 | `gmsl/uno_max20087.c` | MAX20087 camera power protector on the same cards: per-camera switch, current, voltage, faults |
 | `dts/unobox.dtso` | Device-tree overlay for the module: capture FPGA, USB-C controller, VBUS switch, PPS, fan. Generated; compiles; not tried |
+| `os/` | The minimal Buildroot system that builds the userland, installs these modules and loads them at boot; see `os/README.md` |
 
 ## Build
 
 ```
-make -C src KDIR=/path/to/kernel/build
-gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c
+make -C src KDIR=/path/to/kernel/build                            # build the five modules
+make -C src KDIR=/path/to/kernel/build modules_install \
+     INSTALL_MOD_PATH=/mnt/root                                   # install them into an image's root
+gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c               # the event-record example
 ```
+
+The kernel-version boundaries the five modules share live in `include/uno_compat.h`: a callback
+that changes shape between the 5.15 BSP kernel and a current one is written once there, not in each
+driver. `os/` builds the same modules into a minimal arm64 system; see `os/README.md`.
 
 ## `uno_capture` (capture board)
 

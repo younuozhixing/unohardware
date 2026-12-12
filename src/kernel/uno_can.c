@@ -42,6 +42,7 @@
 #include <linux/workqueue.h>
 
 #include "uno_capture_tap.h"
+#include "uno_compat.h"
 
 #define UNO_CAN_CHANNELS	10
 #define UNO_CAN_CLK_HZ		25000000	/* the FPGA's clock: whole clocks per bit */
@@ -209,11 +210,7 @@ static void uno_can_rx(void *ctx, const struct uno_event *ev)
 	skb_hwtstamps(skb)->hwtstamp = ns_to_ktime(ev->timestamp_ns);
 	ndev->stats.rx_packets++;
 	ndev->stats.rx_bytes += cf->len;
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0)
-	netif_rx_ni(skb);	/* thread context; from 5.18 netif_rx() works from any */
-#else
-	netif_rx(skb);
-#endif
+	uno_netif_rx(skb);	/* thread context; uno_compat.h picks netif_rx_ni() or netif_rx() */
 }
 
 static void uno_can_free(struct uno_can *bus)
@@ -296,16 +293,12 @@ static void uno_can_unbind(struct platform_device *pdev)
 	uno_can_free(bus);
 }
 
-/* A platform driver's remove callback returned int until Linux 6.11. */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0)
-static int uno_can_remove(struct platform_device *pdev)
+/* A platform driver's remove callback returned int until Linux 6.11 (uno_compat.h). */
+UNO_PLATFORM_REMOVE(uno_can_remove)
 {
 	uno_can_unbind(pdev);
-	return 0;
+	UNO_REMOVE_RETURN
 }
-#else
-#define uno_can_remove uno_can_unbind
-#endif
 
 static struct platform_driver uno_can_driver = {
 	.driver = {

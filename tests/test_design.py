@@ -870,7 +870,7 @@ def test_driver_lifecycle_and_contracts():
     # requested, so the interrupt is freed before the structure can be
     probe = driver[driver.index("static int uno_probe"):driver.index("static void uno_teardown")]
     assert probe.index("devm_add_action_or_reset(dev, uno_put, uno)") < probe.index("devm_request_threaded_irq")
-    teardown = driver[driver.index("static void uno_teardown"):driver.index("static int uno_remove")]
+    teardown = driver[driver.index("static void uno_teardown"):driver.index("UNO_SPI_REMOVE(uno_remove)")]
     assert teardown.index("cancel_work_sync(&uno->fault_work)") < teardown.index("i2c_del_adapter")
     assert teardown.index("disable_irq(spi->irq)") < teardown.index("i2c_del_adapter")
     # a level-low IRQ with nothing to clear must not spin: bounded, then masked

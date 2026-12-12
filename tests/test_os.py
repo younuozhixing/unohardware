@@ -1,0 +1,75 @@
+"""The box's OS tree (src/os/) matches the drivers it loads and the kernel it needs. Nothing here is
+built: the checks are structural, and they are what keeps a rename in src/ from leaving the image
+with a module that is not loaded, or the fragment without an option a driver cannot do without."""
+import os
+import re
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+OS = os.path.join(ROOT, "src", "os")
+
+
+def read(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as f:
+        return f.read()
+
+
+def modules():
+    """The modules src/Kbuild builds, by the name modprobe loads them under."""
+    text = read(ROOT, "src", "Kbuild")
+    return [os.path.splitext(os.path.basename(obj))[0] for obj in re.findall(r"(\S+\.o)\b", text)]
+
+
+def test_every_module_is_loaded_at_boot_and_uno_capture_first():
+    mods = modules()
+    assert len(mods) == 5, mods
+    script = read(OS, "buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno")
+    loaded = re.findall(r"^\s*modprobe\s+(\S+)", script, re.M)
+    assert sorted(loaded) == sorted(mods), (loaded, mods)
+    # uno_capture makes the platform and I2C devices the other four bind to
+    assert loaded[0] == "uno_capture"
+    removed = re.findall(r"^\s*rmmod\s+(\S+)", script, re.M)
+    assert removed == list(reversed(loaded))
+
+
+def test_the_kernel_fragment_carries_what_the_drivers_need():
+    text = read(OS, "kernel", "unobox.fragment")
+    for option in ("CONFIG_SPI=y", "CONFIG_I2C=y", "CONFIG_I2C_CHARDEV=y", "CONFIG_REGMAP_I2C=m",
+                   "CONFIG_CAN=y", "CONFIG_CAN_DEV=m", "CONFIG_CAN_RAW=m", "CONFIG_TTY=y",
+                   "CONFIG_PPS=y", "CONFIG_PPS_GPIO=m", "CONFIG_PWM=y", "CONFIG_PWM_FAN=m",
+                   "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=m", "CONFIG_VIDEO_DEV=m",
+                   "CONFIG_OF_OVERLAY=y", "CONFIG_TYPEC_FUSB302=m"):
+        assert option in text, option
+    for line in text.splitlines():
+        if line.startswith("CONFIG_"):
+            assert "=" in line and not line.endswith("="), line
+
+
+def test_the_buildroot_tree_is_wired_together():
+    tree = os.path.join(OS, "buildroot")
+    for rel in ("external.desc", "external.mk", "Config.in", "configs/unobox_defconfig",
+                "package/uno-drivers/Config.in", "package/uno-drivers/uno-drivers.mk",
+                "board/unobox/post-build.sh", "board/unobox/genimage.cfg"):
+        assert os.path.exists(os.path.join(tree, rel)), rel
+    assert "package/*/*.mk" in read(tree, "external.mk")
+    assert "uno-drivers/Config.in" in read(tree, "Config.in")
+    mk = read(tree, "package", "uno-drivers", "uno-drivers.mk")
+    for needed in ("UNO_DRIVERS_SITE", "KDIR", "modules_install", "INSTALL_MOD_PATH"):
+        assert needed in mk, needed
+    cfg = read(tree, "configs", "unobox_defconfig")
+    for line in ("BR2_aarch64=y", "BR2_PACKAGE_UNO_DRIVERS=y", "BR2_ROOTFS_OVERLAY="):
+        assert line in cfg, line
+    assert "rootfs-overlay" in cfg
+    # the module build the package calls must offer the two targets it uses
+    makefile = read(ROOT, "src", "Makefile")
+    assert "modules_install" in makefile and "INSTALL_MOD_PATH" in makefile
+
+
+def test_the_overlay_the_readme_names_exists():
+    assert os.path.exists(os.path.join(ROOT, "src", "dts", "unobox.dtso"))
+    assert "unobox.dtso" in read(OS, "README.md")
+
+
+def test_the_image_scripts_are_executable():
+    for rel in (("buildroot", "board", "unobox", "post-build.sh"),
+                ("buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno")):
+        assert os.access(os.path.join(OS, *rel), os.X_OK), rel

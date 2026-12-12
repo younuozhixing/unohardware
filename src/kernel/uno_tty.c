@@ -35,6 +35,7 @@
 #include <linux/version.h>
 
 #include "uno_capture_tap.h"
+#include "uno_compat.h"
 
 #define UNO_TTY_PORTS	UNO_NUM_UART
 #define UNO_TTY_CHUNK	UNO_DATA_MAX	/* bytes in one record */
@@ -240,16 +241,12 @@ static void uno_tty_unbind(struct platform_device *pdev)
 	uno_tty_free(u);
 }
 
-/* A platform driver's remove callback returned int until Linux 6.11. */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 11, 0)
-static int uno_tty_remove(struct platform_device *pdev)
+/* A platform driver's remove callback returned int until Linux 6.11 (uno_compat.h). */
+UNO_PLATFORM_REMOVE(uno_tty_remove)
 {
 	uno_tty_unbind(pdev);
-	return 0;
+	UNO_REMOVE_RETURN
 }
-#else
-#define uno_tty_remove uno_tty_unbind
-#endif
 
 static struct platform_driver uno_tty_driver = {
 	.driver = {

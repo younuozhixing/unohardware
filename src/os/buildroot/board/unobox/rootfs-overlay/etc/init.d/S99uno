@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# Load the UNO capture board's modules in dependency order.
+#
+# uno_capture comes first: it brings up the FPGA, the GPIO chip and the three
+# I2C adapters. uno_can and uno_tty bind to the platform devices it creates;
+# the two GMSL drivers bind to the deserializer and power-protector devices it
+# creates on the camera bus. Unload in the reverse order.
+
+case "$1" in
+start)
+	echo "Starting the UNO capture board"
+	modprobe uno_capture
+	modprobe uno_can
+	modprobe uno_tty
+	modprobe uno_max96724
+	modprobe uno_max20087
+	;;
+stop)
+	rmmod uno_max20087 2>/dev/null
+	rmmod uno_max96724 2>/dev/null
+	rmmod uno_tty
+	rmmod uno_can
+	rmmod uno_capture
+	;;
+restart|reload)
+	"$0" stop
+	"$0" start
+	;;
+*)
+	echo "usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

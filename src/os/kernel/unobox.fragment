@@ -1,0 +1,50 @@
+# Kernel options the UNO box's own peripherals need, as a fragment to merge into the BSP (or a
+# mainline) kernel configuration. The BSP kernel ships most of these; the fragment says what the
+# capture board's drivers and the module's small parts cannot do without.
+
+# SPI: uno_capture is an SPI device, and the FPGA register window is the board's only control path.
+CONFIG_SPI=y
+CONFIG_SPI_MASTER=y
+
+# I2C: the three adapters uno_capture creates, the adapter card's EEPROM and multiplexer, and the
+# two GMSL drivers.
+CONFIG_I2C=y
+CONFIG_I2C_CHARDEV=y
+CONFIG_REGMAP=y
+CONFIG_REGMAP_I2C=m
+
+# CAN: uno_can is a SocketCAN driver over the FPGA, classic frames only.
+CONFIG_CAN=y
+CONFIG_CAN_DEV=m
+CONFIG_CAN_RAW=m
+
+# tty: uno_tty registers eight tty devices.
+CONFIG_TTY=y
+CONFIG_SERIAL_CORE=y
+
+# GPIO: the capture board's eight lines, and pps-gpio.
+CONFIG_GPIOLIB=y
+CONFIG_GPIO_CDEV=y
+CONFIG_PPS=y
+CONFIG_PPS_GPIO=m
+
+# The lid's fan, switched by the module's PWM.
+CONFIG_PWM=y
+CONFIG_PWM_FAN=m
+
+# Camera power protector readback.
+CONFIG_HWMON=m
+
+# The deserializer is a V4L2 sub-device; video itself arrives on the processor's own CSI-2 inputs.
+CONFIG_MEDIA_SUPPORT=m
+CONFIG_MEDIA_CONTROLLER=y
+CONFIG_VIDEO_DEV=m
+CONFIG_V4L2_SUBDEV_API=y
+
+# Device-tree overlays, which is how src/dts/unobox.dtso is applied.
+CONFIG_OF=y
+CONFIG_OF_OVERLAY=y
+
+# USB-C controller on the compute board.
+CONFIG_TYPEC=m
+CONFIG_TYPEC_FUSB302=m

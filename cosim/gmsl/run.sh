@@ -7,7 +7,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$here/../build"
 for t in max96724:test.c max20087:test_max20087.c; do
     name=${t%%:*}
-    ${CC:-cc} -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$here" -o "$here/../build/${name}_test" "$here/${t##*:}"
+    ${CC:-cc} -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$here" -I"$here/../../src/include" \
+        -o "$here/../build/${name}_test" "$here/${t##*:}"
     rc=0
     out=$("$here/../build/${name}_test") || rc=$?       # the driver's own log lines are dropped below
     printf '%s\n' "$out" | grep "^PASS\|^FAIL" | sed "s/^/uno_$name  /"

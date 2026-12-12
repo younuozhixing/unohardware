@@ -31,6 +31,8 @@
 #include <linux/regmap.h>
 #include <linux/version.h>
 
+#include "uno_compat.h"
+
 #define MAX20087_OUTPUTS	4
 
 #define REG_MASK		0x00	/* 1 = that fault does not pull INT low */
@@ -353,15 +355,8 @@ static int max20087_probe(struct i2c_client *client)
 	return 0;
 }
 
-/* The I2C probe callback lost its second argument in Linux 6.3; see uno_max96724.c. */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
-static int max20087_probe_old(struct i2c_client *client, const struct i2c_device_id *id)
-{
-	return max20087_probe(client);
-}
-
-#define max20087_probe max20087_probe_old
-#endif
+/* The I2C probe callback lost its second argument in Linux 6.3 (uno_compat.h). */
+UNO_I2C_PROBE(max20087_probe)
 
 static const struct i2c_device_id max20087_id[] = {
 	{ "uno_max20087" },
@@ -373,7 +368,7 @@ static struct i2c_driver max20087_driver = {
 	.driver = {
 		.name = "uno_max20087",
 	},
-	.probe = max20087_probe,
+	.probe = UNO_I2C_PROBE_FN(max20087_probe),
 	.id_table = max20087_id,
 };
 module_i2c_driver(max20087_driver);

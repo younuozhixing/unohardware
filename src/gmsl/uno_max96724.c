@@ -30,6 +30,8 @@
 #include <linux/version.h>
 #include <media/v4l2-subdev.h>
 
+#include "uno_compat.h"
+
 #define MAX96724_LINKS		4
 
 #define REG_LINK		0x0006	/* [7:4] GMSL2 per link, [3:0] link enable */
@@ -353,28 +355,15 @@ static void max96724_unbind(struct i2c_client *client)
 	media_entity_cleanup(&sd->entity);
 }
 
-/*
- * The I2C driver callbacks changed signature in Linux 6.1 (remove) and 6.3 (probe).
- * The module is built out of tree for both the 5.15 vendor kernel and current kernels,
- * so it carries both forms.
- */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
-static int max96724_probe_old(struct i2c_client *client, const struct i2c_device_id *id)
-{
-	return max96724_probe(client);
-}
+/* The I2C callbacks changed signature in 6.1 (remove) and 6.3 (probe); uno_compat.h carries both
+ * forms for the 5.15 vendor kernel and current kernels. */
+UNO_I2C_PROBE(max96724_probe)
 
-#define max96724_probe max96724_probe_old
-#endif
-#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
-static int max96724_remove(struct i2c_client *client)
+UNO_I2C_REMOVE(max96724_remove)
 {
 	max96724_unbind(client);
-	return 0;
+	UNO_I2C_REMOVE_RETURN
 }
-#else
-#define max96724_remove max96724_unbind
-#endif
 
 static const struct i2c_device_id max96724_id[] = {
 	{ "uno_max96724" },
@@ -387,7 +376,7 @@ static struct i2c_driver max96724_driver = {
 		.name = "uno_max96724",
 		.dev_groups = max96724_groups,
 	},
-	.probe = max96724_probe,
+	.probe = UNO_I2C_PROBE_FN(max96724_probe),
 	.remove = max96724_remove,
 	.id_table = max96724_id,
 };

@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_UNOBOX_PATH/package/uno-drivers/Config.in"

@@ -46,6 +46,7 @@
 
 #include "uno_capture.h"
 #include "uno_capture_tap.h"
+#include "uno_compat.h"
 
 #define UNO_QUEUE_RECORDS	4096		/* 320 KiB waiting for user space */
 #define UNO_BURST_RECORDS	32		/* records fetched per SPI transfer */
@@ -1410,18 +1411,11 @@ static void uno_teardown(struct spi_device *spi)
 	/* the device's reference goes with devres (uno_put), after the interrupt is freed */
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0)
-static int uno_remove(struct spi_device *spi)
+UNO_SPI_REMOVE(uno_remove)
 {
 	uno_teardown(spi);
-	return 0;
+	UNO_REMOVE_RETURN
 }
-#else
-static void uno_remove(struct spi_device *spi)
-{
-	uno_teardown(spi);
-}
-#endif
 
 /* Power-off or reboot: only make the field outputs safe, do not tear the devices down. */
 static void uno_shutdown(struct spi_device *spi)
