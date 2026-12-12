@@ -82,11 +82,11 @@ unloads and reloads them in dependency order, fails on a kernel oops and powers 
 
 ```
 src/os/build.sh unobox_qemu_defconfig
-docker run --rm -v ~/uno-os-out:/out uno-buildroot \
-  /out/host/bin/qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nographic \
-  -kernel /out/images/Image -append "console=ttyAMA0 root=/dev/vda rw" \
-  -drive file=/out/images/rootfs.ext4,format=raw,if=virtio
+src/os/run-qemu.sh
 ```
+
+`run-qemu.sh` boots the image in the build container, tees the console and exits non-zero unless the
+guest printed its PASS line and no FAIL line.
 
 The console ends with `PASS: all five modules load, unload and reload` or a `FAIL:` line. That
 proves the modules, their dependencies and the init order on the image; it cannot prove a probe

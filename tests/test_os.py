@@ -89,5 +89,7 @@ def test_the_overlay_the_readme_names_exists():
 
 def test_the_image_scripts_are_executable():
     for rel in (("buildroot", "board", "unobox", "post-build.sh"),
-                ("buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno")):
+                ("buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno"),
+                ("buildroot", "board", "unobox", "qemu-overlay", "etc", "init.d", "S99unotest"),
+                ("build.sh",), ("run-qemu.sh",), ("unomsg", "build.sh")):
         assert os.access(os.path.join(OS, *rel), os.X_OK), rel
