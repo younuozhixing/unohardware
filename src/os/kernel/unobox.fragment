@@ -7,9 +7,11 @@ CONFIG_SPI=y
 CONFIG_SPI_MASTER=y
 
 # I2C: the three adapters uno_capture creates, the adapter card's EEPROM and multiplexer, and the
-# two GMSL drivers. uno_capture bit-bangs its buses through i2c-algo-bit (i2c_bit_add_bus).
+# two GMSL drivers. uno_capture bit-bangs its buses through i2c-algo-bit (i2c_bit_add_bus); the
+# algorithms menu is hidden while I2C_HELPER_AUTO is on, and a hidden option is reset by Kconfig.
 CONFIG_I2C=y
 CONFIG_I2C_CHARDEV=y
+CONFIG_I2C_HELPER_AUTO=n
 CONFIG_I2C_ALGOBIT=y
 CONFIG_REGMAP=y
 CONFIG_REGMAP_I2C=m
