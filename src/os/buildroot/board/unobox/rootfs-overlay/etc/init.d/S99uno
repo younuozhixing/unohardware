@@ -10,18 +10,19 @@
 case "$1" in
 start)
 	echo "Starting the UNO capture board"
-	modprobe uno_capture
-	modprobe uno_can
-	modprobe uno_tty
-	modprobe uno_max96724
-	modprobe uno_max20087
+	# One module failing must not hide the others: load them all and say which did not come up.
+	modprobe uno_capture   || echo "S99uno: uno_capture did not load" >&2
+	modprobe uno_can       || echo "S99uno: uno_can did not load" >&2
+	modprobe uno_tty       || echo "S99uno: uno_tty did not load" >&2
+	modprobe uno_max96724  || echo "S99uno: uno_max96724 did not load" >&2
+	modprobe uno_max20087  || echo "S99uno: uno_max20087 did not load" >&2
 	;;
 stop)
-	rmmod uno_max20087 2>/dev/null
-	rmmod uno_max96724 2>/dev/null
-	rmmod uno_tty
-	rmmod uno_can
-	rmmod uno_capture
+	rmmod uno_max20087 2>/dev/null || true
+	rmmod uno_max96724 2>/dev/null || true
+	rmmod uno_tty      2>/dev/null || true
+	rmmod uno_can      2>/dev/null || true
+	rmmod uno_capture  2>/dev/null || true
 	;;
 restart|reload)
 	"$0" stop
