@@ -1,0 +1,6 @@
+Placeholder source directory for uno-middleware.
+
+The real staging tree is produced by src/os/unomsg/build.sh and named by
+BR2_PACKAGE_UNO_MIDDLEWARE_ROOT. Buildroot requires a local site to be
+non-empty when the tree is parsed, so this directory stands in; the package's
+install step fails with an instruction when the real one is not set.
