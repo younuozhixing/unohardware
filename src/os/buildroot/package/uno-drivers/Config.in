@@ -1,20 +1,30 @@
+# Kept outside the BR2_PACKAGE_UNO_DRIVERS block: Kconfig would see the package depending on an
+# option that exists only under the package itself.
+config BR2_PACKAGE_UNO_DRIVERS_BSP
+	bool "uno-drivers: build against a BSP kernel that is already built"
+	help
+	  The kernel and bootloader are the compute module vendor's. Set the
+	  directory their build left behind below; Buildroot does not build a
+	  kernel, and the modules are built against that one.
+
 config BR2_PACKAGE_UNO_DRIVERS
 	bool "uno-drivers"
+	depends on BR2_LINUX_KERNEL || BR2_PACKAGE_UNO_DRIVERS_BSP
 	help
 	  The UNO capture board's out-of-tree kernel modules: the SPI FPGA
 	  driver, its SocketCAN and tty children, the MAX96724 deserializer
 	  and the MAX20087 camera power protector.
 
-	  The modules build against the BSP kernel, whose build directory is
-	  set below, or against Buildroot's own kernel when that is enabled.
+	  Build them against Buildroot's own kernel (BR2_LINUX_KERNEL), or
+	  against a BSP kernel that is already built (option above).
 
 if BR2_PACKAGE_UNO_DRIVERS
 
 config BR2_PACKAGE_UNO_DRIVERS_KDIR
-	string "kernel build directory"
+	string "uno-drivers: kernel build directory"
+	depends on BR2_PACKAGE_UNO_DRIVERS_BSP
 	help
 	  The directory the BSP kernel's build left behind: the one holding
-	  Module.symvers and include/. Leave empty to use Buildroot's own
-	  kernel build (BR2_LINUX_KERNEL).
+	  Module.symvers and include/.
 
 endif

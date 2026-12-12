@@ -69,6 +69,34 @@ deserializer and power-protector devices `uno_capture` creates on the camera bus
 the reverse order. Every module is also loadable by hand (`modprobe uno_capture`, and so on) on a
 running system.
 
+## Validating the image under QEMU
+
+`unobox_qemu_defconfig` builds the same userland with a mainline arm64 kernel and QEMU instead of the
+BSP, so the five modules can be loaded and unloaded on a running image without the hardware. The
+image's `S99unotest` (only in that configuration) checks that all five are loaded after `S99uno`,
+unloads and reloads them in dependency order, fails on a kernel oops and powers the machine off.
+
+```
+src/os/build.sh unobox_qemu_defconfig
+docker run --rm -v ~/uno-os-out:/out uno-buildroot \
+  /out/host/bin/qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nographic \
+  -kernel /out/images/Image -append "console=ttyAMA0 root=/dev/vda rw" \
+  -drive file=/out/images/rootfs.ext4,format=raw,if=virtio
+```
+
+The console ends with `PASS: all five modules load, unload and reload` or a `FAIL:` line. That
+proves the modules, their dependencies and the init order on the image; it cannot prove a probe
+against the FPGA or the camera chips, which the QEMU machine does not have — `make cosim` and
+`make gmsl-test` do that on the host.
+
+## The middleware
+
+The unomsg middleware (`~/unomsg-rs`) and `daemon/` are built for the image by
+`src/os/unomsg/build.sh`, in the same arm64 container. It stages `libunomsg_capi.so`, `unomsg.h` and
+`uno-daemon`; the `uno-middleware` package installs that staging tree when
+`BR2_PACKAGE_UNO_MIDDLEWARE_ROOT` names it. Buildroot's own Rust is older than the middleware's
+minimum, which is why this step runs outside Buildroot.
+
 ## Checking the tree
 
 `tests/test_os.py` checks this tree without building it: every module in `src/Kbuild` is loaded by

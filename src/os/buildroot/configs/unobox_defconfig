@@ -23,8 +23,10 @@ BR2_PACKAGE_LIBGPIOD_TOOLS=y
 BR2_PACKAGE_V4L_UTILS=y
 BR2_PACKAGE_LM_SENSORS=y
 
-# The capture board's modules and their init script
+# The capture board's modules and their init script. The kernel is the BSP's, so set
+# BR2_PACKAGE_UNO_DRIVERS_KDIR to its build directory before building.
 BR2_PACKAGE_UNO_DRIVERS=y
+BR2_PACKAGE_UNO_DRIVERS_BSP=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_UNOBOX_PATH)/board/unobox/rootfs-overlay"
 BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_UNOBOX_PATH)/board/unobox/post-build.sh"
 

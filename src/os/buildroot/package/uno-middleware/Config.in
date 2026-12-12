@@ -1,0 +1,17 @@
+config BR2_PACKAGE_UNO_MIDDLEWARE
+	bool "uno-middleware (unomsg and uno-daemon)"
+	help
+	  The unomsg middleware and the daemon that publishes the capture
+	  board's records as unomsg topics.
+
+	  They are not built by Buildroot: the middleware needs a newer Rust
+	  than Buildroot's package, so src/os/unomsg/build.sh builds them in
+	  the arm64 build container and stages the result. Point the option
+	  below at that staging directory.
+
+config BR2_PACKAGE_UNO_MIDDLEWARE_ROOT
+	string "uno-middleware: staged install root"
+	depends on BR2_PACKAGE_UNO_MIDDLEWARE
+	help
+	  The directory src/os/unomsg/build.sh wrote: it holds usr/lib/
+	  libunomsg_capi.so, usr/include/unomsg.h and usr/bin/uno-daemon.

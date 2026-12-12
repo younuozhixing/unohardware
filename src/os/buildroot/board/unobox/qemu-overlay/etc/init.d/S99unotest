@@ -1,0 +1,64 @@
+#!/bin/sh
+#
+# Boot-time check of the five modules on an image that has no capture board: S99uno has just loaded
+# them. This script verifies that they are in the kernel, unloads and reloads them in dependency
+# order, fails on any kernel oops, prints the result on the console and powers the machine off, so a
+# QEMU run is one command with a PASS or FAIL line to read.
+#
+# It lives in board/unobox/qemu-overlay/ and is only in unobox_qemu_defconfig's image.
+
+case "$1" in
+start)
+	echo "UNOTEST: five modules, load / unload / reload"
+	fail=0
+	for m in uno_capture uno_can uno_tty uno_max96724 uno_max20087; do
+		if ! grep -q "^$m " /proc/modules; then
+			echo "FAIL: $m is not loaded after S99uno"
+			fail=1
+		fi
+	done
+	# uno_can and uno_tty use symbols uno_capture exports, so they go first
+	for m in uno_max20087 uno_max96724 uno_tty uno_can uno_capture; do
+		if ! rmmod "$m"; then
+			echo "FAIL: $m did not unload"
+			fail=1
+		fi
+	done
+	for m in uno_capture uno_can uno_tty uno_max96724 uno_max20087; do
+		if ! modprobe "$m"; then
+			echo "FAIL: $m did not load"
+			fail=1
+		fi
+	done
+	if dmesg | grep -Eq "BUG:|Oops|Call trace"; then
+		echo "FAIL: the kernel reported an oops"
+		fail=1
+	fi
+	# When the middleware is in the image, it has to run: the library must resolve and the daemon
+	# must know its topic table without the capture board.
+	if [ -x /usr/bin/uno-daemon ]; then
+		if ldd /usr/bin/uno-daemon 2>/dev/null | grep -q "not found"; then
+			echo "FAIL: uno-daemon has an unresolved library"
+			fail=1
+		fi
+		if /usr/bin/uno-daemon --list-topics > /tmp/topics 2>&1 && [ -s /tmp/topics ]; then
+			echo "UNOTEST: uno-daemon lists $(grep -c . /tmp/topics) topics"
+		else
+			echo "FAIL: uno-daemon --list-topics"
+			cat /tmp/topics
+			fail=1
+		fi
+		if [ -x /usr/bin/unomsg-smoke ]; then
+			if /usr/bin/unomsg-smoke; then
+				:
+			else
+				echo "FAIL: the unomsg C API did not answer"
+				fail=1
+			fi
+		fi
+	fi
+	[ "$fail" = 0 ] && echo "PASS: all five modules load, unload and reload"
+	sync
+	poweroff -f
+	;;
+esac

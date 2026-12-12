@@ -47,21 +47,39 @@ def test_the_kernel_fragment_carries_what_the_drivers_need():
 def test_the_buildroot_tree_is_wired_together():
     tree = os.path.join(OS, "buildroot")
     for rel in ("external.desc", "external.mk", "Config.in", "configs/unobox_defconfig",
+                "configs/unobox_qemu_defconfig",
                 "package/uno-drivers/Config.in", "package/uno-drivers/uno-drivers.mk",
-                "board/unobox/post-build.sh", "board/unobox/genimage.cfg"):
+                "package/uno-middleware/Config.in", "package/uno-middleware/uno-middleware.mk",
+                "board/unobox/post-build.sh", "board/unobox/genimage.cfg",
+                "board/unobox/qemu-overlay/etc/init.d/S99unotest"):
         assert os.path.exists(os.path.join(tree, rel)), rel
     assert "package/*/*.mk" in read(tree, "external.mk")
     assert "uno-drivers/Config.in" in read(tree, "Config.in")
+    assert "uno-middleware/Config.in" in read(tree, "Config.in")
     mk = read(tree, "package", "uno-drivers", "uno-drivers.mk")
     for needed in ("UNO_DRIVERS_SITE", "KDIR", "modules_install", "INSTALL_MOD_PATH"):
         assert needed in mk, needed
     cfg = read(tree, "configs", "unobox_defconfig")
-    for line in ("BR2_aarch64=y", "BR2_PACKAGE_UNO_DRIVERS=y", "BR2_ROOTFS_OVERLAY="):
+    for line in ("BR2_aarch64=y", "BR2_PACKAGE_UNO_DRIVERS=y", "BR2_ROOTFS_OVERLAY=",
+                 "BR2_PACKAGE_UNO_DRIVERS_BSP=y"):
         assert line in cfg, line
     assert "rootfs-overlay" in cfg
+    # the validation image: mainline kernel + QEMU, and the boot-time check of the modules
+    qemu = read(tree, "configs", "unobox_qemu_defconfig")
+    for line in ("BR2_LINUX_KERNEL=y", "BR2_PACKAGE_HOST_QEMU=y", "BR2_PACKAGE_UNO_DRIVERS=y"):
+        assert line in qemu, line
+    assert "qemu-overlay" in qemu
     # the module build the package calls must offer the two targets it uses
     makefile = read(ROOT, "src", "Makefile")
     assert "modules_install" in makefile and "INSTALL_MOD_PATH" in makefile
+
+
+def test_the_middleware_package_installs_the_staged_tree():
+    mk = read(OS, "buildroot", "package", "uno-middleware", "uno-middleware.mk")
+    assert "UNO_MIDDLEWARE_SITE" in mk and "cp -a" in mk and "usr" in mk
+    script = read(OS, "unomsg", "build.sh")
+    for item in ("cargo build", "libunomsg_capi.so", "unomsg.h", "uno-daemon"):
+        assert item in script, item
 
 
 def test_the_overlay_the_readme_names_exists():
