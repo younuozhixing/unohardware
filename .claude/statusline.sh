@@ -27,8 +27,8 @@ fi
 # Boards whose route is complete, from the router's own table (routed/status.csv).
 if [ -f routed/status.csv ]; then
     total=$(($(wc -l < routed/status.csv) - 1))
-    routed=$(awk -F, 'NR > 1 && $2 == "yes"' routed/status.csv | wc -l)
-    line="$line  ${routed// /}/$total routed"
+    routed=$(awk -F, 'NR > 1 && $2 == "yes"' routed/status.csv | wc -l | tr -d ' ')
+    line="$line  $routed/$total routed"
 fi
 
 model=$(json '.model.display_name')
