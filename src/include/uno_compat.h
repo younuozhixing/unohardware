@@ -49,6 +49,23 @@
 #define UNO_I2C_PROBE_FN(fn)		fn
 #endif
 
+/* tty_operations.write() returned int and took an int count until Linux 6.18; it returns ssize_t
+ * and takes size_t after. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+#define UNO_TTY_WRITE(fn)	static ssize_t fn(struct tty_struct *tty, const u8 *buf, size_t count)
+#else
+#define UNO_TTY_WRITE(fn)	static int fn(struct tty_struct *tty, const u8 *buf, int count)
+#endif
+
+/* gpio_chip.set() returned void until Linux 6.18 and returns int after. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+#define UNO_GPIO_SET(fn)	static int fn(struct gpio_chip *gc, unsigned int offset, int value)
+#define UNO_GPIO_SET_RETURN	return 0;
+#else
+#define UNO_GPIO_SET(fn)	static void fn(struct gpio_chip *gc, unsigned int offset, int value)
+#define UNO_GPIO_SET_RETURN
+#endif
+
 /* netif_rx() accepts a call from any context from Linux 5.18; before that a threaded caller used
  * netif_rx_ni(). uno_can delivers from its tap thread. */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 18, 0)

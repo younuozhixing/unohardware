@@ -451,9 +451,10 @@ static int uno_gpio_get(struct gpio_chip *gc, unsigned int offset)
 	return !!(uno_rd(uno, UNO_REG_GPIO_IN) & BIT(offset));
 }
 
-static void uno_gpio_set(struct gpio_chip *gc, unsigned int offset, int value)
+UNO_GPIO_SET(uno_gpio_set)
 {
 	uno_rmw(gpiochip_get_data(gc), UNO_REG_GPIO_OUT, BIT(offset), value ? BIT(offset) : 0);
+	UNO_GPIO_SET_RETURN
 }
 
 static int uno_gpio_get_direction(struct gpio_chip *gc, unsigned int offset)

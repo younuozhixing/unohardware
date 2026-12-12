@@ -27,4 +27,18 @@ config BR2_PACKAGE_UNO_DRIVERS_KDIR
 	  The directory the BSP kernel's build left behind: the one holding
 	  Module.symvers and include/.
 
+config BR2_PACKAGE_UNO_DRIVERS_ARCH
+	string "uno-drivers: kernel architecture"
+	default "arm64"
+	depends on BR2_PACKAGE_UNO_DRIVERS_BSP
+	help
+	  Passed to kbuild as ARCH= for the BSP kernel.
+
+config BR2_PACKAGE_UNO_DRIVERS_CROSS_COMPILE
+	string "uno-drivers: kernel cross compiler prefix"
+	depends on BR2_PACKAGE_UNO_DRIVERS_BSP
+	help
+	  Passed to kbuild as CROSS_COMPILE= for the BSP kernel, e.g.
+	  aarch64-none-linux-gnu-. Empty uses the build host's compiler.
+
 endif

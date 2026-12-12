@@ -36,7 +36,7 @@ def test_the_kernel_fragment_carries_what_the_drivers_need():
     for option in ("CONFIG_SPI=y", "CONFIG_I2C=y", "CONFIG_I2C_CHARDEV=y", "CONFIG_REGMAP_I2C=m",
                    "CONFIG_CAN=y", "CONFIG_CAN_DEV=m", "CONFIG_CAN_RAW=m", "CONFIG_TTY=y",
                    "CONFIG_PPS=y", "CONFIG_PPS_GPIO=m", "CONFIG_PWM=y", "CONFIG_PWM_FAN=m",
-                   "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=m", "CONFIG_VIDEO_DEV=m",
+                   "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=y", "CONFIG_VIDEO_DEV=y",
                    "CONFIG_OF_OVERLAY=y", "CONFIG_TYPEC_FUSB302=m"):
         assert option in text, option
     for line in text.splitlines():

@@ -36,9 +36,11 @@ CONFIG_PWM_FAN=m
 CONFIG_HWMON=m
 
 # The deserializer is a V4L2 sub-device; video itself arrives on the processor's own CSI-2 inputs.
-CONFIG_MEDIA_SUPPORT=m
+# Media support is built in, not a module: MEDIA_CONTROLLER and V4L2_SUBDEV_API are bool options
+# under it, and a bool under a tristate set to m cannot be enabled (Kconfig limits it to m).
+CONFIG_MEDIA_SUPPORT=y
 CONFIG_MEDIA_CONTROLLER=y
-CONFIG_VIDEO_DEV=m
+CONFIG_VIDEO_DEV=y
 CONFIG_V4L2_SUBDEV_API=y
 
 # Device-tree overlays, which is how src/dts/unobox.dtso is applied.

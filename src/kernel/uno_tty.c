@@ -115,19 +115,19 @@ static void uno_tty_hangup(struct tty_struct *tty)
 	tty_port_hangup(&p->port);
 }
 
-static int uno_tty_write(struct tty_struct *tty, const u8 *buf, int count)
+UNO_TTY_WRITE(uno_tty_write)
 {
 	struct uno_tty_port *p = tty->driver_data;
-	int i, ret;
+	int i, ret, len = count;	/* a tty write is small; count fits an int */
 
-	for (i = 0; i < count; i += UNO_TTY_CHUNK) {
-		unsigned int n = min_t(int, count - i, UNO_TTY_CHUNK);
+	for (i = 0; i < len; i += UNO_TTY_CHUNK) {
+		unsigned int n = min_t(int, len - i, UNO_TTY_CHUNK);
 
 		ret = uno_capture_uart_send(p->u->fpga, p->idx, buf + i, n);
 		if (ret)		/* what went out is out; report the failure of the rest */
 			return i ? i : ret;
 	}
-	return count;
+	return len;
 }
 
 static unsigned int uno_tty_write_room(struct tty_struct *tty)
