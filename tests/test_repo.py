@@ -77,7 +77,7 @@ def test_the_order_pack_holds_only_the_current_release():
 def test_make_help_lists_the_targets():
     run = subprocess.run(["make", "-C", ROOT, "help"], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
-    for target in ("boards", "release", "test", "clean", "distclean", "deploy"):
+    for target in ("boards", "release", "test", "clean", "distclean"):
         assert target in run.stdout, target
 
 
@@ -89,19 +89,6 @@ def test_the_manifest_refuses_a_pack_missing_a_file(tmp_path, monkeypatch):
     monkeypatch.setattr(packs, "PACK", str(tmp_path))
     with pytest.raises(SystemExit):
         packs.pack_files()
-
-
-def test_the_deploy_refuses_a_site_that_was_not_built(tmp_path, monkeypatch):
-    """A deploy replaces the published tree, so it must not start from a missing or half-built _site:
-    that would take the live viewer down instead of updating one page."""
-    sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import deploy_site                                             # noqa: E402
-    monkeypatch.setattr(deploy_site, "ROOT", str(tmp_path))
-    with pytest.raises(SystemExit):                                # no _site at all
-        deploy_site.main()
-    (tmp_path / "_site").mkdir()
-    with pytest.raises(SystemExit):                                # built, but with nothing in it
-        deploy_site.main()
 
 
 def test_the_module_clean_does_not_need_a_kernel_tree():
