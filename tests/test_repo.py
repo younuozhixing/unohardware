@@ -74,6 +74,13 @@ def test_the_order_pack_holds_only_the_current_release():
         assert sums[r["path"]] == r["sha256"], r["path"]
 
 
+def test_the_manual_is_a_pdf():
+    """The manual goes to the buyer as a PDF and is rebuilt by pandoc; an output name the writer
+    does not recognise once produced an HTML file under the .pdf name."""
+    with open(os.path.join(ROOT, "jialichuang", "用户手册.pdf"), "rb") as f:
+        assert f.read(5) == b"%PDF-"
+
+
 def test_make_help_lists_the_targets():
     run = subprocess.run(["make", "-C", ROOT, "help"], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr

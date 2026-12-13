@@ -36,13 +36,18 @@ def main():
         with open(os.path.join(PACK, rel), "rb") as f:
             blob = f.read()
         rows.append(dict(board=board, path=rel, bytes=len(blob), sha256=hashlib.sha256(blob).hexdigest()))
-    with open(os.path.join(PACK, "MANIFEST.csv"), "w", newline="", encoding="utf-8") as f:
+    # Written aside and renamed into place: a full disk or a stopped run must not leave the buyer a
+    # half-written manifest that looks complete.
+    manifest, sums = os.path.join(PACK, "MANIFEST.csv"), os.path.join(PACK, "SHA256SUMS")
+    with open(manifest + ".tmp", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["board", "path", "bytes", "sha256"])
         w.writeheader()
         w.writerows(rows)
-    with open(os.path.join(PACK, "SHA256SUMS"), "w", encoding="utf-8") as f:
+    with open(sums + ".tmp", "w", encoding="utf-8") as f:
         for r in rows:
             f.write(f"{r['sha256']}  {r['path']}\n")
+    os.replace(manifest + ".tmp", manifest)
+    os.replace(sums + ".tmp", sums)
     print(f"manifest: {len(rows)} files, {sum(r['bytes'] for r in rows) / 1e6:.1f} MB")
 
 

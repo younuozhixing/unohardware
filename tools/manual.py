@@ -18,19 +18,27 @@ def main():
     for tool in ("pandoc", "xelatex"):
         if not shutil.which(tool):
             raise SystemExit(f"manual: {tool} is not installed")
-    subprocess.run([
-        "pandoc", SRC, "-o", OUT,
-        "--pdf-engine=xelatex",
-        "--resource-path", os.path.dirname(SRC),
-        "--lua-filter", os.path.join(ROOT, "tools", "manual_filter.lua"),
-        "--include-in-header", os.path.join(ROOT, "tools", "manual_header.tex"),
-        "-V", "geometry:margin=20mm",
-        "-V", "fontsize=10pt",
-        "-V", "CJKmainfont=Songti SC",
-        "-V", "CJKmonofont=Songti SC",
-        "-V", "monofont=Menlo",
-        "-V", "colorlinks=true",
-    ], check=True)
+    # Built aside and renamed into place: a failed LaTeX run must leave the previous PDF, not a
+    # half-written one the pack would then checksum.
+    tmp = OUT + ".tmp"
+    try:
+        subprocess.run([
+            "pandoc", SRC, "-t", "pdf", "-o", tmp,      # -t pdf: the .tmp suffix must not choose the writer
+            "--pdf-engine=xelatex",
+            "--resource-path", os.path.dirname(SRC),
+            "--lua-filter", os.path.join(ROOT, "tools", "manual_filter.lua"),
+            "--include-in-header", os.path.join(ROOT, "tools", "manual_header.tex"),
+            "-V", "geometry:margin=20mm",
+            "-V", "fontsize=10pt",
+            "-V", "CJKmainfont=Songti SC",
+            "-V", "CJKmonofont=Songti SC",
+            "-V", "monofont=Menlo",
+            "-V", "colorlinks=true",
+        ], check=True)
+        os.replace(tmp, OUT)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     print(f"manual: wrote {os.path.relpath(OUT, ROOT)}")
 
 
