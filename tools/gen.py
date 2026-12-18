@@ -33,6 +33,7 @@ import kicad
 import lcsc as lcscmod
 import route
 import schematic
+import viewer_zh
 from model import (BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, errors, height,
                    part_class, rail_volts, stackup)
 
@@ -1307,6 +1308,10 @@ def main():
     kicad.atomic_write(os.path.join(ROOT, "viewer", "index.html"),
                        template.replace("/*DATA*/", json.dumps(data))
                                .replace("__LOGO__", "data:image/png;base64," + mark))
+    # The same page in Chinese, from the same template and DATA: the header's 中文 / English link
+    # switches between them and keeps the view.
+    kicad.atomic_write(os.path.join(ROOT, "viewer", "index.zh.html"),
+                       viewer_zh.build(template, data, mark))
 
     for note in sorted(kicad.NARROW):                # not errors: the fabricator's minimum stands, the class gets it
         print("impedance width at the minimum track:", note)

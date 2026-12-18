@@ -26,6 +26,8 @@ button:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,tra
 button.on{background:var(--accent);color:#fff}
 .spacer{flex:1}
 #theme{border-color:var(--line);color:var(--ink2)}
+a.lang{border:1px solid var(--line);border-radius:7px;padding:4px 10px;color:var(--ink2);text-decoration:none;font-size:13px;line-height:1.5;white-space:nowrap}
+a.lang:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;padding:14px 20px 20px;flex:1;min-height:0}
 main.wide{grid-template-columns:1fr;overflow:auto;align-content:start}
 @media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}}
@@ -257,6 +259,7 @@ details table{margin:4px 0 10px}
     <div class="brand"><img class="logo" src="__LOGO__" alt="UnoMove mark">UNO hardware</div>
     <span class="rev" id="rev" hidden></span>
     <span class="spacer"></span>
+    <a class="lang" id="lang" href="index.zh.html" title="切换到中文">中文</a>
     <button id="theme" title="Switch between light and dark">Theme</button>
   </div>
   <nav id="nav"></nav>
@@ -276,10 +279,14 @@ const svg = document.getElementById("svg"), side = document.getElementById("side
 const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+// Display-only wording for values the code also compares (replaced by a lookup on the Chinese page).
+const tr = s => s;
 const H = new URLSearchParams(location.hash.slice(1));
 let view = H.get("view") || "home", sideSel = H.get("side") || "top", vb = null;
 const main = document.getElementById("main"), stage = document.getElementById("stage"), scene = document.getElementById("scene"), ctl = document.getElementById("ctl"), tip = document.getElementById("tip");
 const themeBtn = document.getElementById("theme");
+const langBtn = document.getElementById("lang");
+if (langBtn) langBtn.onclick = e => { e.preventDefault(); location.href = langBtn.getAttribute("href") + location.hash; };
 try { const t = localStorage.getItem("uno.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
 themeBtn.onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("uno.theme", r.dataset.theme); } catch (e) {} };
 document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip(); if (view === "model" && M3.pick) choose(null, false); } });
@@ -468,7 +475,7 @@ function pairNote() { const all = DATA.pairs || []; if (!all.length) return "Aut
     + (unrouted ? `; ${unrouted} are not routed yet` : "") + (short ? ` and ${short} need rerouting before they can be tuned` : "")
     + `. Impedance and coupling are audited by <code>make si</code>, not reviewed by a layout engineer.`; }
 function pairTable(slug) { const rows = pairsOf(slug); if (!rows.length) return "";
-  return `<h3>Differential pairs, length difference</h3><table><tr><th>Pair</th><th>As routed</th><th>Now</th><th></th></tr>${rows.map(r => `<tr><td><code>${esc(r.pair)}</code></td><td>${(+r.before_mm).toFixed(2)} mm</td><td>${(+r.after_mm).toFixed(2)} mm</td><td>${pairOk(r) ? `<span style="color:var(--good)">✓ ${esc(r.state === "tuned" ? "tuned" : "matched")}</span>` : `<span style="color:var(--warn)">! ${esc(r.state)}</span>`}</td></tr>`).join("")}</table>`; }
+  return `<h3>Differential pairs, length difference</h3><table><tr><th>Pair</th><th>As routed</th><th>Now</th><th></th></tr>${rows.map(r => `<tr><td><code>${esc(r.pair)}</code></td><td>${(+r.before_mm).toFixed(2)} mm</td><td>${(+r.after_mm).toFixed(2)} mm</td><td>${pairOk(r) ? `<span style="color:var(--good)">✓ ${esc(tr(r.state === "tuned" ? "tuned" : "matched"))}</span>` : `<span style="color:var(--warn)">! ${esc(tr(r.state))}</span>`}</td></tr>`).join("")}</table>`; }
 function renderBom() {
   const B = DATA.bom;
   if (!B) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>BOM</h2><div class="mute">No BOM data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
@@ -554,7 +561,7 @@ function renderJlc() {
      <td>${open == null ? mark(false, rt && rt.routed === "running" ? "routing, no result yet" : "no routed result") : mark(open === 0, open === 0 ? "routed" : open + " open")}</td>
      <td>${rel(b) ? mark(true, "released") : mark(false, "held")}${rel(b) ? `<div class="mute" style="font-size:11px"><code>fab/release/${esc(b.slug)}/</code></div>` : ""}${b.note ? `<div class="mute" style="font-size:11px;max-width:260px">${esc(b.note)}</div>` : ""}</td>
      <td>${!b.lceda ? `<span class="mute">not run</span>` : !b.lceda_current ? `<span class="mute">stale: board changed since</span>` : mark(b.lceda === "AGREES", b.lceda === "AGREES" ? "agrees" : esc(b.lceda.toLowerCase())) + (b.lceda_reasons || []).map(r => `<div class="mute" style="font-size:11px">${esc(r)}</div>`).join("")}</td>
-     <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} lines in stock`)}<div class="mute" style="font-size:11px">${b.placements} placements, ${b.sides.length === 2 ? "both sides" : b.sides[0] + " side"}; ${b.basic} Basic, ${b.lines - b.basic - c.consign} Extended${c.thin ? `; ${c.thin} thin` : ""}${c.short ? `; ${c.short} short` : ""}${c.consign ? `; ${c.consign} consigned` : ""}</div></td>
+     <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} lines in stock`)}<div class="mute" style="font-size:11px">${b.placements} placements, ${tr(b.sides.length === 2 ? "both sides" : b.sides[0] + " side")}; ${b.basic} Basic, ${b.lines - b.basic - c.consign} Extended${c.thin ? `; ${c.thin} thin` : ""}${c.short ? `; ${c.short} short` : ""}${c.consign ? `; ${c.consign} consigned` : ""}</div></td>
      <td>${fileOf(b, "SMT BOM")}<br>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
   const status = `${tiles}
   <div class="card"><h3>What can be ordered today</h3><table><tr><th>Stack</th><th>Boards</th><th>State</th></tr>
@@ -589,7 +596,7 @@ function renderJlc() {
   const awayText = c => [c.thin ? `${c.thin} thin` : "", c.short ? `${c.short} short` : "", c.consign ? `${c.consign} consigned` : ""].filter(Boolean).join("; ") || "every line in stock";
   const smtRows = J.boards.map(b => { const c = b.count, away = c.short + c.consign;
     return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code></div></td>
-     <td class="num">${b.lines}</td><td class="num">${b.placements}</td><td>${b.sides.length === 2 ? "both sides" : b.sides[0] + " side"}</td>
+     <td class="num">${b.lines}</td><td class="num">${b.placements}</td><td>${tr(b.sides.length === 2 ? "both sides" : b.sides[0] + " side")}</td>
      <td>${b.basic} Basic<div class="mute" style="font-size:11px">${b.lines - b.basic - c.consign} Extended</div></td>
      <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} in stock`)}<div class="mute" style="font-size:11px">${awayText(c)}</div></td>
      <td>${fileOf(b, "SMT BOM")}<div style="height:4px"></div>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");

@@ -33,6 +33,7 @@ import schematic  # noqa: E402
 import sim  # noqa: E402
 import som  # noqa: E402
 import tune_pairs  # noqa: E402
+import viewer_zh  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -1800,6 +1801,70 @@ def test_the_viewer_has_an_open_issues_tab():
     assert len(ext) == len(gen.ISSUES_EXTERNAL) >= 8
     assert "客供料" in ext["Consigned and short parts"] and "Two are short" in ext["Consigned and short parts"]
     assert "12 unticked items" in ext["First article"]
+
+
+def test_the_viewer_has_a_chinese_edition():
+    """The viewer is published in English and Chinese from one template: the header switches between
+    index.html and index.zh.html, the Chinese page carries Chinese labels and DATA, the English page
+    keeps its English ones, and the values the script compares stay as generated on both."""
+    root = os.path.join(os.path.dirname(__file__), "..")
+    page = open(os.path.join(root, "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert 'id="lang" href="index.zh.html" title="切换到中文">中文</a>' in page
+    en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    assert '<html lang="en">' in en and '<html lang="zh-CN">' in zh
+    assert '<title>UNO hardware viewer</title>' in en and '<title>UNO 硬件查看器</title>' in zh
+    assert '<a class="lang" id="lang" href="index.zh.html"' in en
+    assert '<a class="lang" id="lang" href="index.html" title="Switch to English">English</a>' in zh
+    # tabs and views in both languages
+    assert '["home","Overview"]' in en and '["home","总览"]' in zh
+    assert '["bom","BOM and vendors"]' in en and '["bom","物料与供应商"]' in zh
+    assert '["home", "Overview", null]' in en and '["home", "总览", null]' in zh
+    assert '["build", "Build", ["bom", "cost"]]' in en and '["build", "物料与成本", ["bom", "cost"]]' in zh
+    assert 'id="lang"' in en and en.count("index.zh.html") == 1
+    # the DATA of both pages has the same shape; the Chinese one translates what is shown
+
+    def data_of(html):
+        return json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    de, dz = data_of(en), data_of(zh)
+    assert de.keys() == dz.keys()
+    assert de["boards"]["capture"]["name"] == "Capture board" and dz["boards"]["capture"]["name"] == "采集板"
+    assert dz["system"]["arch"] == "Arm 64 位" and dz["issues"]["si"]["kinds"][0]["what"] != de["issues"]["si"]["kinds"][0]["what"]
+    assert dz["bom"]["boards"]["uno_capture"][0]["function"] != de["bom"]["boards"]["uno_capture"][0]["function"]
+    assert dz["files"][0]["title"] != de["files"][0]["title"]
+    # values the script compares or keys on are not translated
+    assert dz["pairs"][0]["state"] == de["pairs"][0]["state"] == "tuned"
+    assert {p["side"] for b in dz["boards"].values() for p in b["parts"]} <= {"top", "bottom"}
+    assert {p["kind"] for b in dz["boards"].values() for p in b["parts"]} <= {"ic", "conn", "pwr", "passive", "mod", "zone", "hole"}
+    assert {r["supply"] for b in dz["jlc"]["boards"] for r in b["attention"]} <= {"consign", "short", "thin", "stock"}
+    # jlc file names are keys (fileOf looks them up by name), so they are the same on both pages
+    assert {f["what"] for b in dz["jlc"]["boards"] for f in b["files"]} == {f["what"] for b in de["jlc"]["boards"] for f in b["files"]}
+    assert {b["lceda"] for b in dz["jlc"]["boards"]} == {b["lceda"] for b in de["jlc"]["boards"]}
+    # the translation table matches the template: no dead keys, every attribute covered, valid ⟦N⟧
+    table = viewer_zh.load_table()
+    for s in table["str"]:
+        assert s in page or s in en, s[:60]
+    for s in table["text"]:
+        assert s in page or s in en, s[:60]
+    for s in table["data"]:
+        assert s in json.dumps(de, ensure_ascii=False), s[:60]
+    for kind in ("text", "attr"):
+        for en_s, zh_s in table[kind].items():
+            for m in re.finditer(r"⟦(\d+)⟧", zh_s):
+                n = en_s.count("") if kind == "attr" else en_s.count("${")
+                assert int(m.group(1)) < n, (kind, en_s[:60])
+    assert all(s in zh for s in ("总览", "物料与供应商", "遗留问题", "嘉立创下单", "布线进度"))
+    assert "index.zh.html" in open(os.path.join(root, "Makefile"), encoding="utf-8").read()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to parse the viewer's script")
+def test_the_chinese_viewer_script_parses(tmp_path):
+    html = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
+    path = tmp_path / "viewer_zh.js"
+    path.write_text(script, encoding="utf-8")
+    run = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
 
 
 def test_the_mechanical_files_are_real_exports():
