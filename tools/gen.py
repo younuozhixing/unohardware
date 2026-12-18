@@ -632,6 +632,103 @@ def viewer_docs():
     return out
 
 
+# What is still open that no file in this repository can close: a fabricator's answer, a bench
+# measurement, a person's review. Shown on the viewer's 遗留问题 tab beside the counts that are read out
+# of the generated files. Each entry is (what, detail); an absent file (si_report.md, open_pins.csv)
+# leaves its counts at zero rather than failing the build.
+ISSUES_EXTERNAL = [
+    ("Stack-up, blind vias and quote",
+     "嘉立创's engineers must confirm the third-order HDI stack-up (three stacked 0.15 mm laser vias, "
+     "F.Cu to In3.Cu) of the capture board and the module frame, and quote the order. tools/prices.csv is "
+     "a hand-kept distributor price list; no quote has been asked for."),
+    ("Consigned and short parts",
+     "Three fitted lines are not stocked by 嘉立创 and have to be bought elsewhere and sent in (客供料): "
+     "the compute module IMDT IM-SOM-8553, the FPGA Lattice LFCPNX-100-9CBG256I and the radio u-blox "
+     "MAYA-W261-00B. Two are short for five boards: the capture board's 60-pin FFC (Amphenol "
+     "F32Q-1A7H1-11060, 9 in stock, 10 needed) and the HDMI card's four retimers (TI SN65DPHY440SSRHRR, "
+     "4 in stock, 20 needed). Every line is listed in the supply table above."),
+    ("SMT rotation preview",
+     "No 嘉立创 order has been previewed yet. 嘉立创's footprint 0° follows the EIA-481 tape orientation, "
+     "which can be a quarter or half turn from KiCad's drawing, so every part's rotation has to be checked "
+     "in the placement preview before paying; the ROTATION table in tools/kicad.py stays empty until then."),
+    ("First article",
+     "Nothing has been built, assembled or measured. The bring-up checklist in 首件打样方案 has "
+     "{first_checks} unticked items: inspection, rail resistances, 24 V in, bring-up, cameras, buses, "
+     "mechanical fit and the record back to the production design."),
+    ("EMC and ESD pre-test",
+     "Nothing has been measured; EMC预测试计划 is a plan (standards, port list, test stages, remediation "
+     "log). This revision has no 24 V input EMI filter and no 24 V load-dump protection."),
+    ("Thermal measurement",
+     "The heat sink and the case are a calculation (R_sink and the rise at the fan's air flow), not a "
+     "measurement."),
+    ("Schematic and layout review",
+     "The schematics are generated from the same board description as the PCB (their netlist round trip "
+     "passes against the board's nets) and the layout is an autorouter's work followed by a path search. "
+     "No engineer has drawn the schematic or reviewed the layout; the SI WARNs are margins nobody has judged."),
+    ("FPGA logic and Linux drivers",
+     "The FPGA logic passes its testbenches in simulation and the Linux modules run against it in the "
+     "simulator and against chip models; neither has been synthesised for the device or run on a board."),
+    ("Module and accelerator card",
+     "The module's height above its frame is taken from IMDT's 3D model, not a measurement; the "
+     "accelerator's carrier board and flex are not designed; whether twelve cameras stream at once on one "
+     "module is still IMDT's to answer."),
+    ("Autorouter repeatability",
+     "The router's result differs from run to run; a new make route is not certain to pass the release "
+     "gate again. The released boards are the ones to order."),
+]
+
+
+def viewer_issues(boards):
+    """The 遗留问题 tab's data: every item still open, gathered from the generated files where one
+    carries it, and from ISSUES_EXTERNAL where only a person, a fabricator or a bench can close it.
+    The signal-integrity counts are read out of si_report.md (tools/si_audit.py, make si) and checked
+    against routed/si.csv; the open pins out of open_pins.csv. Lists are empty if a file is missing."""
+    names = {b.slug: b.name for b in boards}
+    si = dict(total=dict(fail=0, warn=0, info=0), kinds=[], boards=[])
+    report, csvs = os.path.join(ROOT, "si_report.md"), os.path.join(ROOT, "routed", "si.csv")
+    if os.path.exists(report) and os.path.exists(csvs):
+        text = open(report, encoding="utf-8").read()
+        per = {}
+        for slug, body in re.findall(r"^### (uno_\w+): WARN \(\d+\)\s*$\n(.*?)(?=^### |^## |\Z)", text, re.M | re.S):
+            per.setdefault(slug, {}).update({a: int(n) for a, n in re.findall(r"^\*\*([A-Z_]+)\*\* \((\d+)\):", body, re.M)})
+        rows = re.findall(r"^\|\s*(uno_\w+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+) of (\d+)"
+                          r"\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*$", text, re.M)
+        for slug, layers, pairs, single, rails, _failnets, _rows, fail, warn, info in rows:
+            si["boards"].append(dict(slug=slug, name=names.get(slug, slug), layers=int(layers), pairs=int(pairs),
+                                     single=int(single), rails=int(rails), fail=int(fail), warn=int(warn),
+                                     info=int(info), kinds=per.get(slug, {})))
+            for k in ("fail", "warn", "info"):
+                si["total"][k] += int(dict(fail=fail, warn=warn, info=info)[k])
+        m = re.search(r"Findings by kind, all boards:\s*\n\s*\n((?:\|.*\n)+)", text)
+        if m:
+            for code, fail, warn, what in re.findall(r"^\|\s*([A-Z_]+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(.*?)\s*\|\s*$", m.group(1), re.M):
+                si["kinds"].append(dict(code=code, fail=int(fail), warn=int(warn), what=what))
+            si["kinds"].sort(key=lambda k: (-k["warn"], -k["fail"], k["code"]))
+        # the CSV is what the release gate sums; a report that disagrees with it is stale
+        sums = dict((b, dict(fail=0, warn=0, info=0)) for b in names)
+        for r in csv.DictReader(open(csvs)):
+            for k in ("fail", "warn", "info"):
+                sums.setdefault(r["board"], dict(fail=0, warn=0, info=0))[k] += int(r[k] or 0)
+        for b in si["boards"]:
+            if sums.get(b["slug"]) != dict(fail=b["fail"], warn=b["warn"], info=b["info"]):
+                err(f"si_report.md and routed/si.csv disagree for {b['slug']}; run make si")
+    pins = {}
+    path = os.path.join(ROOT, "open_pins.csv")
+    if os.path.exists(path):
+        for r in csv.DictReader(open(path)):
+            d = pins.setdefault(r["board"], {})
+            d[r["why_it_is_open"]] = d.get(r["why_it_is_open"], 0) + 1
+    open_pins = [dict(slug=b.slug, name=b.name, n=sum(pins[b.slug].values()),
+                      reasons=sorted(pins[b.slug].items(), key=lambda kv: (-kv[1], kv[0])))
+                 for b in boards if b.slug in pins]
+    first_checks = 0
+    fpath = os.path.join(ROOT, "首件打样方案.md")
+    if os.path.exists(fpath):
+        first_checks = len(re.findall(r"^\s*- \[ \]", open(fpath, encoding="utf-8").read(), re.M))
+    external = [dict(what=w, detail=d.replace("{first_checks}", str(first_checks))) for w, d in ISSUES_EXTERNAL]
+    return dict(si=si, open_pins=open_pins, external=external)
+
+
 def viewer_drivers():
     """The out-of-tree modules and what each drives, for the viewer's System tab. A test checks these
     names against src/Kbuild, so the page cannot list a module the build does not make."""
@@ -1200,6 +1297,7 @@ def main():
     data["jlc"] = viewer_jlc(boards)
     data["files"] = viewer_files(boards, sch)
     data["docs"] = viewer_docs()
+    data["issues"] = viewer_issues(boards)
     data["revision"] = REVISION
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
     # The company mark travels inside the page: the viewer is one file, and `make site` copies only

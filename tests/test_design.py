@@ -1765,6 +1765,43 @@ def test_the_viewer_renders_the_review_documents():
     assert "CISPR 25" in emc and "是计划，不是结果" in emc and "<strong>" in emc
 
 
+def test_the_viewer_has_an_open_issues_tab():
+    """One tab gathers everything still open: the SI audit's findings by kind and board, read from
+    si_report.md and checked against routed/si.csv; the pins left open by decision; the parts 嘉立创
+    cannot supply; and the items only a fabricator, a bench or a person can close."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert '["issues", "遗留问题", null]' in page and "function renderIssues()" in page
+    assert '["issues","遗留问题"]' in page
+    html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    iss = data["issues"]
+    # the audit totals are the report's, and the report agrees with the CSV the release gate sums
+    report = open(os.path.join(model.ROOT, "si_report.md"), encoding="utf-8").read()
+    m = re.search(r"\|\s*\*\*all\*\*\s*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|[^|]*\|\s*\*\*(\d+)\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|"
+                  r"\s*\*\*(\d+)\*\*", report)
+    assert iss["si"]["total"] == dict(fail=int(m.group(1)), warn=int(m.group(2)), info=int(m.group(3)))
+    rows = list(csv.DictReader(open(os.path.join(model.ROOT, "routed", "si.csv"))))
+    assert iss["si"]["total"]["warn"] == sum(int(r["warn"] or 0) for r in rows)
+    assert sum(k["warn"] for k in iss["si"]["kinds"]) == iss["si"]["total"]["warn"]
+    codes = {k["code"]: k["warn"] for k in iss["si"]["kinds"]}
+    assert codes["STITCH"] == 85 and codes["VIA_ALONE"] == 240 and all(k["what"] for k in iss["si"]["kinds"])
+    assert len(iss["si"]["boards"]) == 6
+    for b in iss["si"]["boards"]:
+        assert sum(b["kinds"].values()) == b["warn"] + b["fail"], b["slug"]
+    # the open pins are the CSV's rows, and the supply lines are the JLC data's attention list
+    pins = list(csv.DictReader(open(os.path.join(model.ROOT, "open_pins.csv"))))
+    assert sum(p["n"] for p in iss["open_pins"]) == len(pins)
+    att = [a for b in data["jlc"]["boards"] for a in b["attention"]]
+    short = [a["part"] for a in att if a["supply"] == "short"]
+    assert len([a for a in att if a["supply"] == "consign"]) == 3 and len(short) == 2
+    assert any("F32Q-1A7H1-11060" in x for x in short) and any("SN65DPHY440SSRHRR" in x for x in short)
+    # the external list names the things no file here can close, with the first-article check count
+    ext = {x["what"]: x["detail"] for x in iss["external"]}
+    assert len(ext) == len(gen.ISSUES_EXTERNAL) >= 8
+    assert "客供料" in ext["Consigned and short parts"] and "Two are short" in ext["Consigned and short parts"]
+    assert "12 unticked items" in ext["First article"]
+
+
 def test_the_mechanical_files_are_real_exports():
     """mechanical/ holds a STEP and an outline DXF and DWG for all six boards and STEP plus DXF and
     DWG outlines for the enclosure: STEP files are ISO-10303-21 with named solids, DXF files are
