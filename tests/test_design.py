@@ -1722,6 +1722,8 @@ def test_the_viewer_has_a_unified_downloads_tab():
         assert f"router/{slug}.dsn" in dsn, slug
         head = open(os.path.join(model.ROOT, "router", slug + ".dsn"), encoding="utf-8").read(200)
         assert head.startswith("(pcb "), slug
+    docs = [f["path"] for s in cats["docs"]["sections"] for f in s["files"]]
+    assert "EMC预测试计划.md" in docs and "量产差距清单.md" in docs and "首件打样方案.md" in docs
     assert "not a schematic" in cats["route"]["note"].lower()
     assert ".kicad_sch" in cats["sch"]["note"] and "svg" in cats["sch"]["note"].lower()
     # the page shows files as compact chips, with the per-sheet list folded into a details element

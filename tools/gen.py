@@ -466,11 +466,12 @@ def viewer_files(boards, sch):
     secs = [section("Documents", [(p, w) for p, w in (
         ("README.md", "Project README"), ("量产差距清单.md", "Gap list to production, answering the fabricator's review"),
         ("首件打样方案.md", "First-article plan: order batches, blockers, bench checks"),
+        ("EMC预测试计划.md", "EMC / ESD pre-test plan: standards, ports, filter and grounding advice, test stages"),
         ("mechanical/README.md", "Mechanical files, and the DWG note"), ("case/README.md", "Case description"),
         ("flyer/unobox_flyer.pdf", "Flyer: the box"), ("flyer/uno_flyer.pdf", "Flyer: the boards"),
         ("si_report.md", "Signal-integrity report"), ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"))])]
     out.append(category("docs", "文档 · Documents",
-                        "The write-ups: production gaps, first-article plan, READMEs and flyers.", secs))
+                        "The write-ups: production gaps, first-article plan, EMC pre-test plan, READMEs and flyers.", secs))
     return out
 
 
