@@ -475,6 +475,163 @@ def viewer_files(boards, sch):
     return out
 
 
+MD_DOCS = [
+    ("gap", "量产差距清单.md", "量产差距清单",
+     "Production gap list: the fabricator's review checked point by point, the gaps to a production design "
+     "and the hand-off list (Chinese)."),
+    ("first", "首件打样方案.md", "首件打样方案",
+     "First-article plan: two order batches, the pre-order blockers, quantities and the bring-up checks (Chinese)."),
+    ("emc", "EMC预测试计划.md", "EMC 预测试计划",
+     "EMC / ESD pre-test plan: protection on the boards, standards, the port list, system-level advice, "
+     "the test stages and a remediation log (Chinese)."),
+]
+
+
+def _cjk(ch):
+    o = ord(ch)
+    return 0x3000 <= o <= 0x303f or 0x4e00 <= o <= 0x9fff or 0xff00 <= o <= 0xffef or 0x2000 <= o <= 0x206f
+
+
+def _md_join(parts):
+    """Join wrapped lines of one paragraph: no space between CJK text, a space between Latin words."""
+    text = parts[0]
+    for part in parts[1:]:
+        if not text or not part:
+            continue
+        a, b = text[-1], part[0]
+        text += part if (_cjk(a) or _cjk(b) or a in ",.;:!?)" or b in ",.;:!?") else " " + part
+    return text
+
+
+def _md_inline(text):
+    import html as _html
+    out = []
+    for piece in re.split(r"(`[^`]*`)", text):
+        if len(piece) >= 2 and piece.startswith("`") and piece.endswith("`"):
+            out.append("<code>" + _html.escape(piece[1:-1], quote=False) + "</code>")
+        else:
+            t = _html.escape(piece, quote=False)
+            out.append(re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t))
+    return "".join(out)
+
+
+_MD_LIST = re.compile(r"^(\s*)(?:[-*]|(\d+)\.)\s+(.*)$")
+_MD_SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
+
+
+def _md_cells(row):
+    row = row.strip()
+    if row.startswith("|"):
+        row = row[1:]
+    if row.endswith("|"):
+        row = row[:-1]
+    return [c.strip() for c in row.split("|")]
+
+
+def md_html(text):
+    """Render the Markdown subset the review documents use (headings, tables, nested lists with
+    check boxes, paragraphs, bold, inline code) for the viewer's 评审文档 tab.  Returns (html, toc)
+    where toc lists the level-2 headings with the ids of their elements."""
+    lines = text.splitlines()
+    out, toc = [], []
+    n, i = len(lines), 0
+    ind_of = lambda line: len(line) - len(line.lstrip())
+
+    def list_block(i):
+        base = ind_of(lines[i])
+        tag = "ol" if _MD_LIST.match(lines[i]).group(2) is not None else "ul"
+        parts = []
+        while i < n:
+            line = lines[i]
+            if not line.strip():
+                j = i + 1
+                while j < n and not lines[j].strip():
+                    j += 1
+                if j < n and _MD_LIST.match(lines[j]) and ind_of(lines[j]) >= base:
+                    i = j
+                    continue
+                break
+            m = _MD_LIST.match(line)
+            if not m or ind_of(line) < base:
+                break
+            if ind_of(line) > base:
+                sub, i = list_block(i)
+                if parts:
+                    parts[-1] += sub
+                continue
+            body = [m.group(3)]
+            i += 1
+            while i < n and lines[i].strip() and not _MD_LIST.match(lines[i]) and ind_of(lines[i]) > base:
+                body.append(lines[i].strip())
+                i += 1
+            txt = _md_join(body)
+            pre = ""
+            cm = re.match(r"^\[( |x|X)\]\s+(.*)$", txt)
+            if cm:
+                pre = '<input type="checkbox" disabled' + (" checked" if cm.group(1).lower() == "x" else "") + "> "
+                txt = cm.group(2)
+            parts.append("<li>" + pre + _md_inline(txt))
+        return f"<{tag}>" + "".join(p + "</li>" for p in parts) + f"</{tag}>", i
+
+    while i < n:
+        line = lines[i]
+        s = line.strip()
+        if not s:
+            i += 1
+            continue
+        m = re.match(r"^(#{1,4})\s+(.*)$", s)
+        if m:
+            level, title = len(m.group(1)), m.group(2).strip()
+            if level == 1:
+                out.append(f'<h2 class="mdh1">{_md_inline(title)}</h2>')
+            else:
+                hid = f"s{len(toc)}"
+                if level == 2:
+                    toc.append(dict(id=hid, t=title))
+                tag = "h3" if level == 2 else "h4"
+                out.append(f'<{tag} id="{hid}">{_md_inline(title)}</{tag}>')
+            i += 1
+            continue
+        if s.startswith("|") and i + 1 < n and _MD_SEP.match(lines[i + 1]):
+            head = _md_cells(s)
+            i += 2
+            rows = []
+            while i < n and lines[i].strip().startswith("|"):
+                rows.append(_md_cells(lines[i]))
+                i += 1
+            th = "".join(f"<th>{_md_inline(c)}</th>" for c in head)
+            tb = "".join("<tr>" + "".join(f"<td>{_md_inline(c)}</td>" for c in r) + "</tr>" for r in rows)
+            out.append(f'<div class="mdtable"><table><thead><tr>{th}</tr></thead><tbody>{tb}</tbody></table></div>')
+            continue
+        if _MD_LIST.match(line):
+            block, i = list_block(i)
+            out.append(block)
+            continue
+        para = [s]
+        i += 1
+        while i < n and lines[i].strip() and not re.match(r"^#{1,4}\s", lines[i].strip()) and not _MD_LIST.match(lines[i]) \
+                and not (lines[i].strip().startswith("|") and i + 1 < n and _MD_SEP.match(lines[i + 1])):
+            para.append(lines[i].strip())
+            i += 1
+        out.append("<p>" + _md_inline(_md_join(para)) + "</p>")
+    return "\n".join(out), toc
+
+
+def viewer_docs():
+    """The Chinese review documents as HTML, converted at generation time so the viewer needs no
+    Markdown library.  A missing file is left out rather than offered as a dead link."""
+    out = []
+    for did, path, title, note in MD_DOCS:
+        full = os.path.join(ROOT, path)
+        if not os.path.exists(full):
+            continue
+        text = open(full, encoding="utf-8").read()
+        html, toc = md_html(text)
+        out.append(dict(id=did, file=path, title=title, note=note, kb=round(len(text.encode("utf-8")) / 1024, 1),
+                        html=html, toc=toc))
+    return out
+
+
 def viewer_drivers():
     """The out-of-tree modules and what each drives, for the viewer's System tab. A test checks these
     names against src/Kbuild, so the page cannot list a module the build does not make."""
@@ -1042,6 +1199,7 @@ def main():
     data["case_ai"] = ai
     data["jlc"] = viewer_jlc(boards)
     data["files"] = viewer_files(boards, sch)
+    data["docs"] = viewer_docs()
     data["revision"] = REVISION
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
     # The company mark travels inside the page: the viewer is one file, and `make site` copies only

@@ -1730,6 +1730,41 @@ def test_the_viewer_has_a_unified_downloads_tab():
     assert "fileChip(" in page and "fdet" in page and "filerow" not in page
 
 
+def test_markdown_conversion():
+    """The viewer's Markdown subset: headings and a table of contents, tables, nested lists with
+    check boxes, bold and inline code, with HTML in the text escaped."""
+    html, toc = gen.md_html("# T\n\n## A\n\nText **bold** and `c<d`.\n\n| x | y |\n|---|---|\n| 1 | 2 |\n\n"
+                            "- [ ] one\n  - two\n")
+    assert html.startswith('<h2 class="mdh1">T</h2>')
+    assert toc == [{"id": "s0", "t": "A"}]
+    assert "<strong>bold</strong>" in html and "<code>c&lt;d</code>" in html
+    table = '<div class="mdtable"><table><thead><tr><th>x</th><th>y</th></tr></thead><tbody>'
+    assert table + "<tr><td>1</td><td>2</td></tr></tbody></table></div>" in html
+    assert '<input type="checkbox" disabled>' in html
+    assert "<ul><li><input" in html and "<ul><li>two</li></ul></li></ul>" in html
+
+
+def test_the_viewer_renders_the_review_documents():
+    """The three Chinese review documents are rendered into the viewer's 评审文档 tab: the page
+    carries their HTML (converted at generation time), a contents list and the Markdown download."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert '["docs", "评审文档", null]' in page and "function renderDocs()" in page
+    html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    docs = data["docs"]
+    assert [d["file"] for d in docs] == ["量产差距清单.md", "首件打样方案.md", "EMC预测试计划.md"]
+    for d in docs:
+        assert os.path.exists(os.path.join(model.ROOT, d["file"])), d["file"]
+        assert d["html"].startswith("<h2") and d["toc"], d["id"]
+    gap = {d["id"]: d for d in docs}["gap"]["html"]
+    assert "<table>" in gap and "<strong>属实</strong>" in gap and "<code>si_report.md</code>" in gap
+    assert "<code>&lt;board&gt;/kicad/</code>" in gap and "<ul><li>" in gap
+    first = {d["id"]: d for d in docs}["first"]["html"]
+    assert first.count('type="checkbox"') >= 10
+    emc = {d["id"]: d for d in docs}["emc"]["html"]
+    assert "CISPR 25" in emc and "是计划，不是结果" in emc and "<strong>" in emc
+
+
 def test_the_mechanical_files_are_real_exports():
     """mechanical/ holds a STEP and an outline DXF and DWG for all six boards and STEP plus DXF and
     DWG outlines for the enclosure: STEP files are ISO-10303-21 with named solids, DXF files are

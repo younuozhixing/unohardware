@@ -226,6 +226,29 @@ details table{margin:4px 0 10px}
   a{color:#000;text-decoration:underline}
   .hero img{max-height:300px}
 }
+/* 评审文档: the review documents rendered from Markdown */
+.mdgrid{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+@media(max-width:1100px){.mdgrid{grid-template-columns:1fr}.mdtoc{display:none}}
+.md{padding:26px 34px;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.md .mdh1{font-size:22px;margin:0 0 10px;letter-spacing:.01em}
+.md h3{font-size:16.5px;margin:28px 0 8px;color:var(--ink);text-transform:none;letter-spacing:0;scroll-margin-top:12px}
+.md h4{font-size:14px;margin:18px 0 6px;color:var(--ink2);text-transform:none;letter-spacing:0;scroll-margin-top:12px}
+.md p{margin:8px 0}
+.md ul,.md ol{margin:8px 0;padding-left:1.5em}
+.md li{margin:4px 0}
+.md li input{margin:0 6px 0 -1.25em;vertical-align:-1px}
+.md strong{color:var(--ink);font-weight:650}
+.md code{font-size:12.5px}
+.md .mdtable{overflow-x:auto;margin:10px 0 14px}
+.md .mdtable table{font-size:12.5px;min-width:560px}
+.md th{position:static;padding-top:7px;text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink2)}
+.md td,.md th{padding:7px 9px;vertical-align:top}
+.mdtoc{position:sticky;top:12px;padding:14px 14px 10px}
+.mdtoc h3{margin:0 0 8px}
+.mdtoc button{display:block;width:100%;text-align:left;font-size:12px;line-height:1.45;padding:5px 8px;border-radius:7px;color:var(--ink2);border:none;background:transparent;cursor:pointer;white-space:normal}
+.mdtoc button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--ink)}
+.fkind[data-k="md"]{color:#52514e;border-color:#52514e55}
+.docchips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 </style>
 </head>
 <body>
@@ -263,14 +286,14 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip();
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","嘉立创 order"],["sch","原理图"],["files","Downloads"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","嘉立创 order"],["sch","原理图"],["files","Downloads"],["docs","评审文档"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const LABEL = Object.fromEntries(VIEWS);
 // Tabs, not twenty: a tab holds the views that answer the same question, and a switcher
 // under the header picks among them. The hash still names the exact view, so links keep working.
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
                 ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
-                ["jlc", "嘉立创", null], ["sch", "原理图", null], ["files", "Downloads", null],
+                ["jlc", "嘉立创", null], ["sch", "原理图", null], ["files", "Downloads", null], ["docs", "评审文档", null],
                 ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
 const revChip = document.getElementById("rev");
 if (DATA.revision) { revChip.textContent = "rev " + DATA.revision; revChip.hidden = false; }
@@ -697,6 +720,7 @@ function renderHome() {
     <div class="tile" data-go-jlc style="cursor:pointer"><div class="l">Parts in 嘉立创's stock</div><div class="v">${jlcTotals().ok} / ${jlcTotals().lines}</div><div class="n">fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab</div></div>
     <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
     <div class="tile" data-go-files style="cursor:pointer"><div class="l">Files for download</div><div class="v">${(DATA.files || []).reduce((a, c) => a + c.sections.reduce((b, s) => b + s.files.length, 0), 0)}</div><div class="n">STEP · DXF · 原理图 · Gerber · KiCad · STL · 文档, one place</div></div>
+    <div class="tile" data-go-docs style="cursor:pointer"><div class="l">评审文档 · Review docs</div><div class="v">${(DATA.docs || []).length}</div><div class="n">量产差距清单 · 首件打样方案 · EMC 预测试计划, readable here</div></div>
     ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">¥${(+DATA.cost.systems[2].total_cny).toLocaleString("en-US", {maximumFractionDigits: 0})}</div><div class="n">electronics at the distributor list, $${(+DATA.cost.systems[2].total).toFixed(0)} at ¥7.2/$; not a quote</div></div>` : ""}
    </div>
    <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? "stale" : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
@@ -716,6 +740,7 @@ function renderHome() {
   main.querySelectorAll("[data-go-jlc]").forEach(e => act(e, () => { view = "jlc"; render(); }));
   main.querySelectorAll("[data-go-cost]").forEach(e => act(e, () => { view = "cost"; render(); }));
   main.querySelectorAll("[data-go-files]").forEach(e => act(e, () => { view = "files"; render(); }));
+  main.querySelectorAll("[data-go-docs]").forEach(e => act(e, () => { view = "docs"; render(); }));
 }
 function renderSys() {
   const s = DATA.system, c = DATA.case;
@@ -1107,6 +1132,7 @@ function renderModel() {
 function setHash() {
   const hash = "#view=" + view + (view === "jlc" ? "&jlc=" + jlcSel : "")
     + (view === "files" && fileCat !== "all" ? "&cat=" + encodeURIComponent(fileCat) : "")
+    + (view === "docs" && docSel ? "&doc=" + encodeURIComponent(docSel) : "")
     + (view === "model" ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : "");
   if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
 }
@@ -1174,7 +1200,8 @@ function renderSch() {
   main.querySelectorAll("[data-schp]").forEach(btn => act(btn, () => { schPage = +btn.dataset.schp; render(); }));
 }
 // ---------------------------------------------------------------- Downloads: every file, one place
-let fileCat = "all", fileQuery = "";
+let fileCat = (DATA.files || []).some(c => c.id === H.get("cat")) ? H.get("cat") : "all", fileQuery = "";
+let docSel = (DATA.docs || []).some(d => d.id === H.get("doc")) ? H.get("doc") : null;
 const fmtKb = kb => kb >= 1024 ? (kb / 1024).toFixed(kb >= 10240 ? 1 : 2) + " MB" : Math.max(kb, 1).toFixed(kb < 10 ? 1 : 0) + " KB";
 function fileShort(f) {                       // the chip's label: a short name for what the file is
   const name = (f.path || "").split("/").pop();
@@ -1219,6 +1246,7 @@ function renderFiles() {
     <div class="tile"><div class="l">Total size</div><div class="v">${fmtKb(allKb)}</div><div class="n">STEP, DXF, PDF, SVG, gerbers, KiCad boards, STL, DSN</div></div>
     <div class="tile" data-go-cat="sch" style="cursor:pointer"><div class="l">原理图 · Schematics</div><div class="v">${catN("sch")}</div><div class="n">.kicad_sch source, PDF reading copy, SVG pictures</div></div>
     <div class="tile" data-go-cat="mech" style="cursor:pointer"><div class="l">机械 · Mechanical</div><div class="v">${catN("mech")}</div><div class="n">board and case STEP and DXF; DXF saves as DWG</div></div>
+    <div class="tile" data-go-cat="docs" style="cursor:pointer"><div class="l">文档 · Documents</div><div class="v">${catN("docs")}</div><div class="n">gap list, first-article plan, EMC plan — readable in 评审文档</div></div>
     <div class="tile" data-go-cat="route" style="cursor:pointer"><div class="l">布线文件 · .dsn</div><div class="v">${catN("route")}</div><div class="n">Specctra router input — not a schematic</div></div>
    </div>
    <div class="card" style="padding:12px 16px">
@@ -1229,7 +1257,7 @@ function renderFiles() {
     <code>.kicad_sch</code> KiCad 10 schematic source (open in KiCad) · <code>PDF</code> the same schematic, all sheets, for reading · <code>SVG</code> a vector picture of one sheet for the browser ·
     <code>.kicad_pcb</code> KiCad board · <code>.step</code> 3D model (board or enclosure) · <code>.dxf</code> 2D outline (interchange, any CAD) · <code>.dwg</code> the same outline as a native AutoCAD R2000 drawing ·
     <code>gerbers.zip</code> fabrication files for 嘉立创 · <code>.dsn</code> Specctra router input, <b>not a schematic</b> (OrCAD Capture's .dsn is a different format).
-    <div class="mute" style="margin-top:6px">Every link downloads the file as it sits in the repository; on the published site the same paths sit beside <code>viewer/index.html</code>. Hover a chip for its full path and size; the search box also opens the per-sheet list.</div></div>
+    <div class="mute" style="margin-top:6px">Every link downloads the file as it sits in the repository; on the published site the same paths sit beside <code>viewer/index.html</code>. Hover a chip for its full path and size; the search box also opens the per-sheet list. The three review documents (量产差距清单, 首件打样方案, EMC预测试计划) can also be read online in the <a href="#view=docs">评审文档</a> tab.</div></div>
   </div>`);
   const q = main.querySelector("#fileq"), filt = () => {
     fileQuery = q.value; const s = fileQuery.trim().toLowerCase();
@@ -1250,6 +1278,32 @@ function renderFiles() {
   main.querySelectorAll("[data-fcat]").forEach(b => act(b, () => { fileCat = b.dataset.fcat; render(); }));
   main.querySelectorAll("[data-go-cat]").forEach(e => act(e, () => { fileCat = e.dataset.goCat; render(); }));
 }
+// ---------------------------------------------------------------- 评审文档 (review documents)
+// The Markdown is converted to HTML when the viewer is generated (tools/gen.py), so the page
+// carries the text itself: no network, no Markdown library, works from file://.
+function renderDocs() {
+  const D = DATA.docs || [];
+  if (!D.length) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>评审文档</h2><div class="mute">No document was generated. Run <code>make boards</code>.</div></div></div>`); return; }
+  if (!docSel || !D.some(d => d.id === docSel)) docSel = D[0].id;
+  const d = D.find(x => x.id === docSel);
+  const pills = D.map(x => `<button role="tab" aria-selected="${x.id === docSel}" class="${x.id === docSel ? "on" : ""}" data-doc="${esc(x.id)}">${esc(x.title)}</button>`).join("");
+  const toc = (d.toc || []).map((t, n) => `<button data-toc="${esc(t.id)}" title="${esc(t.t)}">${String(n + 1).padStart(2, "0")} · ${esc(t.t)}</button>`).join("");
+  const chip = `<a class="fchip" href="../${encodeURI(d.file)}" download="${esc(d.file)}" title="${esc(d.file + " · " + fmtKb(+d.kb || 1))}"><span class="fkind" data-k="md">md</span><span class="flabel">${esc((d.file || "").split("/").pop())}</span></a>`;
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+   <div class="card docchips" style="flex-wrap:wrap;justify-content:space-between">
+     <span class="pills" role="tablist" aria-label="Documents">${pills}</span>
+     <span class="docchips">${chip}<span class="mute" style="font-size:12px">${esc(d.note || "")}</span></span>
+   </div>
+   <div class="mdgrid">
+     <article class="card md" id="mddoc">${d.html}</article>
+     <nav class="card mdtoc" aria-label="Contents"><h3>Contents</h3>${toc || '<span class="mute" style="font-size:12px">No headings</span>'}</nav>
+   </div>
+   <div class="mute" style="font-size:12px;padding:0 4px">Rendered from <code>${esc(d.file)}</code> in the repository; the file itself is the source, the download chip above saves the Markdown. The same documents are in <a href="#view=files&cat=docs" data-go-files>Downloads → 文档</a>.</div>
+  </div>`);
+  main.querySelectorAll("[data-doc]").forEach(b => act(b, () => { docSel = b.dataset.doc; main.scrollTop = 0; render(); }));
+  main.querySelectorAll("[data-toc]").forEach(b => act(b, () => { const el = document.getElementById(b.dataset.toc); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); }));
+  main.querySelectorAll("[data-go-files]").forEach(a => a.onclick = e => { e.preventDefault(); view = "files"; fileCat = "docs"; render(); });
+}
 function render() {
   try { renderView(); }
   catch (err) {
@@ -1266,13 +1320,13 @@ function renderView() {
   document.querySelectorAll(".subnav").forEach(e => e.remove());
   const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
   highlight();
-  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch" || view === "files", three = view === "3d", model = view === "model";
+  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch" || view === "files" || view === "docs", three = view === "3d", model = view === "model";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   if (home) main.scrollTop = 0;                       // a new section opens at its top, not where the last one was left
   gl3.hidden = !model; lbl.hidden = true;
   setHash();
   if (model) { renderModel(); return addSubnav(g); }
-  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "sch" ? renderSch() : view === "files" ? renderFiles() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
+  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "sch" ? renderSch() : view === "files" ? renderFiles() : view === "docs" ? renderDocs() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
   if (three) { render3d(); return addSubnav(g); }
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);
   else if (view === "stack") renderStack();
@@ -1290,12 +1344,13 @@ window.addEventListener("beforeprint", () => { printOpen = [...document.querySel
 window.addEventListener("afterprint", () => { printOpen.forEach(([d, o]) => d.open = o); printOpen = []; });
 // The hash names the exact view, so a link opens it and the back button walks the history.
 window.addEventListener("hashchange", () => {
-  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat");
+  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat"), dc = q.get("doc");
   if (!v || !LABEL[v]) return;
-  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat)) return;
+  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat) && (!dc || dc === docSel)) return;
   view = v; sideSel = q.get("side") || sideSel;
   if (v === "jlc" && JLCSEC.includes(jc)) jlcSel = jc;
   if (v === "files") fileCat = fc && (DATA.files || []).some(c => c.id === fc) ? fc : "all";
+  if (v === "docs") docSel = dc && (DATA.docs || []).some(d => d.id === dc) ? dc : docSel;
   if (v === "model" && MODELS.some(m => m[0] === q.get("model"))) { M3.sel = q.get("model"); M3.pick = q.get("part") || null; }
   render();
 });
