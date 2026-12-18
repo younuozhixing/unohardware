@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve pages clean distclean
+.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case mech drivers drivers-docker rtl example lint test check check-native site serve pages clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -45,6 +45,9 @@ models:        ## 3D models of the boards and the case for the viewer, into view
 case: boards   ## STL files, STEP for the shop and renders of the case (needs the uno-scad container image)
 	tools/render_case.sh
 	$(KIPY) -B tools/case_step.py
+
+mech:          ## board outline DXF and board and case STEP files into mechanical/ (case DXF needs the uno-scad container image)
+	$(KIPY) -B tools/mech.py
 
 drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
@@ -98,7 +101,15 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 	  --include='量产差距清单.md' --include='首件打样方案.md' \
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
 	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
-	  --include='fab/release/*/*.md' --exclude='*' --exclude='_site' ./ _site/
+	  --include='fab/release/*/*.md' \
+	  --include='mechanical/*' --include='case/*.stl' --include='case/*.scad' --include='case/*.step' --include='case/README.md' \
+	  --include='*/kicad/*.kicad_pcb' --include='*/kicad/*.kicad_pro' --include='*/kicad/*.kicad_dru' \
+	  --include='*/*_bom.csv' --include='*/*_nets.csv' --include='*/*_pos.csv' --include='*/*_JLC_BOM.csv' --include='*/*_JLC_CPL.csv' \
+	  --include='routed/*.kicad_pcb' --include='routed/*.kicad_pro' --include='routed/*.kicad_dru' --include='routed/*.drc.json' --include='routed/si.csv' \
+	  --include='/README.md' --include='/status.csv' --include='/open_pins.csv' --include='/vendors.csv' --include='/cost.csv' \
+	  --include='/lcsc_parts.csv' --include='/lcsc_parts.md' --include='/si_report.md' --include='/bom_analysis.md' \
+	  --include='/audit.md' --include='/sim_report.md' --include='/lceda_report.md' \
+	  --include='flyer/*.pdf' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
 	touch _site/.nojekyll
 	printf 'User-agent: *\nAllow: /\n' > _site/robots.txt

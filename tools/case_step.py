@@ -10,8 +10,8 @@ polyline loops, which every CAD and CAM system reads as a solid. Parts that expo
 touching shells (the fan guard's rings are one) become one solid each, named `<part>_2` and so on.
 
 The file is millimetres, deterministic (no timestamp, points and planes written in STL order), and
-about 200 bytes per triangle. `case/<case>.step` is the kept copy; `原理图/<case>.step` is the copy
-for the order, written every run.
+about 200 bytes per triangle. `case/<case>.step` is the kept copy; `mechanical/<case>.step` is the
+copy for the shop, written every run.
 
 Run with KiCad's Python, like the other tools: it needs nothing but the standard library.
 """
@@ -237,7 +237,7 @@ def main(argv):
         bodies = build(case)
         out = os.path.join(ROOT, "case", case + ".step")
         count = write_step(out, bodies, case)
-        copy = os.path.join(ROOT, "原理图", case + ".step")
+        copy = os.path.join(ROOT, "mechanical", case + ".step")
         os.makedirs(os.path.dirname(copy), exist_ok=True)
         shutil.copyfile(out, copy)
         print(f"{case}: {len(bodies)} solids, {count:,} entities, {os.path.getsize(out) / 1e6:.1f} MB "

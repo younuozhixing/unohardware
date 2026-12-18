@@ -83,4 +83,4 @@ def test_the_step_files_carry_a_named_solid_for_every_manufactured_part():
         for part in parts:
             assert f"MANIFOLD_SOLID_BREP('{case}_{part}" in text, (case, part)
         for part in parts:
-            assert os.path.exists(os.path.join(case_step.ROOT, "原理图", case + ".step")), case
+            assert os.path.exists(os.path.join(case_step.ROOT, "mechanical", case + ".step")), case

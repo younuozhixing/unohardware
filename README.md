@@ -47,7 +47,7 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 
 | Path | Content |
 |---|---|
-| `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py`, `som.py` describe the boards; `gen.py` generates everything else; `schematic.py` writes the review schematic per board and checks its netlist round trip |
+| `tools/` | The design itself, as Python: `capture.py`, `adapters.py`, `compute.py`, `som.py` describe the boards; `gen.py` generates everything else; `schematic.py` writes the review schematic per board in standard KiCad style and checks its netlist round trip; `mech.py` writes `mechanical/`; `case_step.py` writes the enclosure's STEP |
 | `<board>/kicad/` | Generated KiCad project and top/bottom renders |
 | `<board>/*_bom.csv`, `*_nets.csv`, `*_pos.csv` | Generated bill of materials, netlist and pick-and-place file |
 | `<board>/*_JLC_BOM.csv`, `*_JLC_CPL.csv` | The same parts as 嘉立创's SMT order takes them; `tools/lcsc.csv` holds the 立创 part numbers and stock |
@@ -59,19 +59,20 @@ A pin-by-pin audit against the manufacturer data sheets, what it fixed and what 
 | `src/` | Linux drivers: capture-board FPGA over SPI (character device, GPIO, three I2C buses), the ten CAN channels as SocketCAN interfaces, the GMSL2 deserializer and the camera power protector. Compiled and run against models and the FPGA logic, never on hardware; see `src/README.md` |
 | `src/os/` | The box's minimal system: a Buildroot external tree that builds an arm64 userland, the modules above as one package, the init script that loads them in order and the kernel fragment their peripherals need. The bootloader and kernel are the IMDT BSP's; see `src/os/README.md` |
 | `case/` | Enclosure and cooling: OpenSCAD source, STL files for two shells and a heat-sink lid, a STEP of the manufactured parts for the shop, renders. Modelled only; see `case/README.md` |
+| `mechanical/` | The shop's mechanical files for all six boards and the enclosure: `<board>.step` (3D board with components), `<board>-outline.dxf` (board outline and cut-outs), `uno_case*.step` and DXF top-view outlines of the case parts, written by `make mech`. DXF opens in AutoCAD and saves as `.dwg`; see `mechanical/README.md` for the DWG note |
 | `fab/<board>/` | Exports from the **placement-only** boards: a rehearsal of the fabrication pipeline, with every file named `NOT-FOR-FABRICATION` and a `FAB-NOTICE.txt`, because most of their nets are unconnected |
 | `fab/release/<board>/` | What a fabricator gets, written by `make release` only for a routed board that passes every gate in `tools/fab_release.py`: fully routed, no rule-check error, pairs matched, DFM limits met, every planned part on the board, and no FAIL in the signal- and power-integrity audit. Its README states the limits it was checked against and the BOM lines that still block assembly. A board that fails a gate has no directory here: at present all six released boards have one |
 | `jialichuang/` | The order sets for 嘉立创, one folder per board: gerbers zip, SMT BOM and placement file, and the 工艺说明, plus `用户手册.md`/`.pdf`; the kept hand-finish and previous-route records sit in marked subfolders |
 | `sim/`, `sim_report.md` | Generated pre-layout S-parameters of the GMSL2 channels and the power-over-coax filter, checked against ADI's channel masks |
 | `routed/` | Autorouted copies of the boards with their rule-check reports and `status.csv` (`make route`), and their differential pairs length-matched where the router finished them, with `pairs.csv` (`make tune`). `make route` also writes the planes-only `.lay.*` boards and its trial copies beside them; those intermediates are ignored and not tracked. First pass only; see below |
-| `原理图/` | The Specctra design file (`<board>.dsn`) `make route` exports for each board, all six in this one folder; written by `make route`, ignored and not tracked. These are the autorouter's inputs, not schematics. `make case` also copies the enclosure's STEP files (`uno_case.step`, `uno_case_ai.step`) here for the manufacturer |
+| `router/` | The Specctra design file (`<board>.dsn`) `make route` exports for each board, all six in this one folder; written by `make route`, ignored and not tracked. These are the autorouter's inputs, not schematics: the schematics are in `<board>/kicad/` (see `tools/schematic.py`). The folder was called `原理图/` before and is now named after what it is |
 | `rtl/` | FPGA logic: SPI slave, record queue, register block, time counter and every event source — UART, classic CAN, ultrasonic trigger and echo, IMU over SPI, GPIO and frame start — with a self-checking testbench (`make rtl`, 63 checks) and unit testbenches for the CAN receiver and the sensor SPI master (`make rtl-units`). Simulated only |
 | `daemon/` | `uno-daemon`: reads the event records and publishes each on its own `unomsg` topic, so consumers subscribe to a sensor rather than parse the wire format. Built and tested against a sibling `unomsg-rs` checkout; see `daemon/README.md` |
 | `cosim/` | The Linux driver run against the FPGA logic: `uno_capture.c` compiled unmodified against a user-space stand-in for the kernel (`shim/`), talking to `rtl/` through its SPI pins in the simulator, with models of the EEPROM, an SPI sensor and twelve ultrasonic sensors (`make cosim`, 53 checks) |
 | `examples/` | `dual_infer.py`: one network on the GPU with tinygrad and one on the NPU, running together |
 | `tests/` | 200 tests: the design passes every check, each check fails on a deliberately broken copy, the tools refuse bad input, no generated or scratch file is tracked, the order packs hold only the current release, and they must be the release's own files |
 | `lib/uno.pretty` | The 15 land patterns not in KiCad's libraries; `model.py` gives the source of each |
-| `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/ (the site stays local; `make site` builds a static copy in `_site/` for a host of your own). It has a top-level **嘉立创** tab: per board the layer stack, vias, limits and finish to put on the order form, the SMT files, downloads of the order packs and a printable pre-order checklist; its **System** tab carries the kernel-driver table. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git). Its **原理图** tab shows every board's generated schematic online — one page per sheet plus the index sheet, vector SVG with wheel zoom and drag pan — and downloads the PDF, each page's `.kicad_sch` and the root sheet |
+| `viewer/index.html` | Interactive viewer; opens straight from the file, or `make serve` for http://127.0.0.1:8137/viewer/ (the site stays local; `make site` builds a static copy in `_site/` for a host of your own). It has a top-level **嘉立创** tab: per board the layer stack, vias, limits and finish to put on the order form, the SMT files, downloads of the order packs and a printable pre-order checklist; its **System** tab carries the kernel-driver table. Its **3D model** view turns every board (KiCad's own 3D model) and both cases (the STL parts, with an explode slider and x-ray walls) and lists each board's ports; it needs `make models` to have run, which writes `viewer/3d/` (not kept in git). Its **原理图** tab shows every board's generated schematic online — one page per sheet plus the index sheet, vector SVG with wheel zoom and drag pan — and downloads the PDF, each page's `.kicad_sch` and the root sheet. Its **Downloads** tab is the one place for every file: mechanical STEP/DXF, schematics, 嘉立创 order packs, routed and placed KiCad boards, the enclosure STL/STEP, and documents, searchable and with SHA-256 copy buttons |
 | `vendor/` | Lattice pinout file used for the FPGA |
 
 Regenerate after any change (needs KiCad 10 installed in `/Applications`):
@@ -80,6 +81,7 @@ Regenerate after any change (needs KiCad 10 installed in `/Applications`):
 make help      # list every target and what it does
 make boards    # KiCad projects, BOMs, netlists, placement files, fabrication files, viewer
 make case      # STL files and renders of the case (needs the local uno-scad container image)
+make mech      # board STEP and outline DXF, case STEP and DXF outlines, into mechanical/
 make drivers   # Linux modules, against the kernel headers in KDIR
 make drivers-docker # the same compile in the uno-kbuild22 image, no host headers needed
 sh tools/images.sh   # once: build the local uno-route, uno-scad, uno-rtl and uno-kbuild22 container images
@@ -90,7 +92,7 @@ make release   # gate each routed board for fabrication: writes fab/release/<boa
 make packs     # run that gate and copy each board's gerbers, SMT BOM and placement file into jialichuang/
 make manual    # rebuild jialichuang/用户手册.pdf from 用户手册.md (needs pandoc and xelatex)
 make models    # 3D models of the boards and the case for the viewer, into viewer/3d/
-make site      # static copy of the viewer, pictures and order packs in _site/, for any web host
+make site      # static copy of the viewer, pictures, order packs and the downloadable files in _site/, for any web host
 make lcsc      # re-read 立创商城's stock into tools/lcsc.csv (needs the network)
 make lceda     # import the routed boards into 嘉立创EDA 专业版 and run its rule check (editor running, offline)
 make lint      # Python style check

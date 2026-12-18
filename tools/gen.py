@@ -322,6 +322,145 @@ def viewer_jlc(boards):
                 date=max((r["date"] for r in lcscmod.load().values() if r["date"]), default=""))
 
 
+def viewer_files(boards, sch):
+    """Every file the viewer offers for download, grouped for its Downloads tab: mechanical files
+    (STEP and DXF), schematics (PDF, KiCad sheets, SVG), fabrication order packs, design files,
+    the enclosure models and documents.  A file that is not on disk is left out, so the tab never
+    offers a dead link; each entry carries its size and, where the bytes are read, a SHA-256."""
+    import hashlib
+
+    def row(path, what):
+        full = os.path.join(ROOT, path)
+        if not os.path.exists(full) or os.path.isdir(full):
+            return None
+        blob = open(full, "rb").read()
+        ext = os.path.splitext(path)[1].lstrip(".").lower()
+        return dict(path=path, what=what, kind=ext, kb=round(max(len(blob), 1) / 1024, 1),
+                    sha=hashlib.sha256(blob).hexdigest() if len(blob) < 8 * 1024 * 1024 else "")
+
+    def section(name, items, slug=""):
+        files = [r for r in (row(p, w) for p, w in items) if r]
+        return dict(name=name, slug=slug, files=files) if files else None
+
+    def category(cid, title, note, secs):
+        return dict(id=cid, title=title, note=note, sections=[s for s in secs if s])
+
+    out = []
+    # Mechanical: what the board shop and the enclosure maker were missing.
+    secs = []
+    for b in boards:
+        secs.append(section(b.name, [(f"mechanical/{b.slug}.step", "3D board model, components included (STEP, mm)"),
+                                     (f"mechanical/{b.slug}-outline.dxf", "Board outline and cut-outs (DXF, mm)")], b.slug))
+    case_files = [("mechanical/README.md", "What each mechanical file is, and the DWG note")]
+    for name in sorted(os.listdir(os.path.join(ROOT, "mechanical")), key=lambda s: (s != "README.md", s)):
+        if name == "README.md" or name.endswith(".tmp"):
+            continue
+        if any(name.startswith(b.slug + "-") or name == b.slug + ".step" for b in boards):
+            continue
+        what = "Assembly top-view outline (DXF)" if name.endswith("-outline.dxf") else (
+            "Part top-view outline (DXF)" if name.endswith(".dxf") else "Enclosure, named solids (STEP)")
+        case_files.append(("mechanical/" + name, what))
+    secs.append(section("Enclosure · 外壳", case_files))
+    out.append(category("mech", "机械文件 · Mechanical",
+                        "STEP and DXF for all six boards and the enclosure. DXF opens in AutoCAD, 中望, "
+                        "FreeCAD or KiCad and saves as .dwg; see mechanical/README.md.", secs))
+
+    # Schematics: per board the PDF, the KiCad root and sheet files and the SVG pictures.
+    secs = []
+    for b in boards:
+        s = sch[b.slug]
+        k = f"{b.folder}/kicad/"
+        items = [(k + s["pdf"], "All sheets, one PDF"), (k + s["root"], "KiCad root sheet (sheet symbols)"),
+                 (k + s["index"], "Index sheet, vector SVG")]
+        for page in s["pages"]:
+            items.append((k + page["src"], f"Sheet: {page['name']} (.kicad_sch)"))
+            items.append((k + page["svg"], f"Sheet: {page['name']} (SVG)"))
+        secs.append(section(b.name, items, b.slug))
+    out.append(category("sch", "原理图 · Schematics",
+                        "KiCad 10 schematics generated from the board description; make boards verifies the "
+                        "netlist round trip. Open the 原理图 tab to read them online.", secs))
+
+    # Fabrication: the 嘉立创 order packs and the release notes.
+    secs = []
+    for b in boards:
+        k = f"jialichuang/{b.slug}/{b.slug}"
+        secs.append(section(b.name, [(k + "_gerbers.zip", "Gerbers and drill files, zipped"),
+                                     (k + "_JLC_BOM.csv", "SMT BOM for 嘉立创"),
+                                     (k + "_JLC_CPL.csv", "SMT placement file for 嘉立创"),
+                                     (k + "_工艺说明.md", "Fabrication notes (Chinese)"),
+                                     (f"fab/release/{b.slug}/README.md", "Release gate result, stack-up and via table")], b.slug))
+    order_pack = [("jialichuang/用户手册.pdf", "嘉立创 order manual (PDF)"),
+                  ("jialichuang/用户手册.md", "嘉立创 order manual (Markdown)"),
+                  ("jialichuang/发布说明.md", "Release notes"),
+                  ("jialichuang/MANIFEST.csv", "File manifest"),
+                  ("jialichuang/SHA256SUMS", "SHA-256 of every order file")]
+    secs.append(section("Order pack · 下单包", order_pack))
+    out.append(category("fab", "制造 · Fabrication",
+                        "What is uploaded to 嘉立创: gerbers, SMT BOM and placement files, fabrication notes, "
+                        "and the release gate's README per board.", secs))
+
+    # Design files: the placed and routed boards, BOMs, netlists and build outputs.
+    secs = []
+    for b in boards:
+        k = f"{b.folder}/kicad/"
+        f = f"{b.folder}/"
+        secs.append(section(b.name, [(k + b.slug + ".kicad_pcb", "KiCad board, placed (before routing)"),
+                                     (k + b.slug + ".kicad_pro", "KiCad project"),
+                                     (k + b.slug + ".kicad_dru", "KiCad custom rules"),
+                                     (f + b.slug + "_bom.csv", "BOM (all lines)"),
+                                     (f + b.slug + "_nets.csv", "Nets and pins"),
+                                     (f + b.slug + "_pos.csv", "Pick and place"),
+                                     (f"routed/{b.slug}.kicad_pcb", "KiCad board, autorouted"),
+                                     (f"routed/{b.slug}.kicad_pro", "KiCad project, autorouted"),
+                                     (f"routed/{b.slug}.kicad_dru", "KiCad custom rules, autorouted"),
+                                     (f"routed/{b.slug}.drc.json", "KiCad rule-check report")], b.slug))
+    secs.append(section("Build outputs", [(p, w) for p, w in (
+        ("status.csv", "Board status"), ("open_pins.csv", "Open pins and why"),
+        ("routed/status.csv", "Routing status"), ("routed/pairs.csv", "Differential pair length matching"),
+        ("routed/si.csv", "Signal-integrity audit"), ("si_report.md", "Signal-integrity report"),
+        ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"), ("vendors.csv", "Vendor roll-up"),
+        ("cost.csv", "Part prices"), ("lcsc_parts.csv", "嘉立创 part library read"),
+        ("lcsc_parts.md", "嘉立创 part library read, readable"), ("sim_report.md", "Simulation report"),
+        ("lceda_report.md", "嘉立创EDA rule-check report"))]))
+    out.append(category("design", "设计文件 · Design files",
+                        "The KiCad boards before and after routing, BOMs, netlists and build reports. "
+                        "Open the KiCad board in KiCad 10.", secs))
+
+    # Enclosure: printable STL, OpenSCAD sources, renders.
+    secs = [section("Enclosure · 外壳", [(p, w) for p, w in (
+        ("case/README.md", "Case description and regenerate steps"),
+        ("case/uno_case.step", "Case, named solids (STEP)"), ("case/uno_case_ai.step", "AI-card case, named solids (STEP)"),
+        ("case/uno_case.scad", "OpenSCAD source"), ("case/uno_case_ai.scad", "OpenSCAD source, AI card"),
+        ("case/uno_case_half_a.stl", "Shell A, printable"), ("case/uno_case_half_b.stl", "Shell B, printable"),
+        ("case/uno_case_lid.stl", "Heat-sink lid"), ("case/uno_case_fan_guard.stl", "Fan guard"),
+        ("case/uno_case_fan.stl", "Fan placeholder"),
+        ("case/uno_case_ai_half_a.stl", "Shell A, printable (AI case)"),
+        ("case/uno_case_ai_half_b.stl", "Shell B, printable (AI case)"),
+        ("case/uno_case_ai_lid.stl", "Heat-sink lid (AI case)"), ("case/uno_case_ai_fan_guard.stl", "Fan guard (AI case)"),
+        ("case/uno_case_ai_door.stl", "Door for the accelerator (AI case)"), ("case/uno_case_ai_fan.stl", "Fan placeholder (AI case)"),
+        ("case/uno_case_dimensions.png", "Dimensions render"), ("case/uno_case_assembly.png", "Assembly render"),
+        ("case/uno_case_open.png", "Open render"), ("case/uno_case_exploded.png", "Exploded render"),
+        ("case/uno_case_detail.png", "Fan-guard detail"), ("case/uno_case_ai_dimensions.png", "Dimensions render (AI case)"),
+        ("case/uno_case_ai_assembly.png", "Assembly render (AI case)"),
+        ("case/uno_case_ai_underside.png", "Door, from below (AI case)"),
+        ("case/uno_case_ai_exploded.png", "Exploded render (AI case)"), ("case/uno_case_ai_detail.png", "Fan-guard detail (AI case)"))])]
+
+    out.append(category("case", "外壳 · Enclosure",
+                        "STL parts for printing, OpenSCAD sources and renders; the STEP and DXF files "
+                        "are under Mechanical.", secs))
+
+    # Documents.
+    secs = [section("Documents", [(p, w) for p, w in (
+        ("README.md", "Project README"), ("量产差距清单.md", "Gap list to production, answering the fabricator's review"),
+        ("首件打样方案.md", "First-article plan: order batches, blockers, bench checks"),
+        ("mechanical/README.md", "Mechanical files, and the DWG note"), ("case/README.md", "Case description"),
+        ("flyer/unobox_flyer.pdf", "Flyer: the box"), ("flyer/uno_flyer.pdf", "Flyer: the boards"),
+        ("si_report.md", "Signal-integrity report"), ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"))])]
+    out.append(category("docs", "文档 · Documents",
+                        "The write-ups: production gaps, first-article plan, READMEs and flyers.", secs))
+    return out
+
+
 def viewer_drivers():
     """The out-of-tree modules and what each drives, for the viewer's System tab. A test checks these
     names against src/Kbuild, so the page cannot list a module the build does not make."""
@@ -888,6 +1027,7 @@ def main():
     data["bom"] = viewer_bom(boards)
     data["case_ai"] = ai
     data["jlc"] = viewer_jlc(boards)
+    data["files"] = viewer_files(boards, sch)
     data["revision"] = REVISION
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
     # The company mark travels inside the page: the viewer is one file, and `make site` copies only

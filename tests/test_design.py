@@ -1689,8 +1689,61 @@ def test_the_viewer_has_a_jialichuang_tab_of_its_own():
 
 def test_the_site_copy_carries_the_order_files():
     text = open(os.path.join(os.path.dirname(__file__), "..", "Makefile"), encoding="utf-8").read()
-    for pattern in ("jialichuang/*/*.zip", "jialichuang/*/*.csv", "jialichuang/*/*.md", "jialichuang/*.pdf"):
+    for pattern in ("jialichuang/*/*.zip", "jialichuang/*/*.csv", "jialichuang/*/*.md", "jialichuang/*.pdf",
+                    "mechanical/*", "case/*.stl", "*/kicad/*.kicad_pcb", "routed/*.kicad_pcb"):
         assert pattern in text, pattern
+
+
+def test_the_viewer_has_a_unified_downloads_tab():
+    """One tab lists every downloadable file: the template carries the view, and the generated page
+    names only files that exist on disk, with the mechanical STEP and DXF files among them."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert '["files", "Downloads", null]' in page and "function renderFiles()" in page
+    html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    cats = {c["id"]: c for c in data["files"]}
+    for c in data["files"]:                             # a file may show in two categories (a README, a report),
+        paths = [f["path"] for s in c["sections"] for f in s["files"]]
+        assert len(paths) == len(set(paths)), (c["id"], "a file is listed twice in one category")
+    for p in [f["path"] for c in data["files"] for s in c["sections"] for f in s["files"]]:
+        assert os.path.exists(os.path.join(model.ROOT, p)), p
+    mech = [f["path"] for s in cats["mech"]["sections"] for f in s["files"]]
+    for slug in SCHEMATIC_BOARDS:
+        assert f"mechanical/{slug}.step" in mech, slug
+        assert f"mechanical/{slug}-outline.dxf" in mech, slug
+    assert "mechanical/uno_case.step" in mech and "mechanical/uno_case_ai.step" in mech
+    for group in ("sch", "fab", "design", "case", "docs"):
+        assert group in cats and cats[group]["sections"], group
+
+
+def test_the_mechanical_files_are_real_exports():
+    """mechanical/ holds a STEP and an outline DXF for all six boards and STEP plus DXF outlines for
+    the enclosure: STEP files are ISO-10303-21 with named solids, DXF files are AutoCAD text DXFs."""
+    mech = os.path.join(model.ROOT, "mechanical")
+    for slug in SCHEMATIC_BOARDS:
+        step = open(os.path.join(mech, slug + ".step"), encoding="ascii", errors="replace").read(2000)
+        assert "ISO-10303-21;" in step, slug
+        dxf = open(os.path.join(mech, slug + "-outline.dxf"), encoding="ascii", errors="replace").read(4000)
+        assert "SECTION" in dxf and "ENTITIES" in dxf, slug
+    for case_name in ("uno_case", "uno_case_ai"):
+        text = open(os.path.join(mech, case_name + ".step"), encoding="ascii", errors="replace").read()
+        assert "ISO-10303-21;" in text and "MANIFOLD_SOLID_BREP" in text, case_name
+        assert "SECTION" in open(os.path.join(mech, case_name + "-outline.dxf"), encoding="ascii", errors="replace").read(4000)
+    assert "DWG" in open(os.path.join(mech, "README.md"), encoding="utf-8").read()
+
+
+def test_the_schematic_is_drawn_in_standard_style():
+    """The generated sheets show pin names inside the symbols, draw supply nets as KiCad power
+    symbols with one PWR_FLAG per net, and keep the no-connect crosses and net labels."""
+    kdir = os.path.join(model.ROOT, "capture-board", "kicad")
+    root = open(os.path.join(kdir, "uno_capture.kicad_sch"), encoding="utf-8").read()
+    text = "".join(open(os.path.join(kdir, f), encoding="utf-8").read()
+                   for f in re.findall(r'\(property "Sheetfile" "([^"]+)"', root))
+    assert "(power global)" in text and "uno:PWR_FLAG" in text
+    assert re.search(r'\(pin_names \(offset 0\.508\)\)', text), "box pin names must be shown"
+    assert '(name "GND"' in text or '(name "VCAM"' in text, "pin names inside the box name the net"
+    assert "(no_connect " in text and "(global_label " in text
+    assert "(rectangle (start -2.54 1.016)" in text, "resistors are drawn as a rectangle"
 
 
 # ---- BOM cost ----
@@ -2505,11 +2558,11 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
 
 
 def test_the_specctra_files_sit_in_one_folder():
-    """The router's Specctra export of every board goes to 原理图/, one folder apart from the routed
-    boards, so all the .dsn files are found together."""
-    assert route.dsn_path("uno_capture") == os.path.join(route.ROOT, "原理图", "uno_capture.dsn")
+    """The router's Specctra export of every board goes to router/, one folder apart from the routed
+    boards, so all the .dsn files are found together; it is not the schematic folder."""
+    assert route.dsn_path("uno_capture") == os.path.join(route.ROOT, "router", "uno_capture.dsn")
     for slug in route.BOARDS:
-        assert os.path.dirname(route.dsn_path(slug)) == os.path.join(route.ROOT, "原理图")
+        assert os.path.dirname(route.dsn_path(slug)) == os.path.join(route.ROOT, "router")
 
 
 def test_the_router_is_not_given_vias_of_a_net_it_is_not_told_of(monkeypatch):
@@ -3881,7 +3934,7 @@ def test_every_board_has_a_review_schematic(slug, folder):
     assert files, slug
     for f in files:
         text = open(os.path.join(kdir, f), encoding="utf-8").read()
-        assert "(global_label " in text, f
+        assert "(global_label " in text or "(power global)" in text, f
         svg = os.path.join(kdir, "sch", f[:-len(".kicad_sch")] + ".svg")
         assert os.path.exists(svg) and open(svg, encoding="utf-8").read(200).find("<svg") >= 0, svg
     assert os.path.exists(os.path.join(kdir, "sch", slug + "_00_index.svg")), slug

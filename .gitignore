@@ -5,9 +5,8 @@ fp-info-cache
 .DS_Store
 fab/
 _site/
-原理图/*.dsn
-原理图/*.router/
-原理图/*.step
+router/*.dsn
+router/*.router/
 routed/*.ses
 routed/*.log
 viewer/3d/

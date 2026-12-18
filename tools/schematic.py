@@ -3,12 +3,20 @@
 The boards were generated from the Python in tools/ and never had a schematic; a reviewer
 who asked for one got a Specctra .dsn.  This writes one KiCad 10 schematic per board: a root
 sheet of sheet symbols and one sheet per functional block (Power, Connectors, CAN, Cameras,
-...).  Every part is drawn as a box with its pin numbers, and each pin ends in a global label
-naming its net, so connectivity is read by label name exactly as the generator defines it.
+...), drawn in the usual KiCad style:
 
-It is a review drawing of the nets, not a circuit captured in symbols: there are no op-amp
-triangles or resistor zig-zags, and it is derived from the same Board as the PCB, so it can
-confirm the layout matches the intent but cannot catch a mistake in the intent itself.
+  * every part is a box with the pin names inside (the net the pin joins, or NC) and the pin
+    numbers outside on the pin line;
+  * two-pin passives get their own glyph: a rectangle for a resistor, two plates for a
+    capacitor, a crossed rectangle for a ferrite or inductor, a diode triangle for an LED;
+  * a pin on a supply net ends in a KiCad power symbol (the GND ground, an arrow for every
+    other rail) instead of a text label, and each supply net carries one PWR_FLAG so KiCad's
+    electrical rule check sees the net driven;
+  * every other pin ends in a global label naming its net, and an open pin in a no-connect
+    cross.  Connectivity is read by name exactly as the generator defines it.
+
+It is a review drawing derived from the same Board as the PCB, so it can confirm the layout
+matches the intent but cannot catch a mistake in the intent itself.
 
 `write` also runs kicad-cli on the result: the netlist exported from the schematic is
 compared net for net with the board's nets (a board whose schematic does not round-trip stops
@@ -27,10 +35,11 @@ from model import REVISION, ROOT, atomic_write, err
 
 GRID = 1.27
 PIN_LEN = 2.54            # symbol pin length
-STUB = 2.54               # wire from the pin end to the net label
+STUB = 2.54               # wire from the pin end to the net label or power symbol
 PITCH = 2.54              # pin spacing down a side
-BODY_W = 12.7             # symbol body width, small parts
-BODY_W_BIG = 17.78        # symbol body width, 9 pins and more
+BODY_MIN = 10.16          # narrowest box symbol (half the longest pin names fit at this width)
+CHAR_W = 1.15             # width of one character of a 1.27 mm pin name
+BODY_H = 5.08             # box height beyond the pin rows, and the glyph body height
 PAGE_W = 594.0            # drawing sheet: A2 landscape, taller if the block needs it
 PAGE_H = 420.0
 MARGIN = 15.24
@@ -61,6 +70,7 @@ KEY_PAGE = {"FPGA": "FPGA", "SOM": "Module", "CAN": "CAN", "CAN_ESD": "CAN", "RS
             "EEPROM": "Control", "PDCTL": "USB", "MAYA": "Wireless", "USBC": "USB", "XTAL25": "Cameras"}
 POWER_NETS = {"GND", "VCAM", "VBAT", "VBAT_P", "VBAT_F", "VBUS", "VPH_PWR"}
 PASSIVE = {"C", "R", "FB"}
+GLYPH_OF_KEY = {"R": "resistor", "C": "capacitor", "FB": "ferrite", "LED": "diode"}
 
 
 def is_power(net):
@@ -116,6 +126,11 @@ def snap(v):
     return math.ceil(round(v / GRID, 6) - 1e-9) * GRID
 
 
+def snap2(v):
+    """Up to a multiple of 2.54: a box centred on the grid has its pin ends on the grid too."""
+    return math.ceil(round(v / (2 * GRID), 6) - 1e-9) * 2 * GRID
+
+
 def num(v):
     v = round(v, 4)
     return str(int(v)) if v == int(v) else f"{v:.4f}".rstrip("0").rstrip(".")
@@ -149,17 +164,85 @@ def child(node, key):
 
 # ---------------------------------------------------------------- symbols
 
-class Shape:
-    """The box symbol for one set of pin numbers: pins down the left and right side."""
+def pins_of(p):
+    return sorted(set(p.pins) | set(p.nc), key=natural)
 
-    def __init__(self, lib_id, pins):
-        self.lib_id, self.pins = lib_id, list(pins)
+
+def pin_names(p):
+    """What each pin is called inside the symbol: its net's name, or NC for an open pin."""
+    return tuple((p.pins.get(pin) or "NC") for pin in pins_of(p))
+
+
+def glyph_kind(p):
+    """The glyph for a two-pin passive, or box for everything else."""
+    if len(pins_of(p)) != 2:
+        return "box"
+    if p.key in GLYPH_OF_KEY:
+        return GLYPH_OF_KEY[p.key]
+    if p.key.startswith("L"):
+        return "ferrite"                     # every L* part is an inductor or ferrite bead
+    return "box"
+
+
+def pwr_id(net):
+    """The library id of the power symbol for one supply net; the pin name is the net."""
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", net)
+    if not safe[:1].isalpha():
+        safe = "N" + safe
+    return "uno:PWR_" + safe
+
+
+def pwr_gnd(net):
+    return net == "GND"
+
+
+def power_rot(net, side):
+    """How a power symbol is turned to point away from a pin on the given side (-1 left, +1
+    right).  At rotation 0 the GND glyph points down and a rail arrow points up; the glyph is
+    rotated so it points outward along the wire."""
+    if pwr_gnd(net):
+        return 270 if side < 0 else 90
+    return 90 if side < 0 else 270
+
+
+def power_len(net):
+    """Room the power symbol needs outward from the pin end: its glyph, a gap and its name."""
+    return snap(2.54 + 1.0 + len(net) * CHAR_W + 1.0)
+
+
+def label_width(net):
+    return snap(len(net) * 0.95 + 3.0) if net else 0.0
+
+
+def out_width(net):
+    """Room a pin needs outside the body: a power symbol for a supply net, else its label."""
+    if not net:
+        return 0.0
+    return power_len(net) if is_power(net) else label_width(net)
+
+
+class Shape:
+    """One library symbol.  A box has pins down the left and right, with the pin names shown
+    inside, and is shared by every part with the same pins under the same names; a two-pin
+    passive is drawn as its own glyph with the pin names and numbers hidden."""
+
+    def __init__(self, lib_id, pins, names, kind="box"):
+        self.lib_id, self.pins, self.kind = lib_id, list(pins), kind
+        self.names = dict(zip(self.pins, names))
         n = len(self.pins)
-        half = (n + 1) // 2
-        self.left, self.right = self.pins[:half], self.pins[half:]
-        self.rows = max(len(self.left), len(self.right), 1)
-        self.body_w = BODY_W if n <= 8 else BODY_W_BIG
-        self.h = (self.rows - 1) * PITCH + 2 * 2.54
+        if kind == "box":
+            half = (n + 1) // 2
+            self.left, self.right = self.pins[:half], self.pins[half:]
+            self.rows = max(len(self.left), len(self.right), 1)
+            lw = max((len(self.names[p]) for p in self.left), default=0)
+            rw = max((len(self.names[p]) for p in self.right), default=0)
+            self.body_w = snap2(max(BODY_MIN, (lw + rw) * CHAR_W + 3.81))
+            self.h = (self.rows - 1) * PITCH + BODY_H
+        else:
+            self.left, self.right = [self.pins[0]], [self.pins[1]]
+            self.rows = 1
+            self.body_w = 2.54                # pin reach = body_w/2 + PIN_LEN = 3.81
+            self.h = BODY_H
 
     def pin_xy(self, pin, ox, oy):
         """Schematic position of a pin's connection point (y grows down on the sheet) and the
@@ -174,47 +257,138 @@ class Shape:
 
     def lib(self):
         x, y = self.body_w / 2, self.h / 2
-        lines = [f'  (symbol {q(self.lib_id)}',
-                 '    (pin_names (offset 0.508) (hide yes))',
-                 '    (exclude_from_sim no) (in_bom yes) (on_board yes)',
+        stem = self.lib_id.split(":")[1]
+        head = [f'  (symbol {q(self.lib_id)}']
+        if self.kind == "box":
+            head.append('    (pin_names (offset 0.508))')
+        else:
+            head += ['    (pin_numbers (hide yes))', '    (pin_names (offset 0.508) (hide yes))']
+        head += ['    (exclude_from_sim no) (in_bom yes) (on_board yes)',
                  '    (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))',
                  '    (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))',
                  '    (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
                  '    (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
-                 f'    (symbol {q(self.lib_id.split(":")[1] + "_0_1")}',
-                 f'      (rectangle (start {num(-x)} {num(y)}) (end {num(x)} {num(-y)})',
-                 '        (stroke (width 0.254) (type default)) (fill (type background)))',
-                 '    )',
-                 f'    (symbol {q(self.lib_id.split(":")[1] + "_1_1")}']
-        for side, col in ((-1, self.left), (1, self.right)):
-            for i, pin in enumerate(col):
-                py = (len(col) - 1) * PITCH / 2 - i * PITCH
-                px = side * (self.body_w / 2 + PIN_LEN)
+                 f'    (symbol {q(stem + "_0_1")}']
+        if self.kind == "box":
+            head += [f'      (rectangle (start {num(-x)} {num(y)}) (end {num(x)} {num(-y)})',
+                     '        (stroke (width 0.254) (type default)) (fill (type background)))']
+        else:
+            head += self.glyph()
+        head += ['    )', f'    (symbol {q(stem + "_1_1")}']
+        if self.kind == "box":
+            for side, col in ((-1, self.left), (1, self.right)):
+                for i, pin in enumerate(col):
+                    py = (len(col) - 1) * PITCH / 2 - i * PITCH
+                    px = side * (self.body_w / 2 + PIN_LEN)
+                    rot = 0 if side < 0 else 180
+                    head += [f'      (pin passive line (at {num(px)} {num(py)} {rot}) (length {num(PIN_LEN)})',
+                             f'        (name {q(self.names[pin])} (effects (font (size 1.27 1.27))))',
+                             f'        (number {q(pin)} (effects (font (size 1.0 1.0)))))']
+        else:
+            length = {"resistor": 1.27, "ferrite": 1.27, "capacitor": 3.175, "diode": 2.54}[self.kind]
+            for side, pin in ((-1, self.left[0]), (1, self.right[0])):
+                px = side * 3.81
                 rot = 0 if side < 0 else 180
-                lines += [f'      (pin passive line (at {num(px)} {num(py)} {rot}) (length {num(PIN_LEN)})',
-                          '        (name "~" (effects (font (size 1.0 1.0))))',
-                          f'        (number {q(pin)} (effects (font (size 1.0 1.0)))))']
-        lines += ['    )', '  )']
-        return "\n".join(lines)
+                head += [f'      (pin passive line (at {num(px)} 0 {rot}) (length {num(length)})',
+                         '        (name "~" (effects (font (size 1.27 1.27))))',
+                         f'        (number {q(pin)} (effects (font (size 1.0 1.0)))))']
+        head += ['    )', '  )']
+        return "\n".join(head)
+
+    def glyph(self):
+        """The drawing of a two-pin passive, in symbol coordinates (y up)."""
+        stroke = '        (stroke (width 0.254) (type default)) (fill (type none)))'
+        if self.kind == "resistor":
+            return ['      (rectangle (start -2.54 1.016) (end 2.54 -1.016)', stroke]
+        if self.kind == "ferrite":
+            return ['      (rectangle (start -2.54 1.27) (end 2.54 -1.27)', stroke,
+                    '      (polyline (pts (xy -2.54 -1.27) (xy 2.54 1.27))',
+                    '        (stroke (width 0.254) (type default)) (fill (type none)))']
+        if self.kind == "capacitor":
+            return ['      (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))',
+                    '        (stroke (width 0.4) (type default)) (fill (type none)))',
+                    '      (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))',
+                    '        (stroke (width 0.4) (type default)) (fill (type none)))']
+        # diode: a triangle pointing at a bar
+        return ['      (polyline (pts (xy -1.27 -1.27) (xy -1.27 1.27) (xy 1.27 0) (xy -1.27 -1.27))',
+                stroke,
+                '      (polyline (pts (xy 1.27 -1.27) (xy 1.27 1.27))',
+                '        (stroke (width 0.254) (type default)) (fill (type none)))']
 
 
-def pins_of(p):
-    return sorted(set(p.pins) | set(p.nc), key=natural)
+def power_lib(net):
+    """A KiCad power symbol for one supply net: the GND ground glyph, or an arrow for a rail.
+    Its hidden power_in pin is named after the net, which is what names the net."""
+    stem = pwr_id(net).split(":")[1]
+    gnd = pwr_gnd(net)
+    vx = 0
+    vy = -3.81 if gnd else 3.81
+    if gnd:
+        pts = "(pts (xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27))"
+        prot = 270
+    else:
+        pts = "(pts (xy 0 0) (xy 0 1.27) (xy -1.27 1.27) (xy 0 2.54) (xy 1.27 1.27) (xy 0 1.27))"
+        prot = 90
+    return "\n".join([
+        f'  (symbol {q("uno:" + stem)}',
+        '    (power global)',
+        '    (pin_numbers (hide yes))',
+        '    (pin_names (offset 0) (hide yes))',
+        '    (exclude_from_sim no) (in_bom yes) (on_board yes)',
+        '    (property "Reference" "#PWR" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        f'    (property "Value" {q(net)} (at {num(vx)} {num(vy)} 0) (effects (font (size 1.27 1.27))))',
+        '    (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        '    (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        f'    (symbol {q(stem + "_0_1")}',
+        f'      (polyline {pts}',
+        '        (stroke (width 0) (type default)) (fill (type none)))',
+        '    )',
+        f'    (symbol {q(stem + "_1_1")}',
+        f'      (pin power_in line (at 0 0 {prot}) (length 0)',
+        f'        (name {q(net)} (effects (font (size 1.27 1.27))))',
+        '        (number "1" (effects (font (size 1.27 1.27)))))',
+        '    )',
+        '  )'])
 
 
-def label_width(net):
-    return snap(len(net) * 0.95 + 3.0) if net else 0.0
+def flag_lib():
+    """KiCad's PWR_FLAG: a hidden power_out pin on a pennant, which tells ERC a supply net has
+    a driver.  It is a power symbol itself (reference #FLG) and never reaches the netlist."""
+    return "\n".join([
+        '  (symbol "uno:PWR_FLAG"',
+        '    (power global)',
+        '    (pin_numbers (hide yes))',
+        '    (pin_names (offset 0) (hide yes))',
+        '    (exclude_from_sim no) (in_bom yes) (on_board yes)',
+        '    (property "Reference" "#FLG" (at 0 1.905 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        '    (property "Value" "PWR_FLAG" (at 0 3.81 0) (effects (font (size 1.27 1.27))))',
+        '    (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        '    (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))',
+        '    (symbol "PWR_FLAG_0_1"',
+        '      (polyline (pts (xy 0 0) (xy 0 1.27) (xy -1.016 1.905) (xy 0 2.54) (xy 1.016 1.905) (xy 0 1.27))',
+        '        (stroke (width 0) (type default)) (fill (type none)))',
+        '    )',
+        '    (symbol "PWR_FLAG_1_1"',
+        '      (pin power_out line (at 0 0 90) (length 0)',
+        '        (name "~" (effects (font (size 1.27 1.27))))',
+        '        (number "1" (effects (font (size 1.27 1.27)))))',
+        '    )',
+        '  )'])
+
+
+def pins_of_tuple(p):
+    return tuple(pins_of(p))
 
 
 # ---------------------------------------------------------------- placement
 
 def layout(parts, shapes):
-    """Shelf-pack the parts of one page. Returns [(part, ox, oy, shape)] and the sheet height."""
+    """Shelf-pack the parts of one page. Returns ([(part, ox, oy, shape)], bottom)."""
     items = []
     for p in parts:
-        s = shapes[pins_of_tuple(p)]
-        lw = max((label_width(p.pins.get(pin)) for pin in s.left if p.pins.get(pin)), default=0.0)
-        rw = max((label_width(p.pins.get(pin)) for pin in s.right if p.pins.get(pin)), default=0.0)
+        s = shapes[(glyph_kind(p), pins_of_tuple(p), pin_names(p))]
+        lw = max((out_width(p.pins.get(pin)) for pin in s.left), default=0.0)
+        rw = max((out_width(p.pins.get(pin)) for pin in s.right), default=0.0)
         w = s.body_w + 2 * (PIN_LEN + STUB) + lw + rw
         h = TEXT_H + s.h + TEXT_B
         items.append((p, s, w, h, lw))
@@ -231,27 +405,50 @@ def layout(parts, shapes):
         x += w + GAP_X
         shelf = max(shelf, h)
         bottom = max(bottom, y + h)
-    return placed, max(PAGE_H, bottom + MARGIN)
+    return placed, bottom
 
 
-def pins_of_tuple(p):
-    return tuple(pins_of(p))
+def place_flags(nets, top):
+    """Lay the page's PWR_FLAG groups out in rows below the parts: flag, wire down, wire right
+    and a global label naming the net.  Returns ([(net, x, y)], bottom)."""
+    placed, x, y, bottom = [], MARGIN, top + 6.35, top
+    for net in nets:
+        w = 5.08 + max(label_width(net), 2.54) + GAP_X
+        if x + w > PAGE_W - MARGIN and x > MARGIN:
+            x, y = MARGIN, y + 12.7
+        placed.append((net, x, y))
+        x += w
+        bottom = max(bottom, y + 2.54 + 3.81)
+    return placed, bottom
 
 
-def sheet_text(slug, b, name, placed, height, shapes, project):
-    lines = ["(kicad_sch", "  (version 20250114)", '  (generator "unoshardware")', '  (generator_version "10.0")',
+def sheet_text(slug, b, name, placed, flags, height, shapes, project):
+    lines = ["(kicad_sch", "  (version 20250114)", '  (generator "unosch")', '  (generator_version "10.0")',
              f'  (uuid {q(uid(slug, "file", name))})', f'  (paper "User" {num(PAGE_W)} {num(height)})',
-             f'  (title_block (title {q(slug + " - " + name + " (generated from tools/)")}) (rev {q(REVISION)})',
-             '    (comment 1 "Review drawing: parts are boxes, connectivity is by global net label. Not a captured schematic."))',
+             f'  (title_block (title {q(slug + " - " + name)}) (rev {q(REVISION)})',
+             '    (comment 1 "Review schematic generated from the board description in tools/."))',
              "  (lib_symbols"]
+    pwr_set = set()
+    for p, _, _, _ in placed:
+        for pin in pins_of(p):
+            net = p.pins.get(pin)
+            if net and is_power(net):
+                pwr_set.add(net)
+    pwr_nets = sorted(pwr_set, key=natural)
     used = []
-    for p, ox, oy, s in placed:
+    for _, _, _, s in placed:
         if s.lib_id not in used:
             used.append(s.lib_id)
     for sid in sorted(used):
         shape = next(s for s in shapes.values() if s.lib_id == sid)
         lines.append(shape.lib())
+    for net in pwr_nets:
+        if pwr_id(net) not in used:
+            lines.append(power_lib(net))
+    if flags:
+        lines.append(flag_lib())
     lines.append("  )")
+    npwr = 0
     for p, ox, oy, s in placed:
         puid = uid(slug, "part", p.ref)
         lines += ["  (symbol", f"    (lib_id {q(s.lib_id)})", f"    (at {num(ox)} {num(oy)} 0)", "    (unit 1)",
@@ -273,7 +470,31 @@ def sheet_text(slug, b, name, placed, height, shapes, project):
         for pin in pins_of(p):
             x, y, side = s.pin_xy(pin, ox, oy)
             net = p.pins.get(pin)
-            if net:
+            if net and is_power(net):
+                ex = x + side * STUB
+                npwr += 1
+                ref = f"#PWR{npwr:03d}"
+                rot = power_rot(net, side)
+                dist = 2.54 + 0.6 + len(net) * CHAR_W / 2
+                tx = ex + side * dist
+                lines += [f"  (wire (pts (xy {num(x)} {num(y)}) (xy {num(ex)} {num(y)}))",
+                          f"    (stroke (width 0) (type default)) (uuid {q(uid(slug, 'wire', p.ref, pin))}))",
+                          "  (symbol", f"    (lib_id {q(pwr_id(net))})", f"    (at {num(ex)} {num(y)} {rot})",
+                          "    (unit 1)", "    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)",
+                          f"    (uuid {q(uid(slug, 'pwr', p.ref, pin))})",
+                          f"    (property \"Reference\" {q(ref)} (at {num(ex)} {num(y)} 0)",
+                          "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                          f"    (property \"Value\" {q(net)} (at {num(tx)} {num(y)} 90)",
+                          "      (effects (font (size 1.27 1.27))))",
+                          f"    (property \"Footprint\" \"\" (at {num(ex)} {num(y)} 0)",
+                          "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                          f"    (property \"Datasheet\" \"\" (at {num(ex)} {num(y)} 0)",
+                          "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                          f"    (pin \"1\" (uuid {q(uid(slug, 'pwrpin', p.ref, pin))}))",
+                          "    (instances", f"      (project {q(project)}",
+                          f"        (path {q('/' + uid(slug, 'root') + '/' + uid(slug, 'sheet', name))}",
+                          f"          (reference {q(ref)}) (unit 1)))", "    )", "  )"]
+            elif net:
                 ex = x + side * STUB
                 lines += [f"  (wire (pts (xy {num(x)} {num(y)}) (xy {num(ex)} {num(y)}))",
                           f"    (stroke (width 0) (type default)) (uuid {q(uid(slug, 'wire', p.ref, pin))}))",
@@ -284,16 +505,42 @@ def sheet_text(slug, b, name, placed, height, shapes, project):
                           "      (effects (font (size 1.27 1.27)) (hide yes))))"]
             else:
                 lines.append(f"  (no_connect (at {num(x)} {num(y)}) (uuid {q(uid(slug, 'nc', p.ref, pin))}))")
+    for i, (net, fx, fy) in enumerate(flags, 1):
+        ref = f"#FLG{i:03d}"
+        lines += ["  (symbol", "    (lib_id \"uno:PWR_FLAG\")", f"    (at {num(fx)} {num(fy)} 0)", "    (unit 1)",
+                  "    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)",
+                  f"    (uuid {q(uid(slug, 'flag', net))})",
+                  f"    (property \"Reference\" {q(ref)} (at {num(fx)} {num(fy)} 0)",
+                  "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                  f"    (property \"Value\" \"PWR_FLAG\" (at {num(fx)} {num(fy - 3.81)} 0)",
+                  "      (effects (font (size 1.27 1.27))))",
+                  f"    (property \"Footprint\" \"\" (at {num(fx)} {num(fy)} 0)",
+                  "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                  f"    (property \"Datasheet\" \"\" (at {num(fx)} {num(fy)} 0)",
+                  "      (effects (font (size 1.27 1.27)) (hide yes)))",
+                  f"    (pin \"1\" (uuid {q(uid(slug, 'flagpin', net))}))",
+                  "    (instances", f"      (project {q(project)}",
+                  f"        (path {q('/' + uid(slug, 'root') + '/' + uid(slug, 'sheet', name))}",
+                  f"          (reference {q(ref)}) (unit 1)))", "    )", "  )",
+                  f"  (wire (pts (xy {num(fx)} {num(fy)}) (xy {num(fx)} {num(fy + 2.54)}))",
+                  f"    (stroke (width 0) (type default)) (uuid {q(uid(slug, 'flagwire', net, 1))}))",
+                  f"  (wire (pts (xy {num(fx)} {num(fy + 2.54)}) (xy {num(fx + 2.54)} {num(fy + 2.54)}))",
+                  f"    (stroke (width 0) (type default)) (uuid {q(uid(slug, 'flagwire', net, 2))}))",
+                  f"  (global_label {q(net)} (shape passive) (at {num(fx + 2.54)} {num(fy + 2.54)} 0)",
+                  "    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))",
+                  f"    (uuid {q(uid(slug, 'flaglabel', net))})",
+                  f"    (property \"Intersheetrefs\" \"${{INTERSHEET_REFS}}\" (at {num(fx + 2.54)} {num(fy + 2.54)} 0)",
+                  "      (effects (font (size 1.27 1.27)) (hide yes))))"]
     lines += ["  (sheet_instances (path \"/\" (page \"1\")))", ")", ""]
     return "\n".join(lines)
 
 
 def root_text(slug, b, pages, project):
     per_row, cw, ch = 4, 101.6, 38.1
-    lines = ["(kicad_sch", "  (version 20250114)", '  (generator "unoschardware")', '  (generator_version "10.0")',
+    lines = ["(kicad_sch", "  (version 20250114)", '  (generator "unosch")', '  (generator_version "10.0")',
              f'  (uuid {q(uid(slug, "root"))})', '  (paper "A3")',
-             f"  (title_block (title {q(slug + ' - schematic (generated from tools/)')}) (rev {q(REVISION)})",
-             '    (comment 1 "Blocks on this sheet are pages of the same netlist; every pin ends in a global net label."))',
+             f"  (title_block (title {q(slug + ' - schematic')}) (rev {q(REVISION)})",
+             '    (comment 1 "Sheets are pages of one netlist, generated from the board description in tools/."))',
              "  (lib_symbols)"]
     for i, (name, fname) in enumerate(pages):
         x = 25.4 + (i % per_row) * cw
@@ -321,6 +568,25 @@ def blocks(b):
             continue
         by.setdefault(page_of(p), []).append(p)
     return [(name, by[name]) for name in PAGE_ORDER if name in by]
+
+
+def power_flags(pages):
+    """net -> the page that carries its PWR_FLAG: the page with the most pins on that net,
+    the earlier page on a tie.  Every supply net gets one flag, so ERC sees it driven."""
+    counts = []
+    for name, parts in pages:
+        c = {}
+        for p in parts:
+            for net in p.pins.values():
+                if net and is_power(net):
+                    c[net] = c.get(net, 0) + 1
+        counts.append((name, c))
+    nets = sorted({n for _, c in counts for n in c}, key=natural)
+    flags = {}
+    for net in nets:
+        best = max(counts, key=lambda nc: (nc[1].get(net, 0), -[n for n, _ in counts].index(nc[0])))
+        flags.setdefault(best[0], []).append(net)
+    return flags
 
 
 # ---------------------------------------------------------------- verify
@@ -375,16 +641,20 @@ def write(b):
     folder = os.path.join(ROOT, b.folder, "kicad")
     shapes = {}
     for p in b.parts:
-        key = pins_of_tuple(p)
-        if key and key not in shapes:
-            shapes[key] = Shape(f"uno:BX{len(shapes)}", key)
+        key = (glyph_kind(p), pins_of_tuple(p), pin_names(p))
+        if pins_of(p) and key not in shapes:
+            shapes[key] = Shape(f"uno:BX{len(shapes)}", key[1], key[2], key[0])
     pages = []
     project = b.slug
-    for name, parts in blocks(b):
+    page_blocks = blocks(b)
+    flag_map = power_flags(page_blocks)
+    for name, parts in page_blocks:
         fname = f"{b.slug}_{len(pages) + 1:02d}_{re.sub(r'[^a-z0-9]+', '_', name.lower())}.kicad_sch"
-        placed, height = layout(parts, shapes)
+        placed, bottom = layout(parts, shapes)
+        flags, fbottom = place_flags(flag_map.get(name, []), bottom + GAP_Y)
+        height = max(PAGE_H, fbottom + MARGIN)
         atomic_write(os.path.join(folder, fname),
-                     sheet_text(b.slug, b, name, placed, height, shapes, project))
+                     sheet_text(b.slug, b, name, placed, flags, height, shapes, project))
         pages.append((name, fname))
     root = os.path.join(folder, b.slug + ".kicad_sch")
     atomic_write(root, root_text(b.slug, b, pages, project))

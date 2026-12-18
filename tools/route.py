@@ -1765,9 +1765,9 @@ KEPT = (".kicad_pcb", ".kicad_pro", ".kicad_dru", ".drc.json", "_top.png", "_bot
 
 
 def dsn_path(slug):
-    """The board's Specctra design file. All of them sit in 原理图/, one folder apart from the
+    """The board's Specctra design file. All of them sit in router/, one folder apart from the
     routed boards, so the router's exports are found in one place."""
-    return os.path.join(ROOT, "原理图", slug + ".dsn")
+    return os.path.join(ROOT, "router", slug + ".dsn")
 
 
 def route(slug, minutes):
