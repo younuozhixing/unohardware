@@ -499,10 +499,10 @@ module lid() difference() {{
                 translate([X0, Y0, ZT + LID - 0.1]) cube([X1 - X0, Y1 - Y0, FIN - {FIN_TAPER} + 0.1]);
                 translate([X0 + 4 + {FIN_TAPER}, Y0, ZT + LID]) cube([X1 - X0 - 8 - {2 * FIN_TAPER}, Y1 - Y0, FIN + 0.01]);
             }}
-            for (i = [0 : FIN_N - 1])                               // fins with a half-round top edge
-                intersection() {{
+            union() for (i = [0 : FIN_N - 1])                       // fins with a half-round top edge
+                union() {{
                     translate([X0 + 4, CY + (i - (FIN_N - 1) / 2) * FIN_P - FIN_T / 2, ZT + LID - 0.01])
-                        cube([X1 - X0 - 8, FIN_T, FIN + 0.01]);
+                        cube([X1 - X0 - 8, FIN_T, FIN - FIN_T / 2 + 0.01]);
                     translate([X0 + 4, CY + (i - (FIN_N - 1) / 2) * FIN_P, ZT + LID + FIN - FIN_T / 2])
                         rotate([0, 90, 0]) cylinder(r = FIN_T / 2, h = X1 - X0 - 8, $fn = 16);
                 }}

@@ -5,7 +5,9 @@ fp-info-cache
 .DS_Store
 fab/
 _site/
-routed/*.dsn
+原理图/*.dsn
+原理图/*.router/
+原理图/*.step
 routed/*.ses
 routed/*.log
 viewer/3d/
@@ -31,3 +33,4 @@ src/**/.*.cmd
 src/**/modules.order
 src/**/Module.symvers
 src/**/.tmp_versions/
+jialichuang.zip

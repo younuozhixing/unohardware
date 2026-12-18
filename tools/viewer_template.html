@@ -210,14 +210,14 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip();
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","嘉立创 order"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","嘉立创 order"],["sch","原理图"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
 const LABEL = Object.fromEntries(VIEWS);
 // Seven tabs, not nineteen: a tab holds the views that answer the same question, and a switcher
 // under the header picks among them. The hash still names the exact view, so links keep working.
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
                 ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
-                ["jlc", "嘉立创", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
+                ["jlc", "嘉立创", null], ["sch", "原理图", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
 const nav = document.getElementById("nav");
 const groupSel = {};
 GROUPS.forEach(([k, label, members]) => {
@@ -1051,6 +1051,69 @@ function setHash() {
     + (view === "model" ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : "");
   if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
 }
+// ---------------------------------------------------------------- 原理图 (schematic viewer)
+let schSel = null, schPage = 0;       // schSel: board slug; schPage: 0 = index sheet, 1..n = page k
+function renderSch() {
+  const S = DATA.sch || {}, keys = Object.keys(S);
+  if (!keys.length) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>原理图</h2><div class="mute">No schematic was generated. Run <code>make boards</code>.</div></div></div>`); return; }
+  if (!schSel || !S[schSel]) schSel = keys[0];
+  const b = S[schSel], np = b.pages.length;
+  if (schPage < 0 || schPage > np) schPage = 0;
+  const cur = schPage === 0 ? {name: "Index", svg: b.index, src: b.root} : b.pages[schPage - 1];
+  const rel = f => `../${encodeURI(b.folder)}/kicad/${encodeURI(f)}`;
+  const dl = (f, label, code) => `<a href="${rel(f)}" download="${esc(f.split("/").pop())}" style="text-decoration:none"><span class="badge"><b>↓</b>${esc(label)} <code>${esc(code || f.split("/").pop())}</code></span></a>`;
+  const boards = keys.map(k => `<button role="tab" aria-selected="${k === schSel}" class="${k === schSel ? "on" : ""}" data-schb="${esc(k)}">${esc(S[k].name.replace(/ \(.*/, ""))} <span style="opacity:.65">${S[k].pages.length}</span></button>`).join("");
+  const pages = `<button role="tab" aria-selected="${schPage === 0}" class="${schPage === 0 ? "on" : ""}" data-schp="0">Index</button>` +
+    b.pages.map((p, i) => `<button role="tab" aria-selected="${schPage === i + 1}" class="${schPage === i + 1 ? "on" : ""}" data-schp="${i + 1}">${esc(p.name)}</button>`).join("");
+  const table = b.pages.map((p, i) => `<tr><td><b>${esc(p.name)}</b></td><td><button class="badge" style="cursor:pointer" data-schp="${i + 1}">open</button></td><td>${dl(p.src, "sheet", p.src.split("/").pop())}</td><td>${dl(p.svg, "svg")}</td></tr>`).join("");
+  const docLink = (f, t) => `<a href="../${encodeURI(f)}" target="_blank" rel="noopener"><code>${esc(f)}</code></a> — ${t}`;
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+   <div class="card" style="padding:12px 16px">
+    <div class="fl"><span class="pills" role="tablist" aria-label="Board">${boards}</span><span class="spacer"></span>${dl(b.pdf, "PDF, all pages", b.pdf)}${dl(b.root, "root sheet", b.root)}${dl(cur.svg, schPage ? "this page, SVG" : "index, SVG", cur.svg.split("/").pop())}</div>
+    <div class="fl" style="margin-top:10px"><span class="pills" role="tablist" aria-label="Page">${pages}</span></div>
+   </div>
+   <div class="card" style="padding:0;overflow:hidden;position:relative;height:min(76vh,860px);min-height:420px;background:#fff">
+    <div id="schvp" tabindex="0" aria-label="${esc(b.name)} schematic, ${esc(cur.name)}: drag to pan, wheel to zoom" style="position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none">
+     <img id="schimg" alt="${esc(b.name)} schematic: ${esc(cur.name)}" src="${rel(cur.svg)}" draggable="false" style="position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none;pointer-events:none">
+    </div>
+    <div class="tools" style="left:12px;top:12px">
+     <button data-sz="out" title="Zoom out">−</button><button data-sz="in" title="Zoom in">+</button><button data-sz="fit" title="Fit the page">Fit</button><button data-sz="one" title="Actual size">100%</button>
+     <span class="mute" id="schz" style="padding:4px 8px;font-variant-numeric:tabular-nums"></span>
+    </div>
+    <div class="mute" style="position:absolute;right:12px;bottom:10px;font-size:11px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:2px 8px;border-radius:8px">Drag to pan · wheel to zoom · double-click to zoom in</div>
+   </div>
+   <div class="ov" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+    <div class="card"><h3>Pages of ${esc(b.name.replace(/ \(.*/, ""))} <span class="mute">${esc(b.slug)}</span></h3>
+     <div style="overflow:auto"><table><tr><th>Page</th><th></th><th>Source .kicad_sch</th><th>Picture</th></tr>${table}</table></div>
+     <div class="mute" style="margin-top:8px;font-size:12px">Each page is drawn from the board's own <code>Board</code> (tools/): parts are boxes with pin numbers, every pin ends in a global net label, and <code>make boards</code> exports this schematic's netlist with kicad-cli and compares it net for net with the board's nets. It is a review drawing of the nets, not a captured schematic: it cannot catch a mistake in the generators' own intent. All six boards: <a href="../${encodeURI("capture-board/kicad/uno_capture_schematic.pdf")}">capture</a>, <a href="../${encodeURI("camera-adapters/kicad/uno_adp_hdmi_schematic.pdf")}">HDMI card</a>, <a href="../${encodeURI("camera-adapters/kicad/uno_adp_gmsl_schematic.pdf")}">GMSL2 card</a>, <a href="../${encodeURI("camera-adapters/kicad/uno_adp_gmsl12_schematic.pdf")}">12-camera card</a>, <a href="../${encodeURI("compute-board/kicad/uno_compute_schematic.pdf")}">compute</a>, <a href="../${encodeURI("compute-board/kicad/uno_som_schematic.pdf")}">module frame</a>.</div></div>
+    <div class="card"><h3>Downloads and review notes</h3>
+     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${dl(b.pdf, "Schematic PDF", b.pdf)}${dl(b.root, "KiCad root sheet", b.root)}</div>
+     <ul class="open" style="margin-top:4px">
+      <li>${docLink("量产差距清单.md", "what still separates these boards from a production-standard design, responding to the fabricator's review.")}</li>
+      <li>${docLink("首件打样方案.md", "the first-article plan: which boards to order first, the blockers, and what to check on the bench.")}</li>
+     </ul>
+     <h3>On this page</h3><table><tr><td>Board</td><td>${esc(b.slug)}</td></tr><tr><td>Sheet</td><td>${esc(cur.name)}</td></tr><tr><td>Parts / nets</td><td>${(DATA.status[b.slug] || {}).parts || "—"} / ${(DATA.status[b.slug] || {}).nets || "—"}</td></tr><tr><td>Page</td><td>${schPage} of ${np + 1}</td></tr></table>
+     <div class="mute" style="margin-top:10px;font-size:12px">Vector SVG rendered by KiCad from the sheet; it stays sharp at any zoom. The PDF is the same drawing, one page per sheet, numbered from the index.</div></div>
+   </div>
+  </div>`);
+  const vp = document.getElementById("schvp"), im = document.getElementById("schimg"), zl = document.getElementById("schz");
+  let sc = 1, px = 0, py = 0;
+  const apply = () => { im.style.transform = `translate(${px}px,${py}px) scale(${sc})`; zl.textContent = Math.round(sc * 100) + "%"; };
+  const fit = () => { if (!im.naturalWidth) return; const W = vp.clientWidth, H = vp.clientHeight, k = Math.min((W - 20) / im.naturalWidth, (H - 20) / im.naturalHeight); sc = k; px = (W - im.naturalWidth * k) / 2; py = (H - im.naturalHeight * k) / 2; apply(); };
+  const zoomAt = (k, cx, cy) => { const ns = Math.max(0.02, Math.min(40, sc * k)); px = cx - (cx - px) * (ns / sc); py = cy - (cy - py) * (ns / sc); sc = ns; apply(); };
+  im.onload = fit; if (im.complete && im.naturalWidth) fit();
+  vp.addEventListener("wheel", e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  vp.addEventListener("dblclick", e => { const r = vp.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
+  let drag = null;
+  vp.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, px, py}; vp.setPointerCapture(e.pointerId); vp.style.cursor = "grabbing"; });
+  vp.addEventListener("pointermove", e => { if (!drag) return; px = drag.px + e.clientX - drag.x; py = drag.py + e.clientY - drag.y; apply(); });
+  const up = () => { drag = null; vp.style.cursor = "grab"; };
+  vp.addEventListener("pointerup", up); vp.addEventListener("pointercancel", up);
+  vp.addEventListener("keydown", e => { if (e.key === "+" || e.key === "=") zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2); if (e.key === "-") zoomAt(1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2); if (e.key === "0") fit(); });
+  main.querySelectorAll("[data-sz]").forEach(btn => act(btn, () => { const k = btn.dataset.sz; if (k === "fit") fit(); else if (k === "one") { sc = 1; px = (vp.clientWidth - im.naturalWidth) / 2; py = (vp.clientHeight - im.naturalHeight) / 2; apply(); } else zoomAt(k === "in" ? 1.25 : 1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2); }));
+  main.querySelectorAll("[data-schb]").forEach(btn => act(btn, () => { schSel = btn.dataset.schb; schPage = 0; render(); }));
+  main.querySelectorAll("[data-schp]").forEach(btn => act(btn, () => { schPage = +btn.dataset.schp; render(); }));
+}
 function render() {
   try { renderView(); }
   catch (err) {
@@ -1067,13 +1130,13 @@ function renderView() {
   document.querySelectorAll(".subnav").forEach(e => e.remove());
   const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
   highlight();
-  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc", three = view === "3d", model = view === "model";
+  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch", three = view === "3d", model = view === "model";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   if (home) main.scrollTop = 0;                       // a new section opens at its top, not where the last one was left
   gl3.hidden = !model; lbl.hidden = true;
   setHash();
   if (model) { renderModel(); return addSubnav(g); }
-  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
+  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "sch" ? renderSch() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
   if (three) { render3d(); return addSubnav(g); }
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);
   else if (view === "stack") renderStack();

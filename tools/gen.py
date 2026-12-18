@@ -32,6 +32,7 @@ import som
 import kicad
 import lcsc as lcscmod
 import route
+import schematic
 from model import (BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, errors, height,
                    part_class, rail_volts, stackup)
 
@@ -803,7 +804,7 @@ def stack_rows(z, size, boards):
 def main():
     boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12(), som.build()]
     kicad.write_library()
-    placed, status, open_pins = {}, [], []
+    placed, status, open_pins, sch = {}, [], [], {}
     for b in boards:
         path = kicad.write(b, placed)
         check_placement(b)
@@ -815,6 +816,7 @@ def main():
         open_pins += [[b.slug, p.ref, p.value, pin, why] for p in b.parts for pin, why in sorted(p.nc.items())]
         write_bom(b)
         write_nets(b)
+        sch[b.slug] = schematic.write(b)   # sheets, netlist round trip against b.nets(), PDF, page SVGs
         # Every netted interior ball of a ball array must have a way off its own layer before the
         # router runs (tools/route.py, _fanout_stage); one without has no copper off that layer and no
         # search can close its connection afterwards. Checked on every board: a board that leaves
@@ -861,6 +863,7 @@ def main():
           [[ref, i, s] for ref, (_, pins) in capture.CONNECTORS.items() for i, s in enumerate(pins, 1)])
 
     data = dict(boards={k: viewer_board(b) for k, b in zip(("capture", "adp_h", "adp_g", "base", "adp_g12", "som"), boards)},
+                sch={b.slug: dict(name=b.name, folder=b.folder, **sch[b.slug]) for b in boards},
                 balls=viewer_balls(),
                 stack=stack_rows(size["board_z"], size, boards), case=size,
                 connectors={k: dict(desc=d, pins=p) for k, (d, p) in capture.CONNECTORS.items()},

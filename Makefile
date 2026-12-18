@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve clean distclean
+.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case drivers drivers-docker rtl example lint test check check-native site serve pages clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -42,8 +42,9 @@ lceda:         ## import the routed boards into 嘉立创EDA 专业版 and run i
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
 	$(KIPY) -B tools/models3d.py
 
-case: boards   ## STL files and renders of the case (needs the uno-scad container image)
+case: boards   ## STL files, STEP for the shop and renders of the case (needs the uno-scad container image)
 	tools/render_case.sh
+	$(KIPY) -B tools/case_step.py
 
 drivers:       ## compile the Linux modules against the kernel headers in KDIR
 	$(MAKE) -C src
@@ -93,13 +94,30 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 	rm -rf _site && mkdir -p _site
 	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
+	  --include='*/kicad/*_schematic.pdf' --include='*/kicad/sch/*.svg' --include='*/kicad/*.kicad_sch' \
+	  --include='量产差距清单.md' --include='首件打样方案.md' \
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
 	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
 	  --include='fab/release/*/*.md' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html
+	touch _site/.nojekyll
+	printf 'User-agent: *\nAllow: /\n' > _site/robots.txt
 
 serve:         ## local viewer at http://127.0.0.1:$(PORT)/viewer/
 	python3 -m http.server $(PORT) --bind 127.0.0.1
+
+pages: site    ## publish _site to the gh-pages branch (https://younuozhixing.github.io/unohardware/)
+	@set -eu; \
+	w=$$(mktemp -d)/wt; \
+	git worktree add -q --detach "$$w"; \
+	trap 'git worktree remove --force "$$w" >/dev/null 2>&1 || true; rm -rf "$$(dirname "$$w")"' EXIT; \
+	git -C "$$w" checkout -q --orphan publish-$$$$; \
+	git -C "$$w" rm -rfq .; \
+	rsync -a _site/ "$$w"/; \
+	git -C "$$w" add -A; \
+	git -C "$$w" commit -qm "Publish _site at $$(date -u +%Y-%m-%dT%H:%M:%SZ)"; \
+	git -C "$$w" push -fq origin HEAD:refs/heads/gh-pages; \
+	echo "published: https://younuozhixing.github.io/unohardware/"
 
 
 clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches

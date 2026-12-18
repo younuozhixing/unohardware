@@ -1,0 +1,81 @@
+(kicad_sch
+  (version 20250114)
+  (generator "unoschardware")
+  (generator_version "10.0")
+  (uuid "6cbcac71-dbf1-54f7-9670-9b9ed15cab76")
+  (paper "A3")
+  (title_block (title "uno_adp_hdmi - schematic (generated from tools/)") (rev "A")
+    (comment 1 "Blocks on this sheet are pages of the same netlist; every pin ends in a global net label."))
+  (lib_symbols)
+  (sheet
+    (at 25.4 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "f9d0aa14-683d-55dc-96d1-caaada9fec86")
+    (property "Sheetname" "Power" (at 25.4 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_hdmi_01_power.kicad_sch" (at 25.4 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_hdmi"
+        (path "/6cbcac71-dbf1-54f7-9670-9b9ed15cab76" (page "2"))))
+  )
+  (sheet
+    (at 127 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "69ce410e-8c28-5d38-8750-cdb88b828479")
+    (property "Sheetname" "Decoupling" (at 127 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_hdmi_02_decoupling.kicad_sch" (at 127 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_hdmi"
+        (path "/6cbcac71-dbf1-54f7-9670-9b9ed15cab76" (page "3"))))
+  )
+  (sheet
+    (at 228.6 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "a05d8f60-49d6-5c62-8bff-df7fa411a174")
+    (property "Sheetname" "Connectors" (at 228.6 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_hdmi_03_connectors.kicad_sch" (at 228.6 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_hdmi"
+        (path "/6cbcac71-dbf1-54f7-9670-9b9ed15cab76" (page "4"))))
+  )
+  (sheet
+    (at 330.2 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "077d0250-2619-5bdb-9eab-8c0a9a7cd31c")
+    (property "Sheetname" "Cameras" (at 330.2 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_hdmi_04_cameras.kicad_sch" (at 330.2 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_hdmi"
+        (path "/6cbcac71-dbf1-54f7-9670-9b9ed15cab76" (page "5"))))
+  )
+  (sheet
+    (at 25.4 63.5) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "56ce1dc9-8045-5529-9acc-86c81aa31d85")
+    (property "Sheetname" "Control" (at 25.4 62.8 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_hdmi_05_control.kicad_sch" (at 25.4 89.6 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_hdmi"
+        (path "/6cbcac71-dbf1-54f7-9670-9b9ed15cab76" (page "6"))))
+  )
+  (sheet_instances (path "/" (page "1")))
+)

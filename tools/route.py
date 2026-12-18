@@ -1764,6 +1764,12 @@ def apply_jumpers(board, slug, open_nets, rules):
 KEPT = (".kicad_pcb", ".kicad_pro", ".kicad_dru", ".drc.json", "_top.png", "_bottom.png")   # a routed board's files
 
 
+def dsn_path(slug):
+    """The board's Specctra design file. All of them sit in 原理图/, one folder apart from the
+    routed boards, so the router's exports are found in one place."""
+    return os.path.join(ROOT, "原理图", slug + ".dsn")
+
+
 def route(slug, minutes):
     """Route one board. If the router writes nothing (it saves only at the end, so a timeout loses
     the whole run) or its session does not import, the board's previous routed files are put back:
@@ -1795,7 +1801,9 @@ def _route(slug, minutes):
     out_dir = os.path.join(ROOT, "routed")
     os.makedirs(out_dir, exist_ok=True)
     dst = os.path.join(out_dir, slug + ".kicad_pcb")
-    dsn, ses = dst[:-10] + ".dsn", dst[:-10] + ".ses"
+    dsn, ses = dsn_path(slug), dst[:-10] + ".ses"
+    dsn_dir = os.path.dirname(dsn)
+    os.makedirs(dsn_dir, exist_ok=True)
     board = pcbnew.LoadBoard(src)
     add_planes(board, planes)
     # Nets that must be laid on the empty board and locked before anything else (PRE_ROUTE): the
@@ -1940,9 +1948,10 @@ def _route(slug, minutes):
         cmd += os.environ.get("ROUTE_FLAGS", "").split()
         name = None                                  # a process of this machine, not a container
     else:
-        cmd = ["docker", "run", "--rm", "--name", name, "-v", f"{out_dir}:/work", "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
+        cmd = ["docker", "run", "--rm", "--name", name, "-v", f"{out_dir}:/work", "-v", f"{dsn_dir}:/dsn:ro",
+               "-v", f"{os.path.dirname(JAR)}:/jar:ro", IMAGE,
                "timeout", str(minutes * 60), "xvfb-run", "-a", "java", "-jar", "/jar/" + os.path.basename(JAR),
-               "-de", f"/work/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", str(count)]
+               "-de", f"/dsn/{slug}.dsn", "-do", f"/work/{slug}.ses", "-mp", str(count)]
         # The optimisation pass is off by default: across the whole set it gained 0.1% and sometimes
         # never finished. ROUTE_OPTIMIZE=1 turns it on for one board, where a pocket the first passes
         # closed can only be opened by reworking the existing tracks.

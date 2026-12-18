@@ -29,6 +29,7 @@ import model  # noqa: E402
 import models3d  # noqa: E402
 import numpy as np  # noqa: E402
 import route  # noqa: E402
+import schematic  # noqa: E402
 import sim  # noqa: E402
 import som  # noqa: E402
 import tune_pairs  # noqa: E402
@@ -2503,6 +2504,14 @@ def test_pairs_keep_to_the_layers_beside_a_ground_plane():
     assert "use_layer" not in route.dsn_rules(dsn, {"In1.Cu": "GND"}, {})
 
 
+def test_the_specctra_files_sit_in_one_folder():
+    """The router's Specctra export of every board goes to 原理图/, one folder apart from the routed
+    boards, so all the .dsn files are found together."""
+    assert route.dsn_path("uno_capture") == os.path.join(route.ROOT, "原理图", "uno_capture.dsn")
+    for slug in route.BOARDS:
+        assert os.path.dirname(route.dsn_path(slug)) == os.path.join(route.ROOT, "原理图")
+
+
 def test_the_router_is_not_given_vias_of_a_net_it_is_not_told_of(monkeypatch):
     """A net whose every pad a supply area connects has no pad in the router's copy; KiCad's export then
     writes its vias and not the net, and Freerouting stalls. Such vias become keep-outs in the copy,
@@ -3855,3 +3864,39 @@ def test_the_device_tree_overlay_names_the_boards_own_gpios():
     # the board stays off unless the driver raises its enable, and it does so before the first transfer
     probe = driver[driver.index("static int uno_probe"):]
     assert probe.index("uno_power_on(uno)") < probe.index("uno_rd(uno, UNO_REG_ID)")
+
+
+SCHEMATIC_BOARDS = {"uno_capture": "capture-board", "uno_adp_hdmi": "camera-adapters",
+                    "uno_adp_gmsl": "camera-adapters", "uno_adp_gmsl12": "camera-adapters",
+                    "uno_compute": "compute-board", "uno_som": "compute-board"}
+
+
+@pytest.mark.parametrize("slug,folder", sorted(SCHEMATIC_BOARDS.items()))
+def test_every_board_has_a_review_schematic(slug, folder):
+    """The generated block schematic of every board is on disk: its root sheet names sheet files that
+    exist and carry global net labels, and the review PDF is a PDF."""
+    kdir = os.path.join(model.ROOT, folder, "kicad")
+    root = open(os.path.join(kdir, slug + ".kicad_sch"), encoding="utf-8").read()
+    files = re.findall(r'\(property "Sheetfile" "([^"]+)"', root)
+    assert files, slug
+    for f in files:
+        text = open(os.path.join(kdir, f), encoding="utf-8").read()
+        assert "(global_label " in text, f
+        svg = os.path.join(kdir, "sch", f[:-len(".kicad_sch")] + ".svg")
+        assert os.path.exists(svg) and open(svg, encoding="utf-8").read(200).find("<svg") >= 0, svg
+    assert os.path.exists(os.path.join(kdir, "sch", slug + "_00_index.svg")), slug
+    with open(os.path.join(kdir, slug + "_schematic.pdf"), "rb") as f:
+        assert f.read(5) == b"%PDF-", slug
+
+
+def test_the_schematic_check_reports_a_difference(monkeypatch, tmp_path):
+    """schematic.verify must fail on a netlist that differs from the board's nets, not only pass on a
+    good one: the build gate leans on it."""
+    b = model.Board("t", "t", "test", 10, 10, layers=2, thickness=0.8)
+    b.two("R", "10k", "A", "B", 1, 1)
+    good = {"A": frozenset({("R1", "1")}), "B": frozenset({("R1", "2")})}
+    monkeypatch.setattr(schematic, "exported_nets", lambda path: (good, {"R1"}))
+    assert schematic.verify(b, str(tmp_path / "x.kicad_sch")) == []
+    wrong = {"A": frozenset({("R1", "1")}), "B": frozenset({("R1", "3")})}
+    monkeypatch.setattr(schematic, "exported_nets", lambda path: (wrong, {"R1"}))
+    assert schematic.verify(b, str(tmp_path / "x.kicad_sch"))
