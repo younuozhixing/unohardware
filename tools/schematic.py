@@ -400,8 +400,8 @@ def write(b):
     svg_dir = os.path.join(folder, "sch")          # shared with the other boards in this folder:
     os.makedirs(svg_dir, exist_ok=True)           # only this board's own old SVGs are removed
     for old in os.listdir(svg_dir):
-        if old.endswith(".svg") and old.startswith(b.slug + "_"):
-            os.remove(os.path.join(svg_dir, old))
+        if old.endswith(".svg") and (old.startswith(b.slug + "_") or re.match(r"^\d", old)):
+            os.remove(os.path.join(svg_dir, old))     # own pages, and the old un-prefixed index name
     wanted = {b.slug + ".svg": b.slug + "_00_index.svg"}
     for name, fname in pages:
         wanted[f"{b.slug}-{name}.svg"] = fname[:-len(".kicad_sch")] + ".svg"
