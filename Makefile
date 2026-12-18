@@ -98,7 +98,7 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
 	  --include='*/kicad/*_schematic.pdf' --include='*/kicad/sch/*.svg' --include='*/kicad/*.kicad_sch' \
-	  --include='量产差距清单.md' --include='首件打样方案.md' \
+	  --include='量产差距清单.md' --include='首件打样方案.md' --include='EMC预测试计划.md' \
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
 	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
 	  --include='fab/release/*/*.md' \
