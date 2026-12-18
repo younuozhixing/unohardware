@@ -157,6 +157,7 @@ tr[data-k]:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .fdet .chips{padding:2px 9px 9px}
 .fkind{display:inline-block;min-width:42px;text-align:center;font:700 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;padding:3px 5px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);text-transform:uppercase}
 .fkind[data-k="step"]{color:#2a78d6;border-color:#2a78d655}.fkind[data-k="dxf"]{color:#008300;border-color:#00830055}
+.fkind[data-k="dwg"]{color:#1d5b1d;border-color:#1d5b1d66;background:#1d5b1d12}
 .fkind[data-k="pdf"]{color:#c0392b;border-color:#c0392b55}.fkind[data-k="zip"]{color:#b26a00;border-color:#b26a0055}
 .fkind[data-k="kicad_sch"],.fkind[data-k="svg"]{color:#7d3c98;border-color:#7d3c9855}
 .fkind[data-k="dsn"]{color:#0b7285;border-color:#0b728555}
@@ -1221,12 +1222,12 @@ function renderFiles() {
     <div class="tile" data-go-cat="route" style="cursor:pointer"><div class="l">布线文件 · .dsn</div><div class="v">${catN("route")}</div><div class="n">Specctra router input — not a schematic</div></div>
    </div>
    <div class="card" style="padding:12px 16px">
-    <div class="fdsl"><input type="search" id="fileq" placeholder="Filter: step, dxf, dsn, schematic, gerber, capture…" value="${esc(fileQuery)}" aria-label="Filter files">${cats}</div>
+    <div class="fdsl"><input type="search" id="fileq" placeholder="Filter: step, dxf, dwg, dsn, schematic, gerber, capture…" value="${esc(fileQuery)}" aria-label="Filter files">${cats}</div>
    </div>
    <div id="filecards" style="display:grid;gap:14px">${cards}</div>
    <div class="card ftypes"><b>What the file types are:</b><br>
     <code>.kicad_sch</code> KiCad 10 schematic source (open in KiCad) · <code>PDF</code> the same schematic, all sheets, for reading · <code>SVG</code> a vector picture of one sheet for the browser ·
-    <code>.kicad_pcb</code> KiCad board · <code>.step</code> 3D model (board or enclosure) · <code>.dxf</code> 2D outline, opens in AutoCAD and saves as .dwg ·
+    <code>.kicad_pcb</code> KiCad board · <code>.step</code> 3D model (board or enclosure) · <code>.dxf</code> 2D outline (interchange, any CAD) · <code>.dwg</code> the same outline as a native AutoCAD R2000 drawing ·
     <code>gerbers.zip</code> fabrication files for 嘉立创 · <code>.dsn</code> Specctra router input, <b>not a schematic</b> (OrCAD Capture's .dsn is a different format).
     <div class="mute" style="margin-top:6px">Every link downloads the file as it sits in the repository; on the published site the same paths sit beside <code>viewer/index.html</code>. Hover a chip for its full path and size; the search box also opens the per-sheet list.</div></div>
   </div>`);

@@ -6,17 +6,21 @@
 Writes one file per board and for the enclosure:
 
   <slug>-outline.dxf        board outline and cut-outs (KiCad's Edge.Cuts layer), millimetres
+  <slug>-outline.dwg        the same outline as a real DWG (R2000), written by GNU LibreDWG dxf2dwg
   <slug>.step               3D board with components, from the fabrication release or kicad-cli
   uno_case.step             enclosure: one named solid per manufactured part (from case/)
   uno_case_ai.step          the AI-card enclosure, same
   <case>-outline.dxf        top-view outline of the assembled case
   uno_case-<part>.dxf       2D top-view outline of each manufactured part (OpenSCAD projection);
                             uno_case_ai-door.dxf is the AI case's door
+  and a .dwg next to every one of those DXFs
 
-DXF is AutoCAD's interchange format: every CAD system opens it and saves it as .dwg.  The
+DXF is AutoCAD's interchange format: every CAD system opens it.  The .dwg files are converted
+from the DXF with dxf2dwg (GNU LibreDWG, https://www.gnu.org/software/libredwg/), as DWG R2000
+so every CAD opens them; when dxf2dwg is not installed the DWG files are left as they are.  The
 enclosure and board outlines are written by KiCad and OpenSCAD; the enclosure outlines need
 the uno-scad container image and are skipped (leaving the tracked files) when docker is absent.
-Run with KiCad's Python; needs nothing but the standard library and kicad-cli.
+Run with KiCad's Python; needs nothing but the standard library and kicad-cli (dxf2dwg optional).
 """
 import os
 import shutil
@@ -49,6 +53,58 @@ def put(path, blob):
     os.replace(tmp, path)
 
 
+def dxf2dwg_tool():
+    return os.environ.get("DXF2DWG") or shutil.which("dxf2dwg")
+
+
+def ascii_dxf(dxf_bytes):
+    """OpenSCAD's projection() writes a DXF with only BLOCKS and ENTITIES and no HEADER or
+    TABLES section; dxf2dwg then drops every entity (layer 0 unknown).  A DXF that has no
+    HEADER section is wrapped in a minimal R12 one with a single layer 0."""
+    text = dxf_bytes.decode("ascii", errors="replace")
+    raw = text.splitlines()
+    lines = [line.strip() for line in raw]
+    if "HEADER" in lines:
+        return text
+    try:
+        i = lines.index("ENTITIES")
+    except ValueError:
+        return text
+    body, j = [], i + 1
+    while j < len(lines) - 1 and not (lines[j] == "0" and lines[j + 1] == "ENDSEC"):
+        body.append(raw[j])
+        j += 1
+    head = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "0", "ENDSEC",
+            "0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", "1",
+            "0", "LAYER", "2", "0", "70", "0", "62", "7", "6", "CONTINUOUS", "0", "ENDTAB", "0", "ENDSEC",
+            "0", "SECTION", "2", "ENTITIES"]
+    return "\n".join(head + body + ["0", "ENDSEC", "0", "EOF"]) + "\n"
+
+
+def dwg_of(dxf_path):
+    """Write the .dwg next to a .dxf with GNU LibreDWG's dxf2dwg as DWG R2000 (AC1015), which
+    every CAD since AutoCAD 2000 opens.  Left alone when dxf2dwg is not installed."""
+    tool = dxf2dwg_tool()
+    if not tool:
+        return
+    out = os.path.splitext(dxf_path)[0] + ".dwg"
+    blob = open(dxf_path, "rb").read()
+    norm = ascii_dxf(blob)
+    with tempfile.TemporaryDirectory() as tmp:
+        src = dxf_path
+        if norm != blob.decode("ascii", errors="replace"):
+            src = os.path.join(tmp, "in.dxf")
+            with open(src, "w", encoding="ascii") as stream:
+                stream.write(norm)
+        tmp_out = os.path.join(tmp, "out.dwg")
+        ok = run([tool, "--as", "r2000", "-y", "-o", tmp_out, src], f"{os.path.basename(dxf_path)}: dxf2dwg")
+        if ok and os.path.exists(tmp_out) and os.path.getsize(tmp_out) > 0:
+            put(out, open(tmp_out, "rb").read())
+            print(f"  {os.path.relpath(out, ROOT)}")
+        elif ok:
+            err(f"{os.path.basename(dxf_path)}: dxf2dwg wrote no DWG")
+
+
 def board_dxf(slug):
     pcb = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
     if not os.path.exists(pcb):
@@ -62,6 +118,7 @@ def board_dxf(slug):
         if ok and os.path.exists(tmp_out):
             put(out, open(tmp_out, "rb").read())
             print(f"  {os.path.relpath(out, ROOT)}")
+            dwg_of(out)
         elif ok:
             err(f"{slug}: kicad-cli wrote no DXF")
 
@@ -122,10 +179,13 @@ def case_dxf(case, parts):
             out = os.path.join(OUT, name + ".dxf")
             put(out, open(src, "rb").read())
             print(f"  {os.path.relpath(out, ROOT)}")
+            dwg_of(out)
 
 
 def main(argv):
     os.makedirs(OUT, exist_ok=True)
+    if not dxf2dwg_tool():
+        print("dxf2dwg (GNU LibreDWG) not found: .dwg files left as they are")
     print("board outlines and 3D models:")
     for slug in BOARDS:
         board_dxf(slug)

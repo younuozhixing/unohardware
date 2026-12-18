@@ -350,20 +350,23 @@ def viewer_files(boards, sch):
     secs = []
     for b in boards:
         secs.append(section(b.name, [(f"mechanical/{b.slug}.step", "3D board model, components included (STEP, mm)"),
-                                     (f"mechanical/{b.slug}-outline.dxf", "Board outline and cut-outs (DXF, mm)")], b.slug))
-    case_files = [("mechanical/README.md", "What each mechanical file is, and the DWG note")]
+                                     (f"mechanical/{b.slug}-outline.dxf", "Board outline and cut-outs (DXF, mm)"),
+                                     (f"mechanical/{b.slug}-outline.dwg", "Board outline and cut-outs (DWG R2000, mm)")], b.slug))
+    case_files = [("mechanical/README.md", "What each mechanical file is and how the DWG is made")]
     for name in sorted(os.listdir(os.path.join(ROOT, "mechanical")), key=lambda s: (s != "README.md", s)):
         if name == "README.md" or name.endswith(".tmp"):
             continue
         if any(name.startswith(b.slug + "-") or name == b.slug + ".step" for b in boards):
             continue
-        what = "Assembly top-view outline (DXF)" if name.endswith("-outline.dxf") else (
-            "Part top-view outline (DXF)" if name.endswith(".dxf") else "Enclosure, named solids (STEP)")
+        ext = os.path.splitext(name)[1].upper().lstrip(".")
+        what = (f"Assembly top-view outline ({ext})" if name.endswith("-outline.dxf") or name.endswith("-outline.dwg")
+                else f"Part top-view outline ({ext})" if ext in ("DXF", "DWG") else "Enclosure, named solids (STEP)")
         case_files.append(("mechanical/" + name, what))
     secs.append(section("Enclosure · 外壳", case_files))
     out.append(category("mech", "机械文件 · Mechanical",
-                        "STEP and DXF for all six boards and the enclosure. DXF opens in AutoCAD, 中望, "
-                        "FreeCAD or KiCad and saves as .dwg; see mechanical/README.md.", secs))
+                        "STEP, DXF and DWG for all six boards and the enclosure. The DWG is the same outline as "
+                        "the DXF, converted with GNU LibreDWG to R2000 so AutoCAD, 中望 and 浩辰 open it directly; "
+                        "see mechanical/README.md.", secs))
 
     # Schematics: per board the PDF, the KiCad root and sheet files and the SVG pictures.
     secs = []

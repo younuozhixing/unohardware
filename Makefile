@@ -46,7 +46,7 @@ case: boards   ## STL files, STEP for the shop and renders of the case (needs th
 	tools/render_case.sh
 	$(KIPY) -B tools/case_step.py
 
-mech:          ## board outline DXF and board and case STEP files into mechanical/ (case DXF needs the uno-scad container image)
+mech:          ## board STEP and outline DXF/DWG, case STEP and DXF/DWG outlines into mechanical/ (DXF: uno-scad image; DWG: dxf2dwg)
 	$(KIPY) -B tools/mech.py
 
 drivers:       ## compile the Linux modules against the kernel headers in KDIR

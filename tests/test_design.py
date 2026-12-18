@@ -1711,7 +1711,10 @@ def test_the_viewer_has_a_unified_downloads_tab():
     for slug in SCHEMATIC_BOARDS:
         assert f"mechanical/{slug}.step" in mech, slug
         assert f"mechanical/{slug}-outline.dxf" in mech, slug
+        assert f"mechanical/{slug}-outline.dwg" in mech, slug
     assert "mechanical/uno_case.step" in mech and "mechanical/uno_case_ai.step" in mech
+    assert "mechanical/uno_case-outline.dwg" in mech and "mechanical/uno_case_ai-door.dwg" in mech
+    assert "DWG" in cats["mech"]["note"]
     for group in ("sch", "route", "fab", "design", "case", "docs"):
         assert group in cats and cats[group]["sections"], group
     dsn = [f["path"] for s in cats["route"]["sections"] for f in s["files"]]
@@ -1726,18 +1729,25 @@ def test_the_viewer_has_a_unified_downloads_tab():
 
 
 def test_the_mechanical_files_are_real_exports():
-    """mechanical/ holds a STEP and an outline DXF for all six boards and STEP plus DXF outlines for
-    the enclosure: STEP files are ISO-10303-21 with named solids, DXF files are AutoCAD text DXFs."""
+    """mechanical/ holds a STEP and an outline DXF and DWG for all six boards and STEP plus DXF and
+    DWG outlines for the enclosure: STEP files are ISO-10303-21 with named solids, DXF files are
+    AutoCAD text DXFs, DWG files are binary AutoCAD R2000 drawings (header AC1015)."""
     mech = os.path.join(model.ROOT, "mechanical")
     for slug in SCHEMATIC_BOARDS:
         step = open(os.path.join(mech, slug + ".step"), encoding="ascii", errors="replace").read(2000)
         assert "ISO-10303-21;" in step, slug
         dxf = open(os.path.join(mech, slug + "-outline.dxf"), encoding="ascii", errors="replace").read(4000)
         assert "SECTION" in dxf and "ENTITIES" in dxf, slug
+        assert open(os.path.join(mech, slug + "-outline.dwg"), "rb").read(6) == b"AC1015", slug
     for case_name in ("uno_case", "uno_case_ai"):
         text = open(os.path.join(mech, case_name + ".step"), encoding="ascii", errors="replace").read()
         assert "ISO-10303-21;" in text and "MANIFOLD_SOLID_BREP" in text, case_name
         assert "SECTION" in open(os.path.join(mech, case_name + "-outline.dxf"), encoding="ascii", errors="replace").read(4000)
+        assert open(os.path.join(mech, case_name + "-outline.dwg"), "rb").read(6) == b"AC1015", case_name
+    # every DXF has a DWG beside it
+    dxfs = sorted(f[:-4] for f in os.listdir(mech) if f.endswith(".dxf"))
+    dwgs = sorted(f[:-4] for f in os.listdir(mech) if f.endswith(".dwg"))
+    assert dxfs and dxfs == dwgs
     assert "DWG" in open(os.path.join(mech, "README.md"), encoding="utf-8").read()
 
 
