@@ -102,7 +102,7 @@ site: models   ## static copy of the viewer and the pictures it shows, in _site/
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
 	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
 	  --include='fab/release/*/*.md' \
-	  --include='mechanical/*' --include='case/*.stl' --include='case/*.scad' --include='case/*.step' --include='case/README.md' \
+	  --include='mechanical/*' --include='router/*.dsn' --include='case/*.stl' --include='case/*.scad' --include='case/*.step' --include='case/README.md' \
 	  --include='*/kicad/*.kicad_pcb' --include='*/kicad/*.kicad_pro' --include='*/kicad/*.kicad_dru' \
 	  --include='*/*_bom.csv' --include='*/*_nets.csv' --include='*/*_pos.csv' --include='*/*_JLC_BOM.csv' --include='*/*_JLC_CPL.csv' \
 	  --include='routed/*.kicad_pcb' --include='routed/*.kicad_pro' --include='routed/*.kicad_dru' --include='routed/*.drc.json' --include='routed/si.csv' \

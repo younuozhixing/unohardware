@@ -1712,8 +1712,17 @@ def test_the_viewer_has_a_unified_downloads_tab():
         assert f"mechanical/{slug}.step" in mech, slug
         assert f"mechanical/{slug}-outline.dxf" in mech, slug
     assert "mechanical/uno_case.step" in mech and "mechanical/uno_case_ai.step" in mech
-    for group in ("sch", "fab", "design", "case", "docs"):
+    for group in ("sch", "route", "fab", "design", "case", "docs"):
         assert group in cats and cats[group]["sections"], group
+    dsn = [f["path"] for s in cats["route"]["sections"] for f in s["files"]]
+    for slug in SCHEMATIC_BOARDS:
+        assert f"router/{slug}.dsn" in dsn, slug
+        head = open(os.path.join(model.ROOT, "router", slug + ".dsn"), encoding="utf-8").read(200)
+        assert head.startswith("(pcb "), slug
+    assert "not a schematic" in cats["route"]["note"].lower()
+    assert ".kicad_sch" in cats["sch"]["note"] and "svg" in cats["sch"]["note"].lower()
+    # the page shows files as compact chips, with the per-sheet list folded into a details element
+    assert "fileChip(" in page and "fdet" in page and "filerow" not in page
 
 
 def test_the_mechanical_files_are_real_exports():
@@ -2563,6 +2572,9 @@ def test_the_specctra_files_sit_in_one_folder():
     assert route.dsn_path("uno_capture") == os.path.join(route.ROOT, "router", "uno_capture.dsn")
     for slug in route.BOARDS:
         assert os.path.dirname(route.dsn_path(slug)) == os.path.join(route.ROOT, "router")
+        path = route.dsn_path(slug)
+        assert os.path.exists(path), path                    # tracked, so the viewer can offer the download
+        assert open(path, encoding="utf-8").read(5) == "(pcb "
 
 
 def test_the_router_is_not_given_vias_of_a_net_it_is_not_told_of(monkeypatch):

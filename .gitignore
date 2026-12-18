@@ -5,7 +5,6 @@ fp-info-cache
 .DS_Store
 fab/
 _site/
-router/*.dsn
 router/*.router/
 routed/*.ses
 routed/*.log

@@ -378,7 +378,17 @@ def viewer_files(boards, sch):
         secs.append(section(b.name, items, b.slug))
     out.append(category("sch", "原理图 · Schematics",
                         "KiCad 10 schematics generated from the board description; make boards verifies the "
-                        "netlist round trip. Open the 原理图 tab to read them online.", secs))
+                        "netlist round trip. .kicad_sch is the KiCad source, PDF the reading copy and SVG a "
+                        "picture of the same sheet for the browser; open the 原理图 tab to read them online.", secs))
+
+    # Routing input: the Specctra DSN the autorouter runs on.  Not a schematic.
+    secs = [section(b.name, [(f"router/{b.slug}.dsn", "Specctra DSN, autorouter input (not a schematic)")], b.slug)
+            for b in boards]
+    out.append(category("route", "布线文件 · Router input (.dsn)",
+                        "Specctra .dsn exported by KiCad Pcbnew for the autorouter (Freerouting): board outline, "
+                        "placement, nets and routing rules. It is NOT a schematic — OrCAD Capture also names its "
+                        "schematic projects .dsn, but this is a different format. The schematic source is "
+                        ".kicad_sch under 原理图.", secs))
 
     # Fabrication: the 嘉立创 order packs and the release notes.
     secs = []

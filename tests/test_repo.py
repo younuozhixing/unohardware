@@ -15,7 +15,7 @@ SCRATCH = [
     r"^daemon/target/", r"^lceda/", r"(^|/)\.DS_Store$", r"\.py[co]$", r"\.orig$", r"\.rej$",
     r"\.bak$", r"\.swp$", r"\.tmp$", r"^routed/[^/]+\.d3via$", r"^routed/[^/]+\.try$",
     r"^routed/[^/]+\.keep$", r"^routed/[^/]+\.pre-run$", r"^routed/[^/]+\.lay\.",
-    r"^routed/[^/]+\.(ses|log)$", r"^router/[^/]+\.dsn$", r"^router/[^/]+\.router/",
+    r"^routed/[^/]+\.(ses|log)$", r"^router/[^/]+\.router/",
 ]
 
 

@@ -140,25 +140,32 @@ button.on{box-shadow:0 1px 2px #0003}
 .tile{transition:border-color .15s,background .15s,transform .15s}
 .tile:hover{border-color:color-mix(in srgb,var(--accent) 32%,var(--line))}
 tr[data-k]:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
-/* unified download space */
-.dlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}
-.filegroup{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 12px 6px;margin:8px 0}
-.filegroup h4{margin:4px 0 6px;font-size:12px;font-weight:650;color:var(--ink2);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.filegroup h4 .mute{font-weight:500;font-size:11px}
-.filerow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 4px;border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent);text-decoration:none;color:var(--ink);border-radius:7px}
-.filerow:hover{background:color-mix(in srgb,var(--accent) 9%,transparent)}
-.filerow .fname{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);overflow-wrap:anywhere;font-weight:600;line-height:1.35;text-decoration:none}
-a.fname:hover{text-decoration:underline}
-.filerow .fwhat{font-size:11px;color:var(--mute);line-height:1.35}
-.filerow .fsize{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+/* unified download space: compact chips per board, not a long list */
+.dlgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start}
+.filecard{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:10px 12px 12px;min-width:0}
+.fchead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.fchead b{font-size:13px;font-weight:650}
+.fchead .mute{font-size:11px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.fchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:3px 9px 3px 4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink2);text-decoration:none!important;font-size:11.5px;line-height:1.3;transition:border-color .15s,color .15s,background .15s,transform .1s}
+.fchip:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--accent) 7%,var(--panel));transform:translateY(-1px)}
+.fchip .flabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.fchip .fkind{min-width:34px;padding:2px 4px;font-size:9px;border-radius:5px}
+.fdet{margin:8px 0 0;padding:0;border:1px dashed var(--line);border-radius:10px;background:transparent}
+.fdet summary{padding:5px 9px;font-size:11.5px;font-weight:500;color:var(--ink2);cursor:pointer}
+.fdet summary:hover{color:var(--accent)}
+.fdet .chips{padding:2px 9px 9px}
 .fkind{display:inline-block;min-width:42px;text-align:center;font:700 9.5px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;padding:3px 5px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);text-transform:uppercase}
 .fkind[data-k="step"]{color:#2a78d6;border-color:#2a78d655}.fkind[data-k="dxf"]{color:#008300;border-color:#00830055}
 .fkind[data-k="pdf"]{color:#c0392b;border-color:#c0392b55}.fkind[data-k="zip"]{color:#b26a00;border-color:#b26a0055}
-.fkind[data-k="sch"],.fkind[data-k="svg"]{color:#7d3c98;border-color:#7d3c9855}
+.fkind[data-k="kicad_sch"],.fkind[data-k="svg"]{color:#7d3c98;border-color:#7d3c9855}
+.fkind[data-k="dsn"]{color:#0b7285;border-color:#0b728555}
 .fkind[data-k="stl"],.fkind[data-k="scad"]{color:#0f766e;border-color:#0f766e55}
-.fdsl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.fdsl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0;position:sticky;top:8px;z-index:3}
 .fdsl input{flex:1 1 260px;margin:0}
 .fdsl .pills{position:static}
+.ftypes{margin-top:12px;font-size:12px;line-height:1.7}
+.ftypes code{font-size:11.5px}
 a.badge{text-decoration:none!important;transition:border-color .15s,transform .1s,background .15s,color .15s}
 a.badge:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent);transform:translateY(-1px)}
 /* ui polish: header, spacing, cards, tables */
@@ -1098,6 +1105,7 @@ function renderModel() {
 
 function setHash() {
   const hash = "#view=" + view + (view === "jlc" ? "&jlc=" + jlcSel : "")
+    + (view === "files" && fileCat !== "all" ? "&cat=" + encodeURIComponent(fileCat) : "")
     + (view === "model" ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : "");
   if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
 }
@@ -1143,7 +1151,7 @@ function renderSch() {
       <li>${docLink("首件打样方案.md", "the first-article plan: which boards to order first, the blockers, and what to check on the bench.")}</li>
      </ul>
      <h3>On this page</h3><table><tr><td>Board</td><td>${esc(b.slug)}</td></tr><tr><td>Sheet</td><td>${esc(cur.name)}</td></tr><tr><td>Parts / nets</td><td>${(DATA.status[b.slug] || {}).parts || "—"} / ${(DATA.status[b.slug] || {}).nets || "—"}</td></tr><tr><td>Page</td><td>${schPage} of ${np + 1}</td></tr></table>
-     <div class="mute" style="margin-top:10px;font-size:12px">Vector SVG rendered by KiCad from the sheet; it stays sharp at any zoom. The PDF is the same drawing, one page per sheet, numbered from the index.</div></div>
+     <div class="mute" style="margin-top:10px;font-size:12px">Vector SVG rendered by KiCad from the sheet; it stays sharp at any zoom. The PDF is the same drawing, one page per sheet, numbered from the index. <b>File types:</b> <code>.kicad_sch</code> is the KiCad schematic source (open in KiCad 10); SVG is the online picture; PDF is the reading copy. The Specctra <code>.dsn</code> under Downloads → 布线文件 is the autorouter's input, not a schematic.</div></div>
    </div>
   </div>`);
   const vp = document.getElementById("schvp"), im = document.getElementById("schimg"), zl = document.getElementById("schz");
@@ -1167,42 +1175,60 @@ function renderSch() {
 // ---------------------------------------------------------------- Downloads: every file, one place
 let fileCat = "all", fileQuery = "";
 const fmtKb = kb => kb >= 1024 ? (kb / 1024).toFixed(kb >= 10240 ? 1 : 2) + " MB" : Math.max(kb, 1).toFixed(kb < 10 ? 1 : 0) + " KB";
-function bindSha(root) {
-  root.querySelectorAll("[data-sha]").forEach(b => { b.onclick = ev => { ev.preventDefault(); const full = b.dataset.sha;
-    const done = () => { b.textContent = "copied"; setTimeout(() => { b.textContent = "sha " + full.slice(0, 8) + "…"; }, 900); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done).catch(() => {}); }; });
+function fileShort(f) {                       // the chip's label: a short name for what the file is
+  const name = (f.path || "").split("/").pop();
+  const w = f.what || "";
+  const m = w.match(/^Sheet: (.+?) \(([^)]+)\)$/);
+  if (m) return m[1] + " · " + m[2].replace(/^\./, "");
+  const s = w.replace(/\s*\([^)]*\)\s*$/, "");  // drop a parenthetical tail like "(STEP, mm)"
+  return (s.length > 34 ? s.slice(0, 33).replace(/\s+\S*$/, "") + "…" : s) || name;
+}
+function fileChip(f) {
+  const name = (f.path || "").split("/").pop(), kind = f.kind || "file";
+  const q = ((f.path || "") + " " + name + " " + (f.what || "") + " " + kind).toLowerCase();
+  const tip = (f.what ? f.what + " — " : "") + f.path + " · " + fmtKb(+f.kb || 1);
+  return `<a class="fchip" href="../${encodeURI(f.path || "")}" download="${esc(name)}" data-fq="${esc(q)}" title="${esc(tip)}"><span class="fkind" data-k="${esc(kind)}">${esc(kind)}</span><span class="flabel">${esc(fileShort(f))}</span></a>`;
 }
 function renderFiles() {
   const F = DATA.files || [];
   if (!F.length) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Downloads</h2><div class="mute">No file list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   if (fileCat !== "all" && !F.some(c => c.id === fileCat)) fileCat = "all";
-  const count = c => c.sections.reduce((a, s) => a + s.files.length, 0);
-  const size = c => c.sections.reduce((a, s) => a + s.files.reduce((u, f) => u + f.kb, 0), 0);
-  const all = F.reduce((a, c) => a + count(c), 0), allKb = F.reduce((a, c) => a + size(c), 0);
-  const row = f => { const name = f.path.split("/").pop();
-    return `<div class="filerow" data-fq="${esc((name + " " + f.path + " " + (f.what || "")).toLowerCase())}">
-     <span class="fkind" data-k="${esc(f.kind)}">${esc(f.kind || "file")}</span>
-     <span><a class="fname" href="../${encodeURI(f.path)}" download="${esc(name)}" title="Download ${esc(f.path)}">${esc(name)}</a><div class="fwhat">${esc(f.what || "")} <span class="mute">· ${esc(f.path)}</span></div></span>
-     <span class="fsize">${fmtKb(f.kb)}${f.sha ? `<br><button class="sha" data-sha="${esc(f.sha)}" title="Copy the full SHA-256, to check the download">sha ${esc(f.sha.slice(0, 8))}…</button>` : ""}</span></div>`; };
+  const catCount = c => c.sections.reduce((a, s) => a + s.files.length, 0);
+  const catSize = c => c.sections.reduce((a, s) => a + s.files.reduce((u, f) => u + (+f.kb || 0), 0), 0);
+  const all = F.reduce((a, c) => a + catCount(c), 0), allKb = F.reduce((a, c) => a + catSize(c), 0);
+  const catN = id => F.reduce((a, c) => a + (c.id === id ? catCount(c) : 0), 0);
+  const section = s => {
+    const files = s.files || [];
+    const sheets = files.filter(f => /^Sheet: /.test(f.what || ""));
+    const primary = files.filter(f => !/^Sheet: /.test(f.what || ""));
+    const nsch = sheets.filter(f => /\.kicad_sch$/.test(f.path || "")).length;
+    return `<div class="filecard" data-fsec><div class="fchead"><b>${esc(s.name || "")}</b><span class="mute">${files.length} file${files.length === 1 ? "" : "s"} · ${fmtKb(files.reduce((a, f) => a + (+f.kb || 0), 0))}</span></div>
+     <div class="chips">${primary.map(fileChip).join("")}</div>
+     ${sheets.length ? `<details class="fdet" data-fdet><summary>All ${nsch || sheets.length} sheets: ${nsch} × .kicad_sch, ${sheets.length - nsch} × SVG</summary><div class="chips">${sheets.map(fileChip).join("")}</div></details>` : ""}</div>`;
+  };
   const cats = `<span class="pills" role="tablist" aria-label="Category">` +
     [["all", "All files"], ...F.map(c => [c.id, c.title])].map(([k, t]) => `<button data-fcat="${esc(k)}" class="${k === fileCat ? "on" : ""}">${esc(t)}</button>`).join("") + `</span>`;
   const cards = F.map(c => `<div class="card" data-fcard="${esc(c.id)}"${fileCat !== "all" && fileCat !== c.id ? ' hidden' : ''}>
-   <h3>${esc(c.title)} <span class="mute" style="text-transform:none;letter-spacing:0;font-weight:500">· ${count(c)} files · ${fmtKb(size(c))}</span></h3>
-   <div class="mute" style="margin-bottom:10px;font-size:12px">${esc(c.note)}</div>
-   <div class="dlgrid">${c.sections.map(s => `<div class="filegroup" data-fsec><h4>${esc(s.name)} <span class="mute">${s.files.length} file${s.files.length > 1 ? "s" : ""} · ${fmtKb(s.files.reduce((a, f) => a + f.kb, 0))}</span></h4>${s.files.map(row).join("")}</div>`).join("")}</div></div>`).join("");
+   <h3>${esc(c.title)} <span class="mute" style="text-transform:none;letter-spacing:0;font-weight:500">· ${catCount(c)} files · ${fmtKb(catSize(c))}</span></h3>
+   <div class="mute" style="margin-bottom:10px;font-size:12px;max-width:110ch">${esc(c.note || "")}</div>
+   <div class="dlgrid">${c.sections.map(section).join("")}</div></div>`).join("");
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
-   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
-    <div class="tile"><div class="l">Files, one place</div><div class="v">${all}</div><div class="n">every board, the enclosure and the documents; click a row to download</div></div>
-    <div class="tile"><div class="l">Total size</div><div class="v">${fmtKb(allKb)}</div><div class="n">STEP, DXF, PDF, SVGs, gerbers, KiCad boards, STL</div></div>
-    <div class="tile" data-go-sch style="cursor:pointer"><div class="l">Schematics online</div><div class="v">${Object.keys(DATA.sch || {}).length}</div><div class="n">read the 原理图 tab, or download PDF / .kicad_sch / SVG here</div></div>
-    <div class="tile" data-go-mech style="cursor:pointer"><div class="l">Mechanical</div><div class="v">${F.reduce((a, c) => a + (c.id === "mech" ? count(c) : 0), 0)}</div><div class="n">STEP and DXF for six boards and the case; DXF saves as DWG in any CAD</div></div>
-    <div class="tile"><div class="l">Checksums</div><div class="v">SHA-256</div><div class="n">files under 8 MB show a button that copies the hash</div></div>
+   <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    <div class="tile"><div class="l">Files, one place</div><div class="v">${all}</div><div class="n">${F.length} groups; click a chip to download, hover for the path and size</div></div>
+    <div class="tile"><div class="l">Total size</div><div class="v">${fmtKb(allKb)}</div><div class="n">STEP, DXF, PDF, SVG, gerbers, KiCad boards, STL, DSN</div></div>
+    <div class="tile" data-go-cat="sch" style="cursor:pointer"><div class="l">原理图 · Schematics</div><div class="v">${catN("sch")}</div><div class="n">.kicad_sch source, PDF reading copy, SVG pictures</div></div>
+    <div class="tile" data-go-cat="mech" style="cursor:pointer"><div class="l">机械 · Mechanical</div><div class="v">${catN("mech")}</div><div class="n">board and case STEP and DXF; DXF saves as DWG</div></div>
+    <div class="tile" data-go-cat="route" style="cursor:pointer"><div class="l">布线文件 · .dsn</div><div class="v">${catN("route")}</div><div class="n">Specctra router input — not a schematic</div></div>
    </div>
    <div class="card" style="padding:12px 16px">
-    <div class="fdsl"><input type="search" id="fileq" placeholder="Filter by file name, path or what it is — for example: step, dxf, gerber, schematic, capture" value="${esc(fileQuery)}" aria-label="Filter files">${cats}</div>
+    <div class="fdsl"><input type="search" id="fileq" placeholder="Filter: step, dxf, dsn, schematic, gerber, capture…" value="${esc(fileQuery)}" aria-label="Filter files">${cats}</div>
    </div>
    <div id="filecards" style="display:grid;gap:14px">${cards}</div>
-   <div class="mute" style="font-size:12px">Every link downloads the file as it sits in the repository. On the published site the same paths sit beside <code>viewer/index.html</code>; on this machine they point at the working tree, so a file that has not been generated yet is left out.</div>
+   <div class="card ftypes"><b>What the file types are:</b><br>
+    <code>.kicad_sch</code> KiCad 10 schematic source (open in KiCad) · <code>PDF</code> the same schematic, all sheets, for reading · <code>SVG</code> a vector picture of one sheet for the browser ·
+    <code>.kicad_pcb</code> KiCad board · <code>.step</code> 3D model (board or enclosure) · <code>.dxf</code> 2D outline, opens in AutoCAD and saves as .dwg ·
+    <code>gerbers.zip</code> fabrication files for 嘉立创 · <code>.dsn</code> Specctra router input, <b>not a schematic</b> (OrCAD Capture's .dsn is a different format).
+    <div class="mute" style="margin-top:6px">Every link downloads the file as it sits in the repository; on the published site the same paths sit beside <code>viewer/index.html</code>. Hover a chip for its full path and size; the search box also opens the per-sheet list.</div></div>
   </div>`);
   const q = main.querySelector("#fileq"), filt = () => {
     fileQuery = q.value; const s = fileQuery.trim().toLowerCase();
@@ -1210,7 +1236,9 @@ function renderFiles() {
       let shown = 0;
       card.querySelectorAll("[data-fsec]").forEach(sec => {
         let n = 0;
-        sec.querySelectorAll("[data-fq]").forEach(r => { const hit = !s || r.dataset.fq.includes(s); r.hidden = !hit; if (hit) n++; });
+        sec.querySelectorAll(".fchip").forEach(a => { const hit = !s || (a.dataset.fq || "").includes(s); a.hidden = !hit; if (hit) n++; });
+        const det = sec.querySelector("[data-fdet]");
+        if (det) { const dn = [...det.querySelectorAll(".fchip")].filter(a => !a.hidden).length; det.hidden = dn === 0; if (s && dn) det.open = true; }
         sec.hidden = n === 0; shown += n;
       });
       const catHit = fileCat === "all" || fileCat === card.dataset.fcard;
@@ -1219,9 +1247,7 @@ function renderFiles() {
   };
   q.oninput = filt; filt();
   main.querySelectorAll("[data-fcat]").forEach(b => act(b, () => { fileCat = b.dataset.fcat; render(); }));
-  main.querySelectorAll("[data-go-sch]").forEach(e => act(e, () => { view = "sch"; render(); }));
-  main.querySelectorAll("[data-go-mech]").forEach(e => act(e, () => { fileCat = "mech"; render(); }));
-  bindSha(main);
+  main.querySelectorAll("[data-go-cat]").forEach(e => act(e, () => { fileCat = e.dataset.goCat; render(); }));
 }
 function render() {
   try { renderView(); }
@@ -1263,11 +1289,12 @@ window.addEventListener("beforeprint", () => { printOpen = [...document.querySel
 window.addEventListener("afterprint", () => { printOpen.forEach(([d, o]) => d.open = o); printOpen = []; });
 // The hash names the exact view, so a link opens it and the back button walks the history.
 window.addEventListener("hashchange", () => {
-  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc");
+  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat");
   if (!v || !LABEL[v]) return;
-  if (v === view && (!jc || jc === jlcSel)) return;
+  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat)) return;
   view = v; sideSel = q.get("side") || sideSel;
   if (v === "jlc" && JLCSEC.includes(jc)) jlcSel = jc;
+  if (v === "files") fileCat = fc && (DATA.files || []).some(c => c.id === fc) ? fc : "all";
   if (v === "model" && MODELS.some(m => m[0] === q.get("model"))) { M3.sel = q.get("model"); M3.pick = q.get("part") || null; }
   render();
 });
