@@ -44,8 +44,9 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Kind | Count |
 |---|---|
+| through, 0.25 mm land, 0.15 mm drill | 1 |
 | through, 0.25 mm land, 0.15 mm drill, filled and capped | 28 |
-| through, 0.28 mm land, 0.15 mm drill | 413 |
+| through, 0.28 mm land, 0.15 mm drill | 422 |
 | through, 0.45 mm land, 0.2 mm drill | 34 |
 | through, 0.45 mm land, 0.2 mm drill, filled and capped | 76 |
 
@@ -105,13 +106,19 @@ These lines need attention before the SMT order; every other fitted line is plac
   stack-up in this README (dielectric heights, Er 4.2). 嘉立创's impedance calculator offers its own
   structures; choose the one whose dielectric heights are closest, then check the widths it gives
   against these, and re-run `make boards` from a corrected `tools/model.py` `IMPEDANCE` if they
-  differ by more than a few ohms.
+  differ by more than a few ohms. Its default board materials are 南亚 NP-155F for 4 to 8 layers and
+  生益 S1000-2M for more than 8 (their Dk is an effective value back-calculated from measurement,
+  close to the Er 4.2 assumed here). Copper is fixed at 1 oz on the outer layers; the inner layers
+  **must also be ordered at 1 oz** (the order form offers a lighter inner weight, which would halve
+  the copper this stack-up and its widths assume; 2 oz on request). Tick impedance control (+/-10 %,
+  the audit's WARN limit) on the order.
 - **Assembly:** upload `uno_compute_JLC_BOM.csv` and `uno_compute_JLC_CPL.csv`. Every line 嘉立创 stocks
   carries its 立创商城 part number (`tools/lcsc.csv`; `make lcsc` re-reads the stock). Both sides
   are populated and the smallest parts are 0201, so order the standard (not economic) SMT
   service, both sides. **Check every part's orientation in 嘉立创's placement preview before
   paying:** the rotations are KiCad's, and 嘉立创's library holds some packages a quarter or half
-  turn from KiCad's drawing. A correction found there goes in `ROTATION` in `tools/kicad.py`.
+  turn from KiCad's drawing: its 0 degrees is defined by the EIA-481 tape orientation (its 0-degree
+  footprint standard), not by KiCad's. A correction found there goes in `ROTATION` in `tools/kicad.py`.
 
 ## Still the buyer's job
 
@@ -119,7 +126,7 @@ The release proves the bare board *can* be built to these rules. It does not pla
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 202 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 191 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

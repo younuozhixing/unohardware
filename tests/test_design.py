@@ -2972,6 +2972,47 @@ def test_a_pair_side_that_runs_alone_gets_the_width_of_a_single_line(tmp_path):
     assert route.size_pairs(board, "uno_adp_gmsl", dst) == []                         # nothing left to widen
 
 
+def test_a_via_that_changes_reference_gets_a_return_via(tmp_path):
+    """route.return_vias: a track that changes from F.Cu (over In1 GND) to B.Cu (over In2 GND)
+    through a via leaves the return current no way between the planes; the pass adds a GND via
+    within the audit's 1 mm where one fits and the audit's STITCH warning goes. The hole clearance
+    holds the other way round too: a neighbour's drill must stay clear of our land, and a same-net
+    drill is not a neighbour."""
+    import math
+    import pcbnew
+    import si_audit
+    w = _si_width(50, False)
+    board = _si_board()
+    _si_net(board, "GMSL0_COAX", [(4.0, 10.0), (10.0, 10.0), (16.0, 10.0)], w, layers=[pcbnew.F_Cu, pcbnew.B_Cu])
+    rows, findings = _si_audit(board)
+    assert [f["code"] for f in findings if f["sev"] == "WARN"] == ["STITCH"]
+    other = pcbnew.NETINFO_ITEM(board, "OTHER")
+    board.Add(other)
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.45), pcbnew.FromMM(12.0)))
+    v.SetWidth(pcbnew.FromMM(0.25))
+    v.SetDrill(pcbnew.FromMM(0.15))
+    v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+    v.SetNet(other)
+    board.Add(v)
+    rules = route.rules_for(board)
+    assert not route._return_holes_clear(board, (10.0, 12.0), rules, "GND")        # 0.15 mm from its drill to our land
+    assert route._return_holes_clear(board, (10.0, 12.0), rules, "OTHER")          # the same net is no neighbour
+    dst = str(tmp_path / "uno_adp_gmsl.kicad_pcb")
+    shutil.copy(os.path.join(model.ROOT, "camera-adapters", "kicad", "uno_adp_gmsl.kicad_pro"), dst[:-10] + ".kicad_pro")
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())           # the foreign via's clearance is in the fill, not a stale one
+    pcbnew.SaveBoard(dst, board)
+    before = route.rule_errors(dst)
+    added = route.return_vias(board, "uno_adp_gmsl", dst)
+    assert [a[0] for a in added] == ["GMSL0_COAX"]
+    assert math.hypot(added[0][3] - 10.0, added[0][4] - 10.0) <= si_audit.STITCH
+    rows, findings = si_audit.audit_board(pcbnew.LoadBoard(dst), "uno_adp_gmsl", (), rail_table={})
+    assert not [f for f in findings if f["code"] == "STITCH" and f["sev"] == "WARN"]
+    assert not [f for f in findings if f["sev"] == "FAIL"]
+    assert route.rule_errors(dst) == before
+    assert route.return_vias(board, "uno_adp_gmsl", dst) == []                     # nothing left to stitch
+
+
 def test_pair_tuner_routes_a_side_again_round_walls(tmp_path):
     """tune_pairs.walls_for and _lay_again: walls across the straight line between a side's two pads,
     from alternate sides, each reaching a set distance past it, make the search weave, and the path

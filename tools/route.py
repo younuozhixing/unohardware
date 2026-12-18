@@ -10,7 +10,10 @@ the planes, save routed/<board>.kicad_pcb and run KiCad's rule check on it. The 
 
 After the router, three searches close what it left, each kept only if KiCad's rule check is no
 worse for it: jumpers and plane vias (below), then a path search per open connection (tools/maze.py)
-that can move one neighbouring net out of a boxed-in pad's way.
+that can move one neighbouring net out of a boxed-in pad's way. finish() also gives each pair
+stretch the width its distance to the partner asks for (size_pairs), sizes the supply copper for
+its current (reinforce_rails), and adds a GND return via beside every via that changes between two
+GND planes (return_vias; `route.py --returns <board>` runs that pass on a board already routed).
 
 This is a first pass by an autorouter: it proves the placement can be connected within the design
 rules. It does not length-match the differential pairs (tools/tune_pairs.py does that afterwards,
@@ -2941,6 +2944,9 @@ def finish(slug, board, dst, planes, fresh=False):
         print(f"{slug}: {len(sized)} pairs given the width their sides' distance asks for, stretch by stretch: "
               f"{sum(r[1] for r in sized):.1f} mm changed, {sum(r[2] for r in sized):.1f} mm found no room to widen: "
               + ", ".join(r[0] for r in sized if r[2] >= 1.0), flush=True)
+    returned = return_vias(board, slug, dst)
+    if returned:
+        print(f"{slug}: {len(returned)} return vias beside vias that change reference plane", flush=True)
     if repair_holes(board):
         pcbnew.ZONE_FILLER(board).Fill(board.Zones())
         _write(dst, board)
@@ -3561,6 +3567,130 @@ def plane_tracks(board, planes):
             if t.Type() == pcbnew.PCB_TRACE_T and t.GetLayer() in ids and t.GetNetname() != ids[t.GetLayer()][1]]
 
 
+RETURN_STEP = 0.05          # mm: the grid searched round a via that changes reference plane
+RETURN_MARGIN = 0.03        # mm inside si_audit.STITCH (1 mm), so rounding cannot put the via outside it
+
+
+def _return_lands(board, lid, net, p):
+    """True if a through via of `net` at p lands in a zone of the net on copper layer `lid`: the
+    outline covers the point and no higher-priority zone of another net lies over it (reaches_plane,
+    for one layer)."""
+    at = pcbnew.VECTOR2I(pcbnew.FromMM(p[0]), pcbnew.FromMM(p[1]))
+    zones = [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetLayer() == lid]
+    return any(z.GetNetname() == net and z.Outline().Contains(at) and not any(
+        o.GetNetname() != net and o.GetLayer() == z.GetLayer() and o.GetAssignedPriority() > z.GetAssignedPriority()
+        and o.Outline().Contains(at) for o in zones) for z in zones)
+
+
+def _return_holes_clear(board, p, rules, net):
+    """A via of `net` at p whose land keeps `rules.hole_clear` from every other net's drill, the
+    other way round from via_fits: there our drill is checked against their copper, and KiCad's
+    hole clearance also holds a neighbour's drill clear of our land. A 0.45 mm via beside a 0.30 mm
+    one left 0.175 mm on the 4-layer card."""
+    for t in board.GetTracks():
+        if t.Type() != pcbnew.PCB_VIA_T or t.GetNetname() == net:
+            continue
+        c = t.GetPosition()
+        if math.hypot(p[0] - c.x / 1e6, p[1] - c.y / 1e6) - rules.via_d / 2 - t.GetDrillValue() / 2e6 < rules.hole_clear - 1e-9:
+            return False
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            ds = pad.GetDrillSize()
+            if not ds.x or not ds.y or pad.GetNetname() == net:
+                continue
+            c = pad.GetPosition()
+            if math.hypot(p[0] - c.x / 1e6, p[1] - c.y / 1e6) - rules.via_d / 2 - max(ds.x, ds.y) / 2e6 < rules.hole_clear - 1e-9:
+                return False
+    return True
+
+
+def _return_nets(view):
+    """The nets whose vias the audit checks for a return via: both sides of each controlled pair and
+    each single-ended controlled net that is not a termination stub (si_audit.audit_board)."""
+    import si_audit
+    bases = sorted(tune_pairs.skews(view.board))
+    in_pair, out = set(), []
+    for base in bases:
+        cls = si_audit.net_class(base + "_P")
+        if not cls or cls[1] != "pair":
+            continue
+        in_pair |= {base + "_P", base + "_N"}
+        out += [base + "_P", base + "_N"]
+    for net in sorted(view.segs):
+        cls = si_audit.net_class(net)
+        if net in in_pair or not cls or cls[1] in ("power", "pair"):
+            continue
+        if net[-2:] in ("_N", "_T") and tune_pairs.single_ended(view.board, net[:-2]):
+            continue
+        out.append(net)
+    return out
+
+
+def return_vias(board, slug, dst):
+    """A via that changes reference plane needs a return via beside it: the audit (si_audit.STITCH)
+    warns when none of the two planes' common net is within 1 mm. For each such via of an audited
+    net whose planes share GND, add a through GND via on the nearest spot inside the limit where it
+    fits: clear of every other net on every layer (via_fits), clear of every drill the other way
+    round (_return_holes_clear), outside the keepouts, and inside the GND zone outline on both
+    planes it is to join, so the fill connects it to both. Vias that change between GND and a supply
+    plane are left: only a capacitor can join those planes. The changes are kept only if KiCad's
+    rule check finds nothing new and no connection opens. Returns [(net, x, y, return x, return y)]."""
+    import si_audit
+    view = si_audit.View(board, slug)
+    errors, opened = _save_checked(board, dst)
+    lid = {i: board.GetLayerID(view.stack.names[i]) for i in range(view.layers)}
+    edges, areas = board_edges(board), keepouts(board)
+    trials = (rules_for(board), rules_for(board, smallest=True))
+    added, vias_added = [], []
+    for net in _return_nets(view):
+        vias, _ = si_audit.audit_vias(view, net, None)
+        for d in vias:
+            if d["stitch"] is not False or "capacitor" in d["why"]:
+                continue
+            v = d["via"]
+            a, b = min(d["used"]), max(d["used"])
+            ra, rb = view.nominal(a, v.x, v.y), view.nominal(b, v.x, v.y)
+            common = set(ra.values()) & set(rb.values())
+            gnd = "GND" if "GND" in common else (sorted(common)[0] if len(common) == 1 else None)
+            if gnd is None or board.FindNet(gnd) is None:
+                continue
+            la = [l for l, n in ra.items() if n == gnd]
+            lb = [l for l, n in rb.items() if n == gnd]
+            found = None
+            for rules in trials:
+                reach = si_audit.STITCH - RETURN_MARGIN
+                box = (v.x - reach - rules.via_d, v.y - reach - rules.via_d,
+                       v.x + reach + rules.via_d, v.y + reach + rules.via_d)
+                copper = _copper(board, gnd, box, rules)
+                n = int(reach / RETURN_STEP)
+                spots = sorted((math.hypot(i, k) * RETURN_STEP, (round(v.x + i * RETURN_STEP, 3), round(v.y + k * RETURN_STEP, 3)))
+                               for i in range(-n, n + 1) for k in range(-n, n + 1)
+                               if math.hypot(i, k) * RETURN_STEP <= reach)
+                for _, p in spots:
+                    if not via_fits(p, copper, edges, rules, areas) or not _return_holes_clear(board, p, rules, gnd):
+                        continue
+                    if any(_return_lands(board, lid[l], gnd, p) for l in la) and \
+                            any(_return_lands(board, lid[l], gnd, p) for l in lb):
+                        found = (p, rules)
+                        break
+                if found:
+                    break
+            if found is None:
+                continue
+            p, rules = found
+            vias_added.append(_add_via(board, board.FindNet(gnd), p[0], p[1], rules))
+            added.append((net, v.x, v.y, p[0], p[1]))
+    if not added:
+        return []
+    after, now = _save_checked(board, dst)
+    if sum(after.values()) > sum(errors.values()) or len(now) > len(opened):
+        _drop(board, vias_added)
+        _save_checked(board, dst)
+        print(f"{slug}: {len(added)} return vias broke a rule or opened a connection ({after}); put back", flush=True)
+        return []
+    return added
+
+
 def save(rows):
     """Merge rows into routed/status.csv, which the viewer reads live."""
     path = os.path.join(ROOT, "routed", "status.csv")
@@ -3615,6 +3745,20 @@ def main():
             for base, changed, short in size_pairs(board, slug, dst):
                 print(f"{slug}: {base}: {changed:g} mm changed, {short:g} mm had no room to widen")
             _keep(dst)
+        return
+    if args[:1] == ["--returns"]:                    # return vias beside vias that change reference plane
+        path = os.path.join(ROOT, "routed", "status.csv")
+        old = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
+        for slug in _given(args):
+            dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+            board = pcbnew.LoadBoard(dst)
+            added = return_vias(board, slug, dst)
+            _keep(dst)
+            tracks = list(board.GetTracks())
+            vias = sum(1 for t in tracks if t.Type() == pcbnew.PCB_VIA_T)
+            save([dict(old.get(slug, dict(board=slug, routed="yes", unrouted=0, violations="none")),
+                       tracks=len(tracks) - vias, vias=vias)])
+            print(f"{slug}: {len(added)} return vias added")
         return
     if args[:1] == ["--rails"]:                      # size the supply copper of boards already routed
         for slug in _given(args):

@@ -400,13 +400,19 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
   stack-up in this README (dielectric heights, Er 4.2). 嘉立创's impedance calculator offers its own
   structures; choose the one whose dielectric heights are closest, then check the widths it gives
   against these, and re-run `make boards` from a corrected `tools/model.py` `IMPEDANCE` if they
-  differ by more than a few ohms.
+  differ by more than a few ohms. Its default board materials are 南亚 NP-155F for 4 to 8 layers and
+  生益 S1000-2M for more than 8 (their Dk is an effective value back-calculated from measurement,
+  close to the Er 4.2 assumed here). Copper is fixed at 1 oz on the outer layers; the inner layers
+  **must also be ordered at 1 oz** (the order form offers a lighter inner weight, which would halve
+  the copper this stack-up and its widths assume; 2 oz on request). Tick impedance control (+/-10 %,
+  the audit's WARN limit) on the order.
 - **Assembly:** upload `{slug}_JLC_BOM.csv` and `{slug}_JLC_CPL.csv`. Every line 嘉立创 stocks
   carries its 立创商城 part number (`tools/lcsc.csv`; `make lcsc` re-reads the stock). Both sides
   are populated and the smallest parts are 0201, so order the standard (not economic) SMT
   service, both sides. **Check every part's orientation in 嘉立创's placement preview before
   paying:** the rotations are KiCad's, and 嘉立创's library holds some packages a quarter or half
-  turn from KiCad's drawing. A correction found there goes in `ROTATION` in `tools/kicad.py`.
+  turn from KiCad's drawing: its 0 degrees is defined by the EIA-481 tape orientation (its 0-degree
+  footprint standard), not by KiCad's. A correction found there goes in `ROTATION` in `tools/kicad.py`.
 
 ## Still the buyer's job
 

@@ -1389,6 +1389,20 @@ READING = """## Reading the results (26 Nov)
 
 This section was written by reading the run, not generated; re-read it if the routing changes.
 
+**Return vias (the current run).**
+
+- **`route.return_vias` adds a GND via beside every via of an audited net that changes between two
+   GND planes** (`tools/route.py`; run at the end of `finish()` and by `route.py --returns`): the
+   nearest spot within 1 mm of the signal via where a through GND via fits clear of every other net
+   on every layer, clear of every other net's drill the other way round, outside the keepouts, and
+   inside the GND zone outline on both planes it joins. 33 vias were added (capture 2, compute 10,
+   frame 4, GMSL card 8, 12-camera card 6, HDMI card 3); STITCH fell from 119 to 85 WARN (capture 38,
+   compute 12, frame 16, GMSL 5, 12-camera 13, HDMI 1) and the boards' rule checks and connections
+   are unchanged. Of the 85 left, 26 change between GND and a supply plane (capture 24, frame 2),
+   which only a stitching capacitor can join, and 59 sit in fanout so dense that no spot within 1 mm
+   takes a via. VIA_ALONE (240) is unchanged: a partner via would have to change the other side's
+   route.
+
 **What changed on 26 Nov.**
 
 - **The audit rates supply areas and rail branches.** A drawn area is cut between the copper that feeds

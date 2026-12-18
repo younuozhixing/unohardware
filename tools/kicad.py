@@ -1125,7 +1125,9 @@ def jlc_cpl(pos, out, keep=None):
 
 # Footprint name -> degrees to add on the top side (subtracted on the bottom) so the part lands
 # the way 嘉立创's library holds it. Empty: no order has been previewed yet, and a guessed turn is
-# no better than none. Fill it from 嘉立创's placement preview.
+# no better than none. Fill it from 嘉立创's placement preview: its library defines 0 degrees by the
+# EIA-481 tape orientation (嘉立创's 0-degree footprint standard), which is not how KiCad's library
+# draws every package, so the preview has to be read part by part.
 ROTATION = {}
 
 

@@ -15,13 +15,13 @@ engineer's judgement; **INFO** is a number for the record.
 
 | Board | Layers | Pairs | Single-ended nets | Supply rails | Nets with a FAIL | FAIL | WARN | INFO |
 |---|---|---|---|---|---|---|---|---|
-| uno_capture | 12 | 14 | 0 | 7 | 0 of 21 | 0 | 132 | 46 |
-| uno_compute | 8 | 22 | 2 | 11 | 0 of 35 | 0 | 202 | 66 |
-| uno_som | 8 | 20 | 0 | 3 | 0 of 23 | 0 | 186 | 55 |
-| uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 32 | 42 |
-| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 109 | 129 |
-| uno_adp_hdmi | 8 | 24 | 0 | 12 | 0 of 36 | 0 | 150 | 54 |
-| **all** | | | | | | **0** | **811** | **392** |
+| uno_capture | 12 | 14 | 0 | 7 | 0 of 21 | 0 | 130 | 46 |
+| uno_compute | 8 | 22 | 2 | 11 | 0 of 35 | 0 | 191 | 66 |
+| uno_som | 8 | 20 | 0 | 3 | 0 of 23 | 0 | 182 | 55 |
+| uno_adp_gmsl | 4 | 3 | 16 | 8 | 0 of 27 | 0 | 24 | 42 |
+| uno_adp_gmsl12 | 8 | 9 | 48 | 16 | 0 of 73 | 0 | 103 | 129 |
+| uno_adp_hdmi | 8 | 24 | 0 | 12 | 0 of 36 | 0 | 147 | 54 |
+| **all** | | | | | | **0** | **777** | **392** |
 
 Findings by kind, all boards:
 
@@ -33,7 +33,7 @@ Findings by kind, all boards:
 | REF_POWER | 0 | 6 | referenced to a supply plane only |
 | REF_VOID | 0 | 153 | run over an opening in the reference plane |
 | SKEW_DELAY | 0 | 7 | delay skew |
-| STITCH | 0 | 119 | reference change without a return via |
+| STITCH | 0 | 85 | reference change without a return via |
 | UNCOUPLED | 0 | 76 | pair coupled over too little of its length |
 | UNCOUPLED_RUN | 0 | 54 | one long uncoupled stretch |
 | VIA_ALONE | 0 | 240 | a via without its partner's |
@@ -304,7 +304,7 @@ is outside what the disagreement can explain.
 | ADP_SPARE0 | MIPI_100R | 15.58 | F 4 In5 11 | 0.075/0.079/0.082/0.088/0.09 | 82.3 (-17.7%) | 85% | 0.19 | 0.09 | 0.00 | 0.00 | 2/2 | 0 | 1 | 0.083 / 0.4 | 0.20 | 0/3 |
 | ADP_SPARE1 | MIPI_100R | 17.55 | F 10 In5 7 | 0.075/0.079/0.083/0.086/0.088/0.09 | 98.2 (-1.8%) | 5% | 14.08 | 2.11 | 0.00 | 0.00 | 2/1 | 3 | 2 | 0.000 / 20.4 | 0.19 | 0/16 |
 | CSI0_CLK | MIPI_100R | 39.81 | F 2 In6 36 B 2 | 0.075/0.085/0.087/0.088/0.089/0.09/0.102/0.104/0.145/0.197/0.211/0.313/0.326/0.335 | 84.2 (-15.8%) | 67% | 11.19 | 0.83 | 2.80 | 0.00 | 2/2 | 0 | 3 | 0.000 / 0.1 | 0.51 | 0/9 |
-| CSI0_D0 | MIPI_100R | 40.83 | F 7 In6 33 B 1 | 0.075/0.089/0.09/0.115/0.241/0.339/0.533 | 88.1 (-11.9%) | 21% | 16.12 | 2.47 | 1.86 | 0.00 | 3/3 | 2 | 5 | 0.000 / 1.2 | 0.50 | 0/20 |
+| CSI0_D0 | MIPI_100R | 40.83 | F 7 In6 33 B 1 | 0.075/0.089/0.09/0.115/0.241/0.339/0.533 | 88.1 (-11.9%) | 21% | 16.12 | 2.47 | 1.86 | 0.00 | 3/3 | 2 | 3 | 0.000 / 1.2 | 0.50 | 0/18 |
 | CSI0_D1 | MIPI_100R | 40.43 | F 1 In6 38 B 2 | 0.075/0.09/0.095/0.096/0.107/0.186/0.198/0.236 | 82.5 (-17.5%) | 94% | 0.50 | 0.29 | 2.82 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.4 | 0.53 | 0/5 |
 | CSI1_CLK | MIPI_100R | 42.78 | F 1 In5 40 B 1 | 0.075/0.09/0.102/0.115/0.208/0.221 | 82.5 (-17.5%) | 95% | 0.29 | 0.20 | 2.37 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.6 | 0.56 | 0/5 |
 | CSI1_D0 | MIPI_100R | 41.88 | F 1 In5 39 B 2 | 0.075/0.09/0.179/0.188/0.19/0.239/0.248/0.329 | 82.5 (-17.5%) | 92% | 0.28 | 0.28 | 3.28 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.7 | 0.55 | 0/5 |
@@ -326,9 +326,9 @@ is outside what the disagreement can explain.
 | +5V_SENS via J4 | 0.75 | 1.20 | 3 | 0.25 | 0.39 | 4 | 0/0 |
 | VCAM | 3.53 | 2.40 | 24 | - | 2.62 | 24 | 0/1 |
 
-### uno_capture: WARN (132)
+### uno_capture: WARN (130)
 
-**STITCH** (40): reference change without a return via
+**STITCH** (38): reference change without a return via
 
 - ADP_SPARE0_P: via at (136.12, 120.03) changes reference (F over In1 GND to In5 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (136.12, 120.03).*
 - ADP_SPARE1_P: via at (133.45, 122.20) changes reference (F over In1 GND to In5 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (133.45, 122.20).*
@@ -337,12 +337,12 @@ is outside what the disagreement can explain.
 - CSI0_CLK_N: via at (136.26, 126.93) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (136.26, 126.93).*
 - CSI0_CLK_N: via at (104.14, 125.88) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (104.14, 125.88).*
 - CSI0_D0_P: via at (105.59, 126.10) changes reference (F over In1 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (105.59, 126.10).*
-- CSI0_D0_P: via at (139.79, 126.00) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (139.79, 126.00).*
 - CSI0_D0_N: via at (110.24, 122.25) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (110.24, 122.25).*
-- CSI0_D0_N: via at (139.79, 125.50) changes reference (F over In1 GND to In6 over In4 GND/In7 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (139.79, 125.50).*
 - CSI0_D0_N: via at (105.59, 125.10) changes reference (F over In1 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (105.59, 125.10).*
 - CSI0_D1_P: via at (106.54, 123.29) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (106.54, 123.29).*
-- ... and 28 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- CSI0_D1_N: via at (106.29, 123.03) changes reference (In6 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (106.29, 123.03).*
+- CSI1_CLK_P: via at (103.69, 128.73) changes reference (In5 over In4 GND/In7 GND to B over In8 +1V8; the planes share no net, so only a capacitor can join them) with no return via within 1 mm. *Fix: add a stitching capacitor between the two planes near (103.69, 128.73).*
+- ... and 26 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **REF_VOID** (31): run over an opening in the reference plane
 
@@ -447,27 +447,27 @@ is outside what the disagreement can explain.
 
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| CSI0_CLK | MIPI_100R | 30.28 | F 18 In5 11 B 1 | 0.09/0.106 | 98.6 (-1.4%) | 14% | 19.86 | 0.20 | 0.00 | 0.00 | 2/2 | 4 | 2 | 0.000 / 0.8 | 0.30 | 0/10 |
+| CSI0_CLK | MIPI_100R | 30.28 | F 18 In5 11 B 1 | 0.09/0.106 | 98.6 (-1.4%) | 14% | 19.86 | 0.20 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 0.8 | 0.30 | 0/8 |
 | CSI0_D0 | MIPI_100R | 27.00 | F 6 In2 19 B 2 | 0.09/0.121/0.136/0.143/0.145/0.151 | 98.6 (-1.4%) | 0% | 23.75 | 0.37 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.000 / 11.3 | 0.22 | 0/5 |
 | CSI0_D1 | MIPI_100R | 24.42 | F 8 In5 16 B 1 | 0.09/0.092/0.094/0.106 | 98.4 (-1.6%) | 11% | 17.52 | 1.26 | 0.00 | 0.00 | 2/2 | 2 | 2 | 0.012 / 1.2 | 0.24 | 0/10 |
 | CSI1_CLK | MIPI_100R | 31.47 | F 1 In2 29 B 1 | 0.09/0.108/0.115/0.117/0.125/0.126/0.133/0.136/0.151 | 98.6 (-1.4%) | 3% | 26.87 | 0.20 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 1.1 | 0.26 | 0/3 |
-| CSI1_D0 | MIPI_100R | 24.73 | F 2 In2 14 B 9 | 0.09/0.151 | 100.1 (+0.1%) | 0% | 21.59 | 0.51 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 15.3 | 0.20 | 0/10 |
+| CSI1_D0 | MIPI_100R | 24.73 | F 2 In2 14 B 9 | 0.09/0.151 | 100.1 (+0.1%) | 0% | 21.59 | 0.51 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 15.3 | 0.20 | 0/9 |
 | CSI1_D1 | MIPI_100R | 21.47 | F 2 In2 10 In5 8 B 1 | 0.09/0.106/0.151 | 99.9 (-0.1%) | 0% | 17.83 | 0.59 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 2.5 | 0.18 | 0/9 |
-| CSI2_CLK | MIPI_100R | 18.70 | F 1 In2 13 B 5 | 0.09/0.151 | 100.1 (+0.1%) | 0% | 15.44 | 0.27 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 9.3 | 0.15 | 0/9 |
+| CSI2_CLK | MIPI_100R | 18.70 | F 1 In2 13 B 5 | 0.09/0.151 | 100.1 (+0.1%) | 0% | 15.44 | 0.27 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 9.3 | 0.15 | 0/8 |
 | CSI2_D0 | MIPI_100R | 15.94 | F 1 In5 14 B 1 | 0.09/0.106 | 93.4 (-6.6%) | 58% | 1.17 | 0.48 | 0.00 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.3 | 0.17 | 0/6 |
 | CSI2_D1 | MIPI_100R | 14.08 | F 2 In2 4 In5 4 B 3 | 0.09/0.106/0.151 | 99.6 (-0.4%) | 0% | 10.73 | 0.00 | 0.00 | 0.00 | 2/2 | 4 | 2 | 0.000 / 0.2 | 0.12 | 0/9 |
-| CSI3_CLK | MIPI_100R | 34.04 | F 1 In2 32 B 2 | 0.09/0.116/0.117/0.118/0.119/0.12/0.121/0.127/0.134/0.139/0.141/0.142/0.143/0.151 | 94.5 (-5.5%) | 2% | 26.14 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 2 | 0.000 / 0.7 | 0.28 | 0/6 |
-| CSI3_D0 | MIPI_100R | 28.29 | F 1 In2 25 B 3 | 0.09/0.118/0.121/0.128/0.136/0.151 | 96.2 (-3.8%) | 0% | 24.80 | 0.48 | 0.00 | 0.00 | 2/2 | 2 | 2 | 0.000 / 3.7 | 0.22 | 0/8 |
-| CSI3_D1 | MIPI_100R | 24.80 | F 1 In2 23 B 1 | 0.09/0.112/0.145/0.151 | 93.2 (-6.8%) | 0% | 21.26 | 0.37 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 0.0 | 0.20 | 0/10 |
+| CSI3_CLK | MIPI_100R | 34.04 | F 1 In2 32 B 2 | 0.09/0.116/0.117/0.118/0.119/0.12/0.121/0.127/0.134/0.139/0.141/0.142/0.143/0.151 | 94.5 (-5.5%) | 2% | 26.14 | 0.00 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 0.7 | 0.28 | 0/4 |
+| CSI3_D0 | MIPI_100R | 28.29 | F 1 In2 25 B 3 | 0.09/0.118/0.121/0.128/0.136/0.151 | 96.2 (-3.8%) | 0% | 24.80 | 0.48 | 0.00 | 0.00 | 2/2 | 2 | 1 | 0.000 / 3.7 | 0.22 | 0/7 |
+| CSI3_D1 | MIPI_100R | 24.80 | F 1 In2 23 B 1 | 0.09/0.112/0.145/0.151 | 93.2 (-6.8%) | 0% | 21.26 | 0.37 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 0.0 | 0.20 | 0/9 |
 | PCIE_REFCLK | PCIE_85R | 9.25 | F 1 In5 4 B 5 | 0.121/0.149 | 85.0 (-0.0%) | 0% | 6.16 | 0.56 | 0.00 | 0.00 | 2/1 | 3 | 0 | 0.000 / 7.3 | 0.03 | 0/9 |
 | PCIE_RX | PCIE_85R | 11.59 | F 3 In5 2 B 7 | 0.121/0.149 | 84.9 (-0.1%) | 0% | 8.34 | 0.28 | 0.00 | 0.00 | 1/2 | 3 | 0 | 0.000 / 3.5 | 0.31 | 0/8 |
-| PCIE_TX | PCIE_85R | 10.58 | F 4 B 7 | 0.121 | 84.9 (-0.1%) | 0% | 7.53 | 0.00 | 0.00 | 0.00 | 1/1 | 2 | 1 | 0.000 / 0.1 | 0.29 | 0/6 |
+| PCIE_TX | PCIE_85R | 10.58 | F 4 B 7 | 0.121 | 84.9 (-0.1%) | 0% | 7.53 | 0.00 | 0.00 | 0.00 | 1/1 | 2 | 0 | 0.000 / 0.1 | 0.29 | 0/5 |
 | USB0_HS | USB_90R | 32.24 | F 6 In2 1 In5 23 B 3 | 0.099/0.1/0.101/0.106/0.107/0.11/0.112/0.118/0.121/0.122/0.123/0.125/0.133/0.181 | 90.7 (+0.8%) | 15% | 11.37 | 0.48 | 0.00 | 0.00 | 3/3 | 6 | 1 | 0.000 / 12.2 | 0.15 | 0/11 |
 | USB0_SS_RX0 | USB_90R | 39.74 | F 6 In2 2 In5 28 B 4 | 0.091/0.093/0.095/0.1/0.108/0.11/0.113/0.126/0.133/0.181 | 91.9 (+2.1%) | 4% | 24.96 | 0.72 | 0.00 | 0.00 | 4/4 | 8 | 1 | 0.000 / 5.4 | 1.32 | 0/14 |
-| USB0_SS_RX1 | USB_90R | 37.78 | F 11 In2 14 In5 9 B 4 | 0.094/0.11/0.131/0.133/0.168/0.181 | 90.7 (+0.8%) | 0% | 32.38 | 0.57 | 0.00 | 0.00 | 3/2 | 5 | 1 | 0.000 / 9.8 | 1.18 | 0/12 |
+| USB0_SS_RX1 | USB_90R | 37.78 | F 11 In2 14 In5 9 B 4 | 0.094/0.11/0.131/0.133/0.168/0.181 | 90.7 (+0.8%) | 0% | 32.38 | 0.57 | 0.00 | 0.00 | 3/2 | 5 | 0 | 0.000 / 9.8 | 1.18 | 0/11 |
 | USB0_SS_TX0 | USB_90R | 23.34 | F 10 In2 14 | 0.09/0.096/0.101/0.103/0.104/0.11/0.181 | 89.9 (-0.1%) | 11% | 17.05 | 0.49 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 2.9 | 0.72 | 0/9 |
 | USB0_SS_TX1 | USB_90R | 16.55 | F 11 In2 6 | 0.11/0.181 | 90.0 (+0.1%) | 0% | 13.37 | 0.37 | 0.00 | 0.00 | 0/2 | 2 | 0 | 0.000 / 15.4 | 0.52 | 0/8 |
-| USBC_TX1 | USB_90R | 22.09 | F 5 In2 4 In5 8 B 6 | 0.11/0.133/0.181 | 90.1 (+0.1%) | 0% | 15.72 | 0.37 | 0.00 | 0.00 | 2/3 | 5 | 2 | 0.000 / 22.1 | 0.70 | 0/12 |
+| USBC_TX1 | USB_90R | 22.09 | F 5 In2 4 In5 8 B 6 | 0.11/0.133/0.181 | 90.3 (+0.3%) | 0% | 15.72 | 0.37 | 0.00 | 0.00 | 2/3 | 5 | 1 | 0.000 / 22.1 | 0.70 | 0/11 |
 | USBC_TX2 | USB_90R | 18.49 | F 4 In2 8 In5 4 B 3 | 0.11/0.131/0.133/0.156/0.168/0.181 | 94.2 (+4.7%) | 0% | 13.06 | 0.60 | 0.00 | 0.00 | 3/3 | 6 | 1 | 0.000 / 5.9 | 0.57 | 0/13 |
 | RF_ANT_BT | GMSL_50R | 2.85 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/0 |
 | RF_ANT_WL | GMSL_50R | 2.75 | B 3 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.11 | 0/0 |
@@ -486,7 +486,7 @@ is outside what the disagreement can explain.
 | VPH_PWR via J5 | 1.85 | 1.36 | 20 | 0.09 | 2.21 | 28 | 0/1 |
 | VPH_PWR via J6 | 1.85 | 2.10 | 8 | 0.09 | 2.17 | 28 | 0/0 |
 
-### uno_compute: WARN (202)
+### uno_compute: WARN (191)
 
 **VIA_ALONE** (74): a via without its partner's
 
@@ -503,22 +503,6 @@ is outside what the disagreement can explain.
 - CSI1_D0_N: via at (116.55, 109.06) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (116.55, 109.06).*
 - CSI1_D0_N: via at (120.98, 105.08) (F-In2) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (120.98, 105.08).*
 - ... and 62 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
-
-**STITCH** (23): reference change without a return via
-
-- CSI0_CLK_P: via at (112.47, 108.62) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.47, 108.62).*
-- CSI0_CLK_N: via at (109.95, 108.78) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.95, 108.78).*
-- CSI0_D1_P: via at (117.98, 105.77) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (117.98, 105.77).*
-- CSI0_D1_N: via at (118.36, 105.49) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.36, 105.49).*
-- CSI1_D0_N: via at (116.55, 109.06) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (116.55, 109.06).*
-- CSI1_D1_N: via at (118.11, 105.22) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.11, 105.22).*
-- CSI2_CLK_N: via at (115.60, 109.25) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (115.60, 109.25).*
-- CSI2_D0_P: via at (119.09, 104.58) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (119.09, 104.58).*
-- CSI2_D0_N: via at (118.36, 104.63) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.36, 104.63).*
-- CSI2_D1_P: via at (117.45, 106.04) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (117.45, 106.04).*
-- CSI2_D1_N: via at (112.32, 111.58) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.32, 111.58).*
-- CSI3_CLK_P: via at (108.55, 116.88) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (108.55, 116.88).*
-- ... and 11 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **WIDTH** (22): track width is not the class width
 
@@ -584,6 +568,21 @@ is outside what the disagreement can explain.
 - PCIE_REFCLK: 6.2 mm in one stretch is uncoupled, from near (117.38, 102.41) on B. *Fix: bring the two sides together from (117.38, 102.41) on.*
 - ... and 9 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
+**STITCH** (12): reference change without a return via
+
+- CSI0_D1_P: via at (117.98, 105.77) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (117.98, 105.77).*
+- CSI0_D1_N: via at (118.36, 105.49) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.36, 105.49).*
+- CSI1_D1_N: via at (118.11, 105.22) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.11, 105.22).*
+- CSI2_D0_P: via at (119.09, 104.58) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (119.09, 104.58).*
+- CSI2_D0_N: via at (118.36, 104.63) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.36, 104.63).*
+- CSI2_D1_P: via at (117.45, 106.04) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (117.45, 106.04).*
+- CSI2_D1_N: via at (112.32, 111.58) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.32, 111.58).*
+- CSI3_D0_N: via at (112.34, 113.65) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.34, 113.65).*
+- USB0_HS_N: via at (118.18, 137.02) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (118.18, 137.02).*
+- USB0_SS_RX0_P: via at (109.34, 128.29) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.34, 128.29).*
+- USBC_TX1_N: via at (112.59, 127.54) changes reference (F over In1 GND to In5 over In4 +5V/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.59, 127.54).*
+- USBC_TX2_N: via at (106.08, 126.72) changes reference (In2 over In1 GND/In4 +5V to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (106.08, 126.72).*
+
 **VIA_COUNT** (5): P and N have different via counts
 
 - PCIE_REFCLK: 2 vias on P, 1 on N. *Fix: give both sides of PCIE_REFCLK the same layer changes.*
@@ -623,9 +622,9 @@ is outside what the disagreement can explain.
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CSI0_CLK | MIPI_100R | 19.41 | F 2 In2 15 B 3 | 0.075/0.083/0.086/0.087/0.088/0.089/0.09 | 96.5 (-3.5%) | 78% | 0.40 | 0.00 | 0.00 | 0.00 | 3/3 | 2 | 2 | 0.000 / 0.4 | 0.22 | 0/6 |
-| CSI0_D0 | MIPI_100R | 19.17 | F 2 In5 15 B 2 | 0.075/0.083/0.084/0.089/0.09 | 96.6 (-3.4%) | 77% | 0.49 | 0.28 | 0.00 | 0.00 | 4/4 | 2 | 2 | 0.000 / 0.1 | 0.22 | 0/6 |
+| CSI0_D0 | MIPI_100R | 19.17 | F 2 In5 15 B 2 | 0.075/0.083/0.084/0.089/0.09 | 96.6 (-3.4%) | 77% | 0.49 | 0.28 | 0.00 | 0.00 | 4/4 | 2 | 0 | 0.000 / 0.1 | 0.22 | 0/4 |
 | CSI0_D1 | MIPI_100R | 19.50 | F 2 In2 15 B 2 | 0.075/0.088/0.089/0.09 | 96.8 (-3.2%) | 76% | 0.50 | 0.56 | 0.00 | 0.00 | 3/3 | 2 | 2 | 0.000 / 0.0 | 0.22 | 0/7 |
-| CSI1_CLK | MIPI_100R | 19.05 | F 3 In2 1 In5 15 B 1 | 0.088/0.089/0.09/0.092/0.099/0.106 | 97.0 (-3.0%) | 12% | 5.86 | 0.10 | 0.00 | 0.00 | 2/3 | 5 | 3 | 0.000 / 9.0 | 0.18 | 0/12 |
+| CSI1_CLK | MIPI_100R | 19.05 | F 3 In2 1 In5 15 B 1 | 0.088/0.089/0.09/0.092/0.099/0.106 | 97.0 (-3.0%) | 12% | 5.86 | 0.10 | 0.00 | 0.00 | 2/3 | 5 | 1 | 0.000 / 9.0 | 0.18 | 0/10 |
 | CSI1_D0 | MIPI_100R | 16.74 | F 8 In2 8 B 1 | 0.09/0.106 | 100.0 (+0.0%) | 0% | 13.52 | 1.02 | 0.00 | 0.00 | 1/2 | 3 | 1 | 0.000 / 14.8 | 0.16 | 0/13 |
 | CSI1_D1 | MIPI_100R | 18.15 | F 11 In2 6 In5 1 B 1 | 0.09/0.106 | 100.3 (+0.3%) | 0% | 14.47 | 2.52 | 0.00 | 0.00 | 1/3 | 4 | 1 | 0.000 / 12.1 | 0.17 | 0/19 |
 | CSI2_CLK | MIPI_100R | 15.14 | F 2 In2 4 In5 9 B 1 | 0.087/0.09/0.093/0.094/0.106 | 100.1 (+0.1%) | 0% | 11.89 | 2.07 | 0.00 | 0.00 | 3/2 | 5 | 2 | 0.000 / 2.7 | 0.14 | 0/19 |
@@ -633,7 +632,7 @@ is outside what the disagreement can explain.
 | CSI2_D1 | MIPI_100R | 13.56 | F 6 In5 6 B 1 | 0.09/0.106 | 100.0 (+0.0%) | 0% | 9.81 | 0.96 | 0.00 | 0.00 | 1/2 | 3 | 1 | 0.000 / 12.0 | 0.13 | 0/11 |
 | CSI3_CLK | MIPI_100R | 21.21 | F 1 In5 20 B 1 | 0.075/0.077/0.08/0.088/0.09/0.094/0.096/0.098/0.106 | 100.0 (-0.0%) | 2% | 15.42 | 0.27 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.000 / 0.3 | 0.20 | 0/5 |
 | CSI3_D0 | MIPI_100R | 21.79 | F 0 In5 18 B 3 | 0.086/0.088/0.089/0.09/0.098/0.106 | 100.0 (-0.0%) | 0% | 17.53 | 0.29 | 0.00 | 0.00 | 2/3 | 3 | 0 | 0.000 / 4.7 | 0.22 | 0/7 |
-| CSI3_D1 | MIPI_100R | 21.94 | F 2 In2 19 B 2 | 0.075/0.083/0.087/0.088/0.089/0.09 | 97.4 (-2.6%) | 81% | 0.50 | 0.99 | 0.00 | 0.00 | 3/3 | 2 | 0 | 0.000 / 1.7 | 0.25 | 0/7 |
+| CSI3_D1 | MIPI_100R | 21.94 | F 2 In2 19 B 2 | 0.075/0.083/0.087/0.088/0.089/0.09 | 97.5 (-2.5%) | 81% | 0.50 | 0.99 | 0.00 | 0.00 | 3/3 | 2 | 0 | 0.000 / 1.7 | 0.25 | 0/7 |
 | PCIE_REFCLK | PCIE_85R | 10.97 | F 2 In2 7 B 2 | 0.096/0.104/0.105/0.108/0.109/0.11/0.116/0.117/0.119/0.12/0.121 | 85.6 (+0.7%) | 71% | 0.31 | 0.26 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 0.1 | 0.04 | 0/2 |
 | PCIE_RX | PCIE_85R | 8.77 | F 0 In2 7 B 1 | 0.111/0.113/0.117/0.121/0.126/0.128/0.129/0.136/0.138/0.141/0.143/0.149 | 84.3 (-0.8%) | 5% | 3.65 | 0.71 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 1.2 | 0.24 | 0/4 |
 | PCIE_TX | PCIE_85R | 13.91 | F 8 In2 2 B 4 | 0.101/0.106/0.111/0.112/0.119/0.12/0.121/0.149 | 86.0 (+1.2%) | 0% | 10.99 | 1.95 | 0.00 | 0.00 | 4/1 | 5 | 3 | 0.000 / 21.1 | 0.38 | 0/19 |
@@ -649,7 +648,7 @@ is outside what the disagreement can explain.
 | VPH_PWR via P2 | 1.85 | 3.85 | 2 | 0.09 | 5.02 | 41 | 0/0 |
 | VPH_PWR via P3 | 1.85 | 1.71 | 12 | 0.09 | 1.91 | 41 | 0/1 |
 
-### uno_som: WARN (186)
+### uno_som: WARN (182)
 
 **REF_VOID** (52): run over an opening in the reference plane
 
@@ -699,22 +698,6 @@ is outside what the disagreement can explain.
 - track width 0.087 mm on 0% of the length where F needs 0.075 mm (+16%), 0.088 mm on 1% of the length where F needs 0.075 mm (+17%), 0.089 mm on 1% of the length where F needs 0.075 mm (+19%), 0.09 mm on 5% of the length where F needs 0.075 mm (+20%), 0.083 mm on 0% of the length where In2 needs 0.075 mm (+11%), 0.09 mm on 7% of the length where B needs 0.075 mm (+20%). *Fix: route each layer at its class width.*
 - ... and 8 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**STITCH** (20): reference change without a return via
-
-- CSI0_CLK_P: via at (127.50, 105.04) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.50, 105.04).*
-- CSI0_CLK_N: via at (127.50, 105.42) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.50, 105.42).*
-- CSI0_D0_P: via at (140.40, 104.49) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (140.40, 104.49).*
-- CSI0_D0_N: via at (140.40, 104.87) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (140.40, 104.87).*
-- CSI0_D1_P: via at (125.23, 105.21) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (125.23, 105.21).*
-- CSI0_D1_N: via at (124.97, 104.95) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (124.97, 104.95).*
-- CSI1_CLK_P: via at (135.35, 103.69) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (135.35, 103.69).*
-- CSI1_CLK_N: via at (124.00, 104.41) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (124.00, 104.41).*
-- CSI1_CLK_N: via at (138.07, 103.78) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.07, 103.78).*
-- CSI1_D0_N: via at (122.80, 104.41) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (122.80, 104.41).*
-- CSI1_D1_N: via at (123.30, 104.39) changes reference (In2 over In1 GND/In3 VPH_PWR to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.30, 104.39).*
-- CSI2_CLK_P: via at (123.85, 105.14) changes reference (In2 over In1 GND/In3 VPH_PWR to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.85, 105.14).*
-- ... and 8 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
-
 **UNCOUPLED** (18): pair coupled over too little of its length
 
 - CSI0_CLK: 78% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 115 ohm differential where they are apart. *Fix: re-route CSI0_CLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
@@ -730,6 +713,22 @@ is outside what the disagreement can explain.
 - CSI3_D0: 0% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 106 ohm differential where they are apart. *Fix: re-route CSI3_D0 as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 - PCIE_REFCLK: 71% of the pair runs side by side at the 0.1 mm class gap; the rest is two single-ended lines, about 103 ohm differential where they are apart. *Fix: re-route PCIE_REFCLK as a pair: both sides on one layer at 0.1 mm from pad to pad.*
 - ... and 6 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+
+**STITCH** (16): reference change without a return via
+
+- CSI0_CLK_P: via at (127.50, 105.04) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.50, 105.04).*
+- CSI0_CLK_N: via at (127.50, 105.42) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.50, 105.42).*
+- CSI0_D1_P: via at (125.23, 105.21) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (125.23, 105.21).*
+- CSI0_D1_N: via at (124.97, 104.95) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (124.97, 104.95).*
+- CSI1_CLK_N: via at (124.00, 104.41) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (124.00, 104.41).*
+- CSI1_D0_N: via at (122.80, 104.41) changes reference (In2 over In1 GND/In3 VPH_PWR to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (122.80, 104.41).*
+- CSI1_D1_N: via at (123.30, 104.39) changes reference (In2 over In1 GND/In3 VPH_PWR to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.30, 104.39).*
+- CSI2_CLK_P: via at (123.85, 105.14) changes reference (In2 over In1 GND/In3 VPH_PWR to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.85, 105.14).*
+- CSI2_CLK_N: via at (131.50, 105.90) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (131.50, 105.90).*
+- CSI2_D0_P: via at (130.90, 105.90) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (130.90, 105.90).*
+- CSI2_D1_N: via at (129.10, 105.90) changes reference (F over In1 GND to In5 over In4 GND/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.10, 105.90).*
+- PCIE_TX_P: via at (125.70, 105.40) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (125.70, 105.40).*
+- ... and 4 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **UNCOUPLED_RUN** (11): one long uncoupled stretch
 
@@ -774,14 +773,14 @@ is outside what the disagreement can explain.
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CSI0_CLK | MIPI_100R | 19.10 | F 15 B 4 | 0.117/0.124/0.125/0.128/0.13/0.132/0.135/0.136/0.138/0.139/0.141/0.143/0.148 | 100.5 (+0.5%) | 88% | 0.50 | 0.00 | 0.00 | 0.00 | 1/1 | 0 | 0 | 0.000 / 0.0 | 0.15 | 0/1 |
-| CSI0_D0 | MIPI_100R | 21.91 | F 6 B 16 | 0.103/0.104/0.117/0.121/0.123/0.129/0.138/0.142/0.144/0.145/0.147/0.148 | 105.2 (+5.2%) | 21% | 12.37 | 0.20 | 0.00 | 0.00 | 1/3 | 4 | 2 | 0.000 / 15.0 | 0.16 | 0/11 |
-| CSI0_D1 | MIPI_100R | 23.36 | F 15 B 9 | 0.117/0.126/0.129/0.136/0.138/0.14/0.142/0.144/0.145/0.146/0.148 | 101.8 (+1.8%) | 3% | 19.82 | 0.20 | 0.00 | 0.00 | 3/3 | 4 | 6 | 0.000 / 0.1 | 0.17 | 0/13 |
+| CSI0_D0 | MIPI_100R | 21.91 | F 6 B 16 | 0.103/0.104/0.117/0.121/0.123/0.129/0.138/0.142/0.144/0.145/0.147/0.148 | 105.2 (+5.2%) | 21% | 12.37 | 0.20 | 0.00 | 0.00 | 1/3 | 4 | 0 | 0.000 / 15.0 | 0.16 | 0/9 |
+| CSI0_D1 | MIPI_100R | 23.36 | F 15 B 9 | 0.117/0.126/0.129/0.136/0.138/0.14/0.142/0.144/0.145/0.146/0.148 | 101.8 (+1.8%) | 3% | 19.82 | 0.20 | 0.00 | 0.00 | 3/3 | 4 | 3 | 0.000 / 0.1 | 0.17 | 0/10 |
 | GMSL0_COAX | GMSL_50R | 15.02 | F 15 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.28 | 0/0 |
 | GMSL1_COAX | GMSL_50R | 15.78 | F 16 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.29 | 0/0 |
 | GMSL2_COAX | GMSL_50R | 15.07 | F 15 | 0.148 | 50.0 (-0.1%) | - | - | 0.40 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.28 | 0/2 |
-| GMSL3_COAX | GMSL_50R | 20.25 | F 16 B 5 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.37 | 0/2 |
+| GMSL3_COAX | GMSL_50R | 20.25 | F 16 B 5 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.37 | 0/0 |
 | SIO0_N | GMSL_50R | 28.41 | F 26 B 3 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.52 | 0/0 |
-| SIO0_P | GMSL_50R | 12.93 | F 1 B 12 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.24 | 0/2 |
+| SIO0_P | GMSL_50R | 12.93 | F 1 B 12 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.24 | 0/1 |
 | SIO0_T | GMSL_50R | 1.12 | F 1 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO1_N | GMSL_50R | 8.13 | F 1 B 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.15 | 0/0 |
 | SIO1_P | GMSL_50R | 7.50 | F 7 | 0.148 | 50.0 (-0.1%) | - | - | 0.20 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.14 | 0/0 |
@@ -804,23 +803,7 @@ is outside what the disagreement can explain.
 | CAM3_PWR | 0.295 | 0.42 | 5 | 0.09 | - | 3 | 0/0 |
 | VCAM | 1.18 | 1.38 | 7 | 0.25 | 0.47 | 4 | 0/0 |
 
-### uno_adp_gmsl: WARN (32)
-
-**STITCH** (13): reference change without a return via
-
-- CSI0_D0_P: via at (127.52, 115.18) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (127.52, 115.18).*
-- CSI0_D0_N: via at (128.96, 115.03) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.96, 115.03).*
-- CSI0_D1_P: via at (125.01, 111.18) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (125.01, 111.18).*
-- CSI0_D1_P: via at (138.66, 112.57) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.66, 112.57).*
-- CSI0_D1_P: via at (128.64, 108.81) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.64, 108.81).*
-- CSI0_D1_N: via at (138.32, 112.12) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.32, 112.12).*
-- CSI0_D1_N: via at (129.83, 109.83) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.83, 109.83).*
-- CSI0_D1_N: via at (128.27, 111.97) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (128.27, 111.97).*
-- GMSL3_COAX: via at (105.87, 109.55) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (105.87, 109.55).*
-- GMSL3_COAX: via at (105.00, 105.38) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (105.00, 105.38).*
-- SIO0_P: via at (122.75, 116.74) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (122.75, 116.74).*
-- SIO0_P: via at (111.61, 117.80) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.61, 117.80).*
-- ... and 1 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+### uno_adp_gmsl: WARN (24)
 
 **VIA_ALONE** (8): a via without its partner's
 
@@ -832,6 +815,14 @@ is outside what the disagreement can explain.
 - CSI0_D1_P: via at (128.64, 108.81) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (128.64, 108.81).*
 - CSI0_D1_N: via at (129.83, 109.83) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (129.83, 109.83).*
 - CSI0_D1_N: via at (128.27, 111.97) (F-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (128.27, 111.97).*
+
+**STITCH** (5): reference change without a return via
+
+- CSI0_D1_P: via at (138.66, 112.57) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.66, 112.57).*
+- CSI0_D1_N: via at (138.32, 112.12) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (138.32, 112.12).*
+- CSI0_D1_N: via at (129.83, 109.83) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (129.83, 109.83).*
+- SIO0_P: via at (111.61, 117.80) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.61, 117.80).*
+- SIO2_P: via at (113.95, 106.81) changes reference (F over In1 GND to B over In2 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (113.95, 106.81).*
 
 **WIDTH** (3): track width is not the class width
 
@@ -868,19 +859,19 @@ is outside what the disagreement can explain.
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CSI0_CLK | MIPI_100R | 31.70 | In2 15 In5 15 B 1 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 26.51 | 0.76 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 6.2 | 0.31 | 0/10 |
-| CSI0_D0 | MIPI_100R | 34.14 | In2 16 In5 16 B 2 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 29.40 | 0.52 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 5.3 | 0.34 | 0/10 |
+| CSI0_D0 | MIPI_100R | 34.14 | In2 16 In5 16 B 2 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 29.40 | 0.52 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 5.3 | 0.34 | 0/9 |
 | CSI0_D1 | MIPI_100R | 29.04 | In2 25 In5 2 B 2 | 0.09/0.098/0.1/0.101/0.107 | 98.1 (-1.9%) | 0% | 25.87 | 0.88 | 0.00 | 0.00 | 2/3 | 3 | 1 | 0.000 / 0.3 | 0.27 | 0/8 |
 | CSI1_CLK | MIPI_100R | 23.43 | In5 21 B 2 | 0.09 | 91.2 (-8.8%) | 0% | 17.73 | 0.18 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 0.3 | 0.25 | 0/2 |
 | CSI1_D0 | MIPI_100R | 26.74 | In2 22 In5 2 B 2 | 0.09/0.091/0.094/0.096/0.107 | 95.6 (-4.4%) | 36% | 13.61 | 0.10 | 0.00 | 0.00 | 2/3 | 3 | 2 | 0.000 / 2.6 | 0.27 | 0/9 |
-| CSI1_D1 | MIPI_100R | 23.69 | In2 11 In5 11 B 2 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 19.17 | 1.93 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.091 / 6.8 | 0.23 | 0/15 |
+| CSI1_D1 | MIPI_100R | 23.69 | In2 11 In5 11 B 2 | 0.09/0.107 | 95.6 (-4.4%) | 0% | 19.17 | 1.93 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.091 / 6.8 | 0.23 | 0/14 |
 | CSI2_CLK | MIPI_100R | 4.03 | In2 1 B 3 | 0.09/0.107 | 99.3 (-0.7%) | 5% | 0.86 | 0.00 | 0.00 | 0.00 | 1/2 | 3 | 0 | 0.000 / 12.3 | 0.04 | 0/6 |
 | CSI2_D0 | MIPI_100R | 6.87 | In5 5 B 2 | 0.09 | 88.3 (-11.7%) | 0% | 2.18 | 0.34 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.000 / 0.6 | 0.07 | 0/6 |
 | CSI2_D1 | MIPI_100R | 4.18 | In5 1 B 3 | 0.09 | 98.0 (-2.0%) | 0% | 1.05 | 0.53 | 0.00 | 0.00 | 1/2 | 3 | 0 | 0.000 / 5.4 | 0.04 | 0/7 |
-| GMSL0_COAX | GMSL_50R | 9.36 | F 3 In5 6 | 0.09 | 45.6 (-8.9%) | - | - | 0.19 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.24 | 0/3 |
+| GMSL0_COAX | GMSL_50R | 9.36 | F 3 In5 6 | 0.09 | 45.6 (-8.9%) | - | - | 0.19 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.24 | 0/2 |
 | GMSL10_COAX | GMSL_50R | 10.14 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.32 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.24 | 0/1 |
 | GMSL11_COAX | GMSL_50R | 13.23 | F 5 In2 9 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.00 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.31 | 0/0 |
-| GMSL1_COAX | GMSL_50R | 10.20 | F 2 In5 8 | 0.09 | 45.6 (-8.9%) | - | - | 0.20 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.27 | 0/3 |
-| GMSL2_COAX | GMSL_50R | 10.10 | F 4 In5 6 | 0.09 | 45.6 (-8.9%) | - | - | 0.10 | 0.00 | 0.00 | 2/- | - | 2 | - | 0.26 | 0/2 |
+| GMSL1_COAX | GMSL_50R | 10.20 | F 2 In5 8 | 0.09 | 45.6 (-8.9%) | - | - | 0.20 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.27 | 0/2 |
+| GMSL2_COAX | GMSL_50R | 10.10 | F 4 In5 6 | 0.09 | 45.6 (-8.9%) | - | - | 0.10 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.26 | 0/1 |
 | GMSL3_COAX | GMSL_50R | 9.77 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.17 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/0 |
 | GMSL4_COAX | GMSL_50R | 9.83 | F 10 | 0.09 | 50.1 (+0.2%) | - | - | 0.28 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.23 | 0/1 |
 | GMSL5_COAX | GMSL_50R | 11.11 | F 3 In2 1 In3 6 | 0.09/0.107 | 50.9 (+1.8%) | - | - | 0.19 | 0.00 | 0.00 | 3/- | - | 0 | - | 0.26 | 0/1 |
@@ -904,7 +895,7 @@ is outside what the disagreement can explain.
 | SIO2_P | GMSL_50R | 18.43 | F 2 In5 15 B 2 | 0.09 | 45.7 (-8.6%) | - | - | 0.43 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.48 | 0/1 |
 | SIO2_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO3_N | GMSL_50R | 27.71 | F 1 In3 26 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.18 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.65 | 0/0 |
-| SIO3_P | GMSL_50R | 28.84 | F 1 In3 28 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 1.01 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.67 | 0/7 |
+| SIO3_P | GMSL_50R | 28.84 | F 1 In3 28 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 1.01 | 0.00 | 0.00 | 2/- | - | 0 | - | 0.67 | 0/6 |
 | SIO3_T | GMSL_50R | 0.96 | F 1 | 0.09 | 50.1 (+0.2%) | - | - | 0.00 | 0.00 | 0.00 | 0/- | - | 0 | - | 0.02 | 0/0 |
 | SIO4_N | GMSL_50R | 32.90 | F 5 In2 17 In3 6 B 5 | 0.09/0.107 | 50.0 (+0.0%) | - | - | 0.45 | 0.00 | 0.00 | 3/- | - | 1 | - | 0.77 | 0/0 |
 | SIO4_P | GMSL_50R | 15.37 | F 1 In2 13 B 1 | 0.09/0.107 | 50.0 (-0.0%) | - | - | 0.20 | 0.00 | 0.00 | 2/- | - | 1 | - | 0.36 | 0/1 |
@@ -944,7 +935,7 @@ is outside what the disagreement can explain.
 | CAM9_PWR | 0.294 | 0.46 | 4 | 0.25 | - | 2 | 0/0 |
 | VCAM | 3.53 | 2.85 | 16 | 0.09 | 0.84 | 15 | 0/1 |
 
-### uno_adp_gmsl12: WARN (109)
+### uno_adp_gmsl12: WARN (103)
 
 **REF_VOID** (30): run over an opening in the reference plane
 
@@ -978,21 +969,21 @@ is outside what the disagreement can explain.
 - CSI1_D0_P: via at (135.76, 115.34) (In2-B) has no matching via of the other side within 1 mm. *Fix: change layer with both sides together at (135.76, 115.34).*
 - ... and 14 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
-**STITCH** (19): reference change without a return via
+**STITCH** (13): reference change without a return via
 
 - CSI0_CLK_P: via at (109.70, 119.00) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (109.70, 119.00).*
-- CSI0_D0_N: via at (111.10, 115.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.10, 115.80).*
 - CSI0_D1_P: via at (111.10, 117.30) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.10, 117.30).*
 - CSI1_D0_P: via at (120.20, 115.30) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 115.30).*
 - CSI1_D0_N: via at (120.20, 115.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 115.80).*
-- CSI1_D1_N: via at (120.20, 117.80) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (120.20, 117.80).*
 - GMSL0_COAX: via at (103.75, 114.69) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (103.75, 114.69).*
-- GMSL0_COAX: via at (103.19, 120.47) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (103.19, 120.47).*
-- GMSL1_COAX: via at (108.77, 120.61) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (108.77, 120.61).*
 - GMSL1_COAX: via at (110.14, 113.48) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (110.14, 113.48).*
 - GMSL2_COAX: via at (116.12, 114.65) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (116.12, 114.65).*
-- GMSL2_COAX: via at (114.73, 120.56) changes reference (F over In1 GND to In5 over In4 VCAM/In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (114.73, 120.56).*
-- ... and 7 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
+- SIO10_P: via at (123.96, 114.73) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.96, 114.73).*
+- SIO11_P: via at (123.94, 118.89) changes reference (In3 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (123.94, 118.89).*
+- SIO1_P: via at (105.07, 114.19) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (105.07, 114.19).*
+- SIO4_P: via at (117.41, 114.76) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (117.41, 114.76).*
+- SIO7_P: via at (112.26, 118.94) changes reference (In2 over In1 GND/In4 VCAM to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (112.26, 118.94).*
+- ... and 1 more of this kind on this board; every one is in the table above and in `routed/si.csv`.
 
 **UNCOUPLED** (9): pair coupled over too little of its length
 
@@ -1055,15 +1046,15 @@ is outside what the disagreement can explain.
 | Net or pair | Class | mm | Layers (mm) | Width | Z ohm (dev) | Coupled | Longest apart | Void mm | No plane beside | In a plane | Vias P/N | Alone | Unstitched | Skew mm / ps | Loss dB | F/W |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CAM0_CLK | MIPI_100R | 10.82 | F 2 In2 4 In5 4 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 1.08 | 1.16 | 0.00 | 0.00 | 3/3 | 6 | 0 | 0.000 / 8.6 |  | 0/13 |
-| CAM0_D0 | MIPI_100R | 9.61 | F 6 B 3 | 0.09 | 99.2 (-0.8%) | 0% | 4.48 | 0.00 | 0.00 | 0.00 | 2/2 | 2 | 1 | 0.000 / 0.1 |  | 0/4 |
+| CAM0_D0 | MIPI_100R | 9.61 | F 6 B 3 | 0.09 | 99.2 (-0.8%) | 0% | 4.48 | 0.00 | 0.00 | 0.00 | 2/2 | 2 | 0 | 0.000 / 0.1 |  | 0/3 |
 | CAM0_D1 | MIPI_100R | 15.36 | F 6 In2 6 In5 3 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 5.19 | 0.19 | 0.00 | 0.00 | 2/3 | 5 | 0 | 0.000 / 1.6 |  | 0/10 |
 | CAM1_CLK | MIPI_100R | 9.08 | F 2 In2 3 In5 4 | 0.09/0.094/0.097/0.105/0.112/0.121 | 99.9 (-0.1%) | 0% | 0.88 | 0.27 | 0.00 | 0.00 | 3/3 | 4 | 0 | 0.065 / 1.2 |  | 0/7 |
-| CAM1_D0 | MIPI_100R | 9.76 | F 7 In2 1 B 2 | 0.09/0.121 | 100.0 (-0.0%) | 0% | 4.85 | 0.18 | 0.00 | 0.00 | 2/2 | 4 | 1 | 0.000 / 8.2 |  | 0/8 |
+| CAM1_D0 | MIPI_100R | 9.76 | F 7 In2 1 B 2 | 0.09/0.121 | 100.0 (-0.0%) | 0% | 4.85 | 0.18 | 0.00 | 0.00 | 2/2 | 4 | 0 | 0.000 / 8.2 |  | 0/7 |
 | CAM1_D1 | MIPI_100R | 11.52 | F 4 In2 4 In5 3 | 0.09/0.121 | 98.5 (-1.5%) | 12% | 2.92 | 0.91 | 0.00 | 0.00 | 3/2 | 5 | 0 | 0.015 / 3.9 |  | 0/10 |
 | CAM2_CLK | MIPI_100R | 16.14 | F 2 In2 6 In5 7 | 0.09/0.093/0.096/0.099/0.106/0.107/0.112/0.121 | 97.0 (-3.0%) | 18% | 3.17 | 0.00 | 0.00 | 0.00 | 3/3 | 2 | 0 | 0.000 / 0.8 |  | 0/4 |
 | CAM2_D0 | MIPI_100R | 16.96 | F 7 In2 10 | 0.09/0.121 | 91.9 (-8.1%) | 51% | 2.35 | 0.00 | 0.00 | 0.00 | 2/3 | 1 | 0 | 0.000 / 3.0 |  | 0/5 |
 | CAM2_D1 | MIPI_100R | 18.90 | F 2 In2 8 In5 8 | 0.09/0.121 | 99.9 (-0.1%) | 0% | 6.94 | 0.39 | 0.00 | 0.00 | 3/3 | 6 | 0 | 0.000 / 9.2 |  | 0/11 |
-| CAM3_CLK | MIPI_100R | 26.25 | F 3 In2 4 In5 16 B 4 | 0.09/0.091/0.094/0.106/0.107/0.112/0.113/0.121 | 105.0 (+5.0%) | 0% | 6.39 | 0.38 | 0.00 | 0.00 | 3/3 | 6 | 2 | 0.000 / 3.0 |  | 0/13 |
+| CAM3_CLK | MIPI_100R | 26.25 | F 3 In2 4 In5 16 B 4 | 0.09/0.091/0.094/0.106/0.107/0.112/0.113/0.121 | 105.0 (+5.0%) | 0% | 6.39 | 0.38 | 0.00 | 0.00 | 3/3 | 6 | 1 | 0.000 / 3.0 |  | 0/12 |
 | CAM3_D0 | MIPI_100R | 15.49 | F 6 In2 10 | 0.09/0.121 | 91.2 (-8.8%) | 49% | 2.42 | 0.19 | 0.00 | 0.00 | 2/3 | 1 | 0 | 0.000 / 4.1 |  | 0/6 |
 | CAM3_D1 | MIPI_100R | 20.88 | F 2 In2 10 In5 9 | 0.09/0.092/0.093/0.099/0.102/0.103/0.109/0.111/0.121 | 111.7 (+11.7%) | 1% | 7.69 | 0.10 | 0.00 | 0.00 | 3/4 | 5 | 0 | 0.000 / 6.9 |  | 0/10 |
 | CSI0_CLK | MIPI_100R | 23.51 | F 2 In2 20 B 2 | 0.09 | 89.4 (-10.6%) | 80% | 1.08 | 0.09 | 0.00 | 0.00 | 2/2 | 0 | 0 | 0.000 / 1.0 | 0.26 | 0/1 |
@@ -1094,7 +1085,7 @@ is outside what the disagreement can explain.
 | CAM3_5V | 0.52 | 0.44 | 15 | 0.25 | - | 2 | 0/1 |
 | VCAM | 0.95 | 1.05 | 8 | 0.25 | 0.32 | 1 | 0/0 |
 
-### uno_adp_hdmi: WARN (150)
+### uno_adp_hdmi: WARN (147)
 
 **VIA_ALONE** (63): a via without its partner's
 
@@ -1206,12 +1197,9 @@ is outside what the disagreement can explain.
 - CAM2_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U12 to J12; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In4 near (121.11, 113.43). *Fix: widen the 0.25 mm neck near (121.11, 113.43) to about 0.32 mm, or add copper in parallel.*
 - CAM3_5V: 0.52 A (adapters.py: each port at its 0.52 A limit) from U13 to J13; the copper between them carries 0.44 A at 10 K, so about 15 K at the budget. Narrowest: 0.25 mm on In3 near (134.91, 107.71). *Fix: widen the 0.25 mm neck near (134.91, 107.71) to about 0.32 mm, or add copper in parallel.*
 
-**STITCH** (4): reference change without a return via
+**STITCH** (1): reference change without a return via
 
-- CAM0_D0_P: via at (111.80, 117.33) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.80, 117.33).*
-- CAM1_D0_P: via at (111.69, 102.59) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (111.69, 102.59).*
 - CAM3_CLK_P: via at (154.31, 104.90) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (154.31, 104.90).*
-- CAM3_CLK_P: via at (148.29, 102.41) changes reference (F over In1 GND to B over In6 GND) with no return via within 1 mm. *Fix: add a GND via within 1 mm of (148.29, 102.41).*
 
 
 ## What this audit cannot see
