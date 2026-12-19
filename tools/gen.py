@@ -230,13 +230,13 @@ def viewer_bom(boards):
 ORDER_NOTES = {
     "uno_som": "The module's PCIe wake pad (PCIE1_WAKE_N) is left open, by decision: the accelerator cannot wake "
                "the module over PCIe.",
-    "uno_capture": "Held: the full route at 嘉立创's drills is not complete, and a few via pairs stand closer than "
+    "uno_capture": "Held: the full route at JLCPCB's drills is not complete, and a few via pairs stand closer than "
                    "its 0.2 mm between holes. Every stack needs this board.",
 }
 
 
 def lceda_verdicts():
-    """{board: (verdict, current)} from the 嘉立创EDA cross-check reports (make lceda). `current` says the
+    """{board: (verdict, current)} from the EasyEDA cross-check reports (make lceda). `current` says the
     report was made from the routed board now on disk. Reports carry the board's sha256; older ones
     without it are judged by file time, with two seconds of slack because the report and the board
     are written within the same second and the order of those two writes is not fixed."""
@@ -258,7 +258,7 @@ def lceda_verdicts():
 
 
 def release_vias(slug):
-    """The via table of a board's release README as [kind, count]: what 嘉立创 has to make, and which
+    """The via table of a board's release README as [kind, count]: what JLCPCB has to make, and which
     of them the drill file cannot mark as filled and capped. Written by tools/fab_release.py."""
     path = os.path.join(ROOT, "fab", "release", slug, "README.md")
     if not os.path.exists(path):
@@ -276,8 +276,8 @@ def release_vias(slug):
 
 
 def viewer_jlc(boards):
-    """What 嘉立创 is asked to make, board by board: the build and the limits it is drawn to, the
-    service that takes it, the layer stack, and how its fitted BOM lines stand in 嘉立创's parts
+    """What JLCPCB is asked to make, board by board: the build and the limits it is drawn to, the
+    service that takes it, the layer stack, and how its fitted BOM lines stand in JLCPCB's parts
     library. From the same rules the boards are written with, the same stackup() they are drawn to
     and the same bom_lines() the order files are."""
     out, checked = [], lceda_verdicts()
@@ -289,7 +289,7 @@ def viewer_jlc(boards):
         for what, path in (("Gerbers", f"jialichuang/{b.slug}/{b.slug}_gerbers.zip"),
                            ("SMT BOM", f"jialichuang/{b.slug}/{b.slug}_JLC_BOM.csv"),
                            ("SMT placement file", f"jialichuang/{b.slug}/{b.slug}_JLC_CPL.csv"),
-                           ("工艺说明", f"jialichuang/{b.slug}/{b.slug}_工艺说明.md"),
+                           ("Fabrication notes", f"jialichuang/{b.slug}/{b.slug}_工艺说明.md"),
                            ("Release README", f"fab/release/{b.slug}/README.md")):
             full = os.path.join(ROOT, path)
             if os.path.exists(full):
@@ -363,10 +363,10 @@ def viewer_files(boards, sch):
         what = (f"Assembly top-view outline ({ext})" if name.endswith("-outline.dxf") or name.endswith("-outline.dwg")
                 else f"Part top-view outline ({ext})" if ext in ("DXF", "DWG") else "Enclosure, named solids (STEP)")
         case_files.append(("mechanical/" + name, what))
-    secs.append(section("Enclosure · 外壳", case_files))
-    out.append(category("mech", "机械文件 · Mechanical",
+    secs.append(section("Enclosure", case_files))
+    out.append(category("mech", "Mechanical files",
                         "STEP, DXF and DWG for all six boards and the enclosure. The DWG is the same outline as "
-                        "the DXF, converted with GNU LibreDWG to R2000 so AutoCAD, 中望 and 浩辰 open it directly; "
+                        "the DXF, converted with GNU LibreDWG to R2000 so AutoCAD, ZWCAD and GstarCAD open it directly; "
                         "see mechanical/README.md.", secs))
 
     # Schematics: per board the PDF, the KiCad root and sheet files and the SVG pictures.
@@ -380,37 +380,37 @@ def viewer_files(boards, sch):
             items.append((k + page["src"], f"Sheet: {page['name']} (.kicad_sch)"))
             items.append((k + page["svg"], f"Sheet: {page['name']} (SVG)"))
         secs.append(section(b.name, items, b.slug))
-    out.append(category("sch", "原理图 · Schematics",
+    out.append(category("sch", "Schematics",
                         "KiCad 10 schematics generated from the board description; make boards verifies the "
                         "netlist round trip. .kicad_sch is the KiCad source, PDF the reading copy and SVG a "
-                        "picture of the same sheet for the browser; open the 原理图 tab to read them online.", secs))
+                        "picture of the same sheet for the browser; open the Schematics tab to read them online.", secs))
 
     # Routing input: the Specctra DSN the autorouter runs on.  Not a schematic.
     secs = [section(b.name, [(f"router/{b.slug}.dsn", "Specctra DSN, autorouter input (not a schematic)")], b.slug)
             for b in boards]
-    out.append(category("route", "布线文件 · Router input (.dsn)",
+    out.append(category("route", "Router input (.dsn)",
                         "Specctra .dsn exported by KiCad Pcbnew for the autorouter (Freerouting): board outline, "
                         "placement, nets and routing rules. It is NOT a schematic — OrCAD Capture also names its "
                         "schematic projects .dsn, but this is a different format. The schematic source is "
-                        ".kicad_sch under 原理图.", secs))
+                        ".kicad_sch under Schematics.", secs))
 
-    # Fabrication: the 嘉立创 order packs and the release notes.
+    # Fabrication: the JLCPCB order packs and the release notes.
     secs = []
     for b in boards:
         k = f"jialichuang/{b.slug}/{b.slug}"
         secs.append(section(b.name, [(k + "_gerbers.zip", "Gerbers and drill files, zipped"),
-                                     (k + "_JLC_BOM.csv", "SMT BOM for 嘉立创"),
-                                     (k + "_JLC_CPL.csv", "SMT placement file for 嘉立创"),
+                                     (k + "_JLC_BOM.csv", "SMT BOM for JLCPCB"),
+                                     (k + "_JLC_CPL.csv", "SMT placement file for JLCPCB"),
                                      (k + "_工艺说明.md", "Fabrication notes (Chinese)"),
                                      (f"fab/release/{b.slug}/README.md", "Release gate result, stack-up and via table")], b.slug))
-    order_pack = [("jialichuang/用户手册.pdf", "嘉立创 order manual (PDF)"),
-                  ("jialichuang/用户手册.md", "嘉立创 order manual (Markdown)"),
+    order_pack = [("jialichuang/用户手册.pdf", "JLCPCB order manual (PDF)"),
+                  ("jialichuang/用户手册.md", "JLCPCB order manual (Markdown)"),
                   ("jialichuang/发布说明.md", "Release notes"),
                   ("jialichuang/MANIFEST.csv", "File manifest"),
                   ("jialichuang/SHA256SUMS", "SHA-256 of every order file")]
-    secs.append(section("Order pack · 下单包", order_pack))
-    out.append(category("fab", "制造 · Fabrication",
-                        "What is uploaded to 嘉立创: gerbers, SMT BOM and placement files, fabrication notes, "
+    secs.append(section("Order pack", order_pack))
+    out.append(category("fab", "Fabrication",
+                        "What is uploaded to JLCPCB: gerbers, SMT BOM and placement files, fabrication notes, "
                         "and the release gate's README per board.", secs))
 
     # Design files: the placed and routed boards, BOMs, netlists and build outputs.
@@ -433,15 +433,15 @@ def viewer_files(boards, sch):
         ("routed/status.csv", "Routing status"), ("routed/pairs.csv", "Differential pair length matching"),
         ("routed/si.csv", "Signal-integrity audit"), ("si_report.md", "Signal-integrity report"),
         ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"), ("vendors.csv", "Vendor roll-up"),
-        ("cost.csv", "Part prices"), ("lcsc_parts.csv", "嘉立创 part library read"),
-        ("lcsc_parts.md", "嘉立创 part library read, readable"), ("sim_report.md", "Simulation report"),
-        ("lceda_report.md", "嘉立创EDA rule-check report"))]))
-    out.append(category("design", "设计文件 · Design files",
+        ("cost.csv", "Part prices"), ("lcsc_parts.csv", "JLCPCB part library read"),
+        ("lcsc_parts.md", "JLCPCB part library read, readable"), ("sim_report.md", "Simulation report"),
+        ("lceda_report.md", "EasyEDA rule-check report"))]))
+    out.append(category("design", "Design files",
                         "The KiCad boards before and after routing, BOMs, netlists and build reports. "
                         "Open the KiCad board in KiCad 10.", secs))
 
     # Enclosure: printable STL, OpenSCAD sources, renders.
-    secs = [section("Enclosure · 外壳", [(p, w) for p, w in (
+    secs = [section("Enclosure", [(p, w) for p, w in (
         ("case/README.md", "Case description and regenerate steps"),
         ("case/uno_case.step", "Case, named solids (STEP)"), ("case/uno_case_ai.step", "AI-card case, named solids (STEP)"),
         ("case/uno_case.scad", "OpenSCAD source"), ("case/uno_case_ai.scad", "OpenSCAD source, AI card"),
@@ -459,32 +459,41 @@ def viewer_files(boards, sch):
         ("case/uno_case_ai_underside.png", "Door, from below (AI case)"),
         ("case/uno_case_ai_exploded.png", "Exploded render (AI case)"), ("case/uno_case_ai_detail.png", "Fan-guard detail (AI case)"))])]
 
-    out.append(category("case", "外壳 · Enclosure",
+    out.append(category("case", "Enclosure",
                         "STL parts for printing, OpenSCAD sources and renders; the STEP and DXF files "
                         "are under Mechanical.", secs))
 
-    # Documents.
+    # Documents: the three review documents in English (docs/en/) and in the Chinese originals.
     secs = [section("Documents", [(p, w) for p, w in (
-        ("README.md", "Project README"), ("量产差距清单.md", "Gap list to production, answering the fabricator's review"),
-        ("首件打样方案.md", "First-article plan: order batches, blockers, bench checks"),
-        ("EMC预测试计划.md", "EMC / ESD pre-test plan: standards, ports, filter and grounding advice, test stages"),
+        ("README.md", "Project README"),
+        ("docs/en/production-gap-list.md", "Production gap list, English edition"),
+        ("docs/en/first-article-plan.md", "First-article plan, English edition"),
+        ("docs/en/emc-pretest-plan.md", "EMC / ESD pre-test plan, English edition"),
+        ("量产差距清单.md", "Production gap list, Chinese original"),
+        ("首件打样方案.md", "First-article plan, Chinese original"),
+        ("EMC预测试计划.md", "EMC / ESD pre-test plan, Chinese original"),
         ("mechanical/README.md", "Mechanical files, and the DWG note"), ("case/README.md", "Case description"),
         ("flyer/unobox_flyer.pdf", "Flyer: the box"), ("flyer/uno_flyer.pdf", "Flyer: the boards"),
         ("si_report.md", "Signal-integrity report"), ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"))])]
-    out.append(category("docs", "文档 · Documents",
+    out.append(category("docs", "Documents",
                         "The write-ups: production gaps, first-article plan, EMC pre-test plan, READMEs and flyers.", secs))
     return out
 
 
+# The review documents: id, the Chinese original, the English edition, the titles and notes in both
+# languages.  The English page renders the English edition and the Chinese page the original.
 MD_DOCS = [
-    ("gap", "量产差距清单.md", "量产差距清单",
+    ("gap", "量产差距清单.md", "docs/en/production-gap-list.md", "Production gap list", "量产差距清单",
      "Production gap list: the fabricator's review checked point by point, the gaps to a production design "
-     "and the hand-off list (Chinese)."),
-    ("first", "首件打样方案.md", "首件打样方案",
-     "First-article plan: two order batches, the pre-order blockers, quantities and the bring-up checks (Chinese)."),
-    ("emc", "EMC预测试计划.md", "EMC 预测试计划",
+     "and the hand-off list.",
+     "量产差距清单：逐条核对板厂评审意见、距量产设计的差距及交接清单。"),
+    ("first", "首件打样方案.md", "docs/en/first-article-plan.md", "First-article plan", "首件打样方案",
+     "First-article plan: two order batches, the pre-order blockers, quantities and the bring-up checks.",
+     "首件打样方案：两个下单批次、下单前阻塞项、数量与上电检查。"),
+    ("emc", "EMC预测试计划.md", "docs/en/emc-pretest-plan.md", "EMC pre-test plan", "EMC 预测试计划",
      "EMC / ESD pre-test plan: protection on the boards, standards, the port list, system-level advice, "
-     "the test stages and a remediation log (Chinese)."),
+     "the test stages and a remediation log.",
+     "EMC / ESD 预测试计划：板级防护、标准、端口清单、系统级建议、测试阶段与整改记录。"),
 ]
 
 
@@ -618,11 +627,13 @@ def md_html(text):
     return "\n".join(out), toc
 
 
-def viewer_docs():
-    """The Chinese review documents as HTML, converted at generation time so the viewer needs no
-    Markdown library.  A missing file is left out rather than offered as a dead link."""
+def viewer_docs(lang="en"):
+    """The review documents as HTML, converted at generation time so the viewer needs no Markdown
+    library: the English edition under docs/en/ for the English page, the Chinese originals for the
+    Chinese page.  A missing file is left out rather than offered as a dead link."""
     out = []
-    for did, path, title, note in MD_DOCS:
+    for did, zh_path, en_path, title_en, title_zh, note_en, note_zh in MD_DOCS:
+        path, title, note = (en_path, title_en, note_en) if lang == "en" else (zh_path, title_zh, note_zh)
         full = os.path.join(ROOT, path)
         if not os.path.exists(full):
             continue
@@ -634,30 +645,30 @@ def viewer_docs():
 
 
 # What is still open that no file in this repository can close: a fabricator's answer, a bench
-# measurement, a person's review. Shown on the viewer's 遗留问题 tab beside the counts that are read out
+# measurement, a person's review. Shown on the viewer's Open issues tab beside the counts that are read out
 # of the generated files. Each entry is (what, detail); an absent file (si_report.md, open_pins.csv)
 # leaves its counts at zero rather than failing the build.
 ISSUES_EXTERNAL = [
     ("Stack-up, blind vias and quote",
-     "嘉立创's engineers must confirm the third-order HDI stack-up (three stacked 0.15 mm laser vias, "
+     "JLCPCB's engineers must confirm the third-order HDI stack-up (three stacked 0.15 mm laser vias, "
      "F.Cu to In3.Cu) of the capture board and the module frame, and quote the order. tools/prices.csv is "
      "a hand-kept distributor price list; no quote has been asked for."),
     ("Consigned and short parts",
-     "Three fitted lines are not stocked by 嘉立创 and have to be bought elsewhere and sent in (客供料): "
+     "Three fitted lines are not stocked by JLCPCB and have to be bought elsewhere and sent in (customer-supplied): "
      "the compute module IMDT IM-SOM-8553, the FPGA Lattice LFCPNX-100-9CBG256I and the radio u-blox "
      "MAYA-W261-00B. Two are short for five boards: the capture board's 60-pin FFC (Amphenol "
      "F32Q-1A7H1-11060, 9 in stock, 10 needed) and the HDMI card's four retimers (TI SN65DPHY440SSRHRR, "
      "4 in stock, 20 needed). Every line is listed in the supply table above."),
     ("SMT rotation preview",
-     "No 嘉立创 order has been previewed yet. 嘉立创's footprint 0° follows the EIA-481 tape orientation, "
+     "No JLCPCB order has been previewed yet. JLCPCB's footprint 0° follows the EIA-481 tape orientation, "
      "which can be a quarter or half turn from KiCad's drawing, so every part's rotation has to be checked "
      "in the placement preview before paying; the ROTATION table in tools/kicad.py stays empty until then."),
     ("First article",
-     "Nothing has been built, assembled or measured. The bring-up checklist in 首件打样方案 has "
+     "Nothing has been built, assembled or measured. The bring-up checklist in the first-article plan has "
      "{first_checks} unticked items: inspection, rail resistances, 24 V in, bring-up, cameras, buses, "
      "mechanical fit and the record back to the production design."),
     ("EMC and ESD pre-test",
-     "Nothing has been measured; EMC预测试计划 is a plan (standards, port list, test stages, remediation "
+     "Nothing has been measured; the EMC pre-test plan is a plan (standards, port list, test stages, remediation "
      "log). This revision has no 24 V input EMI filter and no 24 V load-dump protection."),
     ("Thermal measurement",
      "The heat sink and the case are a calculation (R_sink and the rise at the fan's air flow), not a "
@@ -680,7 +691,7 @@ ISSUES_EXTERNAL = [
 
 
 def viewer_issues(boards):
-    """The 遗留问题 tab's data: every item still open, gathered from the generated files where one
+    """The Open issues tab's data: every item still open, gathered from the generated files where one
     carries it, and from ISSUES_EXTERNAL where only a person, a fabricator or a bench can close it.
     The signal-integrity counts are read out of si_report.md (tools/si_audit.py, make si) and checked
     against routed/si.csv; the open pins out of open_pins.csv. Lists are empty if a file is missing."""
@@ -722,10 +733,16 @@ def viewer_issues(boards):
     open_pins = [dict(slug=b.slug, name=b.name, n=sum(pins[b.slug].values()),
                       reasons=sorted(pins[b.slug].items(), key=lambda kv: (-kv[1], kv[0])))
                  for b in boards if b.slug in pins]
-    first_checks = 0
-    fpath = os.path.join(ROOT, "首件打样方案.md")
-    if os.path.exists(fpath):
-        first_checks = len(re.findall(r"^\s*- \[ \]", open(fpath, encoding="utf-8").read(), re.M))
+    # The English edition and the Chinese original are the same checklist; a translation that loses
+    # or gains a tick box is a build error rather than a count the two pages disagree on.
+    counts = {}
+    for path in (MD_DOCS[1][1], MD_DOCS[1][2]):
+        fpath = os.path.join(ROOT, path)
+        if os.path.exists(fpath):
+            counts[path] = len(re.findall(r"^\s*- \[ \]", open(fpath, encoding="utf-8").read(), re.M))
+    if len(set(counts.values())) > 1:
+        err("the first-article checklists differ: " + ", ".join(f"{p}: {n}" for p, n in counts.items()))
+    first_checks = next(iter(counts.values()), 0)
     external = [dict(what=w, detail=d.replace("{first_checks}", str(first_checks))) for w, d in ISSUES_EXTERNAL]
     return dict(si=si, open_pins=open_pins, external=external)
 
@@ -981,7 +998,7 @@ def bom_lines(b):
         if cls != "copper":
             j = jlc.get(value)
             if j is None:
-                err(f"{b.slug}: {value} has no row in tools/lcsc.csv, so 嘉立创 cannot be told what to place")
+                err(f"{b.slug}: {value} has no row in tools/lcsc.csv, so JLCPCB cannot be told what to place")
             else:
                 row.update(mpn=j["mpn"], lcsc=j["lcsc"], library=j["library"], stock=j["stock"],
                            supply=lcscmod.state(j, len(parts)), supply_note=j["note"], stock_date=j["date"])
@@ -993,24 +1010,24 @@ def bom_lines(b):
 def write_bom(b):
     rows = [[" ".join(r["refs"]), r["qty"], r["part"], r["function"], r["footprint"],
              "not fitted by default" if r["dnp"] else "", r["source"], r["mpn"], r["lcsc"], r["library"],
-             {"": "", "consign": "consigned"}.get(r["supply"], "嘉立创 stock")] for r in bom_lines(b)]
+             {"": "", "consign": "consigned"}.get(r["supply"], "JLCPCB stock")] for r in bom_lines(b)]
     table(os.path.join(ROOT, b.folder, b.slug + "_bom.csv"),
           ["refs", "qty", "part", "function", "footprint", "fit", "source", "mpn", "lcsc", "jlc_library",
            "supply"], rows)
 
 
 def jlc_bom_rows(b):
-    """The fitted, bought lines of the board as 嘉立创's SMT order form reads them: one row per part
+    """The fitted, bought lines of the board as JLCPCB's SMT order form reads them: one row per part
     number, designators separated by commas. Copper-only pads and lines not fitted are left out, so
     every designator here has a row in the placement file and the reverse. A consigned line keeps
-    its row with an empty part number: 嘉立创 matches it to the stock sent in."""
+    its row with an empty part number: JLCPCB matches it to the stock sent in."""
     return [[r["mpn"] or r["part"], ",".join(r["refs"]), r["footprint"], r["lcsc"]]
             for r in bom_lines(b) if not r["dnp"] and r["cls"] != "copper"]
 
 
 def write_jlc(b):
     """<board>_JLC_BOM.csv and <board>_JLC_CPL.csv beside the board's own BOM and position file:
-    the two files 嘉立创's SMT order takes. Positions are those of the placed board; `make release`
+    the two files JLCPCB's SMT order takes. Positions are those of the placed board; `make release`
     writes the same pair from the routed one."""
     rows = jlc_bom_rows(b)
     base = os.path.join(ROOT, b.folder, b.slug)
@@ -1309,9 +1326,11 @@ def main():
                        template.replace("/*DATA*/", json.dumps(data))
                                .replace("__LOGO__", "data:image/png;base64," + mark))
     # The same page in Chinese, from the same template and DATA: the header's 中文 / English link
-    # switches between them and keeps the view.
+    # switches between them and keeps the view.  The review documents are the Chinese originals
+    # there, the English editions on the English page.
+    zh_data = dict(data, docs=viewer_docs("zh"))
     kicad.atomic_write(os.path.join(ROOT, "viewer", "index.zh.html"),
-                       viewer_zh.build(template, data, mark))
+                       viewer_zh.build(template, data, mark, zh_data=zh_data))
 
     for note in sorted(kicad.NARROW):                # not errors: the fabricator's minimum stands, the class gets it
         print("impedance width at the minimum track:", note)

@@ -72,7 +72,7 @@ TI TCAN1046AVDYYRQ1,TI TCAN1046AVDYYRQ1,C3233845,Extended,234,2026-12-04,stock,
 TI THVD1420DRLR,TI THVD1420DRLR,C3235555,Extended,36009,2026-12-04,stock,
 TI SN74LV8T245RKSR,TI SN74LV8T245RKSR,C20345800,Extended,20,2026-12-04,stock,
 TI TRSF3232EIRGTR,TI TRSF3232EIRGTR,C3198087,Extended,4366,2026-12-04,stock,
-Lattice LFCPNX-100-9CBG256I,Lattice LFCPNX-100-9CBG256I,,,0,2026-12-02,consign,"not stocked, as the whole 256-ball family is at 嘉立创: bought from a Lattice distributor and consigned"
+Lattice LFCPNX-100-9CBG256I,Lattice LFCPNX-100-9CBG256I,,,0,2026-12-02,consign,"not stocked, as the whole 256-ball family is at JLCPCB: bought from a Lattice distributor and consigned"
 Winbond W25Q128JVPIQ,Winbond W25Q128JVPIQ,C190862,Extended,5963,2026-12-04,stock,
 TDK ICM-45686,TDK InvenSense ICM-45686,C22459454,Extended,4313,2026-12-04,stock,
 Bosch BMM350,Bosch BMM350,C17225907,Extended,4532,2026-12-04,stock,
@@ -107,4 +107,4 @@ TI LM65645SRZTRQ1,TI LM65645SRZTRQ1,C49256228,Extended,22,2026-12-04,stock,
 TI LM74700QDBVRQ1,TI LM74700QDBVRQ1,C2941042,Extended,4168,2026-12-04,stock,
 onsemi FUSB302BMPX,onsemi FUSB302BMPX,C132291,Extended,10880,2026-12-04,stock,
 u-blox MAYA-W261-00B,u-blox MAYA-W261-00B,C19942031,Extended,1,2026-12-04,consign,one piece in the library: bought from a u-blox distributor and consigned
-IMDT IM-SOM-8553,IMDT IM-SOM-8553,,,,,consign,not in 嘉立创's library: bought from IMDT and consigned
+IMDT IM-SOM-8553,IMDT IM-SOM-8553,,,,,consign,not in JLCPCB's library: bought from IMDT and consigned

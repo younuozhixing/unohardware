@@ -200,15 +200,17 @@ _HTML_ZH = [
 
 # DATA fields that are shown to the reader; every other field stays as generated.
 DATA_PATHS = [
-    "boards.*.name", "boards.*.parts[].zn", "boards.*.ports[].what",
+    "boards.*.name", "boards.*.parts[].zn", "boards.*.parts[].what", "boards.*.parts[].label",
+    "boards.*.parts[].ref", "boards.*.ports[].what",
     "connectors.*.desc",
     "bom.boards.*[].function", "bom.boards.*[].typical", "bom.boards.*[].note", "bom.boards.*[].supply_note",
-    "bom.planned[].function", "bom.planned[].need",
-    "jlc.boards[].note", "jlc.boards[].lceda_reasons[]", "jlc.boards[].attention[].part", "jlc.boards[].attention[].note",
+    "bom.planned[].function", "bom.planned[].need", "bom.planned[].vendor",
+    "jlc.boards[].name", "jlc.boards[].note", "jlc.boards[].lceda_reasons[]", "jlc.boards[].attention[].part",
+    "jlc.boards[].attention[].note", "jlc.boards[].stack[][]", "jlc.boards[].vias[][]",
     "jlc.stacks[].name", "jlc.stacks[].role", "jlc.stacks[].note",
     "files[].title", "files[].note", "files[].sections[].name", "files[].sections[].files[].what",
     "files[].sections[].files[].note",
-    "issues.si.kinds[].what", "issues.open_pins[].name", "issues.open_pins[].reasons[]",
+    "issues.si.kinds[].what", "issues.open_pins[].name", "issues.open_pins[].reasons[][]",
     "issues.external[].what", "issues.external[].detail",
     "system.arch", "system.not_arch", "system.module", "system.cpu", "system.npu", "system.accel", "system.gpu",
     "system.os", "system.links", "system.camera_path", "system.fpga", "system.power", "system.supply",
@@ -218,7 +220,6 @@ DATA_PATHS = [
     "power[].made_by", "power[].goes",
     "stack[].name", "stack[].short",
     "sim[].check", "sim[].result",
-    "docs[].note",
     "sch.*.name", "sch.*.pages[].name",
     "cost.boards.*.name", "cost.systems[].name", "cost.systems[].note", "cost.items[].source",
     "balls[].note",
@@ -257,18 +258,22 @@ def translate_data(data, table=None):
                     if v in strings:
                         node[k] = strings[v]
                 else:
-                    walk(v, p)
-        elif isinstance(node, list):
-            for i, v in enumerate(node):
+                    node[k] = walk(v, p)
+        elif isinstance(node, (list, tuple)):
+            # DATA carries some tuples (the system's io table); JSON writes them as arrays, so a
+            # list is what the page would see anyway.
+            seq = list(node)
+            for i, v in enumerate(seq):
                 p = path + "[]"
                 if isinstance(v, str) and shown(p):
                     if v in strings:
-                        node[i] = strings[v]
+                        seq[i] = strings[v]
                 else:
-                    walk(v, p)
+                    seq[i] = walk(v, p)
+            return seq
+        return node
 
-    walk(out, "")
-    return out
+    return walk(out, "")
 
 
 def _esc_str(s, q):
@@ -380,10 +385,12 @@ def translate_template(html, table=None):
     return out
 
 
-def build(template, data, logo_b64, table=None):
-    """The Chinese page: translated template, translated DATA, the logo in place."""
+def build(template, data, logo_b64, table=None, zh_data=None):
+    """The Chinese page: translated template, translated DATA, the logo in place.  `zh_data` is the
+    DATA to translate when part of it is written in Chinese already (the review documents are
+    rendered from the Chinese originals); without it the English page's DATA is translated."""
     table = table or load_table()
     page = translate_template(template, table)
-    zh_data = translate_data(data, table)
+    zh_data = translate_data(zh_data if zh_data is not None else data, table)
     return (page.replace("/*DATA*/", json.dumps(zh_data))
                 .replace("__LOGO__", "data:image/png;base64," + logo_b64))

@@ -1684,7 +1684,7 @@ def test_the_stack_up_states_one_ounce_copper():
 
 def test_the_viewer_has_a_jialichuang_tab_of_its_own():
     page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
-    assert '["jlc", "嘉立创", null]' in page
+    assert '["jlc", "JLCPCB", null]' in page
     assert '["build", "Build", ["bom", "cost"]]' in page
 
 
@@ -1746,33 +1746,36 @@ def test_markdown_conversion():
 
 
 def test_the_viewer_renders_the_review_documents():
-    """The three Chinese review documents are rendered into the viewer's 评审文档 tab: the page
-    carries their HTML (converted at generation time), a contents list and the Markdown download."""
+    """The three review documents are rendered into the viewer's Review docs tab: the English page
+    carries the English editions under docs/en/, the Chinese page the Chinese originals; both are
+    converted to HTML at generation time with a contents list and the Markdown download."""
     page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
-    assert '["docs", "评审文档", null]' in page and "function renderDocs()" in page
+    assert '["docs", "Review docs", null]' in page and "function renderDocs()" in page
     html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
     data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
     docs = data["docs"]
-    assert [d["file"] for d in docs] == ["量产差距清单.md", "首件打样方案.md", "EMC预测试计划.md"]
+    assert [d["file"] for d in docs] == ["docs/en/production-gap-list.md", "docs/en/first-article-plan.md",
+                                         "docs/en/emc-pretest-plan.md"]
     for d in docs:
         assert os.path.exists(os.path.join(model.ROOT, d["file"])), d["file"]
         assert d["html"].startswith("<h2") and d["toc"], d["id"]
     gap = {d["id"]: d for d in docs}["gap"]["html"]
-    assert "<table>" in gap and "<strong>属实</strong>" in gap and "<code>si_report.md</code>" in gap
+    assert "<table>" in gap and "<strong>Mostly true.</strong>" in gap and "<code>si_report.md</code>" in gap
     assert "<code>&lt;board&gt;/kicad/</code>" in gap and "<ul><li>" in gap
+    assert "JLCPCB" in gap and "嘉立创" not in gap
     first = {d["id"]: d for d in docs}["first"]["html"]
     assert first.count('type="checkbox"') >= 10
     emc = {d["id"]: d for d in docs}["emc"]["html"]
-    assert "CISPR 25" in emc and "是计划，不是结果" in emc and "<strong>" in emc
+    assert "CISPR 25" in emc and "this is a plan, not a result" in emc and "<strong>" in emc
 
 
 def test_the_viewer_has_an_open_issues_tab():
     """One tab gathers everything still open: the SI audit's findings by kind and board, read from
-    si_report.md and checked against routed/si.csv; the pins left open by decision; the parts 嘉立创
+    si_report.md and checked against routed/si.csv; the pins left open by decision; the parts JLCPCB
     cannot supply; and the items only a fabricator, a bench or a person can close."""
     page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
-    assert '["issues", "遗留问题", null]' in page and "function renderIssues()" in page
-    assert '["issues","遗留问题"]' in page
+    assert '["issues", "Open issues", null]' in page and "function renderIssues()" in page
+    assert '["issues","Open issues"]' in page
     html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
     data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
     iss = data["issues"]
@@ -1799,7 +1802,7 @@ def test_the_viewer_has_an_open_issues_tab():
     # the external list names the things no file here can close, with the first-article check count
     ext = {x["what"]: x["detail"] for x in iss["external"]}
     assert len(ext) == len(gen.ISSUES_EXTERNAL) >= 8
-    assert "客供料" in ext["Consigned and short parts"] and "Two are short" in ext["Consigned and short parts"]
+    assert "customer-supplied" in ext["Consigned and short parts"] and "Two are short" in ext["Consigned and short parts"]
     assert "12 unticked items" in ext["First article"]
 
 
@@ -1855,6 +1858,22 @@ def test_the_viewer_has_a_chinese_edition():
                 assert int(m.group(1)) < n, (kind, en_s[:60])
     assert all(s in zh for s in ("总览", "物料与供应商", "遗留问题", "嘉立创下单", "布线进度"))
     assert "index.zh.html" in open(os.path.join(root, "Makefile"), encoding="utf-8").read()
+    # the English page's own text is English: the Chinese terms live in the translation table only
+    for w in ("嘉立创", "评审文档", "遗留问题", "原理图", "沉金", "三阶", "客供料", "人民币"):
+        assert w not in page, w
+    assert "嘉立创" not in en.split("const DATA = ")[0]
+    # the review documents: English editions on the English page, the Chinese originals on the Chinese page
+    assert [d["file"] for d in dz["docs"]] == ["量产差距清单.md", "首件打样方案.md", "EMC预测试计划.md"]
+    assert "属实" in dz["docs"][0]["html"] and "Mostly true" in de["docs"][0]["html"]
+    # tuples in DATA (the system's io table) are translated too, and so are the JLC board names and pin reasons
+    assert de["system"]["io"][0][0] == "Cameras" and dz["system"]["io"][0][0] == "摄像头"
+    assert dz["jlc"]["boards"][0]["name"] == "采集板" and de["jlc"]["boards"][0]["name"] == "Capture board"
+    assert dz["issues"]["open_pins"][0]["reasons"][0][0] != de["issues"]["open_pins"][0]["reasons"][0][0]
+    # words the script compares stay out of the string table (tr() shows them); a translated "thin"
+    # once turned the stock totals into NaN
+    assert "thin" not in table["str"] and '"thin"' in table["code"]["const tr = s => s;"]
+    assert 'sum("thin")' in zh and 'a.supply === "thin"' in zh and '["consign", "short", "thin"].indexOf' in zh
+    assert 'sum("thin")' in en and 'a.supply === "thin"' in en
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to parse the viewer's script")
