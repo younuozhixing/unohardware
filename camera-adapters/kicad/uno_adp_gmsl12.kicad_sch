@@ -1,0 +1,81 @@
+(kicad_sch
+  (version 20250114)
+  (generator "unosch")
+  (generator_version "10.0")
+  (uuid "b77d2ff5-950a-52e1-88ad-0da58f596a5f")
+  (paper "A3")
+  (title_block (title "uno_adp_gmsl12 - schematic") (rev "A")
+    (comment 1 "Sheets are pages of one netlist, generated from the board description in tools/."))
+  (lib_symbols)
+  (sheet
+    (at 25.4 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "daaba6cb-0c91-5668-92b7-8c202e92d744")
+    (property "Sheetname" "Power" (at 25.4 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_gmsl12_01_power.kicad_sch" (at 25.4 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_gmsl12"
+        (path "/b77d2ff5-950a-52e1-88ad-0da58f596a5f" (page "2"))))
+  )
+  (sheet
+    (at 127 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "8d057a7d-ac02-5769-baf9-d3605418fbbb")
+    (property "Sheetname" "Decoupling" (at 127 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_gmsl12_02_decoupling.kicad_sch" (at 127 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_gmsl12"
+        (path "/b77d2ff5-950a-52e1-88ad-0da58f596a5f" (page "3"))))
+  )
+  (sheet
+    (at 228.6 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "14cd4869-0214-55cd-ad63-87ed46808231")
+    (property "Sheetname" "Connectors" (at 228.6 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_gmsl12_03_connectors.kicad_sch" (at 228.6 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_gmsl12"
+        (path "/b77d2ff5-950a-52e1-88ad-0da58f596a5f" (page "4"))))
+  )
+  (sheet
+    (at 330.2 25.4) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "919f81db-f400-5fee-8f00-7b5ee5f027ad")
+    (property "Sheetname" "Cameras" (at 330.2 24.7 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_gmsl12_04_cameras.kicad_sch" (at 330.2 51.5 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_gmsl12"
+        (path "/b77d2ff5-950a-52e1-88ad-0da58f596a5f" (page "5"))))
+  )
+  (sheet
+    (at 25.4 63.5) (size 88.9 25.4)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (fields_autoplaced yes)
+    (stroke (width 0.1524) (type solid)) (fill (color 0 0 0 0.0000))
+    (uuid "ad8cd019-0b62-5a04-8794-bc2d19f8f395")
+    (property "Sheetname" "Control" (at 25.4 62.8 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom)))
+    (property "Sheetfile" "uno_adp_gmsl12_05_control.kicad_sch" (at 25.4 89.6 0)
+      (effects (font (size 1.27 1.27)) (justify left top)))
+    (instances
+      (project "uno_adp_gmsl12"
+        (path "/b77d2ff5-950a-52e1-88ad-0da58f596a5f" (page "6"))))
+  )
+  (sheet_instances (path "/" (page "1")))
+)

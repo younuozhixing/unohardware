@@ -1,0 +1,678 @@
+board,ref,part,pin,why_it_is_open
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A12,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A14,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A15,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A9,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B1,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B13,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B2,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B3,unused shared SerDes reference clock input
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B7,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C11,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C14,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C5,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C6,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C8,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D1,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D2,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,E10,SerDes not used: the link to the compute board is SPI
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M16,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N11,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R14,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R15,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T12,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T13,unused user I/O
+uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T14,unused user I/O
+uno_capture,Y1,ECS-TXO-2016-33-250-TR,1,enable / no-connect pad of the oscillator; confirm when the part is chosen
+uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,2,reserved; may be left open (TDK signal table)
+uno_capture,U20,TDK ICM-45686,3,reserved; may be left open (TDK signal table)
+uno_capture,U30,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U31,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U32,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_capture,U10,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U10,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U12,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U12,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U13,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,11,output of an unused channel
+uno_capture,U11,TI SN74LV8T245RKSR,12,output of an unused channel
+uno_capture,D15,TI TPD8E003DQDR,7,spare protection channel
+uno_capture,D15,TI TPD8E003DQDR,8,spare protection channel
+uno_adp_hdmi,J10,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J10,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D1,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D2,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U1,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J11,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J11,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D3,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D4,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U2,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J12,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J12,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D5,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D6,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U3,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,J13,Molex 46765-0301,1,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,15,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,2,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,3,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,J13,Molex 46765-0301,5,"HDMI contact not used by this link (hot plug, utility, third pair, CEC)"
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D7,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,D8,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,13,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,14,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,15,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,16,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,17,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,18,outputs of the two unused lanes; leave open (data sheet)
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,26,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_hdmi,U4,TI SN65DPHY440SSRHRR,27,3-level strap left open: middle setting through the internal 100k dividers
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U1,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port
+uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_compute,U2,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U2,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U2,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U2,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U2,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U2,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
+uno_compute,U2,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U3,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
+uno_compute,U3,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
+uno_compute,U4,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
+uno_compute,U4,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
+uno_compute,J7,XKB U262-241N-4BV64,A8,SBU: no DisplayPort alternate mode in this revision
+uno_compute,J7,XKB U262-241N-4BV64,B8,SBU: no DisplayPort alternate mode in this revision
+uno_compute,U21,TI TPS2553DRVR,3,open-drain fault flag: no module pin is assigned to read it
+uno_compute,D2,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_compute,D2,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_compute,D2,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_compute,D2,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_compute,D3,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_compute,D3,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_compute,D3,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_compute,D3,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_compute,D4,TI TPD4E05U06DQAR,10,no internal connection; pads only for straight-through routing
+uno_compute,D4,TI TPD4E05U06DQAR,6,no internal connection; pads only for straight-through routing
+uno_compute,D4,TI TPD4E05U06DQAR,7,no internal connection; pads only for straight-through routing
+uno_compute,D4,TI TPD4E05U06DQAR,9,no internal connection; pads only for straight-through routing
+uno_compute,U30,u-blox MAYA-W261-00B,B1,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,B6,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,B9,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,C1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,C2,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,C4,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,C5,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,C6,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,C8,"reset indicator, Wi-Fi reset and the two wake inputs, optional: not used"
+uno_compute,U30,u-blox MAYA-W261-00B,C9,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,D1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,D2,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,D3,configuration pins: open selects SDIO and UART (data sheet)
+uno_compute,U30,u-blox MAYA-W261-00B,D7,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,D8,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,D9,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,E1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,E2,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,E3,configuration pins: open selects SDIO and UART (data sheet)
+uno_compute,U30,u-blox MAYA-W261-00B,E7,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,E8,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,E9,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,F1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,F2,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,F3,RF control for an external front end: not used
+uno_compute,U30,u-blox MAYA-W261-00B,F8,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,F9,"coexistence, audio and wake outputs, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,G1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,G2,"host-interface and coexistence GPIO, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,G3,RF control for an external front end: not used
+uno_compute,U30,u-blox MAYA-W261-00B,G4,RF control for an external front end: not used
+uno_compute,U30,u-blox MAYA-W261-00B,G5,"JTAG, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,G7,"JTAG, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,H1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,H2,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,H3,RF control for an external front end: not used
+uno_compute,U30,u-blox MAYA-W261-00B,H7,"reset indicator, Wi-Fi reset and the two wake inputs, optional: not used"
+uno_compute,U30,u-blox MAYA-W261-00B,J1,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,J2,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,J4,"JTAG, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,J5,"JTAG, not used"
+uno_compute,U30,u-blox MAYA-W261-00B,J8,"reset indicator, Wi-Fi reset and the two wake inputs, optional: not used"
+uno_compute,U30,u-blox MAYA-W261-00B,J9,"reset indicator, Wi-Fi reset and the two wake inputs, optional: not used"
+uno_compute,U30,u-blox MAYA-W261-00B,K5,reserved: no connection (data sheet Table 20)
+uno_compute,U30,u-blox MAYA-W261-00B,L9,antenna feed of the variant with an antenna on the module: no connection on the MAYA-W261
+uno_compute,U22,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_compute,U23,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U1,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U4,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U2,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U5,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,12,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,13,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,14,LOCK and ERRB not brought out: nothing on the card reads them; lock and errors are read over I2C
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,2,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,3,unused multifunction pin
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,33,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,34,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,37,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,38,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,41,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,42,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,43,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,44,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,45,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,46,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,47,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,48,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,49,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,50,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,51,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,52,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,53,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U3,ADI MAX96724GTN/VY+,54,CSI-2 output not used: one 2-lane port per chip
+uno_adp_gmsl12,U6,ADI MAX20087ATPB/VY+,18,N.C. (data sheet)
+uno_adp_gmsl12,U6,ADI MAX20087ATPB/VY+,8,N.C. (data sheet)
+uno_adp_gmsl12,U8,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl12,U8,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
+uno_adp_gmsl12,U9,TI TPS62823DLCR,4,no internal connection (data sheet)
+uno_adp_gmsl12,U9,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
+uno_som,U1,IMDT IM-SOM-8553,1,"must float while the module boots, or it enters fastboot (IMDT integration guide 3.1, pin map)"
+uno_som,U1,IMDT IM-SOM-8553,100,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,101,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,102,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,103,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,104,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,105,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,107,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,108,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,109,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,110,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,111,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,112,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,113,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,114,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,116,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,117,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,118,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,12,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,121,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,122,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,123,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,124,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,125,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,126,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,127,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,128,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,129,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,13,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,130,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,131,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,132,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,133,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,134,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,135,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,136,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,137,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,138,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,140,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,141,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,142,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,143,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,144,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,145,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,147,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,148,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,149,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,150,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,157,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,158,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,16,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,162,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,163,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,168,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,169,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,17,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,176,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,177,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,178,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,179,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,18,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,186,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,187,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,188,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,189,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,19,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,192,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,193,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,198,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,199,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,20,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,200,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,201,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,202,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,203,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,204,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,205,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,206,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,209,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,21,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,210,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,211,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,24,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,37,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,38,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,39,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,4,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,40,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,41,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,42,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,44,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,45,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,46,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,47,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,48,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,5,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,50,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,51,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,52,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,53,internal supply rail on module revision -03 and later: must stay isolated (IMDT integration guide 1.3)
+uno_som,U1,IMDT IM-SOM-8553,55,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,56,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,57,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,59,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,6,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,61,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,62,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,65,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,67,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,68,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,69,"must float while the module boots, or it enters fastboot (IMDT integration guide 3.1, pin map)"
+uno_som,U1,IMDT IM-SOM-8553,71,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,72,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,8,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,84,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,85,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,87,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,90,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,91,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,92,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,93,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,94,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,95,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,96,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,97,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,98,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,99,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A100,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A101,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A102,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A103,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A104,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A105,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,A109,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A11,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A110,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A111,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A112,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A114,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A115,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,A116,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,A117,boot strap: open for the default boot from the module's own storage
+uno_som,U1,IMDT IM-SOM-8553,A118,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,A119,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,A120,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A121,JTAG pads are deprecated: new carriers must not use them (IMDT data sheet 3.2.14.1)
+uno_som,U1,IMDT IM-SOM-8553,A123,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A124,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A125,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A128,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A129,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A13,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A131,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A132,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A136,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A138,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A139,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A14,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A140,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A141,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A142,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A143,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A144,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A145,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A146,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A147,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A148,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A149,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A15,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A150,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A151,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A157,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A158,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A159,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A16,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A160,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A161,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A162,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A163,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A164,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A166,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A167,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A168,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A169,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A17,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A170,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A171,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A173,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A174,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A175,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A176,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A177,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A178,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A179,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A18,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A180,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A181,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A183,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A184,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A185,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A187,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A188,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A189,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A19,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A190,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A191,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A192,"PCIe wake not connected on the frame, by decision (2 Dec): no room for it between the ball rows and plug P2"
+uno_som,U1,IMDT IM-SOM-8553,A198,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A199,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A20,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A201,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A202,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A203,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A204,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A206,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A207,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A208,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A21,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A210,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A211,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A22,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A24,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A25,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A26,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A27,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A29,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A3,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A30,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A31,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A32,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A33,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A34,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A35,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A36,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A37,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A38,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A39,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A4,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A40,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A41,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A42,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A43,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A44,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A45,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A46,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A47,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A5,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A50,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A51,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A52,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A54,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A55,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A56,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A57,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A58,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A59,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,A6,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A60,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A61,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A62,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A63,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A65,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A67,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A69,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A73,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A75,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A77,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A8,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A81,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A82,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A83,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A84,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A85,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A86,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A88,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A89,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A90,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,A91,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A96,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A97,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A98,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,A99,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B123,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B124,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B128,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B129,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B130,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B172,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B173,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B174,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B176,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B177,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B178,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B179,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B18,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B180,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B181,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B182,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B183,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B184,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B185,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B186,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B187,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B188,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B189,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B19,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B190,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B191,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B192,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B193,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B194,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B20,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B21,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B26,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B27,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B28,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B29,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B31,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B32,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B64,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,B65,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B66,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B67,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B72,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B73,module signal not used on this carrier
+uno_som,U1,IMDT IM-SOM-8553,B81,"module regulator output or backup supply, not used"
+uno_som,U1,IMDT IM-SOM-8553,B82,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B85,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B86,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B88,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B89,no connection on the module (IMDT pin map)
+uno_som,U1,IMDT IM-SOM-8553,B90,module signal not used on this carrier

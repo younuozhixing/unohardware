@@ -1,0 +1,31 @@
+refs,qty,part,function,footprint,fit,source,mpn,lcsc,jlc_library,supply
+C1 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C22 C26 C29 C32 C35,16,100n 0201,Capacitor,C_0201_0603Metric,,,Murata GRM033R61A104KE15D,C76934,Extended,JLCPCB stock
+C14 C15 C17 C18,4,10u 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05A106MQ5NUNC,C15525,Basic,JLCPCB stock
+C24 C27 C30 C33,4,1u 0201,Capacitor,C_0201_0603Metric,,,Samsung CL03A105MQ3CSNC,C170152,Extended,JLCPCB stock
+C25 C28 C31 C34,4,100n 50V 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05B104KB54PNC,C307331,Basic,JLCPCB stock
+C2 C3,2,12p 0201,Capacitor,C_0201_0603Metric,,,FH 0201CG120J500NT,C50391,Extended,JLCPCB stock
+C20 C21,2,1u 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05A105KA5NQNC,C52923,Basic,JLCPCB stock
+C16,1,10u 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A106MA8NRNC,C96446,Basic,JLCPCB stock
+C19,1,120p 0201,Capacitor,C_0201_0603Metric,,,Murata GRM0335C1H121JA01D,C161406,Extended,JLCPCB stock
+C23,1,1u 25V 0603,Capacitor,C_0603_1608Metric,,,FOJAN FCC0603X105K250CT,C5137604,Extended,JLCPCB stock
+J20 J21 J22 J23,4,Hirose U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",U.FL_Hirose_U.FL-R-SMT-1_Vertical,,"Hirose spec sheet D31209: 60 V AC rated, 25 mOhm centre / 15 mOhm outer contact, 30 cycles, and no contact current rating is published: 0.3 A over the contact dissipates 2.3 mW, but that is a design decision to record, not a rating to check",Hirose U.FL-R-SMT-1(10),C88373,Extended,JLCPCB stock
+L11 L12 L13 L14,4,Murata LQW32FT470M0HL,"PoC filter L2, 47 uH, 300 mA (L change), 1210",L_1210_3225Metric,,Murata JELF243A-9147G: 300 mA is the inductance-change limit (+/-30 %) and coincides with the 105 C temperature-rise rating; 100 mA is the 125 C rating distributors quote. The PoC line carries far less than either,Murata LQW32FT470M0HL,C907956,Extended,JLCPCB stock
+L21 L22 L23 L24,4,Murata LQW18CNR65J0ZD,"PoC filter L1, 650 nH, 430 mA, 0603",L_0603_1608Metric,,"LCSC C1857960 (stocked); the -J00D of the series is not listed, the -J0ZD is the same 650 nH 0603. ADI guide Table 5 circuit M-2L-300-01; rating per Murata LQW18C series",Murata LQW18CNR65J0ZD,C1857960,Extended,JLCPCB stock
+L3,1,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,"Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it",Murata DFE201610P-R47M,C882980,Extended,JLCPCB stock
+P1,1,Hirose DF40C-80DP-0.4V(51),80-pin mezzanine plug,Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm,,KiCad library (Hirose drawing),Hirose DF40C-80DP-0.4V(51),C294544,Extended,JLCPCB stock
+R10 R12 R14 R16,4,1.5k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1501TEE,C270361,Extended,JLCPCB stock
+R11 R13 R15 R17,4,49.9R 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF499JTEE,C620444,Extended,JLCPCB stock
+R2 R9,2,10k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
+R4 R5,2,10k 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
+R1,1,0R 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF0000TEE,C473473,Extended,JLCPCB stock
+R3,1,402R 1% 0201,Resistor,R_0201_0603Metric,,,Walsin WR02X4020FAL,C364157,Extended,JLCPCB stock
+R6,1,66.5k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF6652TEE,C62193,Extended,JLCPCB stock
+R7,1,100k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1003TEE,C270364,Extended,JLCPCB stock
+R8,1,45.3k 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4532TEE,C473543,Extended,JLCPCB stock
+TP1 TP2 TP3 TP4 TP9,5,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part,,,,
+U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)",ST M24C02-RMC6TG,C495258,Extended,JLCPCB stock
+U1,1,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",ADI_MAX96724_TQFN-56,,"ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; /V is automotive, Y is wettable flank",ADI MAX96724GTN/VY+,C18198080,Extended,JLCPCB stock
+U3,1,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C,TI TPS62823DLCR,C2693497,Extended,JLCPCB stock
+U4,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P),TI TLV75512PDQNR,C2867150,Extended,JLCPCB stock
+U2,1,ADI MAX20087ATPA/VY+,Quad camera power protector,ADI_MAX20087_TQFN-20,,"ADI 90-0409 Rev E: 0.60 x 0.30 pads at 0.50 pitch, rows 3.85 apart, 2.85 mm exposed pad, drawn as uno:ADI_MAX20087_TQFN-20; I2C 0x28 with ADDR low (19-100154 Table 1)",ADI MAX20087ATPA/VY+,C3216880,Extended,JLCPCB stock
+Y1,1,Abracon ABM11-25.000MHZ-D2X-T,"Deserializer reference, 25 MHz, CL 10 pF",Crystal_SMD_2016-4Pin_2.0x1.6mm,,"LCSC C6455117 (stocked); the -T3 of the data sheet is the same crystal on a 3k reel. Abracon data sheet: CL 10 pF, +/-20 ppm, ESR 100 ohm; the board's 12 pF load caps give CL about 9 pF with 3 pF stray, 1 pF low: inside the deserializer's reference tolerance",Abracon ABM11-25.000MHZ-D2X-T,C6455117,Extended,JLCPCB stock

@@ -1,0 +1,26 @@
+Ref,Val,Package,PosX,PosY,Rot,Side
+"C1","22u 0603","C_0603_1608Metric",3.200000,2.400000,0.000000,bottom
+"C2","22u 0603","C_0603_1608Metric",6.600000,2.400000,0.000000,bottom
+"C3","22u 0603","C_0603_1608Metric",10.800000,35.600000,0.000000,bottom
+"C4","22u 0603","C_0603_1608Metric",7.600000,35.600000,0.000000,bottom
+"C5","22u 0603","C_0603_1608Metric",36.800000,35.600000,0.000000,bottom
+"C6","22u 0603","C_0603_1608Metric",3.200000,35.600000,0.000000,bottom
+"C7","100n 0201","C_0201_0603Metric",9.600000,1.300000,0.000000,bottom
+"C8","100n 0201","C_0201_0603Metric",9.600000,3.500000,0.000000,bottom
+"FID4","fiducial","Fiducial_0.5mm_Mask1mm",2.000000,16.000000,0.000000,bottom
+"FID5","fiducial","Fiducial_0.5mm_Mask1mm",58.000000,9.000000,0.000000,bottom
+"FID6","fiducial","Fiducial_0.5mm_Mask1mm",58.000000,25.000000,0.000000,bottom
+"P2","Hirose DF40C-80DP-0.4V(51)","Hirose_DF40C-80DP-0.4V_NoSilk",25.000000,37.550000,0.000000,bottom
+"P3","Hirose DF40C-80DP-0.4V(51)","Hirose_DF40C-80DP-0.4V_NoSilk",27.000000,2.450000,0.000000,bottom
+"R1","10k 0201","R_0201_0603Metric",9.600000,2.400000,0.000000,bottom
+"FID1","fiducial","Fiducial_0.5mm_Mask1mm",1.000000,39.200000,0.000000,top
+"FID2","fiducial","Fiducial_0.5mm_Mask1mm",59.000000,39.200000,0.000000,top
+"FID3","fiducial","Fiducial_0.5mm_Mask1mm",59.000000,0.800000,0.000000,top
+"TP1","test pad 0.8 mm","TestPad_D0.8mm",4.000000,0.850000,0.000000,top
+"TP2","test pad 0.8 mm","TestPad_D0.8mm",5.500000,0.850000,0.000000,top
+"TP3","test pad 0.8 mm","TestPad_D0.8mm",7.000000,0.850000,0.000000,top
+"TP4","test pad 0.8 mm","TestPad_D0.8mm",8.500000,0.850000,0.000000,top
+"TP5","test pad 0.8 mm","TestPad_D0.8mm",10.000000,0.850000,0.000000,top
+"TP6","test pad 0.8 mm","TestPad_D0.8mm",11.500000,0.850000,0.000000,top
+"TP7","test pad 0.8 mm","TestPad_D0.8mm",13.000000,0.850000,0.000000,top
+"U1","IMDT IM-SOM-8553","IMDT_SOM_BGA504",30.000000,20.000000,0.000000,top
