@@ -42,6 +42,9 @@ lceda:         ## import the routed boards into 嘉立创EDA 专业版 and run i
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
 	$(KIPY) -B tools/models3d.py
 
+layout:        ## copper, silkscreen and outline geometry of the routed boards for the layout viewer, into viewer/layout/ (not kept in git)
+	$(KIPY) -B tools/layout.py
+
 case: boards   ## STL files, STEP for the shop and renders of the case (needs the uno-scad container image)
 	tools/render_case.sh
 	$(KIPY) -B tools/case_step.py
@@ -93,9 +96,9 @@ check-native:  ## everything that needs no container: style, design checks, test
 
 check: lint boards test rtl rtl-units cosim gmsl-test dts drivers-docker case   ## everything: style, design checks, tests, kernel modules, case clash checks
 
-site: models   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
+site: models layout   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site
-	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/index.zh.html' --include='viewer/3d/*.js' --include='case/*.png' --include='routed/*.png' \
+	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/index.zh.html' --include='viewer/3d/*.js' --include='viewer/layout/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
 	  --include='*/kicad/*_schematic.pdf' --include='*/kicad/sch/*.svg' --include='*/kicad/*.kicad_sch' \
 	  --include='量产差距清单.md' --include='首件打样方案.md' --include='EMC预测试计划.md' --include='docs/en/*.md' \
@@ -131,9 +134,9 @@ pages: site    ## publish _site to the gh-pages branch (https://younuozhixing.gi
 	echo "published: https://younuozhixing.github.io/unohardware/"
 
 
-clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches
+clean:          ## remove output that regenerates: modules, the site copy, 3D models, layout data, caches
 	$(MAKE) -C src clean
-	rm -rf _site viewer/3d .pytest_cache
+	rm -rf _site viewer/3d viewer/layout .pytest_cache
 	find . -type d -name __pycache__ -prune -exec rm -rf -- {} +
 
 distclean: clean  ## also drop the fabrication releases (make release writes them again)

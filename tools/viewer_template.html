@@ -29,6 +29,7 @@ button.on{background:var(--accent);color:#fff}
 a.lang{border:1px solid var(--line);border-radius:7px;padding:4px 10px;color:var(--ink2);text-decoration:none;font-size:13px;line-height:1.5;white-space:nowrap}
 a.lang:hover{color:var(--ink);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;padding:14px 20px 20px;flex:1;min-height:0}
+main:has(> .subnav){grid-template-rows:auto minmax(0,1fr)}       /* the view fills the space under its tab row, whatever the side panel's length */
 main.wide{grid-template-columns:1fr;overflow:auto;align-content:start}
 @media(max-width:900px){body{height:auto}main{grid-template-columns:1fr}}
 @media(min-width:1500px){main{grid-template-columns:minmax(0,1fr) 420px}}
@@ -118,6 +119,14 @@ ul.open li{margin:3px 0}
 input[type=range]{accent-color:var(--accent);width:180px}
 /* real 3D view */
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+/* layout viewer: black film plot, one colour per copper layer */
+#lc{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none;background:#06080b}
+.layt th,.layt td{padding:4px 5px}
+.layt td.r{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.layt tr.off td{opacity:.42}
+.layt input[type=checkbox]{accent-color:var(--accent);margin:0;vertical-align:middle}
+.lchk label{min-width:calc(50% - 14px)}
+.lsw{border-color:#8892a0}
 .lbl{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--accent);color:#fff;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow);z-index:1;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .lbl::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;margin-left:-1px;background:var(--accent)}
 .subnav{grid-column:1/-1;display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);align-self:start;width:fit-content;max-width:100%}
@@ -265,7 +274,7 @@ details table{margin:4px 0 10px}
   <nav id="nav"></nav>
 </header>
 <main id="main">
-  <div class="stage" id="stage"><div class="tools" id="tools"></div><svg id="svg"></svg><canvas id="gl" hidden></canvas><div class="lbl" id="lbl" hidden></div><div class="scene" id="scene" hidden></div><div class="ctl" id="ctl" hidden></div></div>
+  <div class="stage" id="stage"><div class="tools" id="tools"></div><svg id="svg"></svg><canvas id="gl" hidden></canvas><canvas id="lc" hidden></canvas><div class="lbl" id="lbl" hidden></div><div class="scene" id="scene" hidden></div><div class="ctl" id="ctl" hidden></div></div>
   <aside id="side"></aside>
 </main>
 <div class="tip" id="tip"></div>
@@ -293,12 +302,12 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip();
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["case","Case"]];
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["layout","Layout"],["case","Case"]];
 const LABEL = Object.fromEntries(VIEWS);
 // Tabs, not twenty: a tab holds the views that answer the same question, and a switcher
 // under the header picks among them. The hash still names the exact view, so links keep working.
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
-                ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
+                ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "layout", "stack"]],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
                 ["jlc", "JLCPCB", null], ["sch", "Schematics", null], ["files", "Downloads", null], ["docs", "Review docs", null],
                 ["issues", "Open issues", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
@@ -450,6 +459,148 @@ function renderPcb() {
   ${pairTable(b.slug)}<div class="mute" style="margin-top:10px">${b.layers} copper layers, ${b.thickness} mm. ${(DATA.released || []).includes(b.slug) ? `This board passed the release gate: its fabrication and JLCPCB order files are in <code>fab/release/${esc(b.slug)}/</code>.` : `Not released: <code>make release</code> refuses a board with an open connection, a rule-check error, an unmatched pair or a FAIL in the signal-integrity audit.`} The routed copies in <code>routed/</code> come from an autorouter and a rule check, not a layout engineer; <code>make tune</code> length-matches the pairs, and impedance is an estimate from geometry.</div>`;
 }
 
+// ---- layout viewer: the real copper, silkscreen, outline and drills of each board on a black canvas
+// (viewer/layout/<slug>.js, written by tools/layout.py from the routed KiCad board) ----
+const lc = document.getElementById("lc"), LC = lc.getContext("2d");
+const LAYCOL = {sf: "#e6e0cc", sb: "#9a8cf0", e: "#f2d24a", d: "#0a0d12"};
+const LAY = {raw: {}, state: {}, sel: DATA.boards[H.get("board")] ? H.get("board") : "capture", on: {}, v: null, fitted: "", drag: null};
+window.UNOLAYOUT = d => { LAY.raw[d.slug] = d; LAY.state[d.slug] = "ready"; if (view === "layout") render(); };
+function needLay(slug) { if (LAY.state[slug]) return; LAY.state[slug] = "loading"; const s = document.createElement("script"); s.src = "layout/" + slug + ".js";
+  s.onerror = () => { LAY.state[slug] = "missing"; if (view === "layout") render(); }; document.head.appendChild(s); }
+function layPreset(kind) {
+  const d = LAY.raw[DATA.boards[LAY.sel].slug]; if (!d) return;
+  const o = LAY.on[d.slug] = {}, n = d.cu.length;
+  d.cu.forEach((c, i) => { o["c" + i] = kind === "all" || (kind === "top" ? i === 0 : i === n - 1 && kind === "bottom"); });
+  o.sf = kind !== "bottom"; o.sb = kind !== "top"; o.e = true; o.dr = true; o.pz = true;
+}
+// Paths are built once per board in board coordinates; the canvas transform does zoom and pan.
+function layPaths(d) {
+  if (d._p) return d._p;
+  const n = d.cu.length, tracks = [], vias = new Array(n).fill(null), pours = [], ring = r => { const p = new Path2D(); p.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) p.lineTo(r[q], r[q + 1]); p.closePath(); return p; };
+  for (let i = 0; i < n; i++) {
+    const byW = new Map(), t = d.cu[i].t;
+    for (let j = 0; j < t.length; j += 5) { const w = t[j + 4]; let p = byW.get(w); if (!p) { p = new Path2D(); byW.set(w, p); } p.moveTo(t[j], t[j + 1]); p.lineTo(t[j + 2], t[j + 3]); }
+    tracks.push([...byW]);
+    for (const v of d.cu[i].v) for (let k = v[3]; k <= v[4]; k++) { const p = vias[k] || (vias[k] = new Path2D()); p.moveTo(v[0] + v[2] / 2, v[1]); p.arc(v[0], v[1], v[2] / 2, 0, Math.PI * 2); }
+    const pz = new Path2D();
+    for (const z of d.cu[i].z) for (const r of z) { pz.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) pz.lineTo(r[q], r[q + 1]); pz.closePath(); }
+    pours.push(pz);
+  }
+  const silk = {};
+  for (const sn of ["F", "B"]) {
+    const s = d.s[sn], byW = new Map();
+    for (let j = 0; j < s.ln.length; j += 5) { const w = s.ln[j + 4]; let p = byW.get(w); if (!p) { p = new Path2D(); byW.set(w, p); } p.moveTo(s.ln[j], s.ln[j + 1]); p.lineTo(s.ln[j + 2], s.ln[j + 3]); }
+    for (let j = 0; j < s.ci.length; j += 4) { const w = s.ci[j + 3]; let p = byW.get(w); if (!p) { p = new Path2D(); byW.set(w, p); } p.moveTo(s.ci[j] + s.ci[j + 2], s.ci[j + 1]); p.arc(s.ci[j], s.ci[j + 1], s.ci[j + 2], 0, Math.PI * 2); }
+    for (const [w, r] of s.pl) { let p = byW.get(w); if (!p) { p = new Path2D(); byW.set(w, p); } p.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) p.lineTo(r[q], r[q + 1]); p.closePath(); }
+    silk[sn] = [...byW];
+  }
+  const holes = new Path2D();
+  for (let j = 0; j < d.d.length; j += 3) { holes.moveTo(d.d[j] + d.d[j + 2] / 2, d.d[j + 1]); holes.arc(d.d[j], d.d[j + 1], d.d[j + 2] / 2, 0, Math.PI * 2); }
+  return (d._p = {tracks, vias, pours, silk, edge: ring(d.e), holes});
+}
+function layFit(d) {
+  const r = lc.getBoundingClientRect(), a = r.width / Math.max(1, r.height), m = 4000;      // clear of the tool bar above
+  let W = d.w + 2 * m, H = d.h + 2 * m;
+  if (W / H < a) W = H * a; else H = W / a;
+  LAY.v = {x: -(W - d.w) / 2, y: -(H - d.h) / 2, w: W};
+  LAY.fitted = d.slug;
+}
+function layPad(c, shape, x, y, w, h, r) {
+  if (shape !== 1 || r <= 0) { c.fillRect(x, y, w, h); return; }
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r); c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath(); c.fill();
+}
+function drawLayout() {
+  const d = LAY.raw && LAY.raw[DATA.boards[LAY.sel].slug]; if (!d || !LAY.v) return;
+  const r = lc.getBoundingClientRect(); if (!r.width || !r.height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (lc.width !== W || lc.height !== H) { lc.width = W; lc.height = H; }
+  const c = LC, v = LAY.v, k = W / v.w, u = 1 / k, on = LAY.on[d.slug] || {}, P = layPaths(d), n = d.cu.length;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#06080b"; c.fillRect(0, 0, W, H);
+  c.setTransform(k, 0, 0, k, -v.x * k, -v.y * k);
+  c.lineCap = "round"; c.lineJoin = "round";
+  // pours first, faint, so the tracks and pads of every layer stay crisp above them
+  if (on.pz) { c.globalAlpha = 0.09; for (let i = n - 1; i >= 0; i--) { if (!on["c" + i] || !d.cu[i].z.length) continue; c.fillStyle = d.cu[i].c; c.fill(P.pours[i], "evenodd"); } c.globalAlpha = 1; }
+  for (let i = n - 1; i >= 0; i--) {              // bottom copper first, top copper last
+    if (!on["c" + i]) continue;
+    const L = d.cu[i], col = L.c;
+    c.strokeStyle = col; c.fillStyle = col;
+    for (const [w, p] of P.tracks[i]) { c.lineWidth = Math.max(w, 0.9 * u); c.stroke(p); }
+    if (P.vias[i]) c.fill(P.vias[i]);
+    const p = L.p;
+    for (let j = 0; j < p.length; j += 7) {
+      const x = p[j], y = p[j + 1], pw = p[j + 2], ph = p[j + 3], rot = p[j + 4], shape = p[j + 5], rr = p[j + 6];
+      if (shape === 2) { c.beginPath(); c.arc(x, y, pw / 2, 0, Math.PI * 2); c.fill(); continue; }
+      if (!rot) { layPad(c, shape, x - pw / 2, y - ph / 2, pw, ph, rr); continue; }
+      c.save(); c.translate(x, y); c.rotate(-rot * Math.PI / 180); layPad(c, shape, -pw / 2, -ph / 2, pw, ph, rr); c.restore();
+    }
+  }
+  for (const [sn, key] of [["B", "sb"], ["F", "sf"]]) {
+    if (!on[key]) continue;
+    c.strokeStyle = c.fillStyle = LAYCOL[key];
+    for (const [w, p] of P.silk[sn]) { c.lineWidth = Math.max(w, 0.8 * u); c.stroke(p); }
+    c.textAlign = "center"; c.textBaseline = "middle";
+    for (const [x, y, h, rot, s] of d.s[sn].tx) { if (h * k < 4) continue; c.save(); c.translate(x, y); c.rotate(-rot * Math.PI / 180); c.font = Math.round(h * 1.25) + "px system-ui, sans-serif"; c.fillText(s, 0, 0); c.restore(); }
+  }
+  if (on.e) { c.strokeStyle = LAYCOL.e; c.lineWidth = Math.max(120, 1.4 * u); c.stroke(P.edge); }
+  if (on.dr) { c.fillStyle = "#06080b"; c.fill(P.holes); c.strokeStyle = "rgba(205,215,230,.42)"; c.lineWidth = Math.max(8, 0.8 * u); c.stroke(P.holes); }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+lc.addEventListener("wheel", e => {
+  if (view !== "layout" || !LAY.v) return; e.preventDefault();
+  const r = lc.getBoundingClientRect(), v = LAY.v, vh = v.w * r.height / r.width, f = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+  const wx = v.x + (e.clientX - r.left) / r.width * v.w, wy = v.y + (e.clientY - r.top) / r.height * vh;
+  const nw = Math.max(800, Math.min(400000, v.w * f)), g = nw / v.w;
+  v.x = wx - (wx - v.x) * g; v.y = wy - (wy - v.y) * g; v.w = nw; drawLayout();
+}, {passive: false});
+lc.addEventListener("pointerdown", e => { if (!LAY.v) return; LAY.drag = {x: e.clientX, y: e.clientY, vx: LAY.v.x, vy: LAY.v.y}; lc.setPointerCapture(e.pointerId); });
+lc.addEventListener("pointermove", e => { const dr = LAY.drag; if (!dr) return; const r = lc.getBoundingClientRect(), v = LAY.v; v.x = dr.vx - (e.clientX - dr.x) / r.width * v.w; v.y = dr.vy - (e.clientY - dr.y) / r.height * (v.w * r.height / r.width); drawLayout(); });
+lc.addEventListener("pointerup", () => { LAY.drag = null; });
+lc.addEventListener("pointercancel", () => { LAY.drag = null; });
+lc.addEventListener("dblclick", () => { LAY.fitted = ""; render(); });
+function renderLayout() {
+  LAY.drag = null;
+  const sel = document.createElement("select"); sel.setAttribute("aria-label", "Board");
+  Object.entries(DATA.boards).forEach(([k, b]) => { const o = document.createElement("option"); o.value = k; o.textContent = b.name; o.selected = k === LAY.sel; sel.appendChild(o); });
+  sel.onchange = () => { LAY.sel = sel.value; render(); }; tools.appendChild(sel);
+  toolBtn("Fit", false, () => { LAY.fitted = ""; render(); });
+  const b = DATA.boards[LAY.sel], slug = b.slug, d = LAY.raw[slug], st = LAY.state[slug];
+  ctl.hidden = true; lbl.hidden = true;
+  if (!st) needLay(slug);
+  if (!LAY.on[slug]) layPreset("all");
+  if (!d) {
+    side.innerHTML = `<h2>${esc(b.name)}, layout</h2><div class="mute">${st === "missing"
+      ? `The layout data <code>viewer/layout/${esc(slug)}.js</code> has not been built. Run <code>make layout</code> in the repository, then reload.`
+      : "Loading the layout…"}</div>`;
+    if (lc.width || lc.height) { LC.setTransform(1, 0, 0, 1, 0, 0); LC.clearRect(0, 0, lc.width, lc.height); }
+    return;
+  }
+  const on = LAY.on[slug], n = d.cu.length, nt = d.cu.reduce((a, c) => a + c.t.length / 5, 0), nv = d.cu.reduce((a, c) => a + c.v.length, 0), np = d.cu.reduce((a, c) => a + c.z.length, 0);
+  const src = `${d.routed ? "routed" : esc(b.folder) + "/kicad"}/${esc(slug)}`;
+  const lname = (c, i) => `L${i + 1} ${c.n}${i === 0 ? " (Top)" : i === n - 1 ? " (Bottom)" : ""}`;
+  side.innerHTML = `<h2>${esc(b.name)}, layout</h2>
+<div class="mute">Real geometry from <code>${src}.kicad_pcb</code>: ${n} copper layers, ${nt.toLocaleString()} track segments, ${nv.toLocaleString()} vias, ${np} pours. Pours are drawn translucent so the layers under them stay visible.</div>
+<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:10px"><button data-preset="all">All layers</button><button data-preset="top">Top only</button><button data-preset="bottom">Bottom only</button></div>
+<h3>Copper layers</h3>
+<table class="layt"><tr><th></th><th>Layer</th><th>Plane</th><th class="r">Tracks</th><th class="r">Pads</th><th class="r">Vias</th></tr>
+${d.cu.map((c, i) => `<tr class="${on["c" + i] ? "" : "off"}"><td><input type="checkbox" data-layer="c${i}" aria-label="${esc(lname(c, i))}"${on["c" + i] ? " checked" : ""}></td><td><span class="sw" style="background:${c.c}"></span>${esc(lname(c, i))}</td><td>${c.r ? `<code>${esc(c.r)}</code>` : "—"}</td><td class="r">${(c.t.length / 5).toLocaleString()}</td><td class="r">${(c.p.length / 7).toLocaleString()}</td><td class="r">${c.v.length.toLocaleString()}</td></tr>`).join("")}
+</table>
+<h3>Other layers</h3>
+<div class="checks lchk">
+<label><input type="checkbox" data-layer="sf"${on.sf ? " checked" : ""}><span class="sw" style="background:${LAYCOL.sf}"></span>F.Silkscreen</label>
+<label><input type="checkbox" data-layer="sb"${on.sb ? " checked" : ""}><span class="sw" style="background:${LAYCOL.sb}"></span>B.Silkscreen</label>
+<label><input type="checkbox" data-layer="e"${on.e ? " checked" : ""}><span class="sw" style="background:${LAYCOL.e}"></span>Edge.Cuts</label>
+<label><input type="checkbox" data-layer="dr"${on.dr ? " checked" : ""}><span class="sw lsw" style="background:${LAYCOL.d}"></span>Drill holes <span class="mute">${(d.d.length / 3).toLocaleString()}</span></label>
+<label><input type="checkbox" data-layer="pz"${on.pz ? " checked" : ""}><span class="sw lsw" style="background:repeating-linear-gradient(45deg,${"#d9dee6"} 0 2px,transparent 2px 4px)"></span>Pours</label>
+</div>
+<div class="mute" style="margin-top:10px">Scroll to zoom, drag to pan, double-click to fit. One colour per copper layer; pours are translucent, pads are drawn at their real size and rotation.</div>`;
+  side.onchange = e => { const ky = e.target.dataset && e.target.dataset.layer; if (!ky) return; on[ky] = e.target.checked; const row = e.target.closest("tr"); if (row) row.classList.toggle("off", !on[ky]); drawLayout(); };
+  side.onclick = e => { const p = e.target.closest && e.target.closest("[data-preset]"); if (p) { layPreset(p.dataset.preset); render(); } };
+  if (LAY.fitted !== slug) layFit(d);
+  drawLayout();
+}
+
 let caseSel = "dimensions", caseAi = true;
 function renderCase() {
   const caseViews = caseAi ? [["dimensions","Dimensions"],["assembly","Assembled"],["detail","Fan guard"],["underside","Door for the AI card"],["exploded","Exploded"]] : [["dimensions","Dimensions"],["assembly","Assembled"],["detail","Fan guard"],["open","Lid and one shell removed"],["exploded","Exploded"]];
@@ -558,7 +709,7 @@ function renderJlc() {
     return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code>, ${esc(b.size)} mm</div></td>
      <td>${b.layers} layers, ${b.thickness} mm<div class="mute" style="font-size:11px">${b.hdi ? "HDI service: blind vias" : "multilayer service"}</div></td>
      <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} on ${b.drill} mm drill</div></td>
-     <td>${open == null ? mark(false, rt && rt.routed === "running" ? "routing, no result yet" : "no routed result") : mark(open === 0, open === 0 ? "routed" : open + " open")}</td>
+     <td>${open == null ? mark(false, rt && rt.routed === "running" ? "routing, no result yet" : "no routed result") : mark(open === 0, open === 0 ? tr("routed") : open + " open")}</td>
      <td>${rel(b) ? mark(true, "released") : mark(false, "held")}${rel(b) ? `<div class="mute" style="font-size:11px"><code>fab/release/${esc(b.slug)}/</code></div>` : ""}${b.note ? `<div class="mute" style="font-size:11px;max-width:260px">${esc(b.note)}</div>` : ""}</td>
      <td>${!b.lceda ? `<span class="mute">not run</span>` : !b.lceda_current ? `<span class="mute">stale: board changed since</span>` : mark(b.lceda === "AGREES", b.lceda === "AGREES" ? "agrees" : esc(b.lceda.toLowerCase())) + (b.lceda_reasons || []).map(r => `<div class="mute" style="font-size:11px">${esc(r)}</div>`).join("")}</td>
      <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} lines in stock`)}<div class="mute" style="font-size:11px">${b.placements} placements, ${tr(b.sides.length === 2 ? "both sides" : b.sides[0] + " side")}; ${b.basic} Basic, ${b.lines - b.basic - c.consign} Extended${c.thin ? `; ${c.thin} thin` : ""}${c.short ? `; ${c.short} short` : ""}${c.consign ? `; ${c.consign} consigned` : ""}</div></td>
@@ -1143,6 +1294,7 @@ function setHash() {
   const hash = "#view=" + view + (view === "jlc" ? "&jlc=" + jlcSel : "")
     + (view === "files" && fileCat !== "all" ? "&cat=" + encodeURIComponent(fileCat) : "")
     + (view === "docs" && docSel ? "&doc=" + encodeURIComponent(docSel) : "")
+    + (view === "layout" ? "&board=" + LAY.sel : "")
     + (view === "model" ? "&model=" + M3.sel + (M3.pick ? "&part=" + encodeURIComponent(M3.pick) : "") : "");
   if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
 }
@@ -1381,14 +1533,15 @@ function renderView() {
   document.querySelectorAll(".subnav").forEach(e => e.remove());
   const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
   highlight();
-  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch" || view === "files" || view === "docs" || view === "issues", three = view === "3d", model = view === "model";
-  main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
+  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch" || view === "files" || view === "docs" || view === "issues", three = view === "3d", model = view === "model", lay = view === "layout";
+  main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model || lay ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   if (home) main.scrollTop = 0;                       // a new section opens at its top, not where the last one was left
-  gl3.hidden = !model; lbl.hidden = true;
+  gl3.hidden = !model; lc.hidden = !lay; lbl.hidden = true;
   setHash();
   if (model) { renderModel(); return addSubnav(g); }
   if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "sch" ? renderSch() : view === "files" ? renderFiles() : view === "docs" ? renderDocs() : view === "issues" ? renderIssues() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
   if (three) { render3d(); return addSubnav(g); }
+  if (lay) { addSubnav(g); renderLayout(); return; }      // the sub nav row is part of the grid: draw after it is in place
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);
   else if (view === "stack") renderStack();
   else if (view === "fpga") renderFpga();
@@ -1405,10 +1558,11 @@ window.addEventListener("beforeprint", () => { printOpen = [...document.querySel
 window.addEventListener("afterprint", () => { printOpen.forEach(([d, o]) => d.open = o); printOpen = []; });
 // The hash names the exact view, so a link opens it and the back button walks the history.
 window.addEventListener("hashchange", () => {
-  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat"), dc = q.get("doc");
+  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat"), dc = q.get("doc"), bd = q.get("board");
   if (!v || !LABEL[v]) return;
-  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat) && (!dc || dc === docSel)) return;
+  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat) && (!dc || dc === docSel) && (!bd || bd === LAY.sel)) return;
   view = v; sideSel = q.get("side") || sideSel;
+  if (v === "layout" && DATA.boards[bd]) LAY.sel = bd;
   if (v === "jlc" && JLCSEC.includes(jc)) jlcSel = jc;
   if (v === "files") fileCat = fc && (DATA.files || []).some(c => c.id === fc) ? fc : "all";
   if (v === "docs") docSel = dc && (DATA.docs || []).some(d => d.id === dc) ? dc : docSel;

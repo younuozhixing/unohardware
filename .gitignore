@@ -9,6 +9,7 @@ router/*.router/
 routed/*.ses
 routed/*.log
 viewer/3d/
+viewer/layout/
 routed/*.pair-test.kicad_pcb
 daemon/target
 routed/*.lock

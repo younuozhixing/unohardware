@@ -586,7 +586,27 @@
   "The gerbers zip holds every copper layer, mask, paste, silk, the outline and both drill files, as JLCPCB's board order takes it. The SMT pair is the BOM and placement file written from the routed board. Fabrication notes is the one-page process note to send with the pack; the release README adds the check table, stack-up, via counts and the signal-integrity warnings.": "Gerber 压缩包包含所有铜层、阻焊、钢网、丝印、板框和两个钻孔文件，按嘉立创 PCB 下单要求整理。SMT 一对文件是按布线后的板生成的 BOM 和贴片文件。工艺说明是随包发送的一页工艺备注；发布 README 另有检查表、层压结构、过孔统计和信号完整性警告。",
   "Fabrication notes": "工艺说明",
   "User manual PDF": "用户手册 PDF",
-  "'s": "中的"
+  "'s": "中的",
+  "The layout data": "布线图数据",
+  "in the repository, then reload.": "，然后刷新。",
+  "${esc(b.name)}, layout": "⟦0⟧布线图",
+  "Real geometry from": "真实几何来自",
+  ": ${n} copper layers, ${nt.toLocaleString()} track segments, ${nv.toLocaleString()} vias, ${np} pours. Pours are drawn translucent so the layers under them stay visible.": ": ⟦0⟧ 层铜，⟦1⟧ 段走线，⟦2⟧ 个过孔，⟦3⟧ 块铺铜。铺铜半透明绘制，下层走线保持可见。",
+  "All layers": "全部层",
+  "Top only": "仅顶层",
+  "Bottom only": "仅底层",
+  "Copper layers": "铜层",
+  "Plane": "平面",
+  "Tracks": "走线",
+  "Pads": "焊盘",
+  "Vias": "过孔",
+  "Other layers": "其他层",
+  "F.Silkscreen": "F.Silkscreen（顶层丝印）",
+  "B.Silkscreen": "B.Silkscreen（底层丝印）",
+  "Edge.Cuts": "Edge.Cuts（板框）",
+  "Drill holes": "钻孔",
+  "Scroll to zoom, drag to pan, double-click to fit. One colour per copper layer; pours are translucent, pads are drawn at their real size and rotation.": "滚轮缩放，拖动平移，双击适应窗口。每个铜层一种颜色；铺铜半透明，焊盘按实际尺寸和旋转绘制。",
+  "Pours": "铺铜"
  },
  "str": {
   "Connector": "连接器",
@@ -660,7 +680,6 @@
   "multilayer service": "多层板工艺",
   "routing, no result yet": "布线中，尚无结果",
   "no routed result": "无布线结果",
-  "routed": "已布通",
   " open": " 处未布通",
   "released": "已发布",
   "held": "搁置",
@@ -792,7 +811,11 @@
   "Schematics": "原理图",
   "Review docs": "评审文档",
   "Open issues": "遗留问题",
-  "SPI + interrupt": "SPI + 中断"
+  "SPI + interrupt": "SPI + 中断",
+  "Layout": "布线图",
+  " (Top)": "（顶层）",
+  " (Bottom)": "（底层）",
+  "Loading the layout…": "正在加载布线图…"
  },
  "attr": {
   "Filter by net, ball or bank": "按网络、焊球或 Bank 筛选",
@@ -802,7 +825,7 @@
   "Open the capture board": "打开采集板",
   "The twelve-camera stack": "十二路摄像头堆叠",
   "Render of the case with the accelerator plinth": "带加速卡底座的机壳渲染图",
-  "Open 1": "打开 ⟦0⟧",
+  "Open ${esc(b.name)}": "打开 ⟦0⟧",
   "Block diagram: sensors feed the capture board's FPGA, which streams to the compute module over PCIe": "框图：传感器接入采集板的 FPGA，再经 PCIe 送到计算模块",
   "Power tree: each rail, the board that makes it, the connector contacts that carry it and the spare capacity": "电源树：各电源轨、其产生板卡、承载的触点及剩余容量",
   "Explode the stack": "分解堆叠",
@@ -810,8 +833,8 @@
   "Reference or part number, for example U3": "位号或料号，例如 U3",
   "Board": "板",
   "Page": "页",
-  "5 schematic, 6: drag to pan, wheel to zoom": "⟦0⟧ 原理图，⟦1⟧：拖动平移，滚轮缩放",
-  "7 schematic: 8": "⟦0⟧ 原理图：⟦1⟧",
+  "${esc(b.name)} schematic, ${esc(cur.name)}: drag to pan, wheel to zoom": "⟦0⟧ 原理图，⟦1⟧：拖动平移，滚轮缩放",
+  "${esc(b.name)} schematic: ${esc(cur.name)}": "⟦0⟧ 原理图：⟦1⟧",
   "Zoom out": "缩小",
   "Zoom in": "放大",
   "Fit the page": "适应页面",
@@ -1346,6 +1369,6 @@
   "through, 0.45 mm land, 0.2 mm drill, filled and capped": "通孔，焊盘 0.45 mm，钻孔 0.2 mm，填平并盖帽"
  },
  "code": {
-  "const tr = s => s;": "const tr = s => ({\"tuned\": \"已等长\", \"matched\": \"已匹配\", \"not fully routed\": \"未布通\", \"both sides\": \"双面\", \"top side\": \"顶面\", \"bottom side\": \"底面\", \"in stock\": \"有库存\", \"thin\": \"偏紧\", \"short\": \"不足\", \"consigned\": \"客供\", \"not selected\": \"未选择\", \"stale\": \"已过期\", \"Basic\": \"标准库\", \"Extended\": \"扩展库\"})[s] || s;"
+  "const tr = s => s;": "const tr = s => ({\"tuned\": \"已等长\", \"matched\": \"已匹配\", \"not fully routed\": \"未布通\", \"both sides\": \"双面\", \"top side\": \"顶面\", \"bottom side\": \"底面\", \"in stock\": \"有库存\", \"thin\": \"偏紧\", \"short\": \"不足\", \"consigned\": \"客供\", \"not selected\": \"未选择\", \"stale\": \"已过期\", \"Basic\": \"标准库\", \"Extended\": \"扩展库\", \"routed\": \"已布通\"})[s] || s;"
  }
 }

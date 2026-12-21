@@ -25,6 +25,7 @@ import cost  # noqa: E402
 import cooling  # noqa: E402
 import gen  # noqa: E402
 import kicad  # noqa: E402
+import layout  # noqa: E402
 import model  # noqa: E402
 import models3d  # noqa: E402
 import numpy as np  # noqa: E402
@@ -1541,6 +1542,46 @@ def test_viewer_script_parses(tmp_path):
     assert run.returncode == 0, run.stderr
 
 
+def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
+    """The layout tab is drawn from viewer/layout/<slug>.js, written by tools/layout.py from the routed
+    KiCad boards. Each file holds every copper layer of the board's stack with the tracks and vias of
+    routed/status.csv, its pads and pours, the silkscreen, the outline and the drill holes."""
+    root = os.path.join(os.path.dirname(__file__), "..")
+    page = open(os.path.join(root, "tools", "viewer_template.html"), encoding="utf-8").read()
+    assert '["layout","Layout"]' in page and '"layout"' in page.split("const GROUPS", 1)[1].split("];", 1)[0]
+    assert 'id="lc"' in page and 's.src = "layout/" + slug + ".js"' in page and "UNOLAYOUT" in page
+    en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(en[en.index("const DATA = ") + len("const DATA = "):])[0]
+    layers = {b["slug"]: b["layers"] for b in data["boards"].values()}
+    status = {r["board"]: r for r in csv.DictReader(open(os.path.join(root, "routed", "status.csv"), encoding="utf-8"))}
+    monkeypatch.setattr(layout, "OUT", str(tmp_path))
+    for slug in ("uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute", "uno_som"):
+        d = layout.board(slug)
+        assert d["routed"] is True
+        assert (d["w"], d["h"]) == (60000, 24000 if "adp" in slug else 40000), slug
+        assert len(d["e"]) >= 8, slug
+        assert max(d["e"][0::2]) - min(d["e"][0::2]) == d["w"] and max(d["e"][1::2]) - min(d["e"][1::2]) == d["h"], slug
+        assert [c["n"] for c in d["cu"]][0] == "F.Cu" and d["cu"][-1]["n"] == "B.Cu"
+        assert len(d["cu"]) == layers[slug], (slug, len(d["cu"]), layers[slug])
+        assert len({c["c"] for c in d["cu"]}) == len(d["cu"])            # one colour per layer
+        assert all(c["r"] == model.PLANES.get(slug, {}).get(c["n"], "") for c in d["cu"]), slug
+        tracks = sum(len(c["t"]) // 5 for c in d["cu"])
+        vias = sum(len(c["v"]) for c in d["cu"])
+        assert (tracks, vias) == (int(status[slug]["tracks"]), int(status[slug]["vias"])), slug
+        assert all(len(c["t"]) % 5 == 0 and len(c["p"]) % 7 == 0 for c in d["cu"]), slug
+        pads = [c["p"][j:j + 7] for c in d["cu"] for j in range(0, len(c["p"]), 7)]
+        assert pads, slug
+        assert all(p[2] > 0 and p[3] > 0 and 0 <= p[4] < 360 and p[5] in (0, 1, 2) and p[6] <= min(p[2], p[3]) // 2 for p in pads), slug
+        assert sum(len(c["z"]) for c in d["cu"]) > 0, slug
+        assert any(len(c["z"]) for c in d["cu"] if c["r"] == "GND"), slug   # the ground planes are poured
+        assert all(len(v) == 5 and v[3] <= v[4] for c in d["cu"] for v in c["v"]), slug
+        assert sum(len(d["s"][s]["ln"]) for s in "FB") > 0 and len(d["d"]) >= 3 * vias, slug
+        path = layout.write(slug)
+        text = open(path, encoding="utf-8").read()
+        assert text.startswith("UNOLAYOUT(") and text.endswith(");\n"), slug
+        assert json.loads(text[len("UNOLAYOUT("):-3]) == d, slug
+
+
 def test_the_viewer_driver_table_is_the_builds_own_modules():
     """The System tab's driver table must name exactly the modules src/Kbuild builds."""
     text = open(os.path.join(model.ROOT, "src", "Kbuild"), encoding="utf-8").read()
@@ -1691,7 +1732,7 @@ def test_the_viewer_has_a_jialichuang_tab_of_its_own():
 def test_the_site_copy_carries_the_order_files():
     text = open(os.path.join(os.path.dirname(__file__), "..", "Makefile"), encoding="utf-8").read()
     for pattern in ("jialichuang/*/*.zip", "jialichuang/*/*.csv", "jialichuang/*/*.md", "jialichuang/*.pdf",
-                    "mechanical/*", "case/*.stl", "*/kicad/*.kicad_pcb", "routed/*.kicad_pcb"):
+                    "mechanical/*", "case/*.stl", "*/kicad/*.kicad_pcb", "routed/*.kicad_pcb", "viewer/layout/*.js"):
         assert pattern in text, pattern
 
 
@@ -1854,9 +1895,11 @@ def test_the_viewer_has_a_chinese_edition():
     for kind in ("text", "attr"):
         for en_s, zh_s in table[kind].items():
             for m in re.finditer(r"⟦(\d+)⟧", zh_s):
-                n = en_s.count("") if kind == "attr" else en_s.count("${")
+                n = en_s.count("${")
                 assert int(m.group(1)) < n, (kind, en_s[:60])
     assert all(s in zh for s in ("总览", "物料与供应商", "遗留问题", "嘉立创下单", "布线进度"))
+    # every expression inside a tag or attribute comes back as code on the Chinese page (no placeholders left)
+    assert "" not in zh and "" not in zh and "" not in zh and "" not in zh
     assert "index.zh.html" in open(os.path.join(root, "Makefile"), encoding="utf-8").read()
     # the English page's own text is English: the Chinese terms live in the translation table only
     for w in ("嘉立创", "评审文档", "遗留问题", "原理图", "沉金", "三阶", "客供料", "人民币"):
@@ -3149,10 +3192,10 @@ def test_pair_tuner_routes_a_side_again_round_walls(tmp_path):
     board, rules = _maze_board([])
     path = str(tmp_path / "x.kicad_pcb")
     lengths = {}
-    for name, layout in (("straight", []), ("one", tune_pairs.walls_for((8.0, 10.0), (12.0, 10.0), 1, 1.0, 1)),
-                         ("two", walls)):
+    for name, walls_case in (("straight", []), ("one", tune_pairs.walls_for((8.0, 10.0), (12.0, 10.0), 1, 1.0, 1)),
+                             ("two", walls)):
         pcbnew.SaveBoard(path, board)
-        got, whole = tune_pairs._lay_again(path, "x", ["SIG"], layout)
+        got, whole = tune_pairs._lay_again(path, "x", ["SIG"], walls_case)
         assert whole
         tracks = [t for t in got.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
         assert tracks and all(t.GetNetname() == "SIG" for t in tracks)                  # the walls are gone

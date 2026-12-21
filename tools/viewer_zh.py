@@ -347,7 +347,7 @@ def _tr_tpl(parts, table):
 
                 def attr_sub(m):
                     name, val = m.group(1), m.group(2)
-                    sents = _SENT_RE.findall(val)
+                    sents = [m.group(0) for m in _SENT_RE.finditer(val)]
                     if not sents:
                         return m.group(0)
                     norm = _SENT_RE.sub(lambda x: "${" + orig[int(x.group(1))] + "}", val)
@@ -358,7 +358,9 @@ def _tr_tpl(parts, table):
                     zh = _SENT_RE.sub(lambda x: _SENT + str(int(x.group(1))) + _SENT_END, zh)
                     return name + '="' + zh + '"'
 
-                out.append(_ATTR.sub(attr_sub, tag))
+                # the expressions inside the tag come back as code (translated literals included),
+                # whether or not the attribute around them was translated
+                out.append(_SENT_RE.sub(lambda m: "${" + new[int(m.group(1))] + "}", _ATTR.sub(attr_sub, tag)))
                 pos = i = j + 1
                 continue
         i += 1
