@@ -1549,7 +1549,12 @@ def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
     root = os.path.join(os.path.dirname(__file__), "..")
     page = open(os.path.join(root, "tools", "viewer_template.html"), encoding="utf-8").read()
     assert '["layout","Layout"]' in page and '"layout"' in page.split("const GROUPS", 1)[1].split("];", 1)[0]
-    assert 'id="lc"' in page and 's.src = "layout/" + slug + ".js"' in page and "UNOLAYOUT" in page
+    assert 'id="lc"' in page and 's.src = "layout/" + encodeURIComponent(slug) + ".js"' in page and "UNOLAYOUT" in page
+    # hardening: payload validation, a missing/corrupt file is a message with a retry, input is guarded
+    for piece in ("function layNorm(d)", 'd.cu = arr(d.cu)', 'settle("missing")', 'settle("broken")', 'data-preset="retry"',
+                  "ResizeObserver", 'e.key === "ArrowLeft"', "layZoomAt(", "pointercancel", "lostpointercapture",
+                  "layPts.size >= 2", "if (!d || !LC) return;"):
+        assert piece in page, piece
     en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
     data = json.JSONDecoder().raw_decode(en[en.index("const DATA = ") + len("const DATA = "):])[0]
     layers = {b["slug"]: b["layers"] for b in data["boards"].values()}
@@ -1583,6 +1588,76 @@ def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
         # the copy kept in the repository is this same geometry: a fresh checkout opens the Layout tab without a build
         kept = open(os.path.join(root, "viewer", "layout", slug + ".js"), encoding="utf-8").read()
         assert json.loads(kept[len("UNOLAYOUT("):-3]) == d, slug
+
+
+def test_the_layout_generator_fails_clearly(tmp_path, monkeypatch):
+    """layout.py names the board or file when it cannot build it: a missing board file, a board with no
+    closed outline on Edge.Cuts, a slug that would write outside viewer/layout, and non-finite numbers
+    (which would corrupt the JavaScript) are errors, not silent bad output."""
+    import pcbnew
+    monkeypatch.setattr(layout, "OUT", str(tmp_path))
+    with pytest.raises(FileNotFoundError, match="uno_capture"):
+        layout.board("uno_capture", str(tmp_path / "nope.kicad_pcb"))
+    blank = tmp_path / "blank.kicad_pcb"
+    pcbnew.BOARD().Save(str(blank))
+    with pytest.raises(ValueError, match="blank.kicad_pcb"):
+        layout.board("uno_capture", str(blank))
+    for bad in ("", ".", "..", "../escape", "a/b"):
+        with pytest.raises(ValueError):
+            layout.write_data(bad, {"slug": bad})
+    assert not list(tmp_path.glob("*.js"))
+    with pytest.raises(ValueError):
+        layout.write_data("ok", {"x": float("nan")})
+    monkeypatch.setattr(sys, "argv", ["layout.py", "uno_capture", "bogus"])
+    with pytest.raises(SystemExit, match="bogus"):
+        layout.main()
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to check the layout viewer's data cleaning")
+def test_the_layout_viewer_cleans_damaged_geometry(tmp_path):
+    """layNorm() in the viewer checks a payload before it is drawn: real files pass through unchanged,
+    and a damaged one loses only the bad rows (NaN rows, short rings, reversed vias, empty texts) so the
+    Layout tab draws what is sound or shows the broken-data message instead of throwing inside the draw."""
+    page = open(os.path.join(model.ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    fn = page[page.index("function layNorm(d) {"):page.index("window.UNOLAYOUT")]
+    kept = os.path.join(model.ROOT, "viewer", "layout", "uno_adp_gmsl.js")
+    js = tmp_path / "laynorm.js"
+    js.write_text(fn + r'''
+const assert = require("assert"), fs = require("fs");
+let real = null;
+new Function("UNOLAYOUT", fs.readFileSync(process.argv[2], "utf8"))(d => { real = d; });
+const r = layNorm(JSON.parse(JSON.stringify(real)));
+for (const k of ["slug", "w", "h", "routed", "e", "d"]) assert.deepStrictEqual(r[k], real[k], k);
+assert.strictEqual(r.cu.length, real.cu.length);
+real.cu.forEach((c, i) => { for (const k of ["n", "c", "r", "t", "p", "v", "z"]) assert.deepStrictEqual(r.cu[i][k], c[k], i + k); });
+for (const s of ["F", "B"]) for (const k of ["ln", "ci", "pl", "tx"]) assert.deepStrictEqual(r.s[s][k], real.s[s][k], s + k);
+assert(!("_p" in real));
+const bad = layNorm({
+  cu: [null, 7,
+    {n: "F.Cu", c: "#f00", t: [1, 2, 3, 4, 5, 6, NaN, 8, 9, 10, 11], p: [0, 0, -1, 10, 0, 0, 0, 0, 0, 10, 10, 0, 3, 99],
+     v: [[0, 0, 100, 0, 1], [0, 0, -5, 0, 1], [0, 0, 100, 2, 1], [0, 0]],
+     z: [[[0, 0, 10, 0, 10, 10, 10, 0], [0, 0, 10, 0], [0, 0, 1, 1, 2]], []]},
+    {n: "B.Cu", t: "nope"}],
+  s: {F: {ln: [1, 2, 3], tx: [[1, 2, 3, 4, ""], [1, 2, 3, 4, "ok"], ["x", 0, 1, 1, "no"]],
+          pl: [[5, [0, 0, 10, 0, 10, 10]], [5, [0, 0]]]}, B: null},
+  e: [0, 0, 100, 0, 100, 50, 0], d: [0, 0, 100, 0, 0, 0, 1, 1], w: -5, h: "x"});
+assert.strictEqual(bad.cu.length, 2);
+assert.deepStrictEqual(bad.cu[0].t, [1, 2, 3, 4, 5]);
+assert.deepStrictEqual(bad.cu[0].p, [0, 0, -1, 10, 0, 0, 0, 0, 0, 10, 10, 0, 3, 99]);
+assert.deepStrictEqual(bad.cu[0].v, [[0, 0, 100, 0, 1]]);
+assert.deepStrictEqual(bad.cu[0].z, [[[0, 0, 10, 0, 10, 10, 10, 0]]]);
+assert.deepStrictEqual(bad.cu[1].t, []);
+assert.strictEqual(bad.cu[1].c, "#9aa4b2");
+assert.deepStrictEqual(bad.s.F.ln, []);
+assert.deepStrictEqual(bad.s.F.tx, [[1, 2, 3, 4, "ok"]]);
+assert.deepStrictEqual(bad.s.F.pl, [[5, [0, 0, 10, 0, 10, 10]]]);
+assert.deepStrictEqual(bad.s.B, {ln: [], ci: [], pl: [], tx: []});
+assert.deepStrictEqual(bad.e, [0, 0, 100, 0, 100, 50]);
+assert.deepStrictEqual(bad.d, [0, 0, 100]);
+assert.strictEqual(bad.w, 60000); assert.strictEqual(bad.h, 40000);
+''', encoding="utf-8")
+    run = subprocess.run(["node", str(js), kept], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
 
 
 def test_the_viewer_driver_table_is_the_builds_own_modules():

@@ -605,8 +605,13 @@
   "B.Silkscreen": "B.Silkscreen（底层丝印）",
   "Edge.Cuts": "Edge.Cuts（板框）",
   "Drill holes": "钻孔",
-  "Scroll to zoom, drag to pan, double-click to fit. One colour per copper layer; pours are translucent, pads are drawn at their real size and rotation.": "滚轮缩放，拖动平移，双击适应窗口。每个铜层一种颜色；铺铜半透明，焊盘按实际尺寸和旋转绘制。",
-  "Pours": "铺铜"
+  "Pours": "铺铜",
+  "Scroll to zoom, drag to pan, double-click or press 0 to fit. Arrow keys pan, + and - zoom. One colour per copper layer; pours are translucent, pads are drawn at their real size and rotation.": "滚轮缩放，拖动平移，双击或按 0 适应窗口。方向键平移，+ 和 - 缩放。每个铜层一种颜色；铺铜半透明，焊盘按实际尺寸和旋转绘制。",
+  "This browser has no 2D canvas, which the layout view needs.": "此浏览器不支持 2D 画布，而布线图视图需要它。",
+  "could not be read. Run": "无法读取。请运行",
+  "in the repository to regenerate it, then reload.": "重新生成，然后刷新。",
+  "Try again": "重试",
+  "No board to show.": "没有可显示的板。"
  },
  "str": {
   "Connector": "连接器",
@@ -815,7 +820,9 @@
   "Layout": "布线图",
   " (Top)": "（顶层）",
   " (Bottom)": "（底层）",
-  "Loading the layout…": "正在加载布线图…"
+  "Loading the layout…": "正在加载布线图…",
+  "Board": "板",
+  "Layout canvas: drag to pan, scroll to zoom; arrow keys pan, plus and minus zoom, 0 fits": "布线图画布：拖动平移，滚轮缩放；方向键平移，加号与减号缩放，0 适应窗口"
  },
  "attr": {
   "Filter by net, ball or bank": "按网络、焊球或 Bank 筛选",

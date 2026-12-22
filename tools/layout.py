@@ -47,11 +47,18 @@ def board(slug, path=None):
         routed = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
         placed = os.path.join(ROOT, BOARDS[slug], "kicad", slug + ".kicad_pcb")
         path = routed if os.path.exists(routed) else placed
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"{slug}: neither {os.path.relpath(routed, ROOT)} nor {os.path.relpath(placed, ROOT)} exists")
+    elif not os.path.exists(path):
+        raise FileNotFoundError(f"{slug}: {path} does not exist")
     b = pcbnew.LoadBoard(path)
+    if b is None:
+        raise ValueError(f"{os.path.relpath(path, ROOT)}: KiCad could not load this as a board")
 
     # Board outline (Edge.Cuts): the corner the coordinates are measured from, and the outline ring.
     ps = pcbnew.SHAPE_POLY_SET()
-    b.GetBoardPolygonOutlines(ps, True)
+    if not b.GetBoardPolygonOutlines(ps, True) or ps.OutlineCount() < 1 or ps.Outline(0).PointCount() < 3:
+        raise ValueError(f"{os.path.relpath(path, ROOT)}: no closed board outline on Edge.Cuts")
     ring = ps.Outline(0)
     pts = [(ring.CPoint(i).x, ring.CPoint(i).y) for i in range(ring.PointCount())]
     ox, oy = min(p[0] for p in pts), min(p[1] for p in pts)
@@ -176,34 +183,41 @@ def board(slug, path=None):
     for tr in b.GetTracks():
         if tr.GetClass() == "PCB_VIA":
             p = tr.GetPosition()
-            drill += [_u(p.x - ox), _u(p.y - oy), _u(tr.GetDrillValue())]
+            drill += [_u(p.x - ox), _u(p.y - oy), max(_u(tr.GetDrillValue()), 1)]
     for fp in b.GetFootprints():
         for p in fp.Pads():
             dsz = p.GetDrillSize()
-            if dsz.x > 0:
+            if max(dsz.x, dsz.y) > 0:                 # oval drills are drawn at their longer axis
                 pos = p.GetPosition()
-                drill += [_u(pos.x - ox), _u(pos.y - oy), _u(dsz.x)]
+                drill += [_u(pos.x - ox), _u(pos.y - oy), max(_u(max(dsz.x, dsz.y)), 1)]
 
     return dict(slug=slug, w=w, h=h, cu=cu, s=silk, e=edge, d=drill,
                 routed=os.path.basename(os.path.dirname(path)) == "routed")
 
 
-def write(slug, path=None):
-    """Write viewer/layout/<slug>.js; returns its path."""
-    d = board(slug, path)
+def write_data(slug, d):
+    """Write the geometry dict as viewer/layout/<slug>.js; returns its path."""
+    if not slug or os.path.basename(slug) != slug or slug in (".", ".."):
+        raise ValueError(f"bad board slug {slug!r}")
     os.makedirs(OUT, exist_ok=True)
     out = os.path.join(OUT, slug + ".js")
-    atomic_write(out, "UNOLAYOUT(" + json.dumps(d, separators=(",", ":")) + ");\n")
+    atomic_write(out, "UNOLAYOUT(" + json.dumps(d, separators=(",", ":"), allow_nan=False) + ");\n")
     return out
+
+
+def write(slug, path=None):
+    """Build and write viewer/layout/<slug>.js; returns its path."""
+    return write_data(slug, board(slug, path))
 
 
 def main():
     names = sys.argv[1:] or list(BOARDS)
+    unknown = [s for s in names if s not in BOARDS]
+    if unknown:
+        raise SystemExit(f"unknown board {', '.join(unknown)}; choose from {', '.join(BOARDS)}")
     for slug in names:
-        if slug not in BOARDS:
-            raise SystemExit(f"unknown board {slug}; choose from {', '.join(BOARDS)}")
-        out = write(slug)
-        d = board(slug)
+        d = board(slug)                           # one KiCad load per board
+        out = write_data(slug, d)
         print(f"{os.path.relpath(out, ROOT)}: {os.path.getsize(out) // 1024} kB, {len(d['cu'])} copper layers, "
               f"{sum(len(c['t']) // 5 for c in d['cu'])} tracks, {sum(len(c['v']) for c in d['cu'])} vias, "
               f"{sum(len(c['p']) // 7 for c in d['cu'])} pads, {sum(len(c['z']) for c in d['cu'])} pours")
