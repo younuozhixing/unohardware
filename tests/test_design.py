@@ -1580,6 +1580,9 @@ def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
         text = open(path, encoding="utf-8").read()
         assert text.startswith("UNOLAYOUT(") and text.endswith(");\n"), slug
         assert json.loads(text[len("UNOLAYOUT("):-3]) == d, slug
+        # the copy kept in the repository is this same geometry: a fresh checkout opens the Layout tab without a build
+        kept = open(os.path.join(root, "viewer", "layout", slug + ".js"), encoding="utf-8").read()
+        assert json.loads(kept[len("UNOLAYOUT("):-3]) == d, slug
 
 
 def test_the_viewer_driver_table_is_the_builds_own_modules():

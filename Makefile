@@ -42,7 +42,7 @@ lceda:         ## import the routed boards into 嘉立创EDA 专业版 and run i
 models:        ## 3D models of the boards and the case for the viewer, into viewer/3d/ (not kept in git)
 	$(KIPY) -B tools/models3d.py
 
-layout:        ## copper, silkscreen and outline geometry of the routed boards for the layout viewer, into viewer/layout/ (not kept in git)
+layout:        ## copper, silkscreen and outline geometry of the routed boards for the layout viewer, into viewer/layout/ (kept in git)
 	$(KIPY) -B tools/layout.py
 
 case: boards   ## STL files, STEP for the shop and renders of the case (needs the uno-scad container image)
@@ -134,9 +134,9 @@ pages: site    ## publish _site to the gh-pages branch (https://younuozhixing.gi
 	echo "published: https://younuozhixing.github.io/unohardware/"
 
 
-clean:          ## remove output that regenerates: modules, the site copy, 3D models, layout data, caches
+clean:          ## remove output that regenerates: modules, the site copy, 3D models, caches
 	$(MAKE) -C src clean
-	rm -rf _site viewer/3d viewer/layout .pytest_cache
+	rm -rf _site viewer/3d .pytest_cache
 	find . -type d -name __pycache__ -prune -exec rm -rf -- {} +
 
 distclean: clean  ## also drop the fabrication releases (make release writes them again)

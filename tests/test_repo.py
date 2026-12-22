@@ -11,7 +11,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 # Anything the tools or an editor leave behind: build output, caches, and the router's trial boards.
 SCRATCH = [
-    r"(^|/)__pycache__/", r"(^|/)\.pytest_cache/", r"^_site/", r"^viewer/3d/", r"^viewer/layout/", r"^fab/",
+    r"(^|/)__pycache__/", r"(^|/)\.pytest_cache/", r"^_site/", r"^viewer/3d/", r"^fab/",
     r"^daemon/target/", r"^lceda/", r"(^|/)\.DS_Store$", r"\.py[co]$", r"\.orig$", r"\.rej$",
     r"\.bak$", r"\.swp$", r"\.tmp$", r"^routed/[^/]+\.d3via$", r"^routed/[^/]+\.try$",
     r"^routed/[^/]+\.keep$", r"^routed/[^/]+\.pre-run$", r"^routed/[^/]+\.lay\.",
@@ -33,14 +33,14 @@ def test_no_generated_or_scratch_file_is_tracked():
 
 def test_gitignore_covers_what_the_tools_write():
     text = open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read()
-    for pat in ("_site/", "viewer/3d/", "viewer/layout/", "fab/", "routed/*.lay.*", "routed/*.d3via", "routed/*.try", "src/**/*.o"):
+    for pat in ("_site/", "viewer/3d/", "fab/", "routed/*.lay.*", "routed/*.d3via", "routed/*.try", "src/**/*.o"):
         assert pat in text, pat
 
 
 def test_clean_removes_the_generated_output():
     text = open(os.path.join(ROOT, "Makefile"), encoding="utf-8").read()
     body = text.split("\nclean:", 1)[1].split("\n\n", 1)[0]
-    for what in ("_site", "viewer/3d", "viewer/layout", "__pycache__"):
+    for what in ("_site", "viewer/3d", "__pycache__"):
         assert what in body, what
 
 
