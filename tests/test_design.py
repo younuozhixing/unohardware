@@ -1681,6 +1681,70 @@ assert.strictEqual(bad.w, 60000); assert.strictEqual(bad.h, 40000);
     assert run.returncode == 0, run.stderr
 
 
+def test_the_other_viewers_are_hardened_against_bad_input():
+    """The SVG stage, the schematic viewer, the 3D model and the exploded stack get the same guards as
+    the Layout tab: a missing or damaged file shows a message with Try again instead of throwing, the
+    pointers are tracked so two fingers pinch and a cancelled pointer cannot leave a drag stuck, the
+    canvases take the keyboard, a resize redraws, and a lost WebGL context is rebuilt when it returns."""
+    page = open(os.path.join(model.ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    for piece in ("function svgZoom(cx, cy, f)", 'svg.addEventListener("wheel"', "svgPts.size >= 2", "function svgRelease(e)",
+                  'svg.addEventListener("pointercancel", svgRelease)', 'svg.addEventListener("lostpointercapture", svgRelease)',
+                  'e.pointerType === "mouse" && e.button !== 0', "function shotImage(href)",
+                  "svgPts.clear(); drag = null; svgPinch = null;",
+                  "svg.appendChild(shotImage(`../case/uno_case", "svg.appendChild(shotImage(`${base}_${sideSel}.png`))",
+                  # schematic: error overlay with retry, pointer map and pinch, keyboard pan/zoom, resize refit
+                  'id="scherr" hidden', "im.onerror = bad", "data-schretry", 'im.src = rel(cur.svg) + "?r=" + Date.now()',
+                  "pts.size >= 2", 'vp.addEventListener("lostpointercapture", up)', 'e.key === "ArrowLeft"', "schRo = new ResizeObserver",
+                  "moved = false, drag = null;", "vp.focus({preventScroll: true})",
+                  # 3D model: payload check, missing/broken with retry, pointer map and pinch, keyboard, resize, context loss
+                  "function m3Check(d)", "m3Check(d)", 'settle("missing"); s.onload = settle("broken")', "data-m3retry",
+                  's.src = "3d/" + encodeURIComponent(name) + ".js"', "glPts.size >= 2", "function glRelease(e)",
+                  'gl3.addEventListener("pointercancel", glRelease)', 'gl3.addEventListener("lostpointercapture", glRelease)',
+                  "gl3.tabIndex = 0", 'gl3.addEventListener("keydown"', '"webglcontextlost"', '"webglcontextrestored"',
+                  "ResizeObserver(() => { if (view === \"model\" && M3.scene) kick(); }).observe(gl3)",
+                  "catch (err) { M3.scene = null; delete M3.raw[name]; M3.state[name] = \"broken\"; return say(broken); }",
+                  # exploded stack: primary button only, capture guarded, cancel and lost capture release the drag
+                  "scene.onpointerup = scene.onpointercancel = scene.onlostpointercapture = () => { dr = null; }"):
+        assert piece in page, piece
+    en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    for s in ("The schematic picture could not be loaded.", "The render could not be loaded.",
+              "The graphics context was lost. Waiting for the browser to restore it…",
+              "3D model: drag to rotate, shift-drag to move, scroll to zoom; arrow keys turn, plus and minus zoom, 0 fits"):
+        assert s in en, s
+    for s in ("无法加载原理图图片。", "无法加载渲染图。", "图形上下文已丢失", "3D 模型：拖动旋转"):
+        assert s in zh, s
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to check the 3D viewer's payload check")
+def test_the_3d_viewer_checks_model_payloads(tmp_path):
+    """m3Check() accepts a complete board or case payload and rejects a damaged one (missing fields,
+    a non-finite bound, a zero vertex count, a bad palette or part row) before it reaches WebGL."""
+    page = open(os.path.join(model.ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    fn = page[page.index("function m3Check(d) {"):page.index("window.UNO3D")]
+    js = tmp_path / "m3check.js"
+    js.write_text(fn + r'''
+const assert = require("assert");
+const bb = [0, 0, 0, 10, 10, 1];
+const ok = {name: "m", kind: "board", min: [0, 0, -1], size: [10, 10, 2], vertices: 3, triangles: 1,
+  v: "AAAA", i: "AAAA", palette: [[1, 2, 3]], parts: [["board", 0, 1, bb]]};
+assert.strictEqual(m3Check(ok), true);
+assert.strictEqual(m3Check(Object.assign({}, ok, {kind: "case", palette: [[1, 2, 3, 255]]})), true);
+for (const bad of [null, 5, "x", {}, Object.assign({}, ok, {name: ""}), Object.assign({}, ok, {name: 7}),
+  Object.assign({}, ok, {kind: "other"}), Object.assign({}, ok, {min: [0, 0]}), Object.assign({}, ok, {min: [0, NaN, 0]}),
+  Object.assign({}, ok, {size: [1, 0, 1]}), Object.assign({}, ok, {size: [1, -1, 1]}), Object.assign({}, ok, {vertices: 0}),
+  Object.assign({}, ok, {vertices: 1.5}), Object.assign({}, ok, {triangles: 0}), Object.assign({}, ok, {triangles: "1"}),
+  Object.assign({}, ok, {v: ""}), Object.assign({}, ok, {i: null}), Object.assign({}, ok, {palette: []}),
+  Object.assign({}, ok, {palette: [[1, 2]]}), Object.assign({}, ok, {palette: [null]}), Object.assign({}, ok, {parts: []}),
+  Object.assign({}, ok, {parts: "no"}), Object.assign({}, ok, {parts: [["x", 0, 1, [1, 2, 3]]]}),
+  Object.assign({}, ok, {parts: [[7, 0, 1, bb]]}), Object.assign({}, ok, {parts: [["x", NaN, 1, bb]]}),
+  Object.assign({}, ok, {parts: [["x", 0, 1, "bb"]]}), Object.assign({}, ok, {parts: [["x", 0, 1, [0, 0, 0, 1, "a", 1]]]})])
+  assert.strictEqual(m3Check(bad), false, JSON.stringify(bad));
+''', encoding="utf-8")
+    run = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+
+
 def test_the_viewer_driver_table_is_the_builds_own_modules():
     """The System tab's driver table must name exactly the modules src/Kbuild builds."""
     text = open(os.path.join(model.ROOT, "src", "Kbuild"), encoding="utf-8").read()

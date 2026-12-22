@@ -335,11 +335,59 @@ function addSubnav(g) {
 
 function setVB(x, y, w, h) { vb = {x, y, w, h}; svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); }
 function fit(w, h, m) { const r = svg.getBoundingClientRect(), a = r.width / Math.max(1, r.height); let W = w + 2 * m, H = h + 2 * m; if (W / H < a) W = H * a; else H = W / a; setVB(-(W - w) / 2, -(H - h) / 2, W, H); }
-svg.addEventListener("wheel", e => { e.preventDefault(); const r = svg.getBoundingClientRect(), f = e.deltaY > 0 ? 1.15 : 1 / 1.15; const px = vb.x + (e.clientX - r.left) / r.width * vb.w, py = vb.y + (e.clientY - r.top) / r.height * vb.h; setVB(px - (px - vb.x) * f, py - (py - vb.y) * f, vb.w * f, vb.h * f); }, {passive: false});
-let drag = null;
-svg.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y}; svg.setPointerCapture(e.pointerId); });
-svg.addEventListener("pointermove", e => { if (!drag) return; const r = svg.getBoundingClientRect(); setVB(drag.vx - (e.clientX - drag.x) / r.width * vb.w, drag.vy - (e.clientY - drag.y) / r.height * vb.h, vb.w, vb.h); });
-svg.addEventListener("pointerup", () => drag = null);
+function svgZoom(cx, cy, f) {                 // zoom by f keeping the world point under (cx, cy) fixed; the viewBox stays within sane bounds
+  if (!vb) return;
+  const r = svg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+  const nw = Math.max(0.5, Math.min(4000, vb.w * f)), k = nw / vb.w, x = cx - r.left, y = cy - r.top;
+  setVB(vb.x + x * (1 - k) * vb.w / r.width, vb.y + y * (1 - k) * vb.h / r.height, nw, vb.h * k);
+}
+svg.addEventListener("wheel", e => {
+  if (!vb) return;
+  e.preventDefault();
+  if (e.deltaY) svgZoom(e.clientX, e.clientY, e.deltaY > 0 ? 1.15 : 1 / 1.15);
+}, {passive: false});
+let drag = null;                              // one pointer drags the view; two pinch-zoom it about their midpoint
+const svgPts = new Map();                     // pointerId -> [x, y]
+let svgPinch = null;
+svg.addEventListener("pointerdown", e => {
+  if (!vb || (e.pointerType === "mouse" && e.button !== 0)) return;
+  try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+  svgPts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (svgPts.size === 1) drag = {x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y};
+  else { drag = null; svgPinch = null; }
+});
+svg.addEventListener("pointermove", e => {
+  if (!svgPts.has(e.pointerId) || !vb) return;
+  svgPts.set(e.pointerId, [e.clientX, e.clientY]);
+  const r = svg.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+  if (svgPts.size >= 2) {
+    const [a, b] = [...svgPts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    if (svgPinch && svgPinch.d > 0) svgZoom(svgPinch.mx, svgPinch.my, svgPinch.d / dist);
+    svgPinch = {d: dist, mx, my};
+  } else if (drag) {
+    setVB(drag.vx - (e.clientX - drag.x) / r.width * vb.w, drag.vy - (e.clientY - drag.y) / r.height * vb.h, vb.w, vb.h);
+  }
+});
+function svgRelease(e) {
+  if (!svgPts.delete(e.pointerId)) return;
+  svgPinch = null;
+  if (svgPts.size === 1 && vb) { const [p] = [...svgPts.values()]; drag = {x: p[0], y: p[1], vx: vb.x, vy: vb.y}; }
+  else if (!svgPts.size) drag = null;
+}
+svg.addEventListener("pointerup", svgRelease);
+svg.addEventListener("pointercancel", svgRelease);
+svg.addEventListener("lostpointercapture", svgRelease);
+// A rendered PNG on the SVG stage: a missing file says so instead of showing an empty frame.
+function shotImage(href) {
+  const img = el("image", {href, x: 0, y: 0, width: 160, height: 120});
+  img.addEventListener("error", () => {
+    img.remove();
+    svg.appendChild(el("rect", {x: 0, y: 0, width: 160, height: 120, rx: 1, fill: "var(--panel2)", stroke: "var(--line)", "stroke-width": .3}));
+    svg.appendChild(el("text", {x: 80, y: 58, "font-size": 3.4, "text-anchor": "middle", style: "fill:var(--ink2)"}, "The render could not be loaded."));
+    svg.appendChild(el("text", {x: 80, y: 65, "font-size": 2.4, "text-anchor": "middle", style: "fill:var(--mute)"}, href));
+  });
+  return img;
+}
 
 function toolBtn(label, on, fn) { const b = document.createElement("button"); b.textContent = label; if (on) b.className = "on"; b.setAttribute("aria-pressed", String(!!on)); b.onclick = fn; tools.appendChild(b); }
 // Anything that behaves as a button gets the keyboard it promises: Enter or Space runs it.
@@ -452,7 +500,7 @@ function renderPcb() {
   const b = DATA.boards[pcbSel], st = DATA.status[b.slug], rt = DATA.routed[b.slug];
   if (rt && rt.unrouted !== "") { toolBtn("Placed", !pcbRouted, () => { pcbRouted = false; render(); }); toolBtn("Autorouted", pcbRouted, () => { pcbRouted = true; render(); }); }
   const shown = pcbRouted && rt && rt.unrouted !== "", base = shown ? `../routed/${b.slug}` : `../${b.folder}/kicad/${b.slug}`;
-  svg.appendChild(el("image", {href: `${base}_${sideSel}.png`, x: 0, y: 0, width: 160, height: 120}));
+  svg.appendChild(shotImage(`${base}_${sideSel}.png`));
   fit(160, 120, 2);
   side.innerHTML = `<h2>${esc(b.name)}, KiCad render</h2><div class="mute">Rendered by KiCad from <code>${esc(b.folder)}/kicad/${esc(b.slug)}.kicad_pcb</code>, ${sideSel} side.</div>
   <h3>State of the board file</h3><table><tr><td>Parts placed</td><td>${st.parts}</td></tr><tr><td>Nets</td><td>${st.nets}</td></tr><tr><td>Connections still to route</td><td>${st.unrouted}</td></tr><tr><td>KiCad rule violations</td><td>${st.violations}</td></tr></table>
@@ -769,7 +817,7 @@ function renderCase() {
   if (!caseViews.some(([k]) => k === caseSel)) caseSel = "dimensions";
   caseViews.forEach(([k, n]) => toolBtn(n, k === caseSel, () => { caseSel = k; render(); }));
   toolBtn("Small case", !caseAi, () => { caseAi = false; render(); }); toolBtn("With AI card", caseAi, () => { caseAi = true; render(); });
-  svg.appendChild(el("image", {href: `../case/uno_case${caseAi ? "_ai" : ""}_${caseSel}.png`, x: 0, y: 0, width: 160, height: 120}));
+  svg.appendChild(shotImage(`../case/uno_case${caseAi ? "_ai" : ""}_${caseSel}.png`));
   fit(160, 120, 2);
   const c = caseAi ? DATA.case_ai : DATA.case;
   side.innerHTML = `<h2>${caseAi ? "Case with the AI accelerator" : "Case"}</h2><div class="mute">${caseAi ? `The same stack on a plinth that holds the ${DATA.system.accel_tops} TOPS accelerator card. Axelera's fan-cooled card goes in through a door underneath: four screws, no need to open the stack.` : "One case for the stack with either camera adapter card."} The shells carry a shadow waistline, the lid a raised rim around the fins, and the guard a machined face ring; the fan sits under it flush in the fin tops, its open area charged to the fan curve. Rendered by OpenSCAD from <code>case/uno_case${caseAi ? "_ai" : ""}.scad</code>.</div>
@@ -1205,9 +1253,9 @@ function render3d() {
   const place = () => { rig.style.transform = `rotateX(${rot.x}deg) rotateZ(${rot.z}deg)`; els.forEach((d, i) => d.style.transform = `translateZ(${(L[i].z * S * (1 + explode) - 13 * S * (1 + explode)).toFixed(1)}px)`); };
   place();
   let dr = null;
-  scene.onpointerdown = e => { dr = {x: e.clientX, y: e.clientY, rx: rot.x, rz: rot.z}; scene.setPointerCapture(e.pointerId); };
+  scene.onpointerdown = e => { if (e.pointerType === "mouse" && e.button !== 0) return; dr = {x: e.clientX, y: e.clientY, rx: rot.x, rz: rot.z}; try { scene.setPointerCapture(e.pointerId); } catch (err) {} };
   scene.onpointermove = e => { if (!dr) return; rot.z = dr.rz + (e.clientX - dr.x) * .4; rot.x = Math.max(0, Math.min(88, dr.rx - (e.clientY - dr.y) * .4)); place(); };
-  scene.onpointerup = () => dr = null;
+  scene.onpointerup = scene.onpointercancel = scene.onlostpointercapture = () => { dr = null; };
   ctl.innerHTML = `<span>Explode</span><input type="range" min="0" max="3" step="0.05" value="${explode}" aria-label="Explode the stack"><span class="mute">drag to rotate, double-click a board to open it</span>`;
   ctl.querySelector("input").oninput = e => { explode = +e.target.value; place(); };
   function info(l) { side.querySelector("#li").innerHTML = `<b>${esc(l.n)}</b><br><span class="mute">${esc(l.d)}</span>`; }
@@ -1224,11 +1272,42 @@ const MODELS = [["uno_case_ai","Case with the AI card"],["uno_case","Case"],["un
 const BOXCOL = {ic:[52,56,64],conn:[216,199,160],pwr:[201,111,74],passive:[185,163,122],mod:[159,180,200],pcb:[38,110,62],module:[143,163,184],zone:[57,135,229]};
 const ENCLOSURE = {"Shell A":"One of the two shells: slides onto the stack from a short end, and its lips grip the board edges","Shell B":"The other shell: the end with USB-C and the power input","Heat-sink lid":"Finned lid, to be machined from aluminium; presses on the module through a thermal pad","Fan":"30 mm fan, flush in a pocket in the fins","Fan guard":"Flush guard over the fan, with a machined face ring, held by the fan screws","Door":"Four screws: the accelerator card goes in through here, without opening the stack"};
 const FOV = 0.6, HILITE = [0.16, 0.62, 1.0];
-const M3 = {raw: {}, state: {}, sel: MODELS.some(m => m[0] === H.get("model")) ? H.get("model") : "uno_case_ai", pick: H.get("part") || null, hover: null,
+const M3 = {raw: {}, state: {}, tried: {}, sel: MODELS.some(m => m[0] === H.get("model")) ? H.get("model") : "uno_case_ai", pick: H.get("part") || null, hover: null,
   yaw: -0.95, pitch: 0.5, dist: 120, target: [0, 0, 0], fitted: "", explode: Math.max(0, Math.min(1, +H.get("explode") || 0)), hide: {}, xray: H.get("xray") === "1", spin: false, card: DATA.case.cards[H.get("card")] ? H.get("card") : DATA.case.card, scene: null, G: null, anim: null, raf: 0, last: 0};
-window.UNO3D = d => { M3.raw[d.name] = d; M3.state[d.name] = "ready"; if (view === "model") render(); };
-function need(name) { if (M3.state[name]) return; M3.state[name] = "loading"; const s = document.createElement("script"); s.src = "3d/" + name + ".js";
-  s.onerror = () => { M3.state[name] = "missing"; if (view === "model") render(); }; document.head.appendChild(s); }
+const glPts = new Map();              // pointers down on the 3D canvas: pointerId -> [x, y]; two of them pinch-zoom
+let glPinch = null, glLost = false;   // glLost: the browser took the WebGL context away (it is rebuilt on restore)
+// A model payload is checked before it reaches the GPU: a damaged file must show a message, not throw mid-build.
+function m3Check(d) {
+  const vec = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
+  if (!d || typeof d !== "object" || typeof d.name !== "string" || !d.name || (d.kind !== "board" && d.kind !== "case")) return false;
+  if (!vec(d.min) || !vec(d.size) || !d.size.every(v => v > 0)) return false;
+  if (!Number.isInteger(d.vertices) || d.vertices <= 0 || !Number.isInteger(d.triangles) || d.triangles <= 0) return false;
+  if (typeof d.v !== "string" || typeof d.i !== "string" || !d.v || !d.i) return false;
+  if (!Array.isArray(d.palette) || !d.palette.length || !d.palette.every(c => Array.isArray(c) && c.length >= 3 && c.slice(0, 3).every(Number.isFinite))) return false;
+  return Array.isArray(d.parts) && d.parts.length > 0 && d.parts.every(p => Array.isArray(p) && typeof p[0] === "string" && Number.isFinite(p[1]) && Number.isFinite(p[2]) && Array.isArray(p[3]) && p[3].length === 6 && p[3].every(Number.isFinite));
+}
+window.UNO3D = d => {
+  const name = d && typeof d === "object" && typeof d.name === "string" ? d.name : "";
+  if (!m3Check(d)) {
+    const k = MODELS.some(m => m[0] === name) ? name : M3.sel;
+    if (k) { M3.state[k] = "broken"; if (view === "model") render(); }
+    return;
+  }
+  M3.raw[name] = d; M3.state[name] = "ready"; if (view === "model") render();
+};
+// The script tag: onerror (404 / network), or onload without a valid UNO3D payload (a damaged file).
+// A failed model is tried again on a later render once a few seconds have passed, or at once from Try again.
+function need(name) {
+  const st = M3.state[name];
+  if (st === "ready" || st === "loading") return;
+  if (st && Date.now() - (M3.tried[name] || 0) < 4000) return;
+  M3.tried[name] = Date.now(); M3.state[name] = "loading";
+  const s = document.createElement("script");
+  const settle = state => () => { if (M3.state[name] === "loading") { M3.state[name] = state; if (view === "model") render(); } };
+  s.onerror = settle("missing"); s.onload = settle("broken");
+  s.src = "3d/" + encodeURIComponent(name) + ".js";
+  document.head.appendChild(s);
+}
 const V = {add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
   norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }};
@@ -1359,7 +1438,7 @@ function frame() {
   const dt = Math.min(0.05, (t - M3.last) / 1000 || 0); M3.last = t;
   if (M3.anim) { const a = M3.anim, k = Math.min(1, (t - a.t0) / 450), s = 1 - Math.pow(1 - k, 3);
     M3.target = a.from.map((v, i) => v + (a.to[i] - v) * s); M3.dist = a.d0 + (a.d1 - a.d0) * s; M3.pitch = a.p0 + (a.p1 - a.p0) * s; if (k >= 1) M3.anim = null; }
-  if (M3.spin && !M3.drag) M3.yaw += dt * 0.35;
+  if (M3.spin && !glPts.size) M3.yaw += dt * 0.35;
   draw3(); if (M3.anim || M3.spin) kick();
 }
 function kick() { if (!M3.raf) M3.raf = requestAnimationFrame(frame); }
@@ -1393,19 +1472,67 @@ function choose(id, fly) {
   if (p && S.kind === "case" && !p.shell && !M3.xray && M3.explode < 0.3) { M3.xray = true; return render(); }       // it is inside: make the walls glass
   kick();
 }
-gl3.addEventListener("pointerdown", e => { M3.drag = {x: e.clientX, y: e.clientY, yaw: M3.yaw, pitch: M3.pitch, target: M3.target.slice(), pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false}; hideTip(); try { gl3.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer cannot be captured */ } });
+gl3.tabIndex = 0;
+gl3.setAttribute("aria-label", "3D model: drag to rotate, shift-drag to move, scroll to zoom; arrow keys turn, plus and minus zoom, 0 fits");
+gl3.addEventListener("pointerdown", e => {
+  if (view !== "model" || (e.pointerType === "mouse" && (e.button === 3 || e.button === 4))) return;
+  try { gl3.focus({preventScroll: true}); } catch (err) {}    // arrow keys, + and - work straight after a click
+  hideTip();
+  try { gl3.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer cannot be captured */ }
+  glPts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (glPts.size === 1) M3.drag = {x: e.clientX, y: e.clientY, yaw: M3.yaw, pitch: M3.pitch, target: M3.target.slice(), pan: e.shiftKey || e.button === 2 || e.button === 1, moved: false};
+  else { M3.drag = null; glPinch = null; }
+});
 gl3.addEventListener("pointermove", e => {
+  if (glPts.size >= 2 && glPts.has(e.pointerId)) {       // pinch: zoom by the change of finger distance
+    glPts.set(e.pointerId, [e.clientX, e.clientY]);
+    const [a, b] = [...glPts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    if (glPinch && glPinch.d > 0) { M3.dist = Math.max(6, Math.min(900, M3.dist * glPinch.d / dist)); M3.anim = null; kick(); }
+    glPinch = {d: dist};
+    return;
+  }
   const d = M3.drag;
-  if (!d) { const id = pickAt(e); if (id !== M3.hover) { M3.hover = id; kick(); } const p = id && M3.scene.byId[id]; if (p) showTip(e, `<b>${esc(p.info.title)}</b>${p.info.port ? "<br>" + esc(p.info.port.what) : p.info.sub ? "<br>" + esc(p.info.sub) : ""}`); else hideTip(); gl3.style.cursor = p ? "pointer" : "grab"; return; }
+  if (!d) { const id = pickAt(e); if (id !== M3.hover) { M3.hover = id; kick(); } const p = id && M3.scene && M3.scene.byId[id]; if (p) showTip(e, `<b>${esc(p.info.title)}</b>${p.info.port ? "<br>" + esc(p.info.port.what) : p.info.sub ? "<br>" + esc(p.info.sub) : ""}`); else hideTip(); gl3.style.cursor = p ? "pointer" : "grab"; return; }
   const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
   if (d.pan) { const cam = camera(1), k = 2 * Math.tan(FOV / 2) * M3.dist / gl3.clientHeight; M3.target = V.add(d.target, V.add(V.mul(cam.r, -dx * k), V.mul(cam.u, dy * k))); }
   else { M3.yaw = d.yaw - dx * 0.008; M3.pitch = Math.max(-1.56, Math.min(1.56, d.pitch + dy * 0.008)); }
-  M3.anim = null; kick(); });
-gl3.addEventListener("pointerup", e => { const d = M3.drag; M3.drag = null; if (d && !d.moved) choose(pickAt(e), false); });
+  M3.anim = null; kick();
+});
+function glRelease(e) {
+  if (!glPts.delete(e.pointerId)) return;
+  glPinch = null;
+  if (glPts.size === 1) { const [p] = [...glPts.values()]; M3.drag = {x: p[0], y: p[1], yaw: M3.yaw, pitch: M3.pitch, target: M3.target.slice(), pan: false, moved: true}; }
+  else if (!glPts.size) M3.drag = null;
+}
+gl3.addEventListener("pointerup", e => { const d = M3.drag, n = glPts.size; glRelease(e); if (d && !d.moved && n === 1) choose(pickAt(e), false); });
+gl3.addEventListener("pointercancel", glRelease);
+gl3.addEventListener("lostpointercapture", glRelease);
 gl3.addEventListener("pointerleave", () => { hideTip(); if (M3.hover) { M3.hover = null; kick(); } });
 gl3.addEventListener("dblclick", e => { const id = pickAt(e); if (id) choose(id, true); });
 gl3.addEventListener("contextmenu", e => e.preventDefault());
 gl3.addEventListener("wheel", e => { e.preventDefault(); M3.dist = Math.max(6, Math.min(900, M3.dist * (e.deltaY > 0 ? 1.12 : 1 / 1.12))); M3.anim = null; kick(); }, {passive: false});
+gl3.addEventListener("keydown", e => {
+  if (view !== "model" || !M3.scene) return;
+  const step = e.shiftKey ? 0.3 : 0.12;
+  if (e.key === "ArrowLeft") M3.yaw -= step; else if (e.key === "ArrowRight") M3.yaw += step;
+  else if (e.key === "ArrowUp") M3.pitch = Math.min(1.56, M3.pitch + step / 2); else if (e.key === "ArrowDown") M3.pitch = Math.max(-1.56, M3.pitch - step / 2);
+  else if (e.key === "+" || e.key === "=") M3.dist = Math.max(6, M3.dist / 1.12);
+  else if (e.key === "-" || e.key === "_") M3.dist = Math.min(900, M3.dist * 1.12);
+  else if (e.key === "0" || e.key === "Home") { M3.anim = null; M3.fitted = ""; e.preventDefault(); render(); return; }
+  else return;
+  e.preventDefault(); M3.anim = null; kick();
+});
+// The browser can take the WebGL context away (GPU reset, too many contexts): say so, and rebuild the model when it comes back.
+gl3.addEventListener("webglcontextlost", e => {
+  e.preventDefault(); glLost = true; M3.G = null; M3.scene = null; M3.anim = null;
+  if (M3.raf) { cancelAnimationFrame(M3.raf); M3.raf = 0; }
+  if (view === "model") render();
+});
+gl3.addEventListener("webglcontextrestored", () => {
+  glLost = false; delete M3.raw[M3.sel]; delete M3.state[M3.sel]; delete M3.tried[M3.sel]; M3.fitted = "";
+  if (view === "model") render();
+});
+if (window.ResizeObserver) new ResizeObserver(() => { if (view === "model" && M3.scene) kick(); }).observe(gl3);
 function renderModel() {
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Model"); MODELS.forEach(([k, n]) => { const o = document.createElement("option"); o.value = k; o.textContent = n; o.selected = k === M3.sel; sel.appendChild(o); });
   sel.onchange = () => { M3.sel = sel.value; M3.pick = M3.hover = null; render(); }; tools.appendChild(sel);
@@ -1414,15 +1541,22 @@ function renderModel() {
   toolBtn("Spin", M3.spin, () => { M3.spin = !M3.spin; render(); });
   const name = M3.sel, isCase = name.startsWith("uno_case"), title = MODELS.find(m => m[0] === name)[1];
   ctl.hidden = true; lbl.hidden = true; need(name);
-  const say = t => { M3.scene = null; side.innerHTML = `<h2>${esc(title)}, 3D</h2><div class="mute">${t}</div>`; const g = M3.G && M3.G.g; if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } };
+  const say = t => { M3.scene = null; side.innerHTML = `<h2>${esc(title)}, 3D</h2><div class="mute">${t}</div>`;
+    side.onclick = e => { const r = e.target && e.target.closest && e.target.closest("[data-m3retry]"); if (r) { delete M3.state[M3.sel]; delete M3.tried[M3.sel]; M3.fitted = ""; render(); } };
+    const g = M3.G && M3.G.g; if (g) { g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } };
+  const broken = `The model <code>viewer/3d/${esc(name)}.js</code> could not be read. Run <code>make models</code> in the repository to regenerate it, then reload.<div style="margin-top:10px"><button data-m3retry>Try again</button></div>`;
+  if (glLost) return say("The graphics context was lost. Waiting for the browser to restore it…");
   if (M3.state[name] === "loading") return say("Loading the model…");
-  if (M3.state[name] === "missing") return say(`The model <code>viewer/3d/${esc(name)}.js</code> has not been built. Run <code>make models</code> in the repository (after <code>make boards</code>, and <code>make case</code> for the case parts), then reload.`);
+  if (M3.state[name] === "missing") return say(`The model <code>viewer/3d/${esc(name)}.js</code> has not been built. Run <code>make models</code> in the repository (after <code>make boards</code>, and <code>make case</code> for the case parts), then reload.<div style="margin-top:10px"><button data-m3retry>Try again</button></div>`);
+  if (M3.state[name] === "broken") return say(broken);
   try { M3.G = M3.G || glInit(); } catch (err) { return say("The 3D view could not start: " + esc(err.message)); }
   if (!M3.G) return say("This browser has no WebGL 2, which the 3D view needs.");
   const d = M3.raw[name];
   if (isCase) { toolBtn("X-ray", M3.xray, () => { M3.xray = !M3.xray; render(); });
     [["uno_adp_hdmi", "HDMI card"], ["uno_adp_gmsl", "GMSL2 card"], ["uno_adp_gmsl12", "12-camera card"]].forEach(([k, n]) => toolBtn(n, M3.card === k, () => { M3.card = k; M3.pick = null; render(); })); }
-  const S = M3.scene = buildScene(M3.G);
+  let S;
+  try { S = M3.scene = buildScene(M3.G); }
+  catch (err) { M3.scene = null; delete M3.raw[name]; M3.state[name] = "broken"; return say(broken); }
   if (M3.pick && !S.byId[M3.pick]) M3.pick = null;
   if (M3.fitted !== name) { M3.fitted = name; M3.target = [0, 1, 2].map(a => (S.lo[a] + S.hi[a]) / 2); M3.dist = Math.hypot(S.hi[0] - S.lo[0], S.hi[1] - S.lo[1], S.hi[2] - S.lo[2]) / 2 / Math.sin(FOV / 2) * 1.05; M3.yaw = -0.95; M3.pitch = isCase ? 0.42 : 0.62; M3.anim = null; }
   const rows = S.ports.map(p => `<tr data-id="${esc(p.id)}"${p.id === M3.pick ? ' class="hit"' : ""}><td><b>${esc(p.ref)}</b></td><td>${esc(p.what)}<br><span class="mute">${esc(p.note)}</span></td></tr>`).join("");
@@ -1461,7 +1595,7 @@ function setHash() {
   if (location.hash !== hash) { try { history.pushState(null, "", hash); } catch (e) { location.hash = hash; } }
 }
 // ---------------------------------------------------------------- Schematics (schematic viewer)
-let schSel = null, schPage = 0;       // schSel: board slug; schPage: 0 = index sheet, 1..n = page k
+let schSel = null, schPage = 0, schRo = null;       // schSel: board slug; schPage: 0 = index sheet, 1..n = page k
 function renderSch() {
   const S = DATA.sch || {}, keys = Object.keys(S);
   if (!keys.length) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Schematics</h2><div class="mute">No schematic was generated. Run <code>make boards</code>.</div></div></div>`); return; }
@@ -1482,14 +1616,17 @@ function renderSch() {
     <div class="fl" style="margin-top:10px"><span class="pills" role="tablist" aria-label="Page">${pages}</span></div>
    </div>
    <div class="card" style="padding:0;overflow:hidden;position:relative;height:min(76vh,860px);min-height:420px;background:#fff">
-    <div id="schvp" tabindex="0" aria-label="${esc(b.name)} schematic, ${esc(cur.name)}: drag to pan, wheel to zoom" style="position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none">
+    <div id="schvp" tabindex="0" aria-label="${esc(b.name)} schematic, ${esc(cur.name)}: drag to pan, wheel to zoom; arrow keys pan, plus and minus zoom, 0 fits" style="position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none">
      <img id="schimg" alt="${esc(b.name)} schematic: ${esc(cur.name)}" src="${rel(cur.svg)}" draggable="false" style="position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none;pointer-events:none">
+     <div id="scherr" hidden style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--panel);text-align:center">
+      <div><div>The schematic picture could not be loaded.</div><div class="mute" style="margin-top:6px"><code>${esc(cur.svg)}</code> could not be read. Run <code>make boards</code> in the repository to regenerate it, then reload.</div><div style="margin-top:10px"><button data-schretry>Try again</button></div></div>
+     </div>
     </div>
     <div class="tools" style="left:12px;top:12px">
      <button data-sz="out" title="Zoom out">−</button><button data-sz="in" title="Zoom in">+</button><button data-sz="fit" title="Fit the page">Fit</button><button data-sz="one" title="Actual size">100%</button>
      <span class="mute" id="schz" style="padding:4px 8px;font-variant-numeric:tabular-nums"></span>
     </div>
-    <div class="mute" style="position:absolute;right:12px;bottom:10px;font-size:11px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:2px 8px;border-radius:8px">Drag to pan · wheel to zoom · double-click to zoom in</div>
+    <div class="mute" style="position:absolute;right:12px;bottom:10px;font-size:11px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:2px 8px;border-radius:8px">Drag to pan · wheel to zoom · double-click to zoom in · arrow keys pan, + and - zoom, 0 fits</div>
    </div>
    <div class="ov" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
     <div class="card"><h3>Pages of ${esc(b.name.replace(/ \(.*/, ""))} <span class="mute">${esc(b.slug)}</span></h3>
@@ -1505,21 +1642,59 @@ function renderSch() {
      <div class="mute" style="margin-top:10px;font-size:12px">Vector SVG rendered by KiCad from the sheet; it stays sharp at any zoom. The PDF is the same drawing, one page per sheet, numbered from the index. <b>File types:</b> <code>.kicad_sch</code> is the KiCad schematic source (open in KiCad 10); SVG is the online picture; PDF is the reading copy. The Specctra <code>.dsn</code> under Downloads → Routing files is the autorouter's input, not a schematic.</div></div>
    </div>
   </div>`);
-  const vp = document.getElementById("schvp"), im = document.getElementById("schimg"), zl = document.getElementById("schz");
-  let sc = 1, px = 0, py = 0;
+  const vp = document.getElementById("schvp"), im = document.getElementById("schimg"), zl = document.getElementById("schz"), er = document.getElementById("scherr");
+  let sc = 1, px = 0, py = 0, moved = false, drag = null;      // moved: the reader has zoomed or panned, so a resize keeps their view
+  const pts = new Map(); let pinch = null;                      // pointers down on the pane; two of them pinch-zoom
   const apply = () => { im.style.transform = `translate(${px}px,${py}px) scale(${sc})`; zl.textContent = Math.round(sc * 100) + "%"; };
-  const fit = () => { if (!im.naturalWidth) return; const W = vp.clientWidth, H = vp.clientHeight, k = Math.min((W - 20) / im.naturalWidth, (H - 20) / im.naturalHeight); sc = k; px = (W - im.naturalWidth * k) / 2; py = (H - im.naturalHeight * k) / 2; apply(); };
-  const zoomAt = (k, cx, cy) => { const ns = Math.max(0.02, Math.min(40, sc * k)); px = cx - (cx - px) * (ns / sc); py = cy - (cy - py) * (ns / sc); sc = ns; apply(); };
-  im.onload = fit; if (im.complete && im.naturalWidth) fit();
-  vp.addEventListener("wheel", e => { e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  const fit = () => { if (!im.naturalWidth || vp.clientWidth < 2 || vp.clientHeight < 2) return; const W = vp.clientWidth, H = vp.clientHeight, k = Math.min((W - 20) / im.naturalWidth, (H - 20) / im.naturalHeight); sc = k; px = (W - im.naturalWidth * k) / 2; py = (H - im.naturalHeight * k) / 2; moved = false; apply(); };
+  const zoomAt = (k, cx, cy) => { if (!im.naturalWidth) return; const ns = Math.max(0.02, Math.min(40, sc * k)); px = cx - (cx - px) * (ns / sc); py = cy - (cy - py) * (ns / sc); sc = ns; moved = true; apply(); };
+  const good = () => { er.hidden = true; vp.style.cursor = "grab"; };
+  const bad = () => { er.hidden = false; vp.style.cursor = ""; };
+  im.onload = () => { good(); fit(); };
+  im.onerror = bad;
+  if (im.complete) { if (im.naturalWidth) { good(); fit(); } else bad(); }
+  vp.addEventListener("wheel", e => { if (!im.naturalWidth) return; e.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
   vp.addEventListener("dblclick", e => { const r = vp.getBoundingClientRect(); zoomAt(1.8, e.clientX - r.left, e.clientY - r.top); });
-  let drag = null;
-  vp.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, px, py}; vp.setPointerCapture(e.pointerId); vp.style.cursor = "grabbing"; });
-  vp.addEventListener("pointermove", e => { if (!drag) return; px = drag.px + e.clientX - drag.x; py = drag.py + e.clientY - drag.y; apply(); });
-  const up = () => { drag = null; vp.style.cursor = "grab"; };
-  vp.addEventListener("pointerup", up); vp.addEventListener("pointercancel", up);
-  vp.addEventListener("keydown", e => { if (e.key === "+" || e.key === "=") zoomAt(1.25, vp.clientWidth / 2, vp.clientHeight / 2); if (e.key === "-") zoomAt(1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2); if (e.key === "0") fit(); });
-  main.querySelectorAll("[data-sz]").forEach(btn => act(btn, () => { const k = btn.dataset.sz; if (k === "fit") fit(); else if (k === "one") { sc = 1; px = (vp.clientWidth - im.naturalWidth) / 2; py = (vp.clientHeight - im.naturalHeight) / 2; apply(); } else zoomAt(k === "in" ? 1.25 : 1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2); }));
+  vp.addEventListener("pointerdown", e => {
+    if ((e.pointerType === "mouse" && e.button !== 0) || !im.naturalWidth) return;
+    try { vp.focus({preventScroll: true}); } catch (err) {}    // the arrow keys work straight after a click
+    try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) drag = {x: e.clientX, y: e.clientY, px, py};
+    else { drag = null; pinch = null; }
+    if (im.naturalWidth) vp.style.cursor = "grabbing";
+  });
+  vp.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size >= 2) {
+      const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, r = vp.getBoundingClientRect();
+      if (pinch && pinch.d > 0) zoomAt(dist / pinch.d, pinch.mx - r.left, pinch.my - r.top);   // fingers apart zoom in
+      pinch = {d: dist, mx, my};
+    } else if (drag) { px = drag.px + e.clientX - drag.x; py = drag.py + e.clientY - drag.y; moved = true; apply(); }
+  });
+  const up = e => {
+    if (!pts.delete(e.pointerId)) return;
+    pinch = null;
+    if (pts.size === 1) { const [p] = [...pts.values()]; drag = {x: p[0], y: p[1], px, py}; }
+    else if (!pts.size) { drag = null; vp.style.cursor = im.naturalWidth ? "grab" : ""; }
+  };
+  vp.addEventListener("pointerup", up); vp.addEventListener("pointercancel", up); vp.addEventListener("lostpointercapture", up);
+  vp.addEventListener("keydown", e => {
+    if (!im.naturalWidth) return;
+    const step = e.shiftKey ? 0.25 : 0.08, W = vp.clientWidth, H = vp.clientHeight;
+    if (e.key === "ArrowLeft") { px += step * W; moved = true; apply(); } else if (e.key === "ArrowRight") { px -= step * W; moved = true; apply(); }
+    else if (e.key === "ArrowUp") { py += step * H; moved = true; apply(); } else if (e.key === "ArrowDown") { py -= step * H; moved = true; apply(); }
+    else if (e.key === "+" || e.key === "=") zoomAt(1.25, W / 2, H / 2);
+    else if (e.key === "-" || e.key === "_") zoomAt(1 / 1.25, W / 2, H / 2);
+    else if (e.key === "0" || e.key === "Home") fit();
+    else return;
+    e.preventDefault();
+  });
+  const retry = main.querySelector("[data-schretry]"); if (retry) act(retry, () => { er.hidden = true; im.src = rel(cur.svg) + "?r=" + Date.now(); });
+  if (schRo) schRo.disconnect();
+  if (window.ResizeObserver) { schRo = new ResizeObserver(() => { if (view === "sch" && im.naturalWidth && !moved) fit(); }); schRo.observe(vp); }
+  main.querySelectorAll("[data-sz]").forEach(btn => act(btn, () => { const k = btn.dataset.sz; if (k === "fit") fit(); else if (k === "one") { if (!im.naturalWidth) return; sc = 1; px = (vp.clientWidth - im.naturalWidth) / 2; py = (vp.clientHeight - im.naturalHeight) / 2; moved = true; apply(); } else zoomAt(k === "in" ? 1.25 : 1 / 1.25, vp.clientWidth / 2, vp.clientHeight / 2); }));
   main.querySelectorAll("[data-schb]").forEach(btn => act(btn, () => { schSel = btn.dataset.schb; schPage = 0; render(); }));
   main.querySelectorAll("[data-schp]").forEach(btn => act(btn, () => { schPage = +btn.dataset.schp; render(); }));
 }
@@ -1691,6 +1866,7 @@ function render() {
 }
 function renderView() {
   svg.innerHTML = ""; tools.innerHTML = ""; scene.innerHTML = ""; hideTip(); side.onclick = side.onchange = null;
+  svgPts.clear(); drag = null; svgPinch = null;
   const ov = document.getElementById("ov"); if (ov) ov.remove();
   document.querySelectorAll(".subnav").forEach(e => e.remove());
   const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
@@ -1713,7 +1889,7 @@ function renderView() {
   addSubnav(g);
 }
 render();
-window.addEventListener("resize", render);
+window.addEventListener("resize", () => { if (view === "sch" || view === "layout" || view === "model") return; render(); });   // these three follow their own canvas or pane (ResizeObserver) and keep the reader's zoom
 // A printed order sheet wants the stack and via tables too, not a row of closed summaries.
 let printOpen = [];
 window.addEventListener("beforeprint", () => { printOpen = [...document.querySelectorAll("details")].map(d => [d, d.open]); printOpen.forEach(([d]) => d.open = true); });
