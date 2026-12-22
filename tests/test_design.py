@@ -1553,7 +1553,8 @@ def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
     # hardening: payload validation, a missing/corrupt file is a message with a retry, input is guarded
     for piece in ("function layNorm(d)", 'd.cu = arr(d.cu)', 'settle("missing")', 'settle("broken")', 'data-preset="retry"',
                   "ResizeObserver", 'e.key === "ArrowLeft"', "layZoomAt(", "pointercancel", "lostpointercapture",
-                  "layPts.size >= 2", "if (!d || !LC) return;"):
+                  "layPts.size >= 2", "if (!d || !LC) return;", "d.eh = arr(d.eh)", "d.ds = rows(d.ds, 5",
+                  "q: arr(c.q).map(ring)", "layDraw()", "lc.focus({preventScroll: true})"):
         assert piece in page, piece
     en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
     data = json.JSONDecoder().raw_decode(en[en.index("const DATA = ") + len("const DATA = "):])[0]
@@ -1576,7 +1577,20 @@ def test_the_layout_viewer_has_the_real_routed_geometry(tmp_path, monkeypatch):
         assert all(len(c["t"]) % 5 == 0 and len(c["p"]) % 7 == 0 for c in d["cu"]), slug
         pads = [c["p"][j:j + 7] for c in d["cu"] for j in range(0, len(c["p"]), 7)]
         assert pads, slug
-        assert all(p[2] > 0 and p[3] > 0 and 0 <= p[4] < 360 and p[5] in (0, 1, 2) and p[6] <= min(p[2], p[3]) // 2 for p in pads), slug
+        assert all(p[2] > 0 and p[3] > 0 and 0 <= p[4] < 360 and p[5] in (0, 1, 2, 3) and p[6] <= min(p[2], p[3]) // 2 for p in pads), slug
+        # custom pads are drawn from their real outline, one ring each (shape-3 rows only count them)
+        rings = [r for c in d["cu"] for r in c["q"]]
+        assert len(rings) == sum(p[5] == 3 for p in pads), slug
+        assert all(len(r) >= 6 and len(r) % 2 == 0 for r in rings), slug
+        assert bool(rings) == (slug in ("uno_capture", "uno_adp_gmsl", "uno_adp_gmsl12", "uno_compute")), slug
+        # Edge.Cuts cutouts: the module frame has one slot, the other outlines have none
+        assert all(len(r) >= 6 and len(r) % 2 == 0 and 0 <= min(r[0::2]) and max(r[0::2]) <= d["w"]
+                   and 0 <= min(r[1::2]) and max(r[1::2]) <= d["h"] for r in d["eh"]), slug
+        assert len(d["eh"]) == (1 if slug == "uno_som" else 0), slug
+        # oval drills are slots: the compute board's J7 has six; every board's round drills equal its vias plus round holes
+        assert len(d["ds"]) % 5 == 0 and all(d["ds"][j + 2] > 0 and d["ds"][j + 3] >= d["ds"][j + 2] and 0 <= d["ds"][j + 4] < 360
+                                             for j in range(0, len(d["ds"]), 5)), slug
+        assert len(d["ds"]) // 5 == (6 if slug == "uno_compute" else 0), slug
         assert sum(len(c["z"]) for c in d["cu"]) > 0, slug
         assert any(len(c["z"]) for c in d["cu"] if c["r"] == "GND"), slug   # the ground planes are poured
         assert all(len(v) == 5 and v[3] <= v[4] for c in d["cu"] for v in c["v"]), slug
@@ -1627,20 +1641,23 @@ const assert = require("assert"), fs = require("fs");
 let real = null;
 new Function("UNOLAYOUT", fs.readFileSync(process.argv[2], "utf8"))(d => { real = d; });
 const r = layNorm(JSON.parse(JSON.stringify(real)));
-for (const k of ["slug", "w", "h", "routed", "e", "d"]) assert.deepStrictEqual(r[k], real[k], k);
+for (const k of ["slug", "w", "h", "routed", "e", "eh", "d", "ds"]) assert.deepStrictEqual(r[k], real[k], k);
 assert.strictEqual(r.cu.length, real.cu.length);
-real.cu.forEach((c, i) => { for (const k of ["n", "c", "r", "t", "p", "v", "z"]) assert.deepStrictEqual(r.cu[i][k], c[k], i + k); });
+real.cu.forEach((c, i) => { for (const k of ["n", "c", "r", "t", "p", "v", "z", "q"]) assert.deepStrictEqual(r.cu[i][k], c[k], i + k); });
+assert(!("_p" in real));
 for (const s of ["F", "B"]) for (const k of ["ln", "ci", "pl", "tx"]) assert.deepStrictEqual(r.s[s][k], real.s[s][k], s + k);
 assert(!("_p" in real));
 const bad = layNorm({
   cu: [null, 7,
     {n: "F.Cu", c: "#f00", t: [1, 2, 3, 4, 5, 6, NaN, 8, 9, 10, 11], p: [0, 0, -1, 10, 0, 0, 0, 0, 0, 10, 10, 0, 3, 99],
      v: [[0, 0, 100, 0, 1], [0, 0, -5, 0, 1], [0, 0, 100, 2, 1], [0, 0]],
-     z: [[[0, 0, 10, 0, 10, 10, 10, 0], [0, 0, 10, 0], [0, 0, 1, 1, 2]], []]},
+     z: [[[0, 0, 10, 0, 10, 10, 10, 0], [0, 0, 10, 0], [0, 0, 1, 1, 2]], []],
+     q: [[0, 0, 10, 0, 10, 10], [0, 0, 10, 0]]},
     {n: "B.Cu", t: "nope"}],
   s: {F: {ln: [1, 2, 3], tx: [[1, 2, 3, 4, ""], [1, 2, 3, 4, "ok"], ["x", 0, 1, 1, "no"]],
           pl: [[5, [0, 0, 10, 0, 10, 10]], [5, [0, 0]]]}, B: null},
-  e: [0, 0, 100, 0, 100, 50, 0], d: [0, 0, 100, 0, 0, 0, 1, 1], w: -5, h: "x"});
+  e: [0, 0, 100, 0, 100, 50, 0], eh: [[0, 0, 5, 0, 5, 5], [0, 1]],
+  d: [0, 0, 100, 0, 0, 0, 1, 1], ds: [0, 0, 100, 200, 90, 0, 0, 100, 50, 0, 1, 1, NaN, 3, 0], w: -5, h: "x"});
 assert.strictEqual(bad.cu.length, 2);
 assert.deepStrictEqual(bad.cu[0].t, [1, 2, 3, 4, 5]);
 assert.deepStrictEqual(bad.cu[0].p, [0, 0, -1, 10, 0, 0, 0, 0, 0, 10, 10, 0, 3, 99]);
@@ -1653,7 +1670,11 @@ assert.deepStrictEqual(bad.s.F.tx, [[1, 2, 3, 4, "ok"]]);
 assert.deepStrictEqual(bad.s.F.pl, [[5, [0, 0, 10, 0, 10, 10]]]);
 assert.deepStrictEqual(bad.s.B, {ln: [], ci: [], pl: [], tx: []});
 assert.deepStrictEqual(bad.e, [0, 0, 100, 0, 100, 50]);
+assert.deepStrictEqual(bad.eh, [[0, 0, 5, 0, 5, 5]]);
 assert.deepStrictEqual(bad.d, [0, 0, 100]);
+assert.deepStrictEqual(bad.ds, [0, 0, 100, 200, 90]);
+assert.deepStrictEqual(bad.cu[0].q, [[0, 0, 10, 0, 10, 10]]);
+assert.deepStrictEqual(bad.cu[1].q, []);
 assert.strictEqual(bad.w, 60000); assert.strictEqual(bad.h, 40000);
 ''', encoding="utf-8")
     run = subprocess.run(["node", str(js), kept], capture_output=True, text=True)

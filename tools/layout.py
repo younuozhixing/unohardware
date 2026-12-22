@@ -66,6 +66,9 @@ def board(slug, path=None):
     edge = []
     for x, y in pts:
         edge += [_u(x - ox), _u(y - oy)]
+    edge_holes = []                                   # cutouts inside the outline (a slot in the som frame)
+    for j in range(ps.HoleCount(0)):
+        edge_holes.append(_ring(ps.Hole(0, j), ox, oy))
 
     # Copper layers in stack order.
     n = b.GetCopperLayerCount()
@@ -76,7 +79,7 @@ def board(slug, path=None):
     cu = []
     for i, nm in enumerate(names):
         col = COL_TOP if i == 0 else COL_BOTTOM if i == n - 1 else COL_INNER[(i - 1) % len(COL_INNER)]
-        cu.append(dict(n=nm, c=col, r=planes.get(nm, ""), t=[], p=[], z=[], v=[]))
+        cu.append(dict(n=nm, c=col, r=planes.get(nm, ""), t=[], p=[], z=[], v=[], q=[]))
 
     # Tracks and vias.
     for tr in b.GetTracks():
@@ -94,7 +97,9 @@ def board(slug, path=None):
             s, e = tr.GetStart(), tr.GetEnd()
             cu[i]["t"] += [_u(s.x - ox), _u(s.y - oy), _u(e.x - ox), _u(e.y - oy), _u(tr.GetWidth())]
 
-    # Pads on each copper layer they sit on: [x, y, w, h, rotDeg, shape, roundRectRadius].
+    # Pads on each copper layer they sit on: [x, y, w, h, rotDeg, shape, roundRectRadius], shape
+    # 0 rect, 1 roundrect, 2 circle, 3 custom.  A custom pad keeps that row for the count but is
+    # drawn from its real outline, the polygon rings in cu[i]["q"] (empty for the other shapes).
     for fp in b.GetFootprints():
         for p in fp.Pads():
             sz = p.GetSize()
@@ -107,13 +112,25 @@ def board(slug, path=None):
                 code, rr = 1, _u(p.GetRoundRectCornerRadius())
             elif shape == pcbnew.PAD_SHAPE_OVAL:
                 code, rr = 1, min(pw, ph) // 2
-            else:                                     # rectangle, trapezoid, chamfered, custom: its box
+            elif shape == pcbnew.PAD_SHAPE_CUSTOM:
+                code, rr = 3, 0
+            else:                                     # rectangle, trapezoid, chamfered: its box
                 code, rr = 0, 0
             pos = p.GetPosition()
             row = [_u(pos.x - ox), _u(pos.y - oy), pw, ph, rot, code, rr]
             for i, lid in enumerate(ids):
-                if p.IsOnLayer(lid):
-                    cu[i]["p"] += row
+                if not p.IsOnLayer(lid):
+                    continue
+                if code == 3:
+                    try:
+                        poly = p.GetEffectivePolygon(lid)
+                        rings = [_ring(poly.Outline(k), ox, oy) for k in range(poly.OutlineCount()) if poly.Outline(k).PointCount() >= 3]
+                    except Exception:                 # a shape KiCad cannot flatten: leave it out rather than draw a wrong box
+                        rings = []
+                    if not rings:
+                        continue
+                    cu[i]["q"] += rings
+                cu[i]["p"] += row
 
     # Filled pours: one entry per polygon, [outline ring, hole rings...].
     for z in b.Zones():
@@ -178,8 +195,9 @@ def board(slug, path=None):
         elif d.GetClass() == "PCB_TEXT" and d.IsVisible():
             add_text(d, silk[l])
 
-    # Drill holes: vias, through-hole and non-plated pads.
-    drill = []
+    # Drill holes: vias and round drills [x, y, dia] in "d"; oval drills (slots) [x, y, dia, length, rotDeg]
+    # in "ds", where rotDeg is the slot's long axis in the pads' own convention (the canvas rotates by -rot).
+    drill, slot = [], []
     for tr in b.GetTracks():
         if tr.GetClass() == "PCB_VIA":
             p = tr.GetPosition()
@@ -187,11 +205,18 @@ def board(slug, path=None):
     for fp in b.GetFootprints():
         for p in fp.Pads():
             dsz = p.GetDrillSize()
-            if max(dsz.x, dsz.y) > 0:                 # oval drills are drawn at their longer axis
-                pos = p.GetPosition()
-                drill += [_u(pos.x - ox), _u(pos.y - oy), max(_u(max(dsz.x, dsz.y)), 1)]
+            if max(dsz.x, dsz.y) <= 0:
+                continue
+            pos = p.GetPosition()
+            if dsz.x != dsz.y:
+                rot = round(p.GetOrientationDegrees() % 360.0, 1)
+                if dsz.y > dsz.x:                     # the slot lies along the pad's local Y
+                    rot = round((rot + 90.0) % 360.0, 1)
+                slot += [_u(pos.x - ox), _u(pos.y - oy), max(_u(min(dsz.x, dsz.y)), 1), max(_u(max(dsz.x, dsz.y)), 1), rot]
+            else:
+                drill += [_u(pos.x - ox), _u(pos.y - oy), max(_u(dsz.x), 1)]
 
-    return dict(slug=slug, w=w, h=h, cu=cu, s=silk, e=edge, d=drill,
+    return dict(slug=slug, w=w, h=h, cu=cu, s=silk, e=edge, eh=edge_holes, d=drill, ds=slot,
                 routed=os.path.basename(os.path.dirname(path)) == "routed")
 
 

@@ -476,7 +476,8 @@ function layNorm(d) {
     n: typeof c.n === "string" ? c.n : "", c: typeof c.c === "string" ? c.c : "#9aa4b2", r: typeof c.r === "string" ? c.r : "",
     t: rows(c.t, 5), p: rows(c.p, 7),
     v: arr(c.v).map(r => Array.isArray(r) && r.length >= 5 ? r.slice(0, 5) : null).filter(r => r && r.every(Number.isFinite) && r[2] > 0 && r[3] >= 0 && r[4] >= r[3]),
-    z: arr(c.z).map(poly => arr(poly).map(ring).filter(r => r.length)).filter(r => r.length)
+    z: arr(c.z).map(poly => arr(poly).map(ring).filter(r => r.length)).filter(r => r.length),
+    q: arr(c.q).map(ring).filter(r => r.length)       // custom pads: their real outline rings
   }));
   const s0 = d.s && typeof d.s === "object" ? d.s : {};
   d.s = {};
@@ -489,7 +490,9 @@ function layNorm(d) {
     };
   }
   d.e = ring(d.e);
+  d.eh = arr(d.eh).map(ring).filter(r => r.length);   // cutouts inside the Edge.Cuts outline
   d.d = rows(d.d, 3, (a, j) => a[j + 2] > 0);
+  d.ds = rows(d.ds, 5, (a, j) => a[j + 2] > 0 && a[j + 3] >= a[j + 2]);   // oval drills: x, y, dia, len, rot
   d.w = Number.isFinite(d.w) && d.w > 0 ? d.w : 60000;
   d.h = Number.isFinite(d.h) && d.h > 0 ? d.h : 40000;
   return d;
@@ -530,7 +533,8 @@ function layPreset(kind) {
 // Paths are built once per board in board coordinates; the canvas transform does zoom and pan.
 function layPaths(d) {
   if (d._p) return d._p;
-  const n = d.cu.length, tracks = [], vias = new Array(n).fill(null), pours = [], path = r => { if (!r || r.length < 6) return null; const p = new Path2D(); p.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) p.lineTo(r[q], r[q + 1]); p.closePath(); return p; };
+  const n = d.cu.length, tracks = [], vias = new Array(n).fill(null), pours = [], cust = [], path = r => { if (!r || r.length < 6) return null; const p = new Path2D(); p.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) p.lineTo(r[q], r[q + 1]); p.closePath(); return p; },
+    addRing = (p, r) => { p.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) p.lineTo(r[q], r[q + 1]); p.closePath(); };
   for (let i = 0; i < n; i++) {
     const byW = new Map(), t = d.cu[i].t;
     for (let j = 0; j + 5 <= t.length; j += 5) { const w = t[j + 4]; if (!(w > 0)) continue; let p = byW.get(w); if (!p) { p = new Path2D(); byW.set(w, p); } p.moveTo(t[j], t[j + 1]); p.lineTo(t[j + 2], t[j + 3]); }
@@ -540,8 +544,11 @@ function layPaths(d) {
       for (let k = t0; k <= t1; k++) { const p = vias[k] || (vias[k] = new Path2D()); p.moveTo(v[0] + rr, v[1]); p.arc(v[0], v[1], rr, 0, Math.PI * 2); }
     }
     const pz = new Path2D();
-    for (const z of d.cu[i].z) for (const r of z) { pz.moveTo(r[0], r[1]); for (let q = 2; q < r.length; q += 2) pz.lineTo(r[q], r[q + 1]); pz.closePath(); }
+    for (const z of d.cu[i].z) for (const r of z) addRing(pz, r);
     pours.push(pz);
+    const pcp = new Path2D();
+    for (const r of d.cu[i].q) addRing(pcp, r);
+    cust.push(pcp);
   }
   const silk = {};
   for (const sn of ["F", "B"]) {
@@ -553,7 +560,18 @@ function layPaths(d) {
   }
   const holes = new Path2D();
   for (let j = 0; j + 3 <= d.d.length; j += 3) { const r = d.d[j + 2] / 2; holes.moveTo(d.d[j] + r, d.d[j + 1]); holes.arc(d.d[j], d.d[j + 1], r, 0, Math.PI * 2); }
-  return (d._p = {tracks, vias, pours, silk, edge: path(d.e), holes});
+  for (let j = 0; j + 5 <= d.ds.length; j += 5) {          // oval drills: a capsule along the slot's long axis
+    const x = d.ds[j], y = d.ds[j + 1], r = d.ds[j + 2] / 2, half = Math.max(0, (d.ds[j + 3] - d.ds[j + 2]) / 2), a = -d.ds[j + 4] * Math.PI / 180;
+    if (!(half > 0)) { holes.moveTo(x + r, y); holes.arc(x, y, r, 0, Math.PI * 2); continue; }
+    const x1 = x - Math.cos(a) * half, y1 = y - Math.sin(a) * half, x2 = x + Math.cos(a) * half, y2 = y + Math.sin(a) * half, d0 = Math.atan2(y2 - y1, x2 - x1);
+    holes.moveTo(x1 + r * Math.cos(d0 + Math.PI / 2), y1 + r * Math.sin(d0 + Math.PI / 2));
+    holes.arc(x1, y1, r, d0 + Math.PI / 2, d0 + Math.PI * 1.5, false);
+    holes.arc(x2, y2, r, d0 - Math.PI / 2, d0 + Math.PI / 2, false);
+    holes.closePath();
+  }
+  const ep = path(d.e);
+  if (ep) for (const r of d.eh) addRing(ep, r);
+  return (d._p = {tracks, vias, pours, cust, silk, edge: ep, holes});
 }
 function layFit(d, r) {
   r = r || lc.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false;
@@ -577,6 +595,8 @@ function layPad(c, shape, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r); c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
   c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath(); c.fill();
 }
+let layRaf = 0;
+function layDraw() { if (layRaf) return; layRaf = requestAnimationFrame(() => { layRaf = 0; drawLayout(); }); }   // one redraw per frame while dragging or zooming
 function drawLayout() {
   const b = DATA.boards[LAY.sel], d = LAY.raw && b && LAY.raw[b.slug];
   if (!d || !LC) return;
@@ -597,10 +617,11 @@ function drawLayout() {
     c.strokeStyle = col; c.fillStyle = col;
     for (const [w, p] of P.tracks[i]) { c.lineWidth = Math.max(w, 0.9 * u); c.stroke(p); }
     if (P.vias[i]) c.fill(P.vias[i]);
+    if (L.q.length) c.fill(P.cust[i]);                   // custom pads: their own outline
     const p = L.p;
     for (let j = 0; j + 7 <= p.length; j += 7) {
       const x = p[j], y = p[j + 1], pw = p[j + 2], ph = p[j + 3], rot = p[j + 4], shape = p[j + 5], rr = p[j + 6];
-      if (!(pw > 0) || !(ph > 0)) continue;
+      if (!(pw > 0) || !(ph > 0) || shape === 3) continue;
       if (shape === 2) { c.beginPath(); c.arc(x, y, pw / 2, 0, Math.PI * 2); c.fill(); continue; }
       if (!rot) { layPad(c, shape, x - pw / 2, y - ph / 2, pw, ph, rr); continue; }
       c.save(); c.translate(x, y); c.rotate(-rot * Math.PI / 180); layPad(c, shape, -pw / 2, -ph / 2, pw, ph, rr); c.restore();
@@ -623,10 +644,11 @@ function drawLayout() {
 lc.addEventListener("wheel", e => {
   if (view !== "layout" || !LAY.v) return;
   e.preventDefault();
-  if (e.deltaY) { layZoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.15 : 1 / 1.15); LAY.moved = true; drawLayout(); }
+  if (e.deltaY) { layZoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.15 : 1 / 1.15); LAY.moved = true; layDraw(); }
 }, {passive: false});
 lc.addEventListener("pointerdown", e => {
   if (view !== "layout" || !LAY.v || (e.pointerType === "mouse" && e.button !== 0)) return;
+  try { lc.focus({preventScroll: true}); } catch (err) {}    // arrow keys and + / - work straight after a click
   try { lc.setPointerCapture(e.pointerId); } catch (err) {}
   layPts.set(e.pointerId, [e.clientX, e.clientY]);
   if (layPts.size === 1) LAY.drag = {x: e.clientX, y: e.clientY, vx: LAY.v.x, vy: LAY.v.y};
@@ -643,14 +665,14 @@ lc.addEventListener("pointermove", e => {
       const k = v.w / r.width, wx = v.x + (layPinch.mx - r.left) * k, wy = v.y + (layPinch.my - r.top) * k;
       const nw = Math.max(400, Math.min(400000, v.w * layPinch.d / dist));
       v.w = nw; v.x = wx - (mx - r.left) * (nw / r.width); v.y = wy - (my - r.top) * (nw / r.width);
-      LAY.moved = true; drawLayout();
+      LAY.moved = true; layDraw();
     }
     layPinch = {d: dist, mx, my};
   } else if (LAY.drag) {
     const k = v.w / r.width;
     v.x = LAY.drag.vx - (e.clientX - LAY.drag.x) * k;
     v.y = LAY.drag.vy - (e.clientY - LAY.drag.y) * k;
-    LAY.moved = true; drawLayout();
+    LAY.moved = true; layDraw();
   }
 });
 function layRelease(e) {
@@ -676,13 +698,14 @@ lc.addEventListener("keydown", e => {
   else if (e.key === "0" || e.key === "Home") LAY.fitted = "";
   else return;
   e.preventDefault(); if (e.key === "0" || e.key === "Home") LAY.moved = false; else LAY.moved = true;
-  drawLayout();
+  if (e.key === "0" || e.key === "Home") drawLayout(); else layDraw();
 });
 // The stage can change size without a window resize (fonts, the side panel, a breakpoint): redraw to keep the board
 // undistorted, and re-fit the board if the reader has not zoomed or panned it yet.
 if (window.ResizeObserver) new ResizeObserver(() => { if (view === "layout") { if (!LAY.moved) LAY.fitted = ""; drawLayout(); } }).observe(lc);
 function renderLayout() {
   layPts.clear(); layPinch = null; LAY.drag = null; lc.style.cursor = "";
+  if (layRaf) { cancelAnimationFrame(layRaf); layRaf = 0; }
   const keys = Object.keys(DATA.boards || {});
   if (!DATA.boards[LAY.sel] && keys.length) LAY.sel = keys[0];
   const sel = document.createElement("select"); sel.setAttribute("aria-label", "Board");
@@ -722,7 +745,7 @@ ${d.cu.map((c, i) => `<tr class="${on["c" + i] ? "" : "off"}"><td><input type="c
 <label><input type="checkbox" data-layer="sf"${on.sf ? " checked" : ""}><span class="sw" style="background:${LAYCOL.sf}"></span>F.Silkscreen</label>
 <label><input type="checkbox" data-layer="sb"${on.sb ? " checked" : ""}><span class="sw" style="background:${LAYCOL.sb}"></span>B.Silkscreen</label>
 <label><input type="checkbox" data-layer="e"${on.e ? " checked" : ""}><span class="sw" style="background:${LAYCOL.e}"></span>Edge.Cuts</label>
-<label><input type="checkbox" data-layer="dr"${on.dr ? " checked" : ""}><span class="sw lsw" style="background:${LAYCOL.d}"></span>Drill holes <span class="mute">${(d.d.length / 3).toLocaleString()}</span></label>
+<label><input type="checkbox" data-layer="dr"${on.dr ? " checked" : ""}><span class="sw lsw" style="background:${LAYCOL.d}"></span>Drill holes <span class="mute">${(d.d.length / 3 + d.ds.length / 5).toLocaleString()}</span></label>
 <label><input type="checkbox" data-layer="pz"${on.pz ? " checked" : ""}><span class="sw lsw" style="background:repeating-linear-gradient(45deg,${"#d9dee6"} 0 2px,transparent 2px 4px)"></span>Pours</label>
 </div>
 <div class="mute" style="margin-top:10px">Scroll to zoom, drag to pan, double-click or press 0 to fit. Arrow keys pan, + and - zoom. One colour per copper layer; pours are translucent, pads are drawn at their real size and rotation.</div>`;
