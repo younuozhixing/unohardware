@@ -394,5 +394,6 @@ def build(template, data, logo_b64, table=None, zh_data=None):
     table = table or load_table()
     page = translate_template(template, table)
     zh_data = translate_data(zh_data if zh_data is not None else data, table)
-    return (page.replace("/*DATA*/", json.dumps(zh_data))
+    # every "<" in the embedded JSON is <, so "</script>" or "<!--" inside a string cannot end the script
+    return (page.replace("/*DATA*/", json.dumps(zh_data).replace("<", "\\u003c"))
                 .replace("__LOGO__", "data:image/png;base64," + logo_b64))

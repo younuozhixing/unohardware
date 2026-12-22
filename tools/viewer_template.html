@@ -287,11 +287,12 @@ const BANKCOL = {"0":"#f9d98c","1":"#f6b26b","2":"#e69138","6":"#ffe599","7":"#f
 const svg = document.getElementById("svg"), side = document.getElementById("side"), tools = document.getElementById("tools");
 const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
-const esc = s => String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const encPath = p => String(p).split("/").map(encodeURIComponent).join("/");   // a path in an href: every segment encoded, so # and ? stay part of the name
 // Display-only wording for values the code also compares (replaced by a lookup on the Chinese page).
 const tr = s => s;
 const H = new URLSearchParams(location.hash.slice(1));
-let view = H.get("view") || "home", sideSel = H.get("side") || "top", vb = null;
+let view = H.get("view") || "home", sideSel = H.get("side") === "bottom" ? "bottom" : "top", vb = null;
 const main = document.getElementById("main"), stage = document.getElementById("stage"), scene = document.getElementById("scene"), ctl = document.getElementById("ctl"), tip = document.getElementById("tip");
 const themeBtn = document.getElementById("theme");
 const langBtn = document.getElementById("lang");
@@ -304,6 +305,7 @@ const hideTip = () => tip.style.opacity = 0;
 
 const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["layout","Layout"],["case","Case"]];
 const LABEL = Object.fromEntries(VIEWS);
+if (!LABEL[view]) view = "home";              // a stale or mistyped #view= opens the overview, not a stray stage view
 // Tabs, not twenty: a tab holds the views that answer the same question, and a switcher
 // under the header picks among them. The hash still names the exact view, so links keep working.
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
@@ -475,7 +477,10 @@ function renderFpga() {
 
 let connSel = H.get("conn") || "J1";
 function renderConn() {
-  const refs = Object.keys(DATA.connectors); refs.forEach(r => toolBtn(r, r === connSel, () => { connSel = r; render(); }));
+  const refs = Object.keys(DATA.connectors || {});
+  if (!refs.length) { side.innerHTML = `<h2>Connector pinouts</h2><div class="mute">No connector data was generated. Run <code>make boards</code>.</div>`; return; }
+  if (!refs.includes(connSel)) connSel = refs[0];
+  refs.forEach(r => toolBtn(r, r === connSel, () => { connSel = r; render(); }));
   const c = DATA.connectors[connSel], n = c.pins.length, cols = n / 2, g = el("g"); svg.appendChild(g);
   const colr = s => /^GND$/.test(s) ? BANKCOL.GND : /^\+/.test(s) || /VCC/.test(s) || s === "VCAM" ? BANKCOL.PWR : /_P$|_N$|_H$|_L$|_A$|_B$/.test(s) ? "#b4e197" : "#cfe3f7";
   g.appendChild(el("rect", {x: -1, y: -1, width: cols * 3 + 1, height: 15, rx: .5, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .1}));
@@ -494,10 +499,14 @@ function renderConn() {
 
 let pcbSel = "capture", pcbRouted = true;
 function renderPcb() {
-  Object.entries(DATA.boards).forEach(([k, b]) => toolBtn(b.name, k === pcbSel, () => { pcbSel = k; render(); }));
+  const keys = Object.keys(DATA.boards || {});
+  if (!DATA.boards[pcbSel] && keys.length) pcbSel = keys[0];
+  Object.entries(DATA.boards || {}).forEach(([k, b]) => toolBtn(b.name, k === pcbSel, () => { pcbSel = k; render(); }));
   toolBtn("Top side", sideSel === "top", () => { sideSel = "top"; render(); });
   toolBtn("Bottom side", sideSel === "bottom", () => { sideSel = "bottom"; render(); });
-  const b = DATA.boards[pcbSel], st = DATA.status[b.slug], rt = DATA.routed[b.slug];
+  const b = DATA.boards[pcbSel];
+  if (!b) { side.innerHTML = `<h2>KiCad board</h2><div class="mute">No board data was generated. Run <code>make boards</code>.</div>`; return; }
+  const st = DATA.status[b.slug] || {parts: "—", nets: "—", unrouted: "—", violations: "—"}, rt = DATA.routed[b.slug] || null;
   if (rt && rt.unrouted !== "") { toolBtn("Placed", !pcbRouted, () => { pcbRouted = false; render(); }); toolBtn("Autorouted", pcbRouted, () => { pcbRouted = true; render(); }); }
   const shown = pcbRouted && rt && rt.unrouted !== "", base = shown ? `../routed/${b.slug}` : `../${b.folder}/kicad/${b.slug}`;
   svg.appendChild(shotImage(`${base}_${sideSel}.png`));
@@ -885,6 +894,13 @@ function renderBom() {
   draw();
 }
 function lcscLink(c) { return c ? `<a href="https://www.lcsc.com/product-detail/${esc(c)}.html" target="_blank" rel="noopener"><code>${esc(c)}</code></a>` : `<span class="mute">—</span>`; }
+// The clipboard API needs a secure context and a permission; when it is missing or refused, fall back to a
+// hidden textarea and report whether the copy worked instead of failing silently.
+function copyText(text) {
+  const legacy = () => { try { const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return !!ok; } catch (e) { return false; } };
+  if (navigator.clipboard && navigator.clipboard.writeText) { try { return navigator.clipboard.writeText(text).then(() => true, legacy); } catch (e) {} }
+  return Promise.resolve(legacy());
+}
 const SUPPLY = {stock: ["in stock", "var(--good)"], thin: ["thin", "var(--warn)"], short: ["short", "var(--warn)"], consign: ["consigned", "var(--warn)"]};
 function supplyCell(r) { if (!r.supply) return "—"; const n = r.stock == null ? "—" : (+r.stock).toLocaleString();
   return r.supply === "stock" ? n : `<span style="color:var(--warn)" title="${esc(r.supply_note || r.note || "")}">${n}<div style="font-size:11px">${tr(SUPPLY[r.supply][0])}</div></span>`; }
@@ -896,7 +912,7 @@ function renderJlc() {
   const NAMES = Object.fromEntries(J.boards.map(b => [b.slug, b.name.replace(/ \(.*/, "")]));
   const REL = new Set(DATA.released || []), T = jlcTotals(), mark = (ok, text) => `<span style="color:var(--${ok ? "good" : "warn"})">${ok ? "✓" : "!"} ${text}</span>`;
   const rel = b => REL.has(b.slug);
-  const file = f => f ? `<a href="../${encodeURI(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>${f.sha ? `<button class="sha" data-sha="${esc(f.sha)}" title="Copy the full SHA-256, to check the upload">sha ${esc(f.sha.slice(0, 12))}…</button>` : ""}` : `<span class="mute">—</span>`;
+  const file = f => f ? `<a href="../${encPath(f.path)}" target="_blank" rel="noopener"><code>${esc(f.path.split("/").pop())}</code></a><span class="mute" style="font-size:11px"> ${f.kb} KB</span>${f.sha ? `<button class="sha" data-sha="${esc(f.sha)}" title="Copy the full SHA-256, to check the upload">sha ${esc(f.sha.slice(0, 12))}…</button>` : ""}` : `<span class="mute">—</span>`;
   const fileOf = (b, what) => file((b.files || []).find(f => f.what === what));
   const dec = t => (+t).toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
   const att = [].concat(...J.boards.map(b => (b.attention || []).map(a => Object.assign({board: b.name}, a)))).sort((a, b) => ["consign", "short", "thin"].indexOf(a.supply) - ["consign", "short", "thin"].indexOf(b.supply));
@@ -1007,8 +1023,8 @@ function renderJlc() {
   const prog = () => { const n = boxes.filter(b => b.checked).length, t = main.querySelector("#chk-txt"), bar = main.querySelector("#chk-bar");
     if (t) t.textContent = `${n} of ${boxes.length} done`; if (bar) bar.style.width = (n / Math.max(1, boxes.length) * 100).toFixed(1) + "%"; };
   main.querySelectorAll("[data-sha]").forEach(b => { b.onclick = () => { const full = b.dataset.sha;
-    const done = () => { b.textContent = "copied"; setTimeout(() => { b.textContent = "sha " + full.slice(0, 12) + "…"; }, 900); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done).catch(() => {}); }; });
+    const done = ok => { b.textContent = ok ? "copied" : "copy failed"; setTimeout(() => { b.textContent = "sha " + full.slice(0, 12) + "…"; }, 900); };
+    copyText(full).then(done, () => done(false)); }; });
   boxes.forEach(cb => {
     const key = `uno.jlc.${DATA.revision || ""}.${cb.dataset.check}`;
     try { cb.checked = localStorage.getItem(key) === "1"; } catch (e) {}
@@ -1060,7 +1076,7 @@ function renderCost() {
    <tr><td>Volume</td><td>One unit, at a small-quantity break. A production order would price the FPGA, the deserializers and the connectors far better; nothing here models that.</td></tr></table>
    <ul class="open" style="margin-top:8px">${estNote}<li>The case parts, screws and thermal pad are listed in <code>bom_analysis.md</code> without prices.</li></ul></div>
   </div></div>`);
-  main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { view = "pcb"; pcbSel = e.dataset.sys.split(",")[0]; render(); }));
+  main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { const slug = e.dataset.sys.split(",")[0], k = Object.keys(DATA.boards || {}).find(x => DATA.boards[x].slug === slug); view = "pcb"; if (k) pcbSel = k; render(); }));
 }
 function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug] && DATA.status[slug].unrouted; return r && t && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
 function releasedLine() {
@@ -1603,13 +1619,13 @@ function renderSch() {
   const b = S[schSel], np = b.pages.length;
   if (schPage < 0 || schPage > np) schPage = 0;
   const cur = schPage === 0 ? {name: "Index", svg: b.index, src: b.root} : b.pages[schPage - 1];
-  const rel = f => `../${encodeURI(b.folder)}/kicad/${encodeURI(f)}`;
+  const rel = f => `../${encPath(b.folder)}/kicad/${encPath(f)}`;
   const dl = (f, label, code) => `<a href="${rel(f)}" download="${esc(f.split("/").pop())}" style="text-decoration:none"><span class="badge"><b>↓</b>${esc(label)} <code>${esc(code || f.split("/").pop())}</code></span></a>`;
   const boards = keys.map(k => `<button role="tab" aria-selected="${k === schSel}" class="${k === schSel ? "on" : ""}" data-schb="${esc(k)}">${esc(S[k].name.replace(/ \(.*/, ""))} <span style="opacity:.65">${S[k].pages.length}</span></button>`).join("");
   const pages = `<button role="tab" aria-selected="${schPage === 0}" class="${schPage === 0 ? "on" : ""}" data-schp="0">Index</button>` +
     b.pages.map((p, i) => `<button role="tab" aria-selected="${schPage === i + 1}" class="${schPage === i + 1 ? "on" : ""}" data-schp="${i + 1}">${esc(p.name)}</button>`).join("");
   const table = b.pages.map((p, i) => `<tr><td><b>${esc(p.name)}</b></td><td><button class="badge" style="cursor:pointer" data-schp="${i + 1}">open</button></td><td>${dl(p.src, "sheet", p.src.split("/").pop())}</td><td>${dl(p.svg, "svg")}</td></tr>`).join("");
-  const docLink = (f, t) => `<a href="../${encodeURI(f)}" target="_blank" rel="noopener"><code>${esc(f)}</code></a> — ${t}`;
+  const docLink = (f, t) => `<a href="../${encPath(f)}" target="_blank" rel="noopener"><code>${esc(f)}</code></a> — ${t}`;
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
    <div class="card" style="padding:12px 16px">
     <div class="fl"><span class="pills" role="tablist" aria-label="Board">${boards}</span><span class="spacer"></span>${dl(b.pdf, "PDF, all pages", b.pdf)}${dl(b.root, "root sheet", b.root)}${dl(cur.svg, schPage ? "this page, SVG" : "index, SVG", cur.svg.split("/").pop())}</div>
@@ -1714,7 +1730,7 @@ function fileChip(f) {
   const name = (f.path || "").split("/").pop(), kind = f.kind || "file";
   const q = ((f.path || "") + " " + name + " " + (f.what || "") + " " + kind).toLowerCase();
   const tip = (f.what ? f.what + " — " : "") + f.path + " · " + fmtKb(+f.kb || 1);
-  return `<a class="fchip" href="../${encodeURI(f.path || "")}" download="${esc(name)}" data-fq="${esc(q)}" title="${esc(tip)}"><span class="fkind" data-k="${esc(kind)}">${esc(kind)}</span><span class="flabel">${esc(fileShort(f))}</span></a>`;
+  return `<a class="fchip" href="../${encPath(f.path || "")}" download="${esc(name)}" data-fq="${esc(q)}" title="${esc(tip)}"><span class="fkind" data-k="${esc(kind)}">${esc(kind)}</span><span class="flabel">${esc(fileShort(f))}</span></a>`;
 }
 function renderFiles() {
   const F = DATA.files || [];
@@ -1787,7 +1803,7 @@ function renderDocs() {
   const d = D.find(x => x.id === docSel);
   const pills = D.map(x => `<button role="tab" aria-selected="${x.id === docSel}" class="${x.id === docSel ? "on" : ""}" data-doc="${esc(x.id)}">${esc(x.title)}</button>`).join("");
   const toc = (d.toc || []).map((t, n) => `<button data-toc="${esc(t.id)}" title="${esc(t.t)}">${String(n + 1).padStart(2, "0")} · ${esc(t.t)}</button>`).join("");
-  const chip = `<a class="fchip" href="../${encodeURI(d.file)}" download="${esc(d.file)}" title="${esc(d.file + " · " + fmtKb(+d.kb || 1))}"><span class="fkind" data-k="md">md</span><span class="flabel">${esc((d.file || "").split("/").pop())}</span></a>`;
+  const chip = `<a class="fchip" href="../${encPath(d.file)}" download="${esc(d.file)}" title="${esc(d.file + " · " + fmtKb(+d.kb || 1))}"><span class="fkind" data-k="md">md</span><span class="flabel">${esc((d.file || "").split("/").pop())}</span></a>`;
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
    <div class="card docchips" style="flex-wrap:wrap;justify-content:space-between">
      <span class="pills" role="tablist" aria-label="Documents">${pills}</span>
@@ -1896,10 +1912,11 @@ window.addEventListener("beforeprint", () => { printOpen = [...document.querySel
 window.addEventListener("afterprint", () => { printOpen.forEach(([d, o]) => d.open = o); printOpen = []; });
 // The hash names the exact view, so a link opens it and the back button walks the history.
 window.addEventListener("hashchange", () => {
-  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat"), dc = q.get("doc"), bd = q.get("board");
-  if (!v || !LABEL[v]) return;
-  if (v === view && (!jc || jc === jlcSel) && (!fc || fc === fileCat) && (!dc || dc === docSel) && (!bd || bd === LAY.sel)) return;
-  view = v; sideSel = q.get("side") || sideSel;
+  const q = new URLSearchParams(location.hash.slice(1)), v = q.get("view"), jc = q.get("jlc"), fc = q.get("cat"), dc = q.get("doc"), bd = q.get("board"), sd = q.get("side");
+  if (!v || !LABEL[v]) { if (view !== "home") { view = "home"; render(); } return; }   // a mistyped or stale #view= goes to the overview
+  const side = sd === "bottom" ? "bottom" : sd === "top" ? "top" : sideSel;
+  if (v === view && side === sideSel && (!jc || jc === jlcSel) && (!fc || fc === fileCat) && (!dc || dc === docSel) && (!bd || bd === LAY.sel)) return;
+  view = v; sideSel = side;
   if (v === "layout" && DATA.boards[bd]) LAY.sel = bd;
   if (v === "jlc" && JLCSEC.includes(jc)) jlcSel = jc;
   if (v === "files") fileCat = fc && (DATA.files || []).some(c => c.id === fc) ? fc : "all";
@@ -1910,7 +1927,7 @@ window.addEventListener("hashchange", () => {
 // Routing results change without a regeneration: read them live, so a browser refresh is always current.
 function loadRouted() {
   fetch("../routed/status.csv", {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
-    const rows = t.trim().split("\n").map(l => l.split(",")); if (rows.length < 2) return;
+    const rows = t.replace(/\r/g, "").trim().split("\n").map(l => l.split(",")); if (rows.length < 2) return;
     const head = rows[0], out = {};
     rows.slice(1).forEach(c => { const o = {}; head.forEach((h, i) => o[h] = c.slice(i, i === head.length - 1 ? undefined : i + 1).join(",")); out[o.board] = o; });
     if (JSON.stringify(out) !== JSON.stringify(DATA.routed)) { DATA.routed = out; if (view === "home" || view === "pcb" || view === "jlc") render(); }

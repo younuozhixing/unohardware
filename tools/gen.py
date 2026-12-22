@@ -1226,6 +1226,12 @@ def stack_rows(z, size, boards):
             for n, sh, x, w, z0, z1, c in rows]
 
 
+def embed_json(obj):
+    """JSON for a <script> element: every "<" is written as \\u003c (valid JSON, same value), so a "</script>"
+    or "<!--" inside a DATA string cannot end or comment out the viewer's script."""
+    return json.dumps(obj).replace("<", "\\u003c")
+
+
 def main():
     boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12(), som.build()]
     kicad.write_library()
@@ -1323,7 +1329,7 @@ def main():
     mark = base64.b64encode(open(os.path.join(ROOT, "flyer", "assets", "logo_mark.png"), "rb").read()).decode()
     os.makedirs(os.path.join(ROOT, "viewer"), exist_ok=True)
     kicad.atomic_write(os.path.join(ROOT, "viewer", "index.html"),
-                       template.replace("/*DATA*/", json.dumps(data))
+                       template.replace("/*DATA*/", embed_json(data))      # "<" as <: no </script> in a DATA string can end the script
                                .replace("__LOGO__", "data:image/png;base64," + mark))
     # The same page in Chinese, from the same template and DATA: the header's 中文 / English link
     # switches between them and keeps the view.  The review documents are the Chinese originals

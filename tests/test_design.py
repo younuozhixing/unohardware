@@ -1745,6 +1745,42 @@ for (const bad of [null, 5, "x", {}, Object.assign({}, ok, {name: ""}), Object.a
     assert run.returncode == 0, run.stderr
 
 
+def test_the_viewer_routes_and_escapes_are_guarded():
+    """The rest of the viewer's input paths are checked too: a mistyped #view= opens the overview, an
+    unknown side or connector falls back instead of drawing nothing or throwing, the cost tab's
+    system rows open the right board, esc() escapes quotes in attributes, file paths are encoded
+    segment by segment, the SHA-256 copy reports failure instead of doing nothing, and the DATA
+    embedded in the page cannot close the script element."""
+    page = open(os.path.join(model.ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    for piece in ('{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","\'":"&#39;"}',
+                  'const encPath = p => String(p).split("/").map(encodeURIComponent).join("/");',
+                  'if (!LABEL[view]) view = "home";',
+                  'sideSel = H.get("side") === "bottom" ? "bottom" : "top"',
+                  'if (!refs.includes(connSel)) connSel = refs[0];',
+                  'if (!DATA.boards[pcbSel] && keys.length) pcbSel = keys[0];',
+                  'DATA.routed[b.slug] || null',
+                  'function copyText(text)',
+                  'copyText(full).then(done, () => done(false))',
+                  'const slug = e.dataset.sys.split(",")[0], k = Object.keys(DATA.boards || {}).find(x => DATA.boards[x].slug === slug)',
+                  'if (!v || !LABEL[v]) { if (view !== "home") { view = "home"; render(); } return; }',
+                  'const side = sd === "bottom" ? "bottom" : sd === "top" ? "top" : sideSel;',
+                  'href="../${encPath(f.path)}"', 'href="../${encPath(f.path || "")}"',
+                  'const rel = f => `../${encPath(b.folder)}/kicad/${encPath(f)}`;'):
+        assert piece in page, piece
+    assert 'encodeURI(f' not in page and 'encodeURI(b.folder)' not in page
+    # the embedded JSON: "<" written as \u003c, valid JSON, same value
+    emb = gen.embed_json({"html": "</script><script>alert(1)</script><!-- x -->", "n": [1, "a<b"]})
+    assert "<" not in emb and json.loads(emb) == {"html": "</script><script>alert(1)</script><!-- x -->", "n": [1, "a<b"]}
+    for name in ("index.html", "index.zh.html"):
+        html = open(os.path.join(model.ROOT, "viewer", name), encoding="utf-8").read()
+        data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+        assert isinstance(data, dict) and "boards" in data, name
+        assert "\\u003c" in html and html.count("</script>") == 1, name
+    zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    for s in ("复制失败", "未生成连接器数据", "未生成板卡数据"):
+        assert s in zh, s
+
+
 def test_the_viewer_driver_table_is_the_builds_own_modules():
     """The System tab's driver table must name exactly the modules src/Kbuild builds."""
     text = open(os.path.join(model.ROOT, "src", "Kbuild"), encoding="utf-8").read()

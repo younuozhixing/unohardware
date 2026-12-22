@@ -612,7 +612,9 @@
   "Try again": "重试",
   "No board to show.": "没有可显示的板。",
   "Drag to pan · wheel to zoom · double-click to zoom in · arrow keys pan, + and - zoom, 0 fits": "拖动平移 · 滚轮缩放 · 双击放大 · 方向键平移，+ 和 - 缩放，0 适应窗口",
-  "The schematic picture could not be loaded.": "无法加载原理图图片。"
+  "The schematic picture could not be loaded.": "无法加载原理图图片。",
+  "No connector data was generated. Run": "未生成连接器数据。请运行",
+  "No board data was generated. Run": "未生成板卡数据。请运行"
  },
  "str": {
   "Connector": "连接器",
@@ -826,7 +828,8 @@
   "Layout canvas: drag to pan, scroll to zoom; arrow keys pan, plus and minus zoom, 0 fits": "布线图画布：拖动平移，滚轮缩放；方向键平移，加号与减号缩放，0 适应窗口",
   "The render could not be loaded.": "无法加载渲染图。",
   "3D model: drag to rotate, shift-drag to move, scroll to zoom; arrow keys turn, plus and minus zoom, 0 fits": "3D 模型：拖动旋转，Shift+拖动平移，滚轮缩放；方向键旋转，加号与减号缩放，0 适应窗口",
-  "The graphics context was lost. Waiting for the browser to restore it…": "图形上下文已丢失，等待浏览器恢复……"
+  "The graphics context was lost. Waiting for the browser to restore it…": "图形上下文已丢失，等待浏览器恢复……",
+  "copy failed": "复制失败"
  },
  "attr": {
   "Filter by net, ball or bank": "按网络、焊球或 Bank 筛选",
