@@ -307,7 +307,8 @@ const LABEL = Object.fromEntries(VIEWS);
 // Tabs, not twenty: a tab holds the views that answer the same question, and a switcher
 // under the header picks among them. The hash still names the exact view, so links keep working.
 const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
-                ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "layout", "stack"]],
+                ["boards", "Boards", ["capture", "base", "som", "adp_h", "adp_g", "adp_g12", "pcb", "stack"]],
+                ["layout", "Layout", null],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
                 ["jlc", "JLCPCB", null], ["sch", "Schematics", null], ["files", "Downloads", null], ["docs", "Review docs", null],
                 ["issues", "Open issues", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
