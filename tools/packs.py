@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the order pack's manifest and checksums: jialichuang/MANIFEST.csv and jialichuang/SHA256SUMS.
+"""Write the order pack's manifest, checksums and complete jialichuang.zip handoff.
 
 Every file the buyer sends to 嘉立创 is listed with its size and SHA-256, so an upload can be checked
 against what the release wrote. Fails if a board folder lacks one of its four current files, or if the
@@ -8,6 +8,7 @@ manual beside them is missing: a line left out of the manifest is a gap the buye
 import csv
 import hashlib
 import os
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK = os.path.join(ROOT, "jialichuang")
@@ -40,7 +41,9 @@ def main():
     # half-written manifest that looks complete.
     manifest, sums = os.path.join(PACK, "MANIFEST.csv"), os.path.join(PACK, "SHA256SUMS")
     with open(manifest + ".tmp", "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=["board", "path", "bytes", "sha256"])
+        # Keep generated handoff metadata LF-only so Git and Unix tooling do not
+        # mistake the CSV record terminator for trailing whitespace.
+        w = csv.DictWriter(f, fieldnames=["board", "path", "bytes", "sha256"], lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     with open(sums + ".tmp", "w", encoding="utf-8") as f:
@@ -48,6 +51,12 @@ def main():
             f.write(f"{r['sha256']}  {r['path']}\n")
     os.replace(manifest + ".tmp", manifest)
     os.replace(sums + ".tmp", sums)
+    # Rebuild from the allowlist: never append to an old archive or include desktop metadata.
+    archive = PACK + ".zip"
+    with zipfile.ZipFile(archive + ".tmp", "w", compression=zipfile.ZIP_DEFLATED) as z:
+        for name in [r["path"] for r in rows] + ["MANIFEST.csv", "SHA256SUMS", "logo.png"]:
+            z.write(os.path.join(PACK, name), "jialichuang/" + name)
+    os.replace(archive + ".tmp", archive)
     print(f"manifest: {len(rows)} files, {sum(r['bytes'] for r in rows) / 1e6:.1f} MB")
 
 

@@ -276,7 +276,7 @@ class View:
     def __init__(self, board, slug=""):
         self.board, self.slug = board, slug
         self.layers = board.GetCopperLayerCount()
-        self.stack = Stack(self.layers, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()))
+        self.stack = Stack(self.layers, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()), slug)
         self.index = {board.GetLayerID(n): i for i, n in enumerate(self.stack.names)}
         self.planes = Planes(board, self.stack)
         self.pads, self._class_w = {}, {}
@@ -305,6 +305,19 @@ class View:
                 s = Seg(self.index[t.GetLayer()], (a.x / 1e6, a.y / 1e6), (b.x / 1e6, b.y / 1e6), pcbnew.ToMM(t.GetWidth()))
                 if s.len > 0:
                     self.segs.setdefault(net, []).append(s)
+        # Adjacent laser shots on one axis form a single electrical transition. Measuring
+        # them separately would miss delay, reference changes and the return path.
+        for net, vias in self.vias.items():
+            merged = []
+            for v in sorted(vias, key=lambda v: (v.x, v.y, v.top)):
+                prev = merged[-1] if merged else None
+                if prev and (prev.x, prev.y, prev.bot) == (v.x, v.y, v.top):
+                    prev.bot = v.bot
+                    prev.drill = min(prev.drill, v.drill)
+                    prev.dia = min(prev.dia, v.dia)
+                else:
+                    merged.append(v)
+            self.vias[net] = merged
         self.returns = [(v, v.net) for vs in self.vias.values() for v in vs]
 
     def name(self, li):
@@ -1355,7 +1368,7 @@ def width_table(slug, layers, thickness):
     """The class widths tools/kicad.py gives one board, layer by layer: (class, target, layer, kind of
     line, width, the impedance it gives by the IPC-2141 forms, by Hammerstad-Jensen on an outer layer
     or None, and whether the width is the fabricator's minimum because the target wants less)."""
-    st = Stack(layers, thickness)
+    st = Stack(layers, thickness, slug)
     planes = PLANES.get(slug) or {st.names[1]: "", st.names[-2]: ""}
     idx = {st.names.index(n) for n in planes}
     h, er, gap = IMPEDANCE[layers]
@@ -1658,7 +1671,7 @@ def main(argv):
               f"{sum(r['kind'] == 'power' for r in rows)} rails: {f} FAIL, {w} WARN, {i} INFO")
     if not argv:                                              # a partial run must not replace the full record
         buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=CSV_FIELDS)
+        w = csv.DictWriter(buf, fieldnames=CSV_FIELDS, lineterminator="\n")
         w.writeheader()
         w.writerows(rows_all)
         atomic_write(os.path.join(ROOT, "routed", "si.csv"), buf.getvalue())

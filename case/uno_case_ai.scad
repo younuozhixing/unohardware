@@ -60,6 +60,24 @@ module openings() {
             hole_x(o[0] == "x0" ? X0 - 1 : BW + C - 0.02, o[1], o[2], o[3], o[4], o[7], o[5]);
         else                                                       // from outside the long wall, through it, into the cavity
             hole_y(o[1], o[0] == "y0" ? Y0 - 1 : Y1 + 1 - (WS + 2.2), o[2], o[3], o[4], o[7], WS + 2.2);
+    // shallow, rounded port bezels: a visual alignment cue and a lead-in for the cable boot,
+    // but intentionally less than one fifth of the wall thickness so strength is unchanged
+    for (o = PORTS)
+        if (o[0] == "x0" || o[0] == "x1")
+            hole_x(o[0] == "x0" ? X0 - 0.01 : X1 - 0.3 - 0.01, o[1], o[2],
+                   o[3] + 1.2, o[4] + 0.8, min(1.6, o[4] / 2 - 0.25), 0.3 + 0.02);
+        else
+            hole_y(o[1], o[0] == "y0" ? Y0 - 0.01 : Y1 + 0.01, o[2],
+                   o[3] + 1.2, o[4] + 0.8, min(1.6, o[4] / 2 - 0.25), 0.3 + 0.02);
+    // recessed UNO identity badge, mirrored on both long walls; it is cut, not printed-on,
+    // so the mark survives a dark shell and remains machinable in the same setup
+    for (badge = [[Y0 - 0.01, -90], [Y1 + 0.01, 90]])
+        translate([CX, badge[0], 3.8000000000000003]) rotate([badge[1], 0, 0]) linear_extrude(0.25 + 0.02)
+            difference() {
+                rr(18.0, 4.2, 1.0);
+                text("UNO", size = 2.5, font = "DejaVu Sans:style=Bold", spacing = 0.5,
+                     halign = "center", valign = "center");
+            }
     for (y = [Y0 - 1, BH + C - 0.2])                               // 60-way flat cables, one slot per long wall
         hole_y(CX, y, ZC - 1.25, BW - 8, 2.1, 0.9, WS + 1.2);
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug

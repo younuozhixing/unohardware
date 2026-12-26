@@ -18,16 +18,17 @@ route:         ## autoroute the generated boards into routed/ (Freerouting 1.9.0
 tune:          ## match the differential pairs of the routed boards; results in routed/pairs.csv
 	$(KIPY) -B tools/tune_pairs.py
 
-release:       ## gate the routed boards for fabrication (routing, rule check, pairs, DFM, no FAIL in make si); writes fab/release/<board>/ or refuses
+release: si    ## gate the routed boards for fabrication (routing, rule check, pairs, DFM, no FAIL in fresh SI audit); writes fab/release/<board>/ or refuses
 	$(KIPY) -B tools/fab_release.py
 
 packs: release  ## copy each released board's gerbers, SMT BOM and placement file into jialichuang/<board>/
-	for b in $(BOARDS); do \
+	set -e; for b in $(BOARDS); do \
 	  cp fab/release/$$b/$${b}_gerbers.zip fab/release/$$b/$${b}_JLC_BOM.csv fab/release/$$b/$${b}_JLC_CPL.csv jialichuang/$$b/; \
+	  cp fab/release/$$b/README.md jialichuang/$$b/$${b}_工艺说明.md; \
 	done
 	python3 tools/packs.py
 
-manifest:      ## rewrite jialichuang/MANIFEST.csv and SHA256SUMS from the files present
+manifest:      ## rebuild the manifest, checksums and jialichuang.zip handoff from the files present
 	python3 tools/packs.py
 
 manual:        ## rebuild the 嘉立创 manual PDF from 用户手册.md (needs pandoc and xelatex)

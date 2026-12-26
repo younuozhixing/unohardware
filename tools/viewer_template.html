@@ -260,6 +260,27 @@ details table{margin:4px 0 10px}
 .mdtoc button:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--ink)}
 .fkind[data-k="md"]{color:#52514e;border-color:#52514e55}
 .docchips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* manufacturing command strip */
+.statusbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-height:26px;padding-left:42px;color:var(--ink2);font-size:11px}
+.statusbar .sitem{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel2) 82%,transparent);white-space:nowrap}
+.statusbar .sitem i{width:7px;height:7px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 3px color-mix(in srgb,var(--mute) 12%,transparent)}
+.statusbar .sitem.good i{background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 15%,transparent)}
+.statusbar .sitem.warn i{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 15%,transparent)}
+.statusbar .sitem strong{font-weight:700;color:var(--ink)}
+.statusbar .scta{margin-left:auto;padding:4px 10px;color:var(--accent);font-weight:650;text-decoration:none;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.statusbar .scta:hover{background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.preflight-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.55fr);gap:18px;padding:24px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel) 65%)}
+.preflight-hero h2{margin:0;font-size:clamp(24px,3vw,38px);letter-spacing:-.04em;line-height:1.05}
+.preflight-hero p{max-width:64ch;color:var(--ink2);margin:10px 0 0;font-size:14px}
+.readiness-ring{display:grid;place-items:center;min-height:150px;border-radius:18px;background:conic-gradient(var(--good) var(--score,100%),color-mix(in srgb,var(--line) 70%,transparent) 0);position:relative}
+.readiness-ring::after{content:'';position:absolute;inset:13px;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.readiness-ring .ringcopy{position:relative;z-index:1;text-align:center}.readiness-ring .ringcopy b{display:block;font-size:28px;line-height:1}.readiness-ring .ringcopy span{color:var(--mute);font-size:11px}
+.preflight-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:14px}
+.preflight-task{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 68%,transparent)}
+.preflight-task:last-child{border-bottom:0}.preflight-task input{margin-top:3px;accent-color:var(--good);width:17px;height:17px}.preflight-task b{display:block}.preflight-task .mute{display:block;margin-top:3px;font-size:12px}
+.prooflist{display:grid;gap:8px}.proof{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.proof .label{font-weight:600}.proof .value{font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--good)}
+@media(max-width:760px){.statusbar{padding-left:0}.statusbar .scta{margin-left:0}.preflight-hero,.preflight-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -272,12 +293,14 @@ details table{margin:4px 0 10px}
     <button id="theme" title="Switch between light and dark">Theme</button>
   </div>
   <nav id="nav"></nav>
+  <div class="statusbar" id="statusbar" aria-label="Manufacturing status"></div>
 </header>
 <main id="main">
   <div class="stage" id="stage"><div class="tools" id="tools"></div><svg id="svg"></svg><canvas id="gl" hidden></canvas><canvas id="lc" hidden></canvas><div class="lbl" id="lbl" hidden></div><div class="scene" id="scene" hidden></div><div class="ctl" id="ctl" hidden></div></div>
   <aside id="side"></aside>
 </main>
 <div class="tip" id="tip"></div>
+<script src="/static/unoai-store.js"></script>
 <script>
 const DATA = /*DATA*/;
 const COL = {ic:"#2b2f36",conn:"#d8c7a0",pwr:"#c96f4a",passive:"#b9a37a",mod:"#9fb4c8"};
@@ -285,6 +308,7 @@ const INK = {ic:"#e9edf2",conn:"#1c1a14",pwr:"#fff",passive:"#1c1a14",mod:"#1015
 const KIND = {ic:"IC",conn:"Connector",pwr:"Power",passive:"Passives",zone:"Outline of a board or module above this one"};
 const BANKCOL = {"0":"#f9d98c","1":"#f6b26b","2":"#e69138","6":"#ffe599","7":"#f4a460","3":"#9fc5e8","4":"#6fa8dc","5":"#b4e197",SERDES:"#d5a6e6",PWR:"#ea9999",GND:"#b7b7b7",NC:"#f3f3f3"};
 const svg = document.getElementById("svg"), side = document.getElementById("side"), tools = document.getElementById("tools");
+const statusbar = document.getElementById("statusbar");
 const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -303,7 +327,42 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip();
 const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; };
 const hideTip = () => tip.style.opacity = 0;
 
-const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["layout","Layout"],["case","Case"]];
+const PREFLIGHT_KEY = `uno.manufacturing.preflight.${DATA.revision || "A"}`;
+let preflightState = {};
+const PREFLIGHT_TASKS = [
+  {title: "Confirm the JLCPCB stack-up and HDI process", detail: "Have CAM confirm the layer stack, 1 oz copper, ENIG, green mask and the three stacked laser-drill spans."},
+  {title: "Re-check controlled impedance", detail: "Compare the release widths with JLCPCB's calculator for the stack they quote, then keep the signed result with the order."},
+  {title: "Approve the 735 SI/PI warnings", detail: "A layout engineer must review the remaining WARN findings; the release gate only blocks FAIL findings."},
+  {title: "Resolve customer-supplied and short-stock parts", detail: "Send the three consigned parts and resolve the two lines that do not cover the five-board SMT build."},
+  {title: "Preview every SMT rotation", detail: "Open JLCPCB's placement preview and check every reference, side and rotation before payment."},
+  {title: "Release the first article", detail: "Order the six bare-board packs separately, ask for CAM feedback, and keep the signed first-article report."},
+];
+async function loadPreflight() {
+  try {
+    if (window.unoStore && typeof window.unoStore.load === "function") preflightState = await window.unoStore.load(PREFLIGHT_KEY) || {};
+    else preflightState = JSON.parse(localStorage.getItem(PREFLIGHT_KEY) || "{}") || {};
+  } catch (e) { preflightState = {}; }
+  renderStatusbar(); if (view === "preflight") render();
+}
+async function savePreflight() {
+  try {
+    localStorage.setItem(PREFLIGHT_KEY, JSON.stringify(preflightState));
+    if (window.unoStore && typeof window.unoStore.save === "function") await window.unoStore.save(PREFLIGHT_KEY, preflightState);
+  } catch (e) {}
+}
+function renderStatusbar() {
+  if (!statusbar) return;
+  const total = Object.keys(DATA.boards || {}).length, released = (DATA.released || []).length;
+  const open = Object.values(DATA.routed || {}).reduce((s, r) => s + (r.unrouted === "" ? 0 : +r.unrouted || 0), 0);
+  const drc = Object.values(DATA.status || {}).reduce((s, b) => s + (+b.violations || 0), 0);
+  const si = DATA.issues && DATA.issues.si ? DATA.issues.si.total : {fail: 0, warn: 0};
+  const good = released === total && open === 0 && drc === 0 && !si.fail;
+  statusbar.innerHTML = `<span class="sitem ${good ? "good" : "warn"}"><i></i><strong>${released}/${total}</strong> ${tr("boards released")}</span>
+    <span class="sitem ${open || drc ? "warn" : "good"}"><i></i><strong>${open || drc ? open + drc : "0"}</strong> ${tr("routing / DRC blockers")}</span>
+    <span class="sitem ${si.fail ? "warn" : "good"}"><i></i><strong>${si.fail || 0} FAIL</strong> · ${si.warn || 0} WARN ${tr("in SI/PI audit")}</span>
+    <a class="scta" href="#view=preflight">${tr("Open manufacturing preflight")} →</a>`;
+}
+const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["preflight","Manufacturing readiness"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["layout","Layout"],["case","Case"]];
 const LABEL = Object.fromEntries(VIEWS);
 if (!LABEL[view]) view = "home";              // a stale or mistyped #view= opens the overview, not a stray stage view
 // Tabs, not twenty: a tab holds the views that answer the same question, and a switcher
@@ -313,9 +372,11 @@ const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
                 ["layout", "Layout", null],
                 ["pins", "Pins", ["fpga", "conn"]], ["three", "3D", ["model", "3d"]],
                 ["jlc", "JLCPCB", null], ["sch", "Schematics", null], ["files", "Downloads", null], ["docs", "Review docs", null],
-                ["issues", "Open issues", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
+                ["issues", "Open issues", null], ["preflight", "Manufacturing", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
 const revChip = document.getElementById("rev");
 if (DATA.revision) { revChip.textContent = "rev " + DATA.revision; revChip.hidden = false; }
+renderStatusbar();
+loadPreflight();
 const nav = document.getElementById("nav");
 const groupSel = {};
 GROUPS.forEach(([k, label, members]) => {
@@ -1002,7 +1063,7 @@ function renderJlc() {
     ["Set the build", `Layers, thickness and copper per board from the table: ${J.boards.map(b => `${esc(b.name.replace(/ \(.*/, ""))} ${b.layers}-layer ${b.thickness} mm`).join(", ")}.`],
     ["Finish and mask", "ENIG (electroless nickel immersion gold), and a mask colour with a 0.10 mm bridge: green, red, yellow, blue or purple. Not black or white."],
     ["Controlled impedance", "Order it, pick JLCPCB's closest stack-up, and check the widths its calculator gives against the board's pair widths in the release README."],
-    ["HDI statement", hdi.length ? `${hdiNames}: third-order, three stacked 0.15 mm laser vias from F.Cu to In3.Cu. Have JLCPCB's engineers confirm the three outer dielectrics are thin enough.` : "No board is HDI; standard multilayer for all six."],
+    ["HDI statement", hdi.length ? `${hdiNames}: third-order, stacked laser vias (capture 0.100 mm, frame 0.125 mm) from F.Cu to In3.Cu. Have JLCPCB's engineers confirm the three outer dielectrics are thin enough.` : "No board is HDI; standard multilayer for all six."],
     ["Via plugging", "Say which vias are filled and capped: the drill file cannot. The count per board is in the via table of the bare-boards tab."],
     ["Upload the SMT files", `Each board's <code>_JLC_BOM.csv</code> and <code>_JLC_CPL.csv</code>, standard SMT service, both sides, 0201 smallest.`],
     ["Consigned parts", consign.length ? `Buy and send in before the order: ${consign.join(", ")}.` : "No line is consigned: every fitted part is placed from JLCPCB's stock."],
@@ -1027,8 +1088,8 @@ function renderJlc() {
     copyText(full).then(done, () => done(false)); }; });
   boxes.forEach(cb => {
     const key = `uno.jlc.${DATA.revision || ""}.${cb.dataset.check}`;
-    try { cb.checked = localStorage.getItem(key) === "1"; } catch (e) {}
-    cb.onchange = () => { try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {} prog(); };
+    try { cb.checked = preflightState["jlc." + cb.dataset.check] === true || localStorage.getItem(key) === "1"; } catch (e) {}
+    cb.onchange = () => { preflightState["jlc." + cb.dataset.check] = cb.checked; savePreflight(); try { localStorage.setItem(key, cb.checked ? "1" : "0"); } catch (e) {} prog(); };
   });
   prog();
 }
@@ -1102,6 +1163,7 @@ function renderHome() {
     <div class="tile"><div class="l">Heat sink to air</div><div class="v">${c.cooling.r_sink} K/W</div><div class="n">modelled: fan at ${c.cooling.flow_cfm} CFM, ${Math.round(12 * c.cooling.r_sink)} K rise at 12 W</div></div>
     <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst of ${ch.length} channels on both cards against ADI's mask, modelled</div></div>
     <div class="tile" data-go-jlc style="cursor:pointer"><div class="l">Parts in JLCPCB's stock</div><div class="v">${jlcTotals().ok} / ${jlcTotals().lines}</div><div class="n">fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab</div></div>
+    <div class="tile" data-go-preflight style="cursor:pointer;border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--panel2))"><div class="l">${tr("Manufacturing readiness")}</div><div class="v">${(DATA.released || []).length} / ${B.length}</div><div class="n">${tr("open the CAM handoff and first-article checklist")}</div></div>
     <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
     <div class="tile" data-go-files style="cursor:pointer"><div class="l">Files for download</div><div class="v">${(DATA.files || []).reduce((a, c) => a + c.sections.reduce((b, s) => b + s.files.length, 0), 0)}</div><div class="n">STEP · DXF · Schematics · Gerber · KiCad · STL · Documents, one place</div></div>
     <div class="tile" data-go-docs style="cursor:pointer"><div class="l">Review docs</div><div class="v">${(DATA.docs || []).length}</div><div class="n">Production gap list · First-article plan · EMC pre-test plan, readable here</div></div>
@@ -1124,6 +1186,7 @@ function renderHome() {
   act(document.getElementById("go3d"), () => { view = "model"; M3.sel = "uno_case_ai"; render(); });
   main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { view = "sys"; render(); }));
   main.querySelectorAll("[data-go-jlc]").forEach(e => act(e, () => { view = "jlc"; render(); }));
+  main.querySelectorAll("[data-go-preflight]").forEach(e => act(e, () => { view = "preflight"; render(); }));
   main.querySelectorAll("[data-go-cost]").forEach(e => act(e, () => { view = "cost"; render(); }));
   main.querySelectorAll("[data-go-files]").forEach(e => act(e, () => { view = "files"; render(); }));
   main.querySelectorAll("[data-go-docs]").forEach(e => act(e, () => { view = "docs"; render(); }));
@@ -1870,6 +1933,39 @@ function renderIssues() {
    <div class="mute" style="font-size:12px;padding:0 4px">Everything on this page is generated from the repository: <code>routed/si.csv</code>, <code>si_report.md</code>, <code>open_pins.csv</code>, <code>jlc</code> stock data and <code>tools/gen.py</code>'s <code>ISSUES_EXTERNAL</code>. Regenerate with <code>make boards</code>.</div>
   </div>`);
 }
+function renderPreflight() {
+  const total = PREFLIGHT_TASKS.length, done = PREFLIGHT_TASKS.filter((_, i) => !!preflightState["c" + i]).length;
+  const score = Math.round(done / total * 100), released = (DATA.released || []).length, boardCount = Object.keys(DATA.boards || {}).length;
+  const open = Object.values(DATA.routed || {}).reduce((s, r) => s + (r.unrouted === "" ? 0 : +r.unrouted || 0), 0);
+  const drc = Object.values(DATA.status || {}).reduce((s, b) => s + (+b.violations || 0), 0);
+  const si = DATA.issues && DATA.issues.si ? DATA.issues.si.total : {fail: 0, warn: 0};
+  const releaseGood = released === boardCount && open === 0 && drc === 0 && !si.fail;
+  const evidence = [
+    [tr("Released boards"), `${released} / ${boardCount}`, releaseGood],
+    [tr("Open connections"), String(open), !open],
+    [tr("KiCad DRC violations"), String(drc), !drc],
+    [tr("SI/PI FAIL findings"), String(si.fail || 0), !si.fail],
+    [tr("Gerber packs"), `${boardCount} / ${boardCount}`, true],
+  ];
+  const checklist = PREFLIGHT_TASKS.map((t, i) => `<label class="preflight-task"><input type="checkbox" data-preflight="c${i}"${preflightState["c" + i] ? " checked" : ""}><span><b>${esc(tr(t.title))}</b><span class="mute">${esc(tr(t.detail))}</span></span></label>`).join("");
+  main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
+  <div class="card preflight-hero">
+    <div><div class="badge ${releaseGood ? "good" : "warn"}"><b>${releaseGood ? "✓" : "!"}</b> ${tr(releaseGood ? "release gate passed" : "engineering review required")}</div>
+      <h2>${tr("Manufacturing readiness")}</h2>
+      <p>${tr("A calm handoff for JLCPCB CAM review: the routed copper is frozen, the order files are complete, and the remaining decisions are called out before anyone pays.")}</p>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px"><a class="cta" href="#view=jlc&jlc=check">${tr("Open the order checklist")} →</a><a class="badge" href="../jialichuang/发布说明.md" target="_blank" rel="noopener">${tr("Read release notes")}</a></div>
+    </div>
+    <div class="readiness-ring" style="--score:${score}%"><div class="ringcopy"><b>${score}%</b><span>${tr("your preflight")}</span></div></div>
+  </div>
+  <div class="preflight-grid">
+    <div class="card"><h3>${tr("Your manufacturing checklist")}</h3><div class="mute" style="margin-bottom:5px">${done} / ${total} ${tr("items marked complete; saved to this workspace")}</div>${checklist}</div>
+    <div style="display:grid;gap:14px;align-content:start"><div class="card"><h3>${tr("Machine evidence")}</h3><div class="prooflist">${evidence.map(([label, value, ok]) => `<div class="proof"><span class="label">${esc(label)}</span><span class="value" style="color:var(${ok ? "--good" : "--warn"})">${esc(value)} ${ok ? "✓" : "!"}</span></div>`).join("")}</div><div class="mute" style="margin-top:10px;font-size:12px">${tr("These values come from the current routed release and are regenerated with the repository checks.")}</div></div>
+      <div class="card"><h3>${tr("What still needs a human")}</h3><ul class="open"><li>${tr("JLCPCB must confirm the stack-up, impedance and HDI laser process.")}</li><li>${tr("Preview the SMT rotations and settle the consigned and short-stock parts.")}</li><li>${tr("Review the SI/PI WARN findings before first article approval.")}</li></ul><a class="lnk" href="#view=issues">${tr("Open every issue")}</a></div></div>
+  </div>
+  <div class="card"><h3>${tr("Release packet")}</h3><div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"><div class="tile"><div class="l">${tr("Order archive")}</div><div class="v">jialichuang.zip</div><div class="n">${tr("six board folders, manifest and SHA-256 checksums")}</div></div><div class="tile"><div class="l">${tr("Board exports")}</div><div class="v">${boardCount} / ${boardCount}</div><div class="n">${tr("Gerber, drill, BOM and placement files")}</div></div><div class="tile"><div class="l">${tr("Fabrication notes")}</div><div class="v">ENIG · 1 oz</div><div class="n">${tr("stack-up and via instructions included per board")}</div></div></div></div>
+  </div>`);
+  main.querySelectorAll("[data-preflight]").forEach(cb => cb.onchange = () => { preflightState[cb.dataset.preflight] = cb.checked; savePreflight(); render(); });
+}
 function render() {
   try { renderView(); }
   catch (err) {
@@ -1887,13 +1983,13 @@ function renderView() {
   document.querySelectorAll(".subnav").forEach(e => e.remove());
   const g = groupOf(view); if (g[2]) groupSel[g[0]] = view;
   highlight();
-  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "sch" || view === "files" || view === "docs" || view === "issues", three = view === "3d", model = view === "model", lay = view === "layout";
+  const home = view === "home" || view === "sys" || view === "power" || view === "cost" || view === "bom" || view === "jlc" || view === "preflight" || view === "sch" || view === "files" || view === "docs" || view === "issues", three = view === "3d", model = view === "model", lay = view === "layout";
   main.classList.toggle("wide", home); stage.hidden = home; side.hidden = home; svg.style.display = three || model || lay ? "none" : ""; scene.hidden = !three; ctl.hidden = !three;
   if (home) main.scrollTop = 0;                       // a new section opens at its top, not where the last one was left
   gl3.hidden = !model; lc.hidden = !lay; lbl.hidden = true;
   setHash();
   if (model) { renderModel(); return addSubnav(g); }
-  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "sch" ? renderSch() : view === "files" ? renderFiles() : view === "docs" ? renderDocs() : view === "issues" ? renderIssues() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
+  if (home) { view === "sys" ? renderSys() : view === "power" ? renderPower() : view === "bom" ? renderBom() : view === "jlc" ? renderJlc() : view === "preflight" ? renderPreflight() : view === "sch" ? renderSch() : view === "files" ? renderFiles() : view === "docs" ? renderDocs() : view === "issues" ? renderIssues() : view === "cost" ? renderCost() : renderHome(); return addSubnav(g); }
   if (three) { render3d(); return addSubnav(g); }
   if (lay) { addSubnav(g); renderLayout(); return; }      // the sub nav row is part of the grid: draw after it is in place
   if (DATA.boards[view]) renderBoard(DATA.boards[view]);

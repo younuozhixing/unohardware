@@ -1,24 +1,22 @@
-# uno_capture: order pack (工艺说明)
+# uno_capture: 工艺说明 / prototype CAM review
+
+12 层，1.2 mm，内外层均 1 oz，沉金、绿油。三阶 HDI。L1–L2、L2–L3、L3–L4 分层激光钻孔，电镀填平，叠孔对位。孔径 0.1 mm。内层文件标记 Buried 仍为激光孔，不可改为机械埋孔。各层孔数可不同，按各自钻带加工。请先确认叠层、极限线距、盘中孔与阻抗。
+本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/uno_capture.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
 no unconnected nets, no rule-check error, every differential pair matched or waived, the
 DFM checks below, and no FAIL in the signal- and power-integrity audit (`make si`). The exact
 command that wrote this directory is `make release`.
 
-The last two connections, CAN9_H and CAN8_T at the CAN termination row, are closed: the close's
-rip search re-routed the nets in the way (+1V8, the CSI clock and data sides, CAN and CFG lines)
-and kept each step only where the rule check stayed clean and the open count fell. The hand-finish
-list and the hand-off notes from when they were open are kept in `hand-finish-record/`, beside the
-previous route's history; nothing there is an order.
-
-
 ## What the board was checked against
 
 | Check | Limit |
 |---|---|
 | Copper from board edge | 0.25 mm |
+| Track / space design floor | 0.075 mm HDI (2.95 mil; confirm extreme process) |
+| Pad to track design floor | 0.09 mm; review gaps below 0.10 mm with CAM |
 | Via and pad annular ring | >= 0.05 mm |
-| Drill diameter | 0.15 to 6.3 mm (blind vias 0.075 mm on the HDI boards) |
+| Drill diameter | 0.15 to 6.3 mm through; HDI laser 0.075 to 0.125 mm |
 | Solder-mask sliver | >= 0.1 mm |
 | Smallest pasted pad | 0.15 mm |
 | Differential-pair skew | <= 0.15 mm |
@@ -34,9 +32,9 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | F.Cu | signal, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.07 |
 | In1.Cu | ground plane, 1 oz | 0.035 |
-| core | FR-4 | 0.0711111 |
+| prepreg | Er 4.2 | 0.0711111 |
 | In2.Cu | signal, 1 oz | 0.035 |
-| core | FR-4 | 0.0711111 |
+| prepreg | Er 4.2 | 0.0711111 |
 | In3.Cu | signal, 1 oz | 0.035 |
 | core | FR-4 | 0.0711111 |
 | In4.Cu | ground plane, 1 oz | 0.035 |
@@ -48,9 +46,9 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | In7.Cu | ground plane, 1 oz | 0.035 |
 | core | FR-4 | 0.0711111 |
 | In8.Cu | signal, 1 oz | 0.035 |
-| core | FR-4 | 0.0711111 |
+| prepreg | Er 4.2 | 0.0711111 |
 | In9.Cu | signal, 1 oz | 0.035 |
-| core | FR-4 | 0.0711111 |
+| prepreg | Er 4.2 | 0.0711111 |
 | In10.Cu | signal, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.07 |
 | B.Cu | signal, 1 oz | 0.035 |
@@ -59,23 +57,24 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Kind | Count |
 |---|---|
-| blind F.Cu to In3.Cu, 0.25 mm land, 0.15 mm drill | 74 |
-| blind F.Cu to In3.Cu, 0.25 mm land, 0.15 mm drill, filled and capped | 40 |
-| through, 0.25 mm land, 0.15 mm drill | 990 |
-| through, 0.25 mm land, 0.15 mm drill, filled and capped | 5 |
-| through, 0.45 mm land, 0.2 mm drill | 37 |
+| blind F.Cu to In1.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 90 |
+| blind In1.Cu to In2.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 90 |
+| blind In2.Cu to In3.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 104 |
+| through, 0.25 mm land, 0.15 mm drill | 986 |
+| through, 0.25 mm land, 0.15 mm drill, filled and capped | 10 |
+| through, 0.45 mm land, 0.2 mm drill | 36 |
 | through, 0.45 mm land, 0.2 mm drill, filled and capped | 1 |
 
-**120 of these are filled and capped, or blind: say so on the order.** The drill files do not.
+**295 of these are filled and capped, or blind: say so on the order.** The drill files do not.
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `uno_capture-*.gtl` ... | copper, one file per layer, plus mask, paste, silk and the board edge |
-| `uno_capture-PTH.drl`, `uno_capture-NPTH.drl` | plated and non-plated drill files, Excellon |
+| `uno_capture-*.drl` | Excellon PTH, NPTH and front-in1, in1-in2, in2-in3 laser files |
 | `uno_capture-job.gbrjob` | the Gerber job file: layer order and stack reference |
-| `uno_capture_gerbers.zip` | the gerbers and both drill files, as 嘉立创's PCB order takes them |
+| `uno_capture_gerbers.zip` | Gerbers and all drill files; keep the ZIP intact |
 | `uno_capture_JLC_BOM.csv` | 嘉立创's SMT bill of materials: Comment, Designator, Footprint, LCSC Part # |
 | `uno_capture_JLC_CPL.csv` | 嘉立创's placement file, the parts of that BOM only |
 | `uno_capture_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
@@ -97,24 +96,15 @@ These lines need attention before the SMT order; every other fitted line is plac
 | Amphenol F32Q-1A7H1-11060 | 2 | C3169740 | 9 | stock does not cover 5 boards |
 | TI TCAN1046AVDYYRQ1 | 5 | C3233845 | 234 | covers this order of 5 boards, but under 20 orders' worth is left |
 | TI SN74LV8T245RKSR | 4 | C20345800 | 20 | covers this order of 5 boards, but under 20 orders' worth is left |
-| Lattice LFCPNX-100-9CBG256I | 1 | - | 0 | not stocked: buy it and send it in (客供料) before the SMT order. not stocked, as the whole 256-ball family is at 嘉立创: bought from a Lattice distributor and consigned |
+| Lattice LFCPNX-100-9CBG256I | 1 | - | 0 | not stocked: buy it and send it in (客供料) before the SMT order. not stocked, as the whole 256-ball family is at JLCPCB: bought from a Lattice distributor and consigned |
 
 ## Ordering at 嘉立创 (JLCPCB)
 
-- **PCB:** upload the Gerbers and both drill files (or the whole directory zipped). The numbers in
-  the table above are 嘉立创's published capability for multilayer FR4, read on 29 Nov 2026 from
-  `jlc.com/portal/vtechnology.html`: 0.09 mm track and space, 0.15 mm drill in a 0.25 mm land,
-  0.20 mm between hole edges, 0.45 mm between two plug-in holes, 0.20 mm from copper to a
-  routed edge.
+- **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
+  [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
+  fine-pitch pad clearances and for the exact stack before committing to a build.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
-- **HDI:** `uno_capture` and `uno_som` carry blind F.Cu-to-In3.Cu vias, 0.15 mm in a 0.25 mm
-  land. 嘉立创's HDI service makes blind vias by laser, 0.075 to 0.15 mm, plated shut, one
-  dielectric at a time, on boards of one to three build-up steps (一二三阶; read 30 Nov 2026). A
-  via from F.Cu to In3.Cu crosses three dielectrics, so these two are **third-order (三阶) boards:
-  three stacked laser vias**, not one mechanical drill. Say so on the order, and have 嘉立创's
-  engineers confirm the stack-up: each of the three outer dielectrics has to be thin enough for
-  a 0.15 mm laser via, which the stack-up in this README assumes and does not prove.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
   ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
   purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
@@ -141,11 +131,11 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 ## Still the buyer's job
 
-The release proves the bare board *can* be built to these rules. It does not place the order:
+This is a local design check, not factory acceptance or a purchase order:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 130 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 128 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

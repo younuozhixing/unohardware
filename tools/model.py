@@ -383,11 +383,11 @@ class Stack:
     thickness, and the dielectric between any two layers. Every dielectric takes the Er of
     IMPEDANCE; the stack gives the cores none of their own."""
 
-    def __init__(self, layers, thickness):
+    def __init__(self, layers, thickness, slug=""):
         self.layers, self.er = layers, IMPEDANCE[layers][1]
         self.names, self.top, self.cu = [], [], []
         z = 0.0
-        for name, _, t in stackup(layers, thickness):
+        for name, _, t in stackup(layers, thickness, slug):
             if name.endswith(".Cu"):
                 self.names.append(name)
                 self.top.append(z)
@@ -456,7 +456,7 @@ PLANES = {
 }
 
 
-def stackup(layers, thickness):
+def stackup(layers, thickness, slug=""):
     """Assumed layer stack for a board, as (layer, role, thickness mm). Copper is 1 oz (35 um), the
     outer dielectric is IMPEDANCE[layers][0], and the cores make up whatever is left of the board
     thickness. A fabricator's own stack-up replaces this."""
@@ -475,8 +475,12 @@ def stackup(layers, thickness):
         out.append((name, roles[i] + ", 1 oz", 0.035))
         if i < len(names) - 1:
             outer = i in (0, pairs - 1)                         # the outer dielectric sets the trace impedance
-            out.append(("prepreg" if outer else "core", f"Er {IMPEDANCE[layers][1]}" if outer else "FR-4",
-                        prepreg if outer else inner))
+            # Symmetric build-up; one laser shot per dielectric, depth/drill <= 0.8.
+            height = prepreg if outer else inner
+            if slug == "uno_som" and layers == 8 and not outer:
+                height = (pairs - 2) * inner - 0.4 if i == 3 else 0.1
+            buildup = outer or (slug in ("uno_som", "uno_capture") and min(i, pairs - 1 - i) < 3)
+            out.append(("prepreg" if buildup else "core", f"Er {IMPEDANCE[layers][1]}" if buildup else "FR-4", height))
     total = sum(t for _, _, t in out)
     if abs(total - thickness) > 0.02:
         err(f"{layers}-layer stack adds up to {total:.3f} mm, not {thickness}")

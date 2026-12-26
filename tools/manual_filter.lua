@@ -13,11 +13,14 @@ local widths = {
   [3] = {0.18, 0.34, 0.48},
   [4] = {0.22, 0.20, 0.22, 0.36},
   [5] = {0.30, 0.24, 0.10, 0.05, 0.31},
-  [6] = {0.13, 0.09, 0.24, 0.10, 0.23, 0.21},
+  [6] = {0.20, 0.06, 0.14, 0.19, 0.10, 0.31},
 }
 
 function Table(tbl)
   local w = widths[#tbl.colspecs]
+  if #tbl.colspecs == 6 and pandoc.utils.stringify(tbl.head.rows[1].cells[2]) == "子文件夹" then
+    w = {0.15, 0.21, 0.14, 0.12, 0.15, 0.23}
+  end
   if w then
     for i = 1, #tbl.colspecs do
       tbl.colspecs[i] = {tbl.colspecs[i][1], w[i]}

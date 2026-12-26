@@ -71,3 +71,6 @@
 (rule "GMSL_50R on In8.Cu: 0.075 mm for its impedance over this stack-up"
   (condition "A.NetClass == 'GMSL_50R' && A.Layer == 'In8.Cu'")
   (constraint track_width (min 0.075mm) (opt 0.075mm)))
+(rule "JLC pad to track"
+  (condition "A.Type == 'Pad' && B.Type == 'Track'")
+  (constraint clearance (min 0.09mm)))

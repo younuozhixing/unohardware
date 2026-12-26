@@ -365,6 +365,15 @@ def test_stackup_adds_up(layers, thickness):
     assert stack[1][2] == model.IMPEDANCE[layers][0] == stack[-2][2]     # outer dielectric sets the impedance
 
 
+def test_jlc_hdi_stackups_use_single_dielectric_laser_steps():
+    """Third-order JLC microvias cross one dielectric each, with thickness <= drill * 0.8."""
+    for slug, layers, thickness, drill in (("uno_capture", 12, 1.2, 0.1), ("uno_som", 8, 1.2, 0.125)):
+        stack = model.stackup(layers, thickness, slug)
+        dielectric = [t for name, _, t in stack if not name.endswith(".Cu")]
+        assert abs(sum(t for _, _, t in stack) - thickness) < 1e-6
+        assert max(dielectric[:3] + dielectric[-3:]) <= drill * 0.8
+
+
 def test_too_thin_a_board_is_rejected():
     assert any("too thin" in e for e in new_errors(lambda: model.stackup(8, 0.5)))
 
@@ -524,6 +533,18 @@ def test_case_sizes(design, tmp_path, monkeypatch):
     web = case.VENT_PITCH - (case.VENT_H * 0.4226 + case.VENT_W * 0.9063)               # plastic left between slanted slots
     assert web >= 0.8 and (case.WALL_END - case.SCREW_PILOT) / 2 >= 1.0
     assert 0.55 <= case.guard_open() <= 1.0 and case.GUARD <= case.FIN - case.FAN_T     # the guard leaves air and the fan seat
+
+
+def test_case_geometry_validation_rejects_bad_fancy_details(monkeypatch):
+    """A malformed decorative/thermal constant must stop before OpenSCAD sees it."""
+    monkeypatch.setattr(case, "FIN_N", 3)
+    assert any("FIN_N" in e for e in case.validate_case_geometry())
+    monkeypatch.setattr(case, "FIN_N", 22)
+    monkeypatch.setattr(case, "GUARD_RINGS", (10.0, 26.0, 18.0))
+    assert any("guard rings" in e for e in case.validate_case_geometry())
+    monkeypatch.setattr(case, "GUARD_RINGS", (26.0, 18.0, 10.0))
+    monkeypatch.setattr(case, "BADGE_D", case.WALL_SIDE)
+    assert any("badge" in e for e in case.validate_case_geometry())
 
 
 def test_thin_end_wall_is_rejected(design, tmp_path, monkeypatch):
@@ -1775,7 +1796,7 @@ def test_the_viewer_routes_and_escapes_are_guarded():
         html = open(os.path.join(model.ROOT, "viewer", name), encoding="utf-8").read()
         data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
         assert isinstance(data, dict) and "boards" in data, name
-        assert "\\u003c" in html and html.count("</script>") == 1, name
+        assert "\\u003c" in html and html.count("</script>") == 2, name
     zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
     for s in ("复制失败", "未生成连接器数据", "未生成板卡数据"):
         assert s in zh, s
@@ -1804,7 +1825,7 @@ def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):
     released = {d for d in os.listdir(rel) if os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))} if os.path.isdir(rel) else set()
     assert j["build"] >= 1 and j["boards"]
     for b in j["boards"]:
-        stack = [(n, r, round(t, 4)) for n, r, t in model.stackup(b["layers"], model.PCB[b["slug"]])]
+        stack = [(n, r, round(t, 4)) for n, r, t in model.stackup(b["layers"], model.PCB[b["slug"]], b["slug"])]
         assert [tuple(r) for r in b["stack"]] == stack, b["slug"]
         assert b["finish"] == "ENIG" and b["cu_oz"] == 1, b["slug"]
         files = {f["what"]: f for f in b["files"]}
@@ -1912,6 +1933,17 @@ def test_the_release_via_table_is_read_out_of_the_readme(tmp_path, monkeypatch):
     assert gen.release_vias("uno_missing") == []
 
 
+def test_each_release_via_table_counts_every_physical_via():
+    """The CAM README must not under- or over-count the drills the routed board contains."""
+    order = ("uno_capture", "uno_compute", "uno_som", "uno_adp_hdmi", "uno_adp_gmsl12", "uno_adp_gmsl")
+    for slug in order:
+        rows = gen.release_vias(slug)
+        assert rows, slug
+        board = route.pcbnew.LoadBoard(os.path.join(model.ROOT, "routed", slug + ".kicad_pcb"))
+        physical = sum(1 for item in board.GetTracks() if item.Type() == route.pcbnew.PCB_VIA_T)
+        assert sum(count for _, count in rows) == physical, slug
+
+
 def test_the_stack_up_states_one_ounce_copper():
     """35 um of copper is one ounce. The order sheet and the release README must say so: half an
     ounce would ask 嘉立创 for half the copper the stack-up and the impedance widths assume."""
@@ -1926,6 +1958,20 @@ def test_the_viewer_has_a_jialichuang_tab_of_its_own():
     page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
     assert '["jlc", "JLCPCB", null]' in page
     assert '["build", "Build", ["bom", "cost"]]' in page
+
+
+def test_the_viewer_has_a_manufacturing_preflight_dashboard():
+    """The handoff viewer keeps a bilingual, persistent first-article checklist beside the JLCPCB
+    order sheet, so the buyer can see machine evidence and human sign-offs in one place."""
+    root = os.path.join(os.path.dirname(__file__), "..")
+    template = open(os.path.join(root, "tools", "viewer_template.html"), encoding="utf-8").read()
+    en = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    assert '["preflight","Manufacturing readiness"]' in template
+    assert "function renderPreflight()" in template and "PREFLIGHT_TASKS" in template
+    assert 'src="/static/unoai-store.js"' in template and "unoStore.save" in template
+    assert "Manufacturing readiness" in en and "制造就绪度" in zh
+    assert "renderPreflight" in en and "renderPreflight" in zh
 
 
 def test_the_site_copy_carries_the_order_files():
@@ -2028,7 +2074,7 @@ def test_the_viewer_has_an_open_issues_tab():
     assert iss["si"]["total"]["warn"] == sum(int(r["warn"] or 0) for r in rows)
     assert sum(k["warn"] for k in iss["si"]["kinds"]) == iss["si"]["total"]["warn"]
     codes = {k["code"]: k["warn"] for k in iss["si"]["kinds"]}
-    assert codes["STITCH"] == 85 and codes["VIA_ALONE"] == 240 and all(k["what"] for k in iss["si"]["kinds"])
+    assert codes["STITCH"] == 85 and codes["VIA_ALONE"] == 228 and all(k["what"] for k in iss["si"]["kinds"])
     assert len(iss["si"]["boards"]) == 6
     for b in iss["si"]["boards"]:
         assert sum(b["kinds"].values()) == b["warn"] + b["fail"], b["slug"]
@@ -2326,10 +2372,48 @@ def test_release_gate_dfm_checks_can_fail(monkeypatch):
     board = pcbnew.LoadBoard(_routed("uno_compute"))
     assert fab_release.dfm(board) == []
     for name, value, kind in (("MIN_ANNULAR", 0.2, "annular"), ("MIN_PASTE", 0.5, "paste"),
-                              ("MIN_EDGE", 5.0, "edge"), ("MIN_DRILL", 0.3, "drill")):
+                              ("MIN_EDGE", 5.0, "edge"), ("MIN_DRILL", 0.3, "drill"),
+                              ("MIN_MASK_SLIVER", 0.5, "mask")):
         monkeypatch.setattr(fab_release, name, value)
         assert kind in {what for what, _ in fab_release.dfm(board)}, kind
         monkeypatch.undo()
+    # A drill can wick solder from two adjacent pads even if its centre is between them.
+    vc = next(v for v in board.GetTracks() if v.Type() == pcbnew.PCB_VIA_T
+              and v.GetNetname() == "VCAM" and v.GetPosition() == pcbnew.VECTOR2I_MM(116.3, 115.5))
+    vc.SetCappingMode(pcbnew.CAPPING_MODE_NOT_CAPPED)
+    assert "via_in_pad" in {kind for kind, _ in fab_release.dfm(board)}
+
+
+def test_hdi_release_rejects_wrong_drill_and_uncapped_shots():
+    import fab_release
+    import pcbnew
+    board = pcbnew.LoadBoard(_routed("uno_som"))
+    assert fab_release.dfm(board) == []
+    shot = next(v for v in board.GetTracks() if v.Type() == pcbnew.PCB_VIA_T
+                and v.GetViaType() == pcbnew.VIATYPE_MICROVIA)
+    shot.SetDrill(pcbnew.FromMM(0.15))
+    shot.SetCappingMode(pcbnew.CAPPING_MODE_NOT_CAPPED)
+    issues = [msg for kind, msg in fab_release.dfm(board) if kind == "microvia"]
+    assert any("laser drill" in msg for msg in issues)
+    assert any("filled and capped" in msg for msg in issues)
+
+
+def test_hdi_release_requires_each_laser_file(tmp_path):
+    import fab_release
+    import pcbnew
+    import zipfile
+    slug = "uno_capture"
+    board = pcbnew.LoadBoard(_routed(slug))
+    with zipfile.ZipFile(os.path.join(model.ROOT, "jialichuang", slug, slug + "_gerbers.zip")) as pack:
+        pack.extractall(tmp_path)
+    fab_release.check_plot(tmp_path, board, slug)
+    laser = tmp_path / (slug + "-in2-in3.drl")
+    laser.write_text(laser.read_text().replace("C0.100", "C0.125"))
+    with pytest.raises(ValueError, match="bad laser hit"):
+        fab_release.check_plot(tmp_path, board, slug)
+    laser.unlink()
+    with pytest.raises(ValueError, match="missing or unexpected drill span"):
+        fab_release.check_plot(tmp_path, board, slug)
 
 
 def test_release_gate_names_every_reason(monkeypatch, tmp_path):

@@ -43,7 +43,7 @@ def _cli(args, timeout=1800):
     return done
 
 
-def drc_report(path):
+def drc_report(path, release=False):
     """{violation type: count} from KiCad's rule check of a board; the report replaces the old one
     beside the board in a single rename. A checker that writes nothing stops the caller with a
     sentence: an old report must not stand in for a check that never ran, and a run stopped while
@@ -51,14 +51,16 @@ def drc_report(path):
     report = path[:-10] + ".drc.json"
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "drc.json")
-        _cli([CLI, "pcb", "drc", "--format", "json", "--severity-error", "-o", out, path])
+        flags = ["--severity-all", "--refill-zones"] if release else ["--severity-error"]
+        _cli([CLI, "pcb", "drc", "--format", "json", *flags, "-o", out, path])
         if not os.path.exists(out):
             raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
         with open(out, encoding="utf-8") as f:
             text = f.read()
     atomic_write(report, text)
     kinds = {}
-    for v in json.loads(text).get("violations", []):
+    result = json.loads(text)
+    for v in result["violations"] + (result["unconnected_items"] if release else []):
         kinds[v["type"]] = kinds.get(v["type"], 0) + 1
     return kinds
 
@@ -80,12 +82,12 @@ THROUGH_DRILL = 0.15      # mm: the smallest hole 嘉立创 drills through, on a
 VIA_MIN = {12: 0.25, 10: 0.25, 8: 0.25, 4: 0.30}
 # The boards that keep the fine geometry, on 嘉立创's HDI service (read again 30 Nov 2026): 3/3 mil track
 # and space as standard and 2.7/2.7 mil at the extreme, so the 0.075 mm here is 1.2 um under its standard
-# 0.0762 mm and inside the extreme; blind vias laser-drilled 0.075 to 0.15 mm and plated shut, on boards
-# of one to three build-up steps. Both boards carry blind F.Cu-In3 vias (the capture board's 0.5 mm FPGA
-# is broken out through them), 0.15 mm in a 0.25 mm land: three dielectrics deep, so three stacked laser
-# vias, a third-order board. Through vias are 0.25 mm land on a 0.15 mm drill as everywhere else (the
-# fan-out of the 0.5 mm FPGA still reaches every ball at that size, checked 30 Nov). Hole-to-copper is
-# the 0.05 mm ring plus the 0.075 mm clearance.
+# 0.0762 mm and inside the extreme. The 0.15 drill here is mechanical only; third-order HDI
+# laser operations are separate, filled, adjacent layer pairs (0.075 to 0.125 mm capability).
+LASER_DRILL = {"uno_capture": 0.100, "uno_som": 0.125}
+PAD_TRACK = """(rule "JLC pad to track"
+  (condition "A.Type == 'Pad' && B.Type == 'Track'")
+  (constraint clearance (min 0.09mm)))"""
 HDI = (0.075, 0.075, 0.25, 0.15, 0.125)
 # The module frame has no 0.5 mm array: its 0.6 mm BGA and 0.4 mm plugs take a 0.28 mm via on a 0.15 mm drill, so
 # its through vias are ones 嘉立创 drills and the autorouter's drills keep 0.2 mm apart (0.28 + 0.075 - 0.15).
@@ -468,6 +470,8 @@ def write_rules(path, fpids, more=()):
     classes' width on each layer, width_rules); no file when there is none."""
     dru = path[:-10] + ".kicad_dru"
     rules = [FOOTPRINT_RULES[f] for f in sorted(set(fpids)) if f in FOOTPRINT_RULES] + list(more)
+    if os.path.basename(path)[:-10] in BOARD_RULES:
+        rules.append(PAD_TRACK)
     if rules:
         atomic_write(dru, "(version 1)\n" + "\n".join(rules) + "\n")
     elif os.path.exists(dru):
@@ -823,7 +827,8 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None, f
     them the layer next to each outer layer is taken as the plane. A width under the fabricator's
     minimum is raised to the minimum, the nearest legal width, and reported. None for a layer with no
     plane on either side, or with its one plane beyond a signal layer, where no width sets an impedance."""
-    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0, 10: 1.2}[layers])
+    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0, 10: 1.2}[layers],
+                  "uno_som" if planes == PLANES["uno_som"] else "")
     names = stack.names
     plane_idx = {names.index(n) for n in planes} if planes else {1, layers - 2}
     li = names.index(layer)
@@ -895,6 +900,8 @@ def _net_classes(pro, layers, planes=None, thickness=None, design=None, smallest
             min_copper_edge_clearance=0.25, min_hole_clearance=hole, min_hole_to_hole=HOLE_TO_HOLE)
         default.update(clearance=clearance, track_width=max(track, 0.09), via_diameter=via,
                        via_drill=max(drill, THROUGH_DRILL))
+        if design in BOARD_RULES.values():
+            default.update(microvia_diameter=0.25, microvia_drill=LASER_DRILL["uno_som" if design == SOM else "uno_capture"])
     settings["classes"] = [default]
     settings["netclass_patterns"] = []
     for i, (name, patterns, width) in enumerate(CLASSES):
@@ -1148,19 +1155,18 @@ def _stackup(path, layers, thickness):
            '\t\t\t(layer "F.Paste"\n\t\t\t\t(type "Top Solder Paste")\n\t\t\t)',
            '\t\t\t(layer "F.Mask"\n\t\t\t\t(type "Top Solder Mask")\n\t\t\t\t(thickness 0.01)\n\t\t\t)']
     dielectric = 0
-    for name, role, t in stackup(layers, thickness):
+    for name, role, t in stackup(layers, thickness, os.path.basename(path)[:-10]):
         if name.endswith(".Cu"):
             out += [f'\t\t\t(layer "{name}"', '\t\t\t\t(type "copper")', f"\t\t\t\t(thickness {t:g})", "\t\t\t)"]
         else:
             dielectric += 1
             out += [f'\t\t\t(layer "dielectric {dielectric}"', f'\t\t\t\t(type "{name}")',
                     f"\t\t\t\t(thickness {t:g})", '\t\t\t\t(material "FR4")']
-            if name == "prepreg":
-                out += [f"\t\t\t\t(epsilon_r {IMPEDANCE[layers][1]})", "\t\t\t\t(loss_tangent 0.02)"]
+            out += [f"\t\t\t\t(epsilon_r {IMPEDANCE[layers][1]})", "\t\t\t\t(loss_tangent 0.02)"]
             out += ["\t\t\t)"]
     out += ['\t\t\t(layer "B.Mask"\n\t\t\t\t(type "Bottom Solder Mask")\n\t\t\t\t(thickness 0.01)\n\t\t\t)',
             '\t\t\t(layer "B.Paste"\n\t\t\t\t(type "Bottom Solder Paste")\n\t\t\t)',
             '\t\t\t(layer "B.SilkS"\n\t\t\t\t(type "Bottom Silk Screen")\n\t\t\t)',
-            '\t\t\t(copper_finish "None")', "\t\t\t(dielectric_constraints no)", "\t\t)"]
+            '\t\t\t(copper_finish "ENIG")', "\t\t\t(dielectric_constraints no)", "\t\t)"]
     i = text.index("(setup\n") + len("(setup\n")
     atomic_write(path, text[:i] + "\n".join(out) + "\n" + text[i:])

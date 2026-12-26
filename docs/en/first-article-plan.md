@@ -19,10 +19,10 @@ first article is in hand.
 
 | Board | Layers / thickness | Size | Special process | Notes |
 |---|---|---|---|---|
-| `uno_compute` compute board | 8 layers / 1.2 mm | 60 × 40 | ENIG; 104 vias in pads (filled and capped) | main supply + USB-C + radio + flex connector to the accelerator |
+| `uno_compute` compute board | 8 layers / 1.2 mm | 60 × 40 | ENIG; 103 vias at pads (filled and capped) | main supply + USB-C + radio + flex connector to the accelerator |
 | `uno_adp_gmsl` GMSL2 adapter card | 4 layers / 1.0 mm | 60 × 24 | ENIG | 4 × GMSL2 (coax connectors needed) |
 | `uno_adp_hdmi` HDMI adapter card | 8 layers / 1.0 mm | 60 × 24 | ENIG; 9 vias in pads | 4 × HDMI |
-| `uno_adp_gmsl12` 12-camera GMSL2 card | 8 layers / 1.0 mm | 60 × 24 | ENIG; 9 vias in pads | 12 cameras |
+| `uno_adp_gmsl12` 12-camera GMSL2 card | 8 layers / 1.0 mm | 60 × 24 | ENIG; 8 vias in pads | 12 cameras |
 
 These four have no blind vias: JLCPCB's standard multilayer with resin-plugged and capped vias. **Confirm the stack-up and impedance first**: the
 warnings `make boards` prints show a 100 Ω pair reading 88–90 Ω and a 50 Ω single-ended line 46 Ω at the minimum track, computed for the assumed stack-up; when ordering, send
@@ -32,8 +32,8 @@ the stack-up table in the `工艺说明.md` file to JLCPCB, have the factory rec
 
 | Board | Layers / thickness | Size | Special process | Notes |
 |---|---|---|---|---|
-| `uno_som` module frame | 8 layers / 1.2 mm | 60 × 40 | blind vias F.Cu–In3.Cu 0.15/0.25 mm (88), 114 vias in pads / blind in total, ENIG | the IMDT module sits on it; mates with the compute board through 2×80-pin |
-| `uno_capture` capture board | 12 layers / 1.2 mm | 60 × 40 | the same blind vias (114 in the 0.075 mm track area), 120 vias in pads / blind in total, ENIG | FPGA + 10 CAN + 12 ultrasonic + 8 UART + 4 CSI |
+| `uno_som` module frame | 8 layers / 1.2 mm | 60 × 40 | ENIG; 218 × Ø0.125 mm laser + 20 VIPPO | the IMDT module sits on it; mates with the compute board through 2×80-pin |
+| `uno_capture` capture board | 12 layers / 1.2 mm | 60 × 40 | ENIG; 284 × Ø0.100 mm laser + 11 VIPPO | FPGA + 10 CAN + 12 ultrasonic + 8 UART + 4 CSI |
 
 These two are third-order HDI (three outer dielectrics, one laser blind via each, stacked); the stack-up is the assumed value in `tools/model.py`,
 and the `som` blind vias run from F.Cu to In3.Cu. **Do not pay for them together with batch 1**: have JLCPCB's engineers confirm the stack-up, blind-via process and price first,
@@ -49,7 +49,7 @@ then decide whether to order, or order `uno_som` first (it can be inspected for 
 
 | # | Item | Now | Who |
 |---|---|---|---|
-| 1 | Third-order HDI stack-up confirmation (three outer dielectric thicknesses, 0.15 mm laser blind vias, stacked vias) | the stack-up is an assumed value, not confirmed by JLCPCB | JLCPCB engineering / the re-opened layout |
+| 1 | Third-order HDI stack-up confirmation (three outer dielectric thicknesses, 0.100 / 0.125 mm laser blind vias, stacked vias) | the stack-up is an assumed value, not confirmed by JLCPCB | JLCPCB engineering / the re-opened layout |
 | 2 | Impedance recomputation | the target impedance is missed at the minimum track (worst on the capture board: 50 Ω needs 0.058 mm and gives 44 Ω) | recompute once the factory confirms the stack-up |
 | 3 | Via-in-pad / blind-via note on the order | the drill file does not mark which holes are in pads; each board's fabrication notes give the count | tick resin plugging + capping as the fabrication notes say when ordering |
 | 4 | 3 consigned parts | IMDT IM-SOM-8553, Lattice LFCPNX-100-9CBG256I, u-blox MAYA-W261-00B: not stocked by JLCPCB; the first two come direct from the maker / distributor (Digi-Key numbers 220-LFCPNX-100-9CBG256I-ND, 672-MAYA-W261-00B, see the user manual 5.1) | buy and send in, or order bare boards only first |

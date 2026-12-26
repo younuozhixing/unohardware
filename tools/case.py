@@ -55,6 +55,8 @@ GUARD, GUARD_SQ = 1.6, 34.0
 GUARD_RINGS, GUARD_RING_W = (26.0, 18.0, 10.0), 1.0
 GUARD_SPOKES, GUARD_SPOKE_W, GUARD_HUB = 4, 1.2, 8.0
 VENTS = 10                                  # vent slots per long wall, less any near a port opening
+BEZEL_W, BEZEL_H, BEZEL_D = 1.2, 0.8, 0.30  # shallow machined port surround; does not change the envelope
+BADGE_W, BADGE_H, BADGE_D = 18.0, 4.2, 0.25  # recessed identity badge on each long wall
 # AI variant: Axelera's fan-cooled M.2 card (AXE-BME20M1AM01A02) hangs from a carrier board in a plinth
 # under the stack. From the data sheet AX-000542-DS-10: card 80 x 22 mm, 1.9 mm of parts under the board,
 # cooler 69 x 25 mm, 25.8 mm high over its screws; 10 W design power, removed by the cooler's own fan,
@@ -264,21 +266,45 @@ def guard_open():
     return 1 - (rings + spokes + hub) / disc
 
 
+def validate_case_geometry():
+    """Return actionable errors for impossible or unsafe enclosure parameters.
+
+    The SCAD generator is intentionally data-driven. A typo in a constant should stop generation
+    before OpenSCAD produces a visually plausible but unmanufacturable shell, so these checks cover
+    positivity, wall/fastener margin, fin/guard relationships, and the badge/port relief depths.
+    """
+    issues = []
+
+    def need(condition, message):
+        if not condition:
+            issues.append(message)
+
+    need(all(math.isfinite(v) and v > 0 for v in (WALL_END, WALL_SIDE, FLOOR, LID, FIN, FIN_T,
+                                                  FIN_PITCH, FAN, FAN_T, GUARD, GUARD_SQ)),
+         "case: all wall, lid, fin, fan and guard dimensions must be positive finite numbers")
+    need(int(FIN_N) == FIN_N and FIN_N >= 4, "case: FIN_N must be an integer of at least 4")
+    need(FIN_PITCH > FIN_T, "case: fin pitch must be larger than fin thickness")
+    need(FIN_PITCH - FIN_T >= 0.999,
+         f"case: {FIN_PITCH - FIN_T:g} mm between fins clogs with dust; keep 1 mm")
+    need((WALL_END - SCREW_PILOT) / 2 >= 1.0,
+         f"case: {(WALL_END - SCREW_PILOT) / 2:.2f} mm of wall beside the lid screws, need 1.0 mm")
+    need(SCREW_HEAD <= WALL_END, "case: lid screw heads overhang the end of the lid")
+    need(GUARD < FIN - FAN_T, f"case: the {GUARD:g} mm fan guard leaves no fan seat under the fins")
+    need(GUARD_SQ >= FAN + 2, f"case: fan guard {GUARD_SQ:g} mm square does not cover the {FAN:g} mm fan")
+    need(0.55 <= guard_open() <= 1.0, f"case: the fan guard leaves {guard_open():.0%} of the fan open, need 55%")
+    need(all(0 < d < FAN for d in GUARD_RINGS) and tuple(sorted(GUARD_RINGS, reverse=True)) == tuple(GUARD_RINGS),
+         "case: guard rings must be strictly inside the fan and sorted from outer to inner")
+    need(0 < BEZEL_D < min(WALL_END, WALL_SIDE), "case: port bezel depth must fit inside the wall")
+    need(0 < BADGE_D < WALL_SIDE and BADGE_W > BADGE_H > 0,
+         "case: badge must be a shallow positive wall recess")
+    return issues
+
+
 def write(capture, adapter, compute, som, others=(), accel=False, name="uno_case"):
     """One case for the stack. `adapter` sets the plug openings; every card in `others` must fit the same
     case and is modelled beside it for its own clash check."""
-    if (WALL_END - SCREW_PILOT) / 2 < 1.0:
-        err(f"case: {(WALL_END - SCREW_PILOT) / 2:.2f} mm of wall beside the lid screws, need 1.0 mm")
-    if SCREW_HEAD > WALL_END:
-        err("case: lid screw heads overhang the end of the lid")
-    if FIN_PITCH - FIN_T < 0.999:
-        err(f"case: {FIN_PITCH - FIN_T:g} mm between fins clogs with dust; keep 1 mm")
-    if GUARD >= FIN - FAN_T:
-        err(f"case: the {GUARD:g} mm fan guard leaves no fan seat under the fins")
-    if guard_open() < 0.55:
-        err(f"case: the fan guard leaves {guard_open():.0%} of the fan open, need 55%")
-    if GUARD_SQ < FAN + 2:
-        err(f"case: fan guard {GUARD_SQ:g} mm square does not cover the {FAN:g} mm fan")
+    for issue in validate_case_geometry():
+        err(issue)
     # the plinth roof must stay under the plugs at both ends, so the stack is lifted by the bay plus 0.3 mm
     pt = FLOOR + ACCEL_CLEAR + PLINTH_ROOF if accel else 0.0
     z0 = levels(adapter)
@@ -445,6 +471,24 @@ module openings() {{
             hole_x(o[0] == "x0" ? X0 - 1 : BW + C - 0.02, o[1], o[2], o[3], o[4], o[7], o[5]);
         else                                                       // from outside the long wall, through it, into the cavity
             hole_y(o[1], o[0] == "y0" ? Y0 - 1 : Y1 + 1 - (WS + 2.2), o[2], o[3], o[4], o[7], WS + 2.2);
+    // shallow, rounded port bezels: a visual alignment cue and a lead-in for the cable boot,
+    // but intentionally less than one fifth of the wall thickness so strength is unchanged
+    for (o = PORTS)
+        if (o[0] == "x0" || o[0] == "x1")
+            hole_x(o[0] == "x0" ? X0 - 0.01 : X1 - {BEZEL_D} - 0.01, o[1], o[2],
+                   o[3] + {BEZEL_W}, o[4] + {BEZEL_H}, min(1.6, o[4] / 2 - 0.25), {BEZEL_D} + 0.02);
+        else
+            hole_y(o[1], o[0] == "y0" ? Y0 - 0.01 : Y1 + 0.01, o[2],
+                   o[3] + {BEZEL_W}, o[4] + {BEZEL_H}, min(1.6, o[4] / 2 - 0.25), {BEZEL_D} + 0.02);
+    // recessed UNO identity badge, mirrored on both long walls; it is cut, not printed-on,
+    // so the mark survives a dark shell and remains machinable in the same setup
+    for (badge = [[Y0 - 0.01, -90], [Y1 + 0.01, 90]])
+        translate([CX, badge[0], {FLOOR + 2.2}]) rotate([badge[1], 0, 0]) linear_extrude({BADGE_D} + 0.02)
+            difference() {{
+                rr({BADGE_W}, {BADGE_H}, 1.0);
+                text("{LOGO}", size = 2.5, font = "DejaVu Sans:style=Bold", spacing = 0.5,
+                     halign = "center", valign = "center");
+            }}
     for (y = [Y0 - 1, BH + C - 0.2])                               // 60-way flat cables, one slot per long wall
         hole_y(CX, y, ZC - 1.25, BW - 8, 2.1, 0.9, WS + 1.2);
     hole_x(X0 - 1, FAN_Y, ZM - 1.7, 6, 3.4, 1, WE + 1.02);                               // fan plug

@@ -1,4 +1,7 @@
-# uno_compute: fabrication release
+# uno_compute: 工艺说明 / prototype CAM review
+
+8 层，1.2 mm，内外层均 1 oz，沉金、绿油。普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。
+本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/uno_compute.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
 no unconnected nets, no rule-check error, every differential pair matched or waived, the
@@ -10,8 +13,10 @@ command that wrote this directory is `make release`.
 | Check | Limit |
 |---|---|
 | Copper from board edge | 0.25 mm |
+| Track / space design floor | 0.09 mm multilayer |
+| Pad to track design floor | 0.09 mm; review gaps below 0.10 mm with CAM |
 | Via and pad annular ring | >= 0.05 mm |
-| Drill diameter | 0.15 to 6.3 mm (blind vias 0.075 mm on the HDI boards) |
+| Drill diameter | 0.15 to 6.3 mm through; HDI laser 0.075 to 0.125 mm |
 | Solder-mask sliver | >= 0.1 mm |
 | Smallest pasted pad | 0.15 mm |
 | Differential-pair skew | <= 0.15 mm |
@@ -45,21 +50,21 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | Kind | Count |
 |---|---|
 | through, 0.25 mm land, 0.15 mm drill | 1 |
-| through, 0.25 mm land, 0.15 mm drill, filled and capped | 28 |
+| through, 0.25 mm land, 0.15 mm drill, filled and capped | 26 |
 | through, 0.28 mm land, 0.15 mm drill | 422 |
-| through, 0.45 mm land, 0.2 mm drill | 34 |
-| through, 0.45 mm land, 0.2 mm drill, filled and capped | 76 |
+| through, 0.45 mm land, 0.2 mm drill | 29 |
+| through, 0.45 mm land, 0.2 mm drill, filled and capped | 77 |
 
-**104 of these are filled and capped, or blind: say so on the order.** The drill files do not.
+**103 of these are filled and capped, or blind: say so on the order.** The drill files do not.
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `uno_compute-*.gtl` ... | copper, one file per layer, plus mask, paste, silk and the board edge |
-| `uno_compute-PTH.drl`, `uno_compute-NPTH.drl` | plated and non-plated drill files, Excellon |
+| `uno_compute-*.drl` | Excellon PTH, NPTH |
 | `uno_compute-job.gbrjob` | the Gerber job file: layer order and stack reference |
-| `uno_compute_gerbers.zip` | the gerbers and both drill files, as 嘉立创's PCB order takes them |
+| `uno_compute_gerbers.zip` | Gerbers and all drill files; keep the ZIP intact |
 | `uno_compute_JLC_BOM.csv` | 嘉立创's SMT bill of materials: Comment, Designator, Footprint, LCSC Part # |
 | `uno_compute_JLC_CPL.csv` | 嘉立创's placement file, the parts of that BOM only |
 | `uno_compute_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
@@ -82,20 +87,11 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 ## Ordering at 嘉立创 (JLCPCB)
 
-- **PCB:** upload the Gerbers and both drill files (or the whole directory zipped). The numbers in
-  the table above are 嘉立创's published capability for multilayer FR4, read on 29 Nov 2026 from
-  `jlc.com/portal/vtechnology.html`: 0.09 mm track and space, 0.15 mm drill in a 0.25 mm land,
-  0.20 mm between hole edges, 0.45 mm between two plug-in holes, 0.20 mm from copper to a
-  routed edge.
+- **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
+  [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
+  fine-pitch pad clearances and for the exact stack before committing to a build.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
-- **HDI:** `uno_capture` and `uno_som` carry blind F.Cu-to-In3.Cu vias, 0.15 mm in a 0.25 mm
-  land. 嘉立创's HDI service makes blind vias by laser, 0.075 to 0.15 mm, plated shut, one
-  dielectric at a time, on boards of one to three build-up steps (一二三阶; read 30 Nov 2026). A
-  via from F.Cu to In3.Cu crosses three dielectrics, so these two are **third-order (三阶) boards:
-  three stacked laser vias**, not one mechanical drill. Say so on the order, and have 嘉立创's
-  engineers confirm the stack-up: each of the three outer dielectrics has to be thin enough for
-  a 0.15 mm laser via, which the stack-up in this README assumes and does not prove.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
   ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
   purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
@@ -122,11 +118,11 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 ## Still the buyer's job
 
-The release proves the bare board *can* be built to these rules. It does not place the order:
+This is a local design check, not factory acceptance or a purchase order:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 191 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 190 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

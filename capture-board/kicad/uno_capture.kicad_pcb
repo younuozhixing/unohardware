@@ -77,18 +77,22 @@
 				(thickness 0.035)
 			)
 			(layer "dielectric 2"
-				(type "core")
+				(type "prepreg")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In2.Cu"
 				(type "copper")
 				(thickness 0.035)
 			)
 			(layer "dielectric 3"
-				(type "core")
+				(type "prepreg")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In3.Cu"
 				(type "copper")
@@ -98,6 +102,8 @@
 				(type "core")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In4.Cu"
 				(type "copper")
@@ -107,6 +113,8 @@
 				(type "core")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In5.Cu"
 				(type "copper")
@@ -116,6 +124,8 @@
 				(type "core")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In6.Cu"
 				(type "copper")
@@ -125,6 +135,8 @@
 				(type "core")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In7.Cu"
 				(type "copper")
@@ -134,24 +146,30 @@
 				(type "core")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In8.Cu"
 				(type "copper")
 				(thickness 0.035)
 			)
 			(layer "dielectric 9"
-				(type "core")
+				(type "prepreg")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In9.Cu"
 				(type "copper")
 				(thickness 0.035)
 			)
 			(layer "dielectric 10"
-				(type "core")
+				(type "prepreg")
 				(thickness 0.0711111)
 				(material "FR4")
+				(epsilon_r 4.2)
+				(loss_tangent 0.02)
 			)
 			(layer "In10.Cu"
 				(type "copper")
@@ -178,7 +196,7 @@
 			(layer "B.SilkS"
 				(type "Bottom Silk Screen")
 			)
-			(copper_finish "None")
+			(copper_finish "ENIG")
 			(dielectric_constraints no)
 		)
 		(pad_to_mask_clearance 0)

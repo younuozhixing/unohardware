@@ -26,6 +26,7 @@ records the values it was checked against in its README, so a fabricator can con
 them before the order is placed.
 """
 import csv
+import json
 import os
 import shutil
 import sys
@@ -42,7 +43,8 @@ from model import PLANES, ROOT, stackup
 # blind vias go down to 0.075 mm; a through hole is 0.15 mm there too.
 MIN_ANNULAR = 0.050       # mm of copper around a drilled hole, every via and plated pad
 MIN_DRILL = 0.150         # mm: a through hole, plated pad or unplated hole
-MIN_BLIND = 0.075         # mm: a laser-drilled blind via, on an HDI board only
+MIN_BLIND = 0.075         # mm: 嘉立创 HDI laser drill floor; board-specific sizes are checked below
+MAX_MICROVIA_ASPECT = 0.8  # design target, subject to CAM confirmation
 MAX_DRILL = 6.300         # mm
 MIN_MASK_SLIVER = 0.100   # mm of solder mask left between two openings
 MIN_PASTE = 0.150         # mm: a smaller pad cannot take a reliable paste deposit
@@ -71,40 +73,88 @@ def board_gates(path):
         reasons.append(f"{unrouted} unconnected nets")
 
     try:
-        kinds = kicad.drc_report(path)
+        kinds = kicad.drc_report(path, release=True)
     except SystemExit as exc:                  # the checker itself failed: no report, no release
         reasons.append(f"rule check did not run: {exc}")
         kinds = {}
     if kinds:
         reasons.append("rule check: " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
 
+    import tune_pairs
+    slug = os.path.basename(path)[:-10]
+    if slug in kicad.BOARD_RULES:
+        dru = path[:-10] + ".kicad_dru"
+        if not os.path.isfile(dru) or kicad.PAD_TRACK not in open(dru).read():
+            reasons.append("missing HDI pad-to-track rule")
+    for name, skew in tune_pairs.skews(board).items():
+        if skew > SKEW_MAX and not PAIR_WAIVERS.get(name):
+            reasons.append(f"pair {name}: measured {skew / 1e6:.6f} mm")
     pairs = os.path.join(ROOT, "routed", "pairs.csv")
-    ok_states = ("tuned", "matched as routed", "waived")
+    ok_states = ("tuned", "matched as routed")
     if os.path.exists(pairs):
         for row in csv.DictReader(open(pairs)):
             if row["board"] != os.path.basename(path)[:-10]:
                 continue
-            if row["state"] not in ok_states and row["pair"] not in PAIR_WAIVERS:
+            if row["state"] not in ok_states and not PAIR_WAIVERS.get(row["pair"]):
                 reasons.append(f"pair {row['pair']}: {row['state']}")
     return not reasons, reasons
+
+
+def mask_webs(board):
+    """Mask dams between distinct openings. Some pins use multiple overlapping pads."""
+    for layer in (pcbnew.F_Mask, pcbnew.B_Mask):
+        pads = []
+        for fp in board.GetFootprints():
+            for pad in fp.Pads():
+                if pad.IsOnLayer(layer):
+                    shape = pad.GetEffectiveShape(layer)
+                    box = shape.BBox()
+                    expansion = pad.GetSolderMaskExpansion(layer)
+                    name = f"{fp.GetReference()}.{pad.GetNumber()}"
+                    pads.append((box.GetLeft() - expansion, box.GetRight() + expansion, shape, expansion, name))
+        pads.sort(key=lambda t: t[0])
+        for i, (_, right, shape, margin, name) in enumerate(pads):
+            for left, _, other, extra, ref in pads[i + 1:]:
+                if left - right >= pcbnew.FromMM(MIN_MASK_SLIVER):
+                    break
+                gap = mm(shape.GetClearance(other) - margin - extra)
+                if gap < MIN_MASK_SLIVER - EPSILON and not (gap <= 0 and name == ref and not name.endswith(".")):
+                    yield ("mask", f"{name} to {ref}: {gap:.4f} mm")
 
 
 def dfm(board):
     """Manufacturability checks a rule check does not make, against 嘉立创's published capability.
     Returns a list of (what, detail)."""
-    bad = []
+    from jlc_finish import exposed_drills
+    bad = list(mask_webs(board))
+    for via in exposed_drills(board):
+        bad.append(("via_in_pad", f"uncapped or unfilled drill at {mm(via.GetPosition())} mm"))
     slug = os.path.basename(board.GetFileName())[:-10]
     hdi = slug in kicad.BOARD_RULES
     # annular ring: copper diameter around a hole, on every via and every plated pad
     for t in board.GetTracks():
         if t.Type() != pcbnew.PCB_VIA_T:
             continue
-        # a via's copper diameter is layer-dependent on a blind/buried via; these are through
-        # vias, so any copper layer gives the same answer and naming one keeps KiCad quiet
-        ring = (mm(t.GetWidth(pcbnew.F_Cu)) - mm(t.GetDrillValue())) / 2
+        land = min(mm(t.GetWidth(layer)) for layer in t.GetLayerSet().CuStack())
+        ring = (land - mm(t.GetDrillValue())) / 2
         blind = t.GetViaType() != pcbnew.VIATYPE_THROUGH
+        if blind and not hdi:
+            bad.append(("microvia", "laser or buried drill on a standard multilayer order"))
         smallest = MIN_BLIND if blind and hdi else MIN_DRILL
-        if mm(t.GetDrillValue()) < smallest - EPSILON:
+        if blind and hdi:
+            if t.GetViaType() != pcbnew.VIATYPE_MICROVIA:
+                bad.append(("microvia", f"blind span is not split into one laser microvia per dielectric at "
+                                        f"({mm(t.GetPosition().x):.1f}, {mm(t.GetPosition().y):.1f})"))
+            if abs(mm(t.GetDrillValue()) - kicad.LASER_DRILL[slug]) > EPSILON:
+                bad.append(("microvia", f"laser drill {mm(t.GetDrillValue()):.3f} mm does not match order"))
+            if land < 0.250 - EPSILON:
+                bad.append(("microvia", f"laser land {land:.3f} mm below 0.250 mm"))
+            if t.GetFillingMode() != pcbnew.FILLING_MODE_FILLED or t.GetCappingMode() != pcbnew.CAPPING_MODE_CAPPED:
+                bad.append(("microvia", "laser via must be filled and capped"))
+            span = list(t.GetLayerSet().CuStack())
+            if len(span) != 2:
+                bad.append(("microvia", "laser shot spans more than one dielectric"))
+        if mm(t.GetDrillValue()) < smallest - EPSILON or mm(t.GetDrillValue()) > MAX_DRILL + EPSILON:
             bad.append(("drill", f"via drill {mm(t.GetDrillValue()):.3f} mm at "
                                  f"({mm(t.GetPosition().x):.1f}, {mm(t.GetPosition().y):.1f})"))
         if ring < MIN_ANNULAR - EPSILON:
@@ -115,7 +165,7 @@ def dfm(board):
             d = pad.GetDrillSize()
             if d.x <= 0:
                 continue                       # SMD: no hole
-            if mm(d.x) < MIN_DRILL - EPSILON or mm(d.y) < MIN_DRILL - EPSILON:
+            if mm(min(d.x, d.y)) < MIN_DRILL - EPSILON or mm(max(d.x, d.y)) > MAX_DRILL + EPSILON:
                 bad.append(("drill", f"{fp.GetReference()}.{pad.GetNumber()} drill {mm(d.x):.3f} mm"))
             if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
                 continue                       # an unplated locating hole has no copper, so no ring to measure
@@ -124,16 +174,6 @@ def dfm(board):
             if min(ring_x, ring_y) < MIN_ANNULAR - EPSILON:
                 bad.append(("annular", f"{fp.GetReference()}.{pad.GetNumber()} ring "
                                        f"{min(ring_x, ring_y):.3f} mm"))
-            if mm(max(pad.GetSize().x, pad.GetSize().y)) > MAX_DRILL + 2 * MAX_DRILL:
-                bad.append(("drill", f"{fp.GetReference()}.{pad.GetNumber()} oversized pad"))
-
-    # Solder-mask slivers are NOT checked here: KiCad's own rule check covers them, and it is
-    # the only implementation that gets custom pads and negative mask margins right (a QFN's
-    # thermal pad deliberately merges with its pin openings, and a nearest-box approximation
-    # reports that as a defect). What this function adds is only what KiCad's rule check does
-    # not make: it does not look at paste apertures at all, and its annular-ring check follows
-    # the board's own minimum rather than a fabricator's.
-    #
     # paste on a copper pad too small to take a reliable deposit
     for fp in board.GetFootprints():
         for pad in fp.Pads():
@@ -178,6 +218,62 @@ def _build(slug):
             "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build, "uno_som": som.build}[slug]()
 
 
+def check_plot(out, board, slug):
+    """Check the actual CAM layers, not just the pre-export design. KiCad's job size
+    includes the outline pen; use the cut centreline for the order dimensions."""
+    path = os.path.join(out, slug + "-job.gbrjob")
+    with open(path) as stream:
+        job = json.load(stream)
+    shape = pcbnew.SHAPE_POLY_SET()
+    if not board.GetBoardPolygonOutlines(shape, True) or shape.OutlineCount() != 1:
+        raise ValueError(f"{slug}: expected one closed outline")
+    edge = shape.Outline(0)
+    points = [edge.CPoint(i) for i in range(edge.PointCount())]
+    spec = job["GeneralSpecs"]
+    spec["Size"] = {axis: round(mm(max(values) - min(values)), 4)
+                    for axis, values in (("X", [p.x for p in points]), ("Y", [p.y for p in points]))}
+    if spec["LayerNumber"] != board.GetCopperLayerCount() or spec["Finish"] != "ENIG":
+        raise ValueError(f"{slug}: check layer count and finish")
+    if slug in kicad.LASER_DRILL:
+        # KiCad's job writer reads netclass clearance, ignoring the pad-specific rule.
+        for rule in job["DesignRules"]:
+            if rule["Layers"] == "Outer":
+                rule["PadToTrack"] = 0.09
+    for layer in job["FilesAttributes"]:
+        if not os.path.getsize(os.path.join(out, layer["Path"])):
+            raise ValueError(f"{slug}: empty plot {layer['Path']}")
+    kicad.atomic_write(path, json.dumps(job, indent=2) + "\n")
+
+    spans = ["PTH", "NPTH"]
+    if slug in kicad.LASER_DRILL:
+        spans += ["front-in1", "in1-in2", "in2-in3"]
+    if {name for name in os.listdir(out) if name.endswith(".drl")} != {f"{slug}-{s}.drl" for s in spans}:
+        raise ValueError(f"{slug}: missing or unexpected drill span")
+    layers = list(board.GetEnabledLayers().CuStack())
+    for i, span in enumerate(spans[2:]):
+        expected = sorted((mm(v.GetPosition().x), -mm(v.GetPosition().y), mm(v.GetDrillValue()))
+                          for v in board.GetTracks() if v.Type() == pcbnew.PCB_VIA_T
+                          and (v.TopLayer(), v.BottomLayer()) == tuple(layers[i:i + 2]))
+        drills, actual = {}, []
+        with open(os.path.join(out, f"{slug}-{span}.drl")) as stream:
+            for line in stream:
+                if line.startswith("T"):
+                    tool, _, diameter = line.strip().partition("C")
+                    if diameter:
+                        drills[tool] = float(diameter)
+                elif line.startswith("X"):
+                    x, y = line[1:].split("Y")
+                    actual.append((float(x), float(y), drills[tool]))
+        # Metric Excellon coordinates are rounded to 1 um. Match both axes and diameter.
+        if not expected or len(expected) != len(actual):
+            raise ValueError(f"{slug}: wrong number of laser hits on {span}")
+        for x, y, drill in expected:
+            hit = next((a for a in actual if abs(a[0] - x) <= .000501 and abs(a[1] - y) <= .000501 and a[2] == drill), None)
+            if hit is None:
+                raise ValueError(f"{slug}: bad laser hit on {span}: {x}, {y}, {drill}")
+            actual.remove(hit)
+
+
 def jlc_order(out, slug):
     """The two files 嘉立创's SMT order takes, in the release directory and from the routed board:
     <slug>_JLC_BOM.csv (Comment, Designator, Footprint, LCSC Part #) and <slug>_JLC_CPL.csv cut down
@@ -186,10 +282,15 @@ def jlc_order(out, slug):
     import zipfile
     import gen
     b = _build(slug)
+    check_plot(out, pcbnew.LoadBoard(os.path.join(ROOT, "routed", slug + ".kicad_pcb")), slug)
     rows = gen.jlc_bom_rows(b)
     gen.table(os.path.join(out, slug + "_JLC_BOM.csv"), ["Comment", "Designator", "Footprint", "LCSC Part #"], rows)
     cpl = os.path.join(out, slug + "_JLC_CPL.csv")
     kicad.jlc_cpl(os.path.join(out, slug + "_pos.csv"), cpl, {ref for r in rows for ref in r[1].split(",")})
+    with open(cpl, encoding="utf-8-sig") as stream:
+        refs = [row["Designator"] for row in csv.DictReader(stream)]
+    if len(set(refs)) != len(refs) or sorted(refs) != sorted(ref for r in rows for ref in r[1].split(",")):
+        raise ValueError(f"{slug}: duplicate or mismatched SMT designators")
     with zipfile.ZipFile(os.path.join(out, slug + "_gerbers.zip"), "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(os.listdir(out)):
             if name.endswith(".drl") or (name.startswith(slug + "-") and name.rsplit(".", 1)[-1][0] == "g"
@@ -243,6 +344,14 @@ def release(slug):
             shutil.rmtree(stale)
         return False, f"{slug}: not released\n    " + "\n    ".join(reasons)
     layers = board.GetCopperLayerCount()
+    if slug in ("uno_capture", "uno_som"):
+        dielectrics = [t for name, _, t in stackup(layers, mm(board.GetDesignSettings().GetBoardThickness()), slug)
+                       if not name.endswith(".Cu")]
+        hdi = dielectrics[:3] + dielectrics[-3:]
+        laser_drill = kicad.LASER_DRILL[slug]
+        if any(t / laser_drill > MAX_MICROVIA_ASPECT + EPSILON for t in hdi):
+            reasons.append("HDI build-up exceeds the design's laser aspect target")
+            return False, f"{slug}: not released\n    " + "\n    ".join(reasons)
     # Build the release beside its final place and put it in only once whole: a crash mid-write
     # then leaves the previous release, not a directory the viewer would list as released.
     final = os.path.join(ROOT, "fab", "release", slug)
@@ -301,6 +410,12 @@ def _write_readme(out, slug, layers, board, blockers, warns=0, supply=()):
     ds = board.GetDesignSettings()
     vias = via_kinds(board)
     special = sum(n for what, n in vias if "filled" in what or "blind" in what)
+    hdi = slug in kicad.LASER_DRILL
+    profile = ("0.075 mm HDI (2.95 mil; confirm extreme process)" if hdi else "0.09 mm multilayer")
+    process = ("三阶 HDI。L1–L2、L2–L3、L3–L4 分层激光钻孔，电镀填平，叠孔对位。"
+               f"孔径 {kicad.LASER_DRILL[slug]:g} mm。内层文件标记 Buried 仍为激光孔，不可改为机械埋孔。"
+               "各层孔数可不同，按各自钻带加工。请先确认叠层、极限线距、盘中孔与阻抗。"
+               if hdi else "普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。")
     if blockers:
         bom_text = ("**Assembly is blocked.** The bare board can be ordered; these lines must be settled "
                     "before parts are bought or placed:\n\n| Part | Qty | What is open |\n|---|---|---|\n"
@@ -308,13 +423,16 @@ def _write_readme(out, slug, layers, board, blockers, warns=0, supply=()):
     else:
         bom_text = "Every line has a manufacturer part number and a checked land pattern."
     stack, planes = [], PLANES.get(slug, {})
-    for name, role, t in stackup(layers, mm(ds.GetBoardThickness())):
+    for name, role, t in stackup(layers, mm(ds.GetBoardThickness()), slug):
         if name.endswith(".Cu") and planes:           # the board's own plane assignment, not the generic one
             net = planes.get(name)
             role = ("signal" if net is None else "ground plane" if net == "GND" else f"{net} plane") + ", 1 oz"
         stack.append(f"| {name} | {role} | {t:g} |")
     with open(os.path.join(out, "README.md"), "w") as f:
-        f.write(f"""# {slug}: fabrication release
+        f.write(f"""# {slug}: 工艺说明 / prototype CAM review
+
+{layers} 层，{mm(ds.GetBoardThickness()):g} mm，内外层均 1 oz，沉金、绿油。{process}
+本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/{slug}.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
 no unconnected nets, no rule-check error, every differential pair matched or waived, the
@@ -326,8 +444,10 @@ command that wrote this directory is `make release`.
 | Check | Limit |
 |---|---|
 | Copper from board edge | {MIN_EDGE:g} mm |
+| Track / space design floor | {profile} |
+| Pad to track design floor | 0.09 mm; review gaps below 0.10 mm with CAM |
 | Via and pad annular ring | >= {MIN_ANNULAR:g} mm |
-| Drill diameter | {MIN_DRILL:g} to {MAX_DRILL:g} mm (blind vias {MIN_BLIND:g} mm on the HDI boards) |
+| Drill diameter | {MIN_DRILL:g} to {MAX_DRILL:g} mm through; HDI laser {MIN_BLIND:g} to 0.125 mm |
 | Solder-mask sliver | >= {MIN_MASK_SLIVER:g} mm |
 | Smallest pasted pad | {MIN_PASTE:g} mm |
 | Differential-pair skew | <= {SKEW_MAX / 1e6:g} mm |
@@ -356,9 +476,9 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | File | What it is |
 |---|---|
 | `{slug}-*.gtl` ... | copper, one file per layer, plus mask, paste, silk and the board edge |
-| `{slug}-PTH.drl`, `{slug}-NPTH.drl` | plated and non-plated drill files, Excellon |
+| `{slug}-*.drl` | Excellon PTH, NPTH{" and front-in1, in1-in2, in2-in3 laser files" if hdi else ""} |
 | `{slug}-job.gbrjob` | the Gerber job file: layer order and stack reference |
-| `{slug}_gerbers.zip` | the gerbers and both drill files, as 嘉立创's PCB order takes them |
+| `{slug}_gerbers.zip` | Gerbers and all drill files; keep the ZIP intact |
 | `{slug}_JLC_BOM.csv` | 嘉立创's SMT bill of materials: Comment, Designator, Footprint, LCSC Part # |
 | `{slug}_JLC_CPL.csv` | 嘉立创's placement file, the parts of that BOM only |
 | `{slug}_pos.csv` | pick-and-place as KiCad writes it, millimetres, drill-file origin |
@@ -376,20 +496,11 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 ## Ordering at 嘉立创 (JLCPCB)
 
-- **PCB:** upload the Gerbers and both drill files (or the whole directory zipped). The numbers in
-  the table above are 嘉立创's published capability for multilayer FR4, read on 29 Nov 2026 from
-  `jlc.com/portal/vtechnology.html`: 0.09 mm track and space, 0.15 mm drill in a 0.25 mm land,
-  0.20 mm between hole edges, 0.45 mm between two plug-in holes, 0.20 mm from copper to a
-  routed edge.
+- **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
+  [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
+  fine-pitch pad clearances and for the exact stack before committing to a build.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
-- **HDI:** `uno_capture` and `uno_som` carry blind F.Cu-to-In3.Cu vias, 0.15 mm in a 0.25 mm
-  land. 嘉立创's HDI service makes blind vias by laser, 0.075 to 0.15 mm, plated shut, one
-  dielectric at a time, on boards of one to three build-up steps (一二三阶; read 30 Nov 2026). A
-  via from F.Cu to In3.Cu crosses three dielectrics, so these two are **third-order (三阶) boards:
-  three stacked laser vias**, not one mechanical drill. Say so on the order, and have 嘉立创's
-  engineers confirm the stack-up: each of the three outer dielectrics has to be thin enough for
-  a 0.15 mm laser via, which the stack-up in this README assumes and does not prove.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
   ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
   purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
@@ -416,7 +527,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 ## Still the buyer's job
 
-The release proves the bare board *can* be built to these rules. It does not place the order:
+This is a local design check, not factory acceptance or a purchase order:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,

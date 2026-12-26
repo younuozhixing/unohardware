@@ -2954,6 +2954,11 @@ def finish(slug, board, dst, planes, fresh=False):
     if drop_free_islands(board):
         _write(dst, board)
         print(f"{slug}: floating fill islands dropped", flush=True)
+    board.BuildConnectivity()
+    if not board.GetConnectivity().GetUnconnectedCount(False):
+        import jlc_finish
+        jlc_finish.finish(board, slug, _GONE)
+        _write(dst, board)
     kinds = rule_errors(dst)
     board.BuildConnectivity()
     left = board.GetConnectivity().GetUnconnectedCount(False)
@@ -3470,7 +3475,7 @@ def size_pairs(board, slug, dst, only=None):
     from model import Stack
     planes = BOARDS[slug][1] if slug in BOARDS else {}
     count = board.GetCopperLayerCount()
-    stack = Stack(count, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()))
+    stack = Stack(count, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()), slug)
     index = {board.GetLayerID(n): i for i, n in enumerate(stack.names)}
     plane_idx = {stack.names.index(n) for n in planes}
     floor = kicad.rules(_slug(board), count)[0]
@@ -3703,7 +3708,8 @@ def save(rows):
         # a row written without the router's run (--finish) keeps the version the board was routed with
         old.update({r["board"]: dict(r, router=r.get("router") or old.get(r["board"], {}).get("router", "")) for r in rows})
         buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=["board", "routed", "unrouted", "tracks", "vias", "violations", "router"], restval="")
+        w = csv.DictWriter(buf, fieldnames=["board", "routed", "unrouted", "tracks", "vias", "violations", "router"],
+                           restval="", lineterminator="\n")
         w.writeheader()
         w.writerows(old[k] for k in BOARDS if k in old)
         kicad.atomic_write(path, buf.getvalue())

@@ -303,7 +303,7 @@ def viewer_jlc(boards):
             hdi=b.slug in kicad.BOARD_RULES, lines=len(lines), placements=sum(r["qty"] for r in lines),
             sides=sorted({p.side for p in b.parts if p.key != "FID"}),
             basic=sum(1 for r in lines if r["library"] == "Basic"), count=count,
-            stack=[[n, r, round(t, 4)] for n, r, t in stackup(b.layers, PCB[b.slug])],
+            stack=[[n, r, round(t, 4)] for n, r, t in stackup(b.layers, PCB[b.slug], b.slug)],
             cu_oz=1, finish="ENIG", vias=release_vias(b.slug), files=files,
             note=ORDER_NOTES.get(b.slug, ""), lceda=checked.get(b.slug, ("", False, []))[0],
             lceda_current=checked.get(b.slug, ("", False, []))[1],
@@ -650,7 +650,7 @@ def viewer_docs(lang="en"):
 # leaves its counts at zero rather than failing the build.
 ISSUES_EXTERNAL = [
     ("Stack-up, blind vias and quote",
-     "JLCPCB's engineers must confirm the third-order HDI stack-up (three stacked 0.15 mm laser vias, "
+     "JLCPCB's engineers must confirm the third-order HDI stack-up (stacked laser vias (capture 0.100 mm, frame 0.125 mm), "
      "F.Cu to In3.Cu) of the capture board and the module frame, and quote the order. tools/prices.csv is "
      "a hand-kept distributor price list; no quote has been asked for."),
     ("Consigned and short parts",
