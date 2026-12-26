@@ -1,0 +1,64 @@
+vendor,website,part,function,qty_uno_capture,qty_uno_adp_hdmi,qty_uno_adp_gmsl,qty_uno_compute,qty_uno_adp_gmsl12,qty_uno_som,selection,status
+Abracon,https://abracon.com,ABM11-25.000MHZ-D2X-T,"Deserializer reference, 25 MHz, CL 10 pF",0,0,1,0,3,0,chosen,checked
+Amphenol,https://www.amphenol-cs.com,F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,2,0,0,0,0,0,chosen,checked
+Analog Devices,https://www.analog.com,MAX20087ATPA/VY+,Quad camera power protector,0,0,1,0,2,0,chosen,checked
+Analog Devices,https://www.analog.com,MAX20087ATPB/VY+,"Quad camera power protector, I2C address 0x2A",0,0,0,0,1,0,chosen,checked
+Analog Devices,https://www.analog.com,MAX96724GTN/VY+,"Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",0,0,1,0,3,0,chosen,checked
+Axelera,,"Axelera Metis M.2 2280 (AXE-BME20M1AM01A02), 214 TOPS INT8, 3.5 to 9 W, 10 W design power; 22 x 80 mm, so it goes in the uno_case_ai case",AI accelerator,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+Bosch Sensortec,https://www.bosch-sensortec.com,BMM350,3-axis magnetometer,1,0,0,0,0,0,chosen,checked
+Bosch Sensortec,https://www.bosch-sensortec.com,BMP581,Barometer,1,0,0,0,0,0,chosen,checked
+Coilcraft,https://www.coilcraft.com,XGL4020-222MEC,"Inductor 2.2 uH, 4.0 x 4.0 x 2.1 mm, 21.5 mOhm",0,0,0,3,0,0,chosen,checked
+ECS Inc.,https://ecsxtal.com,ECS-TXO-2016-33-250-TR,"25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",1,0,0,0,0,0,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40C-80DP-0.4V(51),80-pin mezzanine plug,0,1,1,1,1,2,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40C-80DS-0.4V(51),"80-pin mezzanine receptacle, 1.5 mm stack",0,0,0,2,0,0,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40HC(3.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 3.0 mm stack",1,0,0,0,0,0,chosen,checked
+Hirose Electric,https://www.hirose.com,DF40HC(4.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 4.0 mm stack",1,0,0,0,0,0,chosen,checked
+Hirose Electric,https://www.hirose.com,U.FL-R-SMT-1(10),"Coax receptacle, 50 ohm, DC to 6 GHz, 2.5 mm mated",0,0,4,2,12,0,chosen,checked
+IMDT,https://www.imd-tec.com,IM-SOM-8553,"Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; 37 x 30 mm, 504-pad BGA at 0.6 mm pitch",0,0,0,0,0,1,chosen,checked
+Lattice Semiconductor,https://www.latticesemi.com,LFCPNX-100-9CBG256I,"FPGA, 256-ball 14x14 mm, 0.8 mm pitch",1,0,0,0,0,0,chosen,checked
+Littelfuse,https://www.littelfuse.com,0451007.MRL,"Fuse 7 A fast, 125 V AC/DC, 2410",0,0,0,1,0,0,chosen,checked
+Molex,https://www.molex.com,46765-0301,"Micro-HDMI (type D) receptacle, SMT",0,4,0,0,0,0,chosen,checked
+Molex,https://www.molex.com,504050-0291,"Fan header, Pico-Lock 1.5 mm, 2 contacts, right angle",0,0,0,1,0,0,chosen,checked
+Molex,https://www.molex.com,504050-0491,"Battery input, Pico-Lock 1.5 mm, 4 contacts, right angle, positive lock",0,0,0,1,0,0,chosen,checked
+Molex,https://www.molex.com,"Molex Pico-Lock 504051-0401 housing, two contacts per pole, 24 AWG",Battery lead,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+Murata,https://www.murata.com,DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",3,0,1,2,2,0,chosen,checked
+Murata,https://www.murata.com,LQW18CNR65J0ZD,"PoC filter L1, 650 nH, 430 mA, 0603",0,0,4,0,12,0,chosen,checked
+Murata,https://www.murata.com,LQW32FT470M0HL,"PoC filter L2, 47 uH, 300 mA (L change), 1210",0,0,4,0,12,0,chosen,checked
+STMicroelectronics,https://www.st.com,M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",0,1,1,0,1,0,chosen,checked
+Sunon,,"Sunon MF30060V1-1000U-A99, 30 x 30 x 6.5 mm axial, 5 V, 0.56 W, in the heat-sink lid; its lead needs a Molex Pico-Lock 504051-0201 housing",Fan,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+TDK,https://www.tdk.com,ICM-45686,6-axis IMU,1,0,0,0,0,0,chosen,checked
+TDK,https://www.tdk.com,SPM3012T-3R3M-LR,"Inductor 3.3 uH, 3.2x3.0x1.2 mm, 2.7 A saturation",0,1,0,0,0,0,chosen,checked
+TE Connectivity,https://www.te.com,1-1734839-8,"18-pin 0.5 mm flat-cable connector, to the AI accelerator carrier",0,0,0,1,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,ESD2CAN24DCKRQ1,"CAN bus ESD diode pair, 24 V, 3 pF",10,0,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,LM65645SRZTRQ1,"Buck converter, 3 to 65 V in (70 V for 100 ms), 4.5 A, 300 kHz to 2.2 MHz",0,0,0,3,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,LM74700QDBVRQ1,"Ideal-diode controller, 3.2 to 65 V, reverse-battery protection",0,0,0,1,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,SN65DPHY440SSRHRR,"MIPI D-PHY retimer, 1.5 Gbps per lane",0,4,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,SN74LV8T245RKSR,8-bit level-shifting buffer,4,0,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TCA9546APWR,4-channel I2C multiplexer,0,1,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TCAN1046AVDYYRQ1,"Dual CAN-FD transceiver, 8 Mbps",5,0,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,THVD1420DRLR,"RS-485 half duplex, 12 Mbps, 3.3 V",4,0,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TLV75512PDQNR,"LDO 1.2 V, 500 mA",1,0,1,0,1,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPD4E05U06DQAR,"4-channel ESD array, 0.5 pF, for high-speed pairs",0,8,0,3,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPD8E003DQDR,8-channel ESD array,5,0,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPS2553DRVR,Current-limited 5 V switch,1,4,0,1,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPS563200DDCR,"Buck converter, 17 V in, 3 A, fixed 650 kHz",0,1,0,0,0,0,chosen,checked
+Texas Instruments,https://www.ti.com,TPS62823DLCR,"Buck converter 3 A, adjustable",3,0,1,2,2,0,chosen,checked
+Texas Instruments,https://www.ti.com,TRSF3232EIRGTR,"RS-232 2T/2R, 1 Mbps",2,0,0,0,0,0,chosen,checked
+Vishay,https://www.vishay.com,SMBJ36A-E3/52,"TVS 36 V stand-off, clamps 58.1 V at 10.3 A, 600 W, unidirectional",0,0,0,1,0,0,chosen,checked
+Vishay,https://www.vishay.com,Si2342DS-T1-GE3,"N-MOSFET 8 V, level shifter between a 1.8 V and a 3.3 V open-drain line",1,0,0,1,0,0,chosen,checked
+Vishay,https://www.vishay.com,SiS862ADN-T1-GE3,"N-MOSFET 60 V, 7.2 mOhm at 10 V, for the ideal diode",0,0,0,1,0,0,chosen,checked
+Winbond,https://www.winbond.com,W25Q128JVPIQ,"QSPI flash 128 Mbit, 3.3 V",1,0,0,0,0,0,chosen,checked
+XKB Connection,,U262-241N-4BV64,"USB Type-C receptacle, 24 contacts, USB 3.2 Gen 2, top mount, 3.16 mm high",0,0,0,1,0,0,chosen,checked
+ams OSRAM,https://ams-osram.com,OSRAM LT QH9G-Q2OO-25-2Z4Y,"Status LED, green, 0402",1,0,0,0,0,0,chosen,checked
+custom,,"18-way, 0.5 mm pitch, from J12 to the carrier: one PCIe lane as three 85 ohm pairs with a ground either side, reset, clock request, wake and 12 V at 1 A over three contacts; two layers with a ground plane, not a plain flat cable. It leaves J12 at the long edge, turns down in a relief in that wall and splits into two 3.2 mm tails that run down its corners. Not designed",PCIe flex,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+onsemi,https://www.onsemi.com,FUSB302BMPX,"USB Type-C port controller with PD, I2C",0,0,0,1,0,0,chosen,checked
+u-blox,https://www.u-blox.com,MAYA-W261-00B,"Wi-Fi 6 and Bluetooth 5.x module (NXP IW611), SDIO and UART, two antenna pins",0,0,0,1,0,0,chosen,checked
+not selected,,"2 x 2.4 / 5 GHz with U.FL pigtails, one for Wi-Fi (J10) and one for Bluetooth (J11)",Antennas,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+not selected,,"board in the plinth of the AI case: M.2 M-key socket 5.6 mm high, 18-way 0.5 mm flat-cable connector, 12 V to 3.3 V converter for the card (3 A). Not designed",Accelerator carrier,0,0,0,0,0,0,outside the boards,not part of any board in this repository
+not selected,,"capacitors, 0201",Passives (any qualified maker),93,27,23,13,68,2,specification only,values in each board's BOM
+not selected,,"capacitors, 0402",Passives (any qualified maker),19,1,10,25,27,0,specification only,values in each board's BOM
+not selected,,"capacitors, 0603",Passives (any qualified maker),4,2,2,4,2,6,specification only,values in each board's BOM
+not selected,,"capacitors, 0805",Passives (any qualified maker),0,0,0,6,0,0,specification only,values in each board's BOM
+not selected,,"capacitors, 1206",Passives (any qualified maker),0,0,0,6,0,0,specification only,values in each board's BOM
+not selected,,"ferrite beads, 0402",Passives (any qualified maker),2,0,0,0,0,0,specification only,values in each board's BOM
+not selected,,"resistors, 0201",Passives (any qualified maker),109,17,17,25,45,1,specification only,values in each board's BOM

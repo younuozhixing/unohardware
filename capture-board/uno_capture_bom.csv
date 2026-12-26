@@ -1,0 +1,45 @@
+refs,qty,part,function,footprint,fit,source,mpn,lcsc,jlc_library,supply
+C1 C2 C4 C5 C6 C17 C18 C19 C20 C21 C22 C23 C24 C25 C26 C27 C28 C29 C30 C32 C33 C34 C35 C37 C38 C39 C40 C41 C42 C43 C44 C45 C46 C47 C48 C49 C50 C51 C52 C53 C54 C55 C56 C57 C58 C59 C60 C61 C62 C63 C64 C65 C66 C67 C68 C69 C70 C71 C72 C73 C74 C75 C76 C77 C78 C79 C80 C81 C82 C83 C84 C90 C91 C92 C113 C114 C115 C116,78,100n 0201,Capacitor,C_0201_0603Metric,,,Murata GRM033R61A104KE15D,C76934,Extended,JLCPCB stock
+C7 C8 C9 C10 C11 C12 C13 C14 C15 C16,10,4.7n 0201,Capacitor,C_0201_0603Metric,not fitted by default,,FH 0201B472K500NT,C66943,Extended,JLCPCB stock
+C94 C95 C98 C99 C102 C103 C107 C111 C112,9,10u 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05A106MQ5NUNC,C15525,Basic,JLCPCB stock
+C85 C86 C87 C88 C89 C109 C110,7,4.7u 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05A475MP5NRNC,C23733,Basic,JLCPCB stock
+C93 C97 C101,3,10u 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A106MA8NRNC,C96446,Basic,JLCPCB stock
+C96 C100 C104,3,120p 0201,Capacitor,C_0201_0603Metric,,,Murata GRM0335C1H121JA01D,C161406,Extended,JLCPCB stock
+C105 C106 C108,3,1u 0402,Capacitor,C_0402_1005Metric,,,Samsung CL05A105KA5NQNC,C52923,Basic,JLCPCB stock
+C31 C36,2,1u 0201,Capacitor,C_0201_0603Metric,,,Samsung CL03A105MQ3CSNC,C170152,Extended,JLCPCB stock
+C3,1,2.2u 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A225KO8NNNC,C23630,Basic,JLCPCB stock
+D1 D2 D3 D4 D5 D6 D7 D8 D9 D10,10,TI ESD2CAN24DCKRQ1,"CAN bus ESD diode pair, 24 V, 3 pF",SOT-323_SC-70,,TI data sheet (ESD2CAN24-Q1),TI ESD2CAN24DCKRQ1,C7469913,Extended,JLCPCB stock
+D11 D12 D13 D14 D15,5,TI TPD8E003DQDR,8-channel ESD array,Nexperia_HUSON-8_USON-8-1EP_1.35x1.7mm_P0.4mm_EP0.4x1.2mm,,"TI data sheet SLLSE38B; stock footprint of the same 1.35x1.7 mm, 0.4 mm outline",TI TPD8E003DQDR,C2867469,Extended,JLCPCB stock
+D20,1,ams OSRAM LT QH9G-Q2OO-25-2Z4Y,"Status LED, green, 0402",LED_0402_1005Metric,,"LCSC C7498943 (stocked); the -5-R18 is the same bin on a 1.8k reel. ams OSRAM data sheet: 530 nm green, Vf 2.85 V typ at the 5 mA test current, 115 degrees",ams OSRAM LT QH9G-Q2OO-25-2Z4Y,C7498943,Extended,JLCPCB stock
+FB1 FB2,2,120R 0402,Ferrite bead,L_0402_1005Metric,,,Murata BLM15AG121SN1D,C85812,Extended,JLCPCB stock
+J3 J4,2,Amphenol F32Q-1A7H1-11060,60-pin 0.5 mm flat-cable connector,Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal,,KiCad library (Amphenol drawing),Amphenol F32Q-1A7H1-11060,C3169740,Extended,JLCPCB stock
+J2,1,Hirose DF40HC(3.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 3.0 mm stack",Hirose_DF40HC(3.0)-80DS-0.4V_2x40_P0.4mm,,KiCad library (Hirose drawing),Hirose DF40HC(3.0)-80DS-0.4V(51),C2858577,Extended,JLCPCB stock
+J1,1,Hirose DF40HC(4.0)-80DS-0.4V(51),"80-pin mezzanine receptacle, 4.0 mm stack",Hirose_DF40HC(4.0)-80DS-0.4V_2x40_P0.4mm,,KiCad library (Hirose drawing),Hirose DF40HC(4.0)-80DS-0.4V(51),C5254351,Extended,JLCPCB stock
+L30 L31 L32,3,Murata DFE201610P-R47M,"Inductor 470 nH, 2.0x1.6 mm",L_Murata_DFE201610P,,"Murata DFE201610P data sheet: Isat 4.0 A max at a 30 % inductance drop, Itemp 3.1 A max, so 3.1 A is the allowable DC current; the buck's 1.5 A is 48 % of it",Murata DFE201610P-R47M,C882980,Extended,JLCPCB stock
+Q1,1,Vishay Si2342DS-T1-GE3,"N-MOSFET 8 V, level shifter between a 1.8 V and a 3.3 V open-drain line",SOT-23,,"Vishay data sheet 63302: threshold 0.35 to 0.8 V, so it is fully on with its gate at 1.8 V and its source pulled low; gate to the low rail, source to the low side, drain to the high side",Vishay Si2342DS-T1-GE3,C142553,Extended,JLCPCB stock
+R9 R10 R62 R64 R66 R69 R70 R76 R77 R78 R79 R80 R81 R82 R83 R84 R85 R86 R87 R88 R89 R90 R91 R92 R93 R98 R99 R100 R101 R102 R103,31,100k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1003TEE,C270364,Extended,JLCPCB stock
+R25 R26 R27 R28 R29 R30 R31 R32 R33 R34 R35 R36 R37 R38 R39 R40 R41 R42 R43 R44,20,60.4R 0201,Resistor,R_0201_0603Metric,not fitted by default,,UNI-ROYAL 0201WMF604JTEE,C473433,Extended,JLCPCB stock
+R1 R2 R12 R13 R14 R15 R49 R50 R51 R52 R53 R54 R55 R56 R57 R58 R59 R60,18,2.2k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF2201TEE,C473508,Extended,JLCPCB stock
+R72 R73 R74 R75 R94 R95 R96 R97 R104 R105 R106 R107 R108 R109,14,33R 0201,Resistor,R_0201_0603Metric,,,YAGEO AC0201FR-0733RL,C226514,Extended,JLCPCB stock
+R3 R8 R16 R17 R18 R19 R20 R21 R22 R23 R24 R68 R71,13,10k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
+R4 R5 R6 R7,4,4.7k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4701TEE,C270346,Extended,JLCPCB stock
+R45 R46 R47 R48,4,976R 1% 0201,Resistor,R_0201_0603Metric,,,RALEC RTT019760FTH,C166077,Extended,JLCPCB stock
+R11,1,1k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1001TEE,C270365,Extended,JLCPCB stock
+R61,1,66.5k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF6652TEE,C62193,Extended,JLCPCB stock
+R63,1,200k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF2003TEE,C270357,Extended,JLCPCB stock
+R65,1,453k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4533TEE,C423509,Extended,JLCPCB stock
+R67,1,24.9k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF2492TEE,C474183,Extended,JLCPCB stock
+TP1 TP2 TP3 TP4 TP5 TP6 TP7,7,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part,,,,
+U3 U4 U5 U6 U7,5,TI TCAN1046AVDYYRQ1,"Dual CAN-FD transceiver, 8 Mbps",Texas_DYY0014A_SOT-23-THIN-14,,TI data sheet SLLSFL8A (pins and land pattern),TI TCAN1046AVDYYRQ1,C3233845,Extended,JLCPCB stock
+U14 U15 U16 U17,4,TI THVD1420DRLR,"RS-485 half duplex, 12 Mbps, 3.3 V",SOT-583-8,,TI data sheet SLLSF78B,TI THVD1420DRLR,C3235555,Extended,JLCPCB stock
+U10 U11 U12 U13,4,TI SN74LV8T245RKSR,8-bit level-shifting buffer,DHVQFN-20-1EP_2.5x4.5mm_P0.5mm_EP1x3mm,,TI data sheet SCLS907A,TI SN74LV8T245RKSR,C20345800,Extended,JLCPCB stock
+U30 U31 U32,3,TI TPS62823DLCR,"Buck converter 3 A, adjustable",Texas_VSON-HR-8_1.5x2mm_P0.5mm,,TI data sheet SLVSDV6C,TI TPS62823DLCR,C2693497,Extended,JLCPCB stock
+U8 U9,2,TI TRSF3232EIRGTR,"RS-232 2T/2R, 1 Mbps",VQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm,,TI data sheet SLLS825C,TI TRSF3232EIRGTR,C3198087,Extended,JLCPCB stock
+U1,1,Lattice LFCPNX-100-9CBG256I,"FPGA, 256-ball 14x14 mm, 0.8 mm pitch",Lattice_CBG256_14x14mm_P0.8mm,,"Vendor pinout FPGA-SC-02022 rev 0.9: the CBG256 column carries the same pads, functions and banks as the ASG256, so the pin plan moved over unchanged; ball names and pitch differ. Lattice Package Diagrams FPGA-DS-02053-8.1, sheet 101 (""applies to CertusPro-NX""): body 14.0 BSC, array 12 x 12, pitch e 0.80 BSC, ball b 0.45/0.50/0.55, land S 0.40 BSC; the board's 0.40 mm NSMD land is that land. Chosen 2 Dec: at 0.5 mm pitch no track fits between ball lands and the board would not route",Lattice LFCPNX-100-9CBG256I,,,consigned
+U2,1,Winbond W25Q128JVPIQ,"QSPI flash 128 Mbit, 3.3 V",WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm,,Winbond data sheet rev I,Winbond W25Q128JVPIQ,C190862,Extended,JLCPCB stock
+U20,1,TDK ICM-45686,6-axis IMU,LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y,,"TDK data sheet DS-000577 (pins, package drawing)",TDK InvenSense ICM-45686,C22459454,Extended,JLCPCB stock
+U21,1,Bosch BMM350,3-axis magnetometer,WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm,,Bosch data sheet BST-BMM350-DS001,Bosch BMM350,C17225907,Extended,JLCPCB stock
+U22,1,Bosch BMP581,Barometer,Bosch_BMP581_LGA-10,,"Bosch BST-BMP581-DS004 Figure 32: 0.325 x 0.30 lands on a 1.525 mm frame, 0.20 mm apart; no vias or tracks under the part (section 8.2)",Bosch BMP581,C5362283,Extended,JLCPCB stock
+U33,1,TI TLV75512PDQNR,"LDO 1.2 V, 500 mA",Texas_X2SON-4_1x1mm_P0.65mm,,TI data sheet (TLV755P),TI TLV75512PDQNR,C2867150,Extended,JLCPCB stock
+U34,1,TI TPS2553DRVR,Current-limited 5 V switch,WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm,,TI data sheet (TPS2553),TI TPS2553DRVR,C138719,Extended,JLCPCB stock
+Y1,1,ECS-TXO-2016-33-250-TR,"25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",Oscillator_SMD_SiT_PQFN-4Pin_2.0x1.6mm,,"ECS ECS-TXO-2016 data sheet Rev.2019: pads 1 tri-state (high or open = active), 2 GND, 3 out, 4 Vdd; pin 1 is left open, which the sheet defines as active",ECS ECS-TXO-2016-33-250-TR,C2451474,Extended,JLCPCB stock
