@@ -5,10 +5,12 @@ import kicad
 
 
 def lasers(board, slug):
-    """Expand the router's logical blind span into one filled laser shot per dielectric."""
+    """Expand the router's logical blind span into one filled laser shot per dielectric. A span that
+    reaches F.Cu from an inner layer is a blind via; one the router's Specctra import marks buried
+    over that same span (capture CFG_WP, 28 Dec) is expanded alike: neither is a valid laser shot."""
     vias = list(board.GetTracks())
     for via in vias:
-        if via.Type() != pcbnew.PCB_VIA_T or via.GetViaType() != pcbnew.VIATYPE_BLIND:
+        if via.Type() != pcbnew.PCB_VIA_T or via.GetViaType() not in (pcbnew.VIATYPE_BLIND, pcbnew.VIATYPE_BURIED):
             continue
         span = list(via.GetLayerSet().CuStack())
         for a, b in zip(span, span[1:]):

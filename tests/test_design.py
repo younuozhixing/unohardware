@@ -169,27 +169,27 @@ def test_a_board_can_have_a_through_via_in_every_ball_land_instead(design, monke
 
 def test_the_capture_decoupling_sits_in_the_ring_round_the_array(design):
     """capture.diagonal_caps: []. In the 0.5 mm ASG256 three 0201s stood under the array, each turned
-    45 degrees across a diagonal pair of a supply ball and a ground ball 0.71 mm apart. The CBG256's
-    diagonal is 1.13 mm, too far for an 0201, and the dogbone vias fill the squares under the array:
-    no capacitor stands there. The three 100n that scheme gave stand on the top side east of the
-    array (C90-C92, on +1V0, +1V8 and +3V3), where the dogbone stubs reach their pads from a via the
-    supply layer's ring already joins."""
+    45 degrees across a diagonal pair of a supply ball and a ground ball 0.71 mm apart. On the 0.8 mm
+    grids (CBG256, CSG324) the diagonal is 1.13 mm, too far for an 0201, and the vias fill the squares
+    under the array: no capacitor stands there. The three 100n that scheme gave stand on the top side
+    east of the array (found by position and nets, since references move with the BOM), on +1V0, +1V8
+    and +3V3."""
     import pcbnew
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     assert capture.diagonal_caps() == []
-    east = capture.U1_XY[0] + 7.5 * capture.BALL_PITCH + 0.2         # the last ball land's east edge
+    east = capture.U1_XY[0] + 8.5 * capture.BALL_PITCH + 0.2         # the last ball land's east edge
     far = capture.J2_XY[0] - 2.4                                     # J2's courtyard begins here
-    rails = []
-    for ref in ("C90", "C91", "C92"):                                # nothing after them is renumbered
-        fp = board.FindFootprintByReference(ref)
-        assert fp.GetLayerName() == "F.Cu"
+    rails = {}
+    for fp in board.GetFootprints():
+        if fp.GetLayerName() != "F.Cu" or not fp.GetReference().startswith("C"):
+            continue
         x = pcbnew.ToMM(fp.GetPosition().x) - kicad.OX
         y = capture.BH - (pcbnew.ToMM(fp.GetPosition().y) - kicad.OY)
-        assert east < x < far and 11.0 < y < 23.0, (ref, x, y)       # beside the array's east rows
         pads = {pad.GetNetname() for pad in fp.Pads() if pad.GetNumber()}
-        assert len(pads) == 2 and "GND" in pads, (ref, pads)
-        rails.append(next(iter(pads - {"GND"})))
-    assert rails == ["+1V0", "+1V8", "+3V3"]
+        if east < x < far and 11.0 < y < 23.0 and len(pads) == 2 and "GND" in pads and "100n" in fp.GetValue():
+            rails[next(iter(pads - {"GND"}))] = (fp.GetReference(), round(x, 2), round(y, 2))
+    assert sorted(rails) == ["+1V0", "+1V8", "+3V3"], rails
+    assert [rails[r][2] for r in ("+1V0", "+1V8", "+3V3")] == [13.0, 14.0, 15.0]     # the three in one column
 
 
 def test_the_frames_plane_balls_get_a_blind_via_in_their_land_first(design):
@@ -249,7 +249,8 @@ def test_every_part_is_classified_from_its_footprint(design):
     for key, cls in seen.items():                      # a part must not be an IC just because nobody looked
         if key not in bom.NO_PART:                     # copper has no BOM line to categorise
             assert bom.category(cls) in bom.CATEGORIES, (key, cls)
-    assert seen["L3u3"] == "inductor" and seen["L_POC1"] == "inductor" and seen["FB"] == "ferrite"
+    assert seen["L3u3"] == "inductor" and seen["L_POC1"] == "inductor"
+    assert model.part_class("FB", model.PASSIVE_FP[("FB", "0402")]) == "ferrite"      # no ferrite on a board now
     assert seen["DF40_P"] == "connector" and seen["UFL"] == "connector" and seen["TP"] == "copper"
 
 
@@ -679,14 +680,14 @@ def test_compute_board_supply_budget_and_copper(design):
         assert 0 <= x0 < x1 <= cmp_.w and 0 <= y0 < y1 <= cmp_.h, (layer, net)
     assert new_errors(lambda: gen.check_supplies(cmp_)) == []
     assert model.rail_volts("VBAT_P", None) == model.VBAT and model.rail_volts("VPH_PWR", None) == 3.8
-    # a 42 V converter on the 36 V battery rail is refused: its range must cover both ends of the battery's
-    good = model.SUPPLY["BUCK65"]
-    monkeypatch_supply = {**good, 11: (3.0, 36.0 - 0.1)}
+    # a 36 V converter on the 36 V battery rail is refused: its range must cover both ends of the battery's
+    good = model.SUPPLY["BUCK60"]
+    monkeypatch_supply = {**good, 2: (4.5, 36.0 - 0.1)}
     try:
-        model.SUPPLY["BUCK65"] = monkeypatch_supply
+        model.SUPPLY["BUCK60"] = monkeypatch_supply
         errs = new_errors(lambda: gen.check_supplies(cmp_))
     finally:
-        model.SUPPLY["BUCK65"] = good
+        model.SUPPLY["BUCK60"] = good
     assert any("VBAT_P (18 to 36 V)" in e for e in errs), errs
     # the module's pull-up rail feeds nothing but pull-ups and a bypass capacitor
     assert {p.split(".")[0][0] for p in (f"{r}.{n}" for r, n in nets["+1V8_SOM"])} <= {"J", "R", "C"}
@@ -706,13 +707,8 @@ def test_new_land_patterns_match_their_drawings():
                 out.setdefault(p.GetNumber(), []).append((round(at.x / 1e6, 4), round(at.y / 1e6, 4),
                                                           round(p.GetSizeX() / 1e6, 3), round(p.GetSizeY() / 1e6, 3)))
         return out
-    buck = pads(kicad.texas_rzt0020a)
-    assert sorted(buck, key=int) == [str(i) for i in range(1, 22)]
-    assert buck["9"] == [(-0.05, 1.7, 0.25, 0.6)] and buck["19"] == [(-0.05, -1.7, 0.25, 0.6)]      # PGND1, PGND2
-    assert buck["13"] == [(1.2, 0.5, 0.6, 0.25)] and buck["14"] == [(1.2, 0.0, 0.6, 0.25)]          # SW1, SW2
-    assert buck["3"][0][:2] == (-1.2, -0.5) and buck["20"][0][:2] == (-0.55, -1.7)                  # FB, BIAS
-    assert len(buck["11"]) == len(buck["17"]) == 2 and buck["21"] == [(-0.075, 0.0, 0.95, 2.1)]     # corner pads, exposed pad
-    assert all(x > 0 for x, *_ in buck["11"] + buck["17"]) and buck["11"][0][1] > 0 > buck["17"][0][1]
+    xgl = pads(kicad.coilcraft_xgl6030)             # Coilcraft Doc 1635-1: two 4.04 x 5.50 pads, 1.43 mm apart
+    assert xgl == {"1": [(-2.735, 0.0, 4.04, 5.5)], "2": [(2.735, 0.0, 4.04, 5.5)]}
     maya = pads(kicad.ublox_maya_w2)
     assert len(maya) == 86 and maya["A1"][0][:2] == (4.4, 6.6) and maya["M9"][0][:2] == (-4.4, -6.3)
     assert maya["G4"][0][:2] == (0.55, 0.0) and maya["G5"][0][:2] == (-0.55, 0.0) and "C3" not in maya and "L5" not in maya
@@ -931,7 +927,7 @@ def test_rtl_timing_comes_from_the_board_clock():
     core = open(os.path.join(model.ROOT, "rtl", "uno_core.v")).read()
     top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
     rows = {r[4]: r for r in capture.fpga_rows()}
-    assert "25 MHz" in rows["CLK25_TCXO"][6] and rows["CLK25_TCXO"][0] == "G2"
+    assert "25 MHz" in rows["CLK25_TCXO"][6] and rows["CLK25_TCXO"][0] == "P17"     # MRCC input, bank 14
     assert not re.search(r"EHXPLL|CLKDIV|PLL_", core + top, re.IGNORECASE)     # nothing doubles it
     assert re.search(r"parameter\s+CLK_HZ\s*=\s*25_000_000", top)
     assert "25_000_000" in core and "NS_PER_TICK" in core and "CLKS_PER_BIT" in core
@@ -942,16 +938,22 @@ def test_rtl_timing_comes_from_the_board_clock():
     assert max_hz <= 25_000_000 // 5, max_hz
 
 
-def test_pdc_binds_only_ports_the_rtl_has():
+def test_xdc_binds_only_ports_the_rtl_has():
     """The constraint file used to name board nets (uart0_rxd) that are not ports of uno_top, so no
-    location would bind. Every get_ports name must be a port the logic declares."""
+    location would bind. Every get_ports name must be a port the logic declares, and every pin it
+    places must be a user I/O ball of the pin plan."""
     top = open(os.path.join(model.ROOT, "rtl", "uno_top.v")).read()
     ports = set(re.findall(r"\b(?:input|output|inout)\s+wire\s+(?:\[[^\]]+\]\s+)?(\w+)", top))
-    pdc = open(os.path.join(model.ROOT, "capture-board", "uno_capture.pdc")).read()
-    named = set(re.findall(r"\[get_ports\s+\{(\w+)", pdc))
+    xdc = open(os.path.join(model.ROOT, "capture-board", "uno_capture.xdc")).read()
+    named = set(re.findall(r"\[get_ports\s+\{(\w+)\}\]", xdc))
     assert named and named <= ports, sorted(named - ports)
     for net in ("uart0_rxd", "us0_echo", "gpio0"):
         assert net not in named
+    pins = re.findall(r"set_property PACKAGE_PIN (\w+) \[get_ports", xdc)
+    assert pins and set(pins) <= set(capture.ALLOC), sorted(set(pins) - set(capture.ALLOC))
+    assert len(pins) == len(set(pins))
+    for ball, std in re.findall(r"set_property PACKAGE_PIN (\w+) .*\nset_property IOSTANDARD (\w+)", xdc):
+        assert capture.ALLOC[ball][1] == std, (ball, std)
 
 
 def test_every_record_source_has_a_way_onto_the_wire():
@@ -1128,6 +1130,27 @@ def test_search_models_a_custom_pad_by_its_outline_not_its_anchor():
     copper = route._copper(board, "SIG", (3.0, 3.0, 8.0, 8.0), rules)
     assert not route.track_fits((6.0, 3.0), (6.0, 7.0), pcbnew.F_Cu, copper, rules)
     assert route.track_fits((6.3, 3.0), (6.3, 7.0), pcbnew.F_Cu, copper, rules)
+
+
+def test_a_stub_keeps_the_pad_to_track_rule_on_the_hdi_boards(design):
+    """The boards whose .kicad_dru adds a 0.09 mm pad-to-track rule need the search's own stubs and
+    fanout vias to keep it too: on the capture board six locked stubs the search had placed lay 0.080
+    to 0.085 mm from a pad (28 Dec). Track to track stays at the netclass clearance."""
+    import pcbnew
+    pad = ("r", (10.0, 5.0, 0.3, 0.3, 1.0, 0.0))          # a foreign pad, y from 4.85 to 5.15
+    track = {pcbnew.F_Cu: [pad]}
+    hdi = route.Rules(0.075, 0.09, 0.25, 0.15, 0.40, 0.125, route.PAD_TRACK_CLEAR)
+    # track centre 0.13 mm below the pad edge, track half-width 0.045: 0.085 mm of copper gap
+    assert not route.track_fits((8.0, 4.72), (12.0, 4.72), pcbnew.F_Cu, (track, [], []), hdi)
+    assert route.track_fits((8.0, 4.705), (12.0, 4.705), pcbnew.F_Cu, (track, [], []), hdi)     # 0.10 mm
+    assert route.track_fits((8.0, 4.72), (12.0, 4.72), pcbnew.F_Cu, (track, [], []), hdi._replace(pad_clear=0.0))
+    # a foreign track, half-width 0.045, at y = 5.0: 0.08 mm gap fits, 0.06 mm does not
+    near = {pcbnew.F_Cu: [("s", (8.0, 5.0), (12.0, 5.0), 0.045)]}
+    assert route.track_fits((8.0, 4.83), (12.0, 4.83), pcbnew.F_Cu, (near, [], []), hdi)
+    assert not route.track_fits((8.0, 4.85), (12.0, 4.85), pcbnew.F_Cu, (near, [], []), hdi)
+    for name, expected in (("capture-board/kicad/uno_capture.kicad_pcb", 0.09),
+                           ("compute-board/kicad/uno_compute.kicad_pcb", 0.0)):
+        assert route.rules_for(pcbnew.LoadBoard(os.path.join(design["root"], name))).pad_clear == expected
 
 
 def test_via_search_keeps_the_drill_from_other_copper():
@@ -1969,7 +1992,8 @@ def test_the_viewer_has_a_manufacturing_preflight_dashboard():
     zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
     assert '["preflight","Manufacturing readiness"]' in template
     assert "function renderPreflight()" in template and "PREFLIGHT_TASKS" in template
-    assert 'src="/static/unoai-store.js"' in template and "unoStore.save" in template
+    assert 'src="unoai-store.js"' in template and "unoStore.save" in template
+    assert 'id="fresh"' in template and 'id="refresh"' in template and "generated_at" in template
     assert "Manufacturing readiness" in en and "制造就绪度" in zh
     assert "renderPreflight" in en and "renderPreflight" in zh
 
@@ -2074,7 +2098,7 @@ def test_the_viewer_has_an_open_issues_tab():
     assert iss["si"]["total"]["warn"] == sum(int(r["warn"] or 0) for r in rows)
     assert sum(k["warn"] for k in iss["si"]["kinds"]) == iss["si"]["total"]["warn"]
     codes = {k["code"]: k["warn"] for k in iss["si"]["kinds"]}
-    assert codes["STITCH"] == 85 and codes["VIA_ALONE"] == 228 and all(k["what"] for k in iss["si"]["kinds"])
+    assert codes["STITCH"] == 69 and codes["VIA_ALONE"] == 220 and all(k["what"] for k in iss["si"]["kinds"])
     assert len(iss["si"]["boards"]) == 6
     for b in iss["si"]["boards"]:
         assert sum(b["kinds"].values()) == b["warn"] + b["fail"], b["slug"]
@@ -2083,13 +2107,42 @@ def test_the_viewer_has_an_open_issues_tab():
     assert sum(p["n"] for p in iss["open_pins"]) == len(pins)
     att = [a for b in data["jlc"]["boards"] for a in b["attention"]]
     short = [a["part"] for a in att if a["supply"] == "short"]
-    assert len([a for a in att if a["supply"] == "consign"]) == 3 and len(short) == 2
-    assert any("F32Q-1A7H1-11060" in x for x in short) and any("SN65DPHY440SSRHRR" in x for x in short)
+    assert len([a for a in att if a["supply"] == "consign"]) == 2 and len(short) == 1
+    assert any("F32Q-1A7H1-11060" in x for x in short)
     # the external list names the things no file here can close, with the first-article check count
     ext = {x["what"]: x["detail"] for x in iss["external"]}
     assert len(ext) == len(gen.ISSUES_EXTERNAL) >= 8
-    assert "customer-supplied" in ext["Consigned and short parts"] and "Two are short" in ext["Consigned and short parts"]
+    assert "customer-supplied" in ext["Consigned and short parts"] and "short line" in ext["Consigned and short parts"]
     assert "12 unticked items" in ext["First article"]
+
+
+def test_every_open_pin_has_a_safe_policy_and_action():
+    """NC pads are intentional only when the generator can state the production disposition."""
+    pins = list(csv.DictReader(open(os.path.join(model.ROOT, "open_pins.csv"))))
+    policy = list(csv.DictReader(open(os.path.join(model.ROOT, "open_pin_policy.csv"))))
+    assert len(policy) == len(pins) == 694
+    assert {r["policy"] for r in policy} <= {"datasheet_nc", "required_float", "unused_function", "optional_link"}
+    assert all(r["production_action"].strip() for r in policy)
+    assert sum(r["policy"] == "optional_link" for r in policy) == 1
+
+
+def test_manufacturing_status_is_current_and_conservative():
+    """The viewer distinguishes a current bare-board packet from a production-ready SMT build."""
+    html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    m = data["manufacturing"]
+    assert m["generated_at"].endswith("+00:00") and m["stock_date"] == data["jlc"]["date"]
+    assert m["bare_board_ready"] and m["released"] == m["total"] == 6
+    assert m["assembly_blockers"] >= 3 and not m["assembly_ready"] and not m["production_ready"]
+    assert {b["code"] for b in m["blockers"]} >= {"stock", "review", "cam", "first_article"}
+
+
+def test_release_manifest_binds_each_packet_to_its_routed_source():
+    """A release made from older copper is never counted as current by the viewer."""
+    for slug in ("uno_capture", "uno_adp_hdmi", "uno_adp_gmsl", "uno_compute", "uno_adp_gmsl12", "uno_som"):
+        record = gen.release_manifest(slug)
+        assert record and record["source"] == f"routed/{slug}.kicad_pcb"
+        assert len(record["source_sha256"]) == 64 and record["scope"] == "bare_board_fabrication"
 
 
 def test_the_viewer_has_a_chinese_edition():
@@ -3233,8 +3286,10 @@ def test_capture_1v8_floods_what_the_supply_layer_has_left(design):
 
 def test_capture_slow_lines_sit_on_the_ball_nearest_to_where_they_go():
     """capture.assign: within a pool of pads at one voltage no two nets could swap balls and both be nearer
-    to where they go; a line stays on its pool's voltage; and what is in no pool has not moved (the clock
-    on G2, the link to the compute board on bank 2, the camera spares on bank 5)."""
+    to where they go; a line stays on its pool's voltage; and what is in no pool is on its own bank (the
+    clock on P17, an MRCC input of bank 14; the link to the compute board on the 1.8 V banks; the camera
+    spares on bank 14 beside J2). The XC7A100T's 1.8 V banks are 15 and 35 (left), the 3.3 V ones 14,
+    16 and 34."""
     import itertools
     import math
     where = {net: capture.ball_xy(capture.PADS[pad]["ball"]) for pad, (net, _, _) in capture.ALLOC.items()}
@@ -3244,36 +3299,54 @@ def test_capture_slow_lines_sit_on_the_ball_nearest_to_where_they_go():
         for a, b in itertools.combinations(pool, 2):
             assert far(a, where[a]) + far(b, where[b]) <= far(a, where[b]) + far(b, where[a]) + 1e-9, (a, b)
     bank = {net: capture.PADS[pad]["bank"] for pad, (net, _, _) in capture.ALLOC.items()}
-    assert {bank[n] for n in capture.nets18} <= {"3", "4"} and {bank[n] for n in capture.nets33} <= {"7", "1"}
+    assert {bank[n] for n in capture.nets18} <= {"15", "35"} and {bank[n] for n in capture.nets33} <= {"14", "16", "34"}
+    assert {capture.BANK_V[b] for b in bank.values()} == {1.8, 3.3}
     ball = {net: capture.PADS[pad]["ball"] for pad, (net, _, _) in capture.ALLOC.items()}
-    assert ball["CLK25_TCXO"] == "G2" and bank["CLK25_TCXO"] == "1"
-    assert {bank[n] for n in ("PPS_IN", "PPS_OUT", "SPI_SCLK", "SPI_MOSI", "SPI_CS_N", "HOST_IRQ_N")} == {"2"}
-    assert {bank[n] for n in ball if n.startswith("ADP_SPARE")} == {"5"}
+    assert ball["CLK25_TCXO"] == "P17" and bank["CLK25_TCXO"] == "14"
+    assert "MRCC" in capture.PADS["P17"]["function"]
+    link = ("PPS_IN", "PPS_OUT", "SPI_SCLK", "SPI_MOSI", "SPI_CS_N", "HOST_IRQ_N", "SPI_MISO")
+    assert {bank[n] for n in link} <= {"15", "35"} and {capture.BANK_V[bank[n]] for n in link} == {1.8}
+    assert {bank[n] for n in ball if n.startswith("ADP_SPARE")} == {"14"}
     # an echo line leaves towards the buffers at the top edge, a CAN line towards the transceivers at the bottom
     assert min(where[f"US{i}_ECHO"][1] for i in range(12)) > max(where[f"CAN{i}_{s}"][1] for i in range(10) for s in ("TXD", "RXD"))
 
 
 def test_no_via_stands_in_the_narrowest_part_of_a_capture_supply_area(design):
     """capture.supply_copper names the boxes where an area is no wider than its current needs (the edge
-    VCAM's two areas share beside J2, the +1V8 strip under J2's east row); route.supply_copper makes each
-    a rule area on the supply layer that forbids vias and nothing else, and the searches' via test
-    refuses a through via there. 27 Nov: one via of another net left VCAM 2.02 mm of 3.3."""
+    VCAM's two areas share beside J2, the +1V8 strip under J2's east row, and since 28 Dec the +5V strip
+    between J1's four vias and its band on In8 and the 0.5 mm +5V_SENS strip north of the sensor switch on
+    B.Cu); route.supply_copper makes each a rule area on its own layer that forbids vias and nothing else,
+    and the searches' via test refuses a through via there. 27 Nov: one via of another net left VCAM 2.02 mm
+    of 3.3; 28 Dec: router vias cut +5V to 0.30 mm (112 K) and +5V_SENS to 0.14 mm (37 K)."""
     import pcbnew
     import si_audit
     cap = next(b for b in design["boards"] if b.slug == "uno_capture")
-    assert len(cap.no_vias) == 2 and {layer for layer, *_ in cap.no_vias} == {capture.POWER_LAYER}
+    assert len(cap.no_vias) == 4
+    assert sorted(layer for layer, *_ in cap.no_vias) == sorted(["B.Cu", capture.POWER_LAYER, capture.POWER_LAYER, capture.POWER_LAYER])
     board = pcbnew.LoadBoard(os.path.join(design["root"], "capture-board", "kicad", "uno_capture.kicad_pcb"))
     route.add_planes(board, route.BOARDS["uno_capture"][1])
     route.supply_copper(board, "uno_capture")
     boxes = [z for z in board.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias() and not z.GetDoNotAllowTracks()
-             and [board.GetLayerName(layer) for layer in z.GetLayerSet().CuStack()] == [capture.POWER_LAYER]]
+             and [board.GetLayerName(layer) for layer in z.GetLayerSet().CuStack()] in ([capture.POWER_LAYER], ["B.Cu"])]
     assert len(boxes) == len(cap.no_vias)
+    placed = sorted(board.GetLayerName(layer) for z in boxes for layer in z.GetLayerSet().CuStack())
+    assert placed == sorted(layer for layer, *_ in cap.no_vias)
     rules, edges, areas = route.rules_for(board), route.board_edges(board), route.keepouts(board)
+    _, vias, _ = capture.supply_copper()
     for _, x0, y0, x1, y1 in cap.no_vias:
-        assert min(x1 - x0, y1 - y0) >= 0.6 and max(x1 - x0, y1 - y0) >= 3.0
+        assert min(x1 - x0, y1 - y0) >= 0.5 and max(x1 - x0, y1 - y0) >= 3.0
+        # a box never cuts its own rail: no supply via of the board stands inside one
+        assert not [v for v in vias if x0 < v[1] < x1 and y0 < v[2] < y1]
         mid = (kicad.OX + (x0 + x1) / 2, kicad.OY + cap.h - (y0 + y1) / 2)
         assert route._in_keepout(areas, mid, "via", rules)
         assert not route.via_fits(mid, ({}, [], []), edges, rules, areas)
+    # the +5V strip runs from the band's north edge up to just short of the four vias in the J1 gap
+    strip5 = next(b for b in cap.no_vias if b[0] == capture.POWER_LAYER and abs(b[2] - capture.P5V_BAND[1]) < 1e-6)
+    assert strip5[3] - strip5[2] >= 3.0
+    # the +5V_SENS strip covers the whole 0.5 mm riser and stops short of its three vias at the bar
+    strip_s = next(b for b in cap.no_vias if b[0] == "B.Cu")
+    assert strip_s[1] == capture.SENS_RISER[0] and strip_s[3] == capture.SENS_RISER[1]
+    assert strip_s[4] < (capture.SENS_BAR[0] + capture.SENS_BAR[1]) / 2
     # the edge the two VCAM areas share is longer than the current needs by more than one via's width
     j2 = capture._span(capture.df40_pads("J2", "VCAM"))
     assert (j2[3] + capture.VCAM_PAST) - (j2[1] - 0.1) >= si_audit.rail_need(capture.LOAD_VCAM_A, route.RAIL_DT) + 2 * 0.65
@@ -3335,8 +3408,17 @@ def test_capture_config_lines_are_level_shifted():
     PROGRAMN passes one N-FET with its gate on +1V8, DONE a 100 k / 100 k divider, and nothing else
     joins the two voltages."""
     b = capture.build()
-    assert capture.RESERVED["PT136B"] == "CFG_DONE_F"
-    assert capture.RESERVED["PT134B"] == "CFG_PROGRAMN_F"
+    assert capture.RESERVED["P10"] == "CFG_DONE_F"            # DONE_0
+    assert capture.RESERVED["P9"] == "CFG_PROGRAMN_F"         # PROGRAM_B_0
+    assert capture.RESERVED["P7"] == "CFG_INITN" and capture.RESERVED["E9"] == "CFG_MCLK"
+    assert (capture.RESERVED["P12"], capture.RESERVED["P13"], capture.RESERVED["P11"]) == ("CFG_M0", "CFG_M1", "CFG_M2")
+    assert capture.RESERVED["P8"] == "+3V3"                   # CFGBVS high: bank 0 at 3.3 V
+    assert capture.RESERVED["L15"] == "CFG_PUDC_B" and capture.RESERVED["K17"] == "CFG_MOSI_D0"
+    assert capture.RESERVED["K18"] == "CFG_MISO_D1" and capture.RESERVED["L13"] == "CFG_MCSN"
+    two = [(p.pins["1"], p.pins["2"]) for p in b.parts if p.key in ("R", "C")]
+    for strap in (("CFG_M0", "+3V3"), ("CFG_M1", "GND"), ("CFG_M2", "GND"), ("CFG_PUDC_B", "+3V3"),
+                  ("CFG_WP", "+3V3"), ("CFG_HOLD", "+3V3"), ("CFG_MCSN", "+3V3"), ("CFG_INITN", "+3V3")):
+        assert strap in two, strap
     assert {"CFG_PROGRAMN", "CFG_DONE"} <= set(capture.j1_pins())      # the module end keeps its names
     q = next(p for p in b.parts if p.ref == "Q1")
     assert q.key == "QLVL" and q.side == "bottom"
@@ -4177,7 +4259,9 @@ def test_escape_vias_are_listed_for_pins_that_exist(design):
     built = {b.slug: b for b in design["boards"]}
     wanted = {"uno_adp_gmsl12": lambda n: n.startswith(("CSI", "CAM_I2C0_")) or n.endswith("_FB"),
               "uno_adp_hdmi": lambda n: n.startswith("CAM"),
-              "uno_compute": lambda n: n in ("REV_GATE", "CSI3_D0_P") or (n and not n.startswith(("CSI", "+", "VCAM", "GND"))),
+              # the three TPS54560s' boot, enable, timing, feedback and compensation pins (28 Dec)
+              "uno_compute": lambda n: n in ("REV_GATE", "CSI3_D0_P", "+5V_BST") or (n and not n.startswith(("CSI", "+", "VCAM", "GND")))
+              or n.endswith(("_BST", "_EN", "_RT", "_FB", "_COMP")),
               # ... and, since 2 Dec, plug pins 30 and 40: the SPI clock and the interrupt, open on a route
               "uno_som": lambda n: n.startswith(("WL_SDIO_", "CSI")) or n in ("SPI_SCLK", "HOST_IRQ_N"),
               # the power protector's I2C data pin and its fourth camera's supply pin

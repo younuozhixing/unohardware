@@ -99,19 +99,20 @@ check: lint boards test rtl rtl-units cosim gmsl-test dts drivers-docker case   
 
 site: models layout   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site
-	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/index.zh.html' --include='viewer/3d/*.js' --include='viewer/layout/*.js' --include='case/*.png' --include='routed/*.png' \
+	rsync -a --prune-empty-dirs --exclude='.*/' --include='*/' --include='viewer/index.html' --include='viewer/index.zh.html' --include='viewer/unoai-store.js' --include='viewer/3d/*.js' --include='viewer/layout/*.js' --include='case/*.png' --include='routed/*.png' \
 	  --include='routed/status.csv' --include='routed/pairs.csv' --include='*/kicad/*.png' --include='flyer/*.pdf' \
 	  --include='*/kicad/*_schematic.pdf' --include='*/kicad/sch/*.svg' --include='*/kicad/*.kicad_sch' \
 	  --include='量产差距清单.md' --include='首件打样方案.md' --include='EMC预测试计划.md' --include='docs/en/*.md' \
 	  --include='jialichuang/*.pdf' --include='jialichuang/*.md' --include='jialichuang/*/*.md' --include='jialichuang/*/*.csv' \
 	  --include='jialichuang/*.csv' --include='jialichuang/SHA256SUMS' --include='jialichuang/*/*.zip' \
-	  --include='fab/release/*/*.md' \
+	  --include='fab/release/*/*.md' --include='fab/release/*/*.json' \
 	  --include='mechanical/*' --include='router/*.dsn' --include='case/*.stl' --include='case/*.scad' --include='case/*.step' --include='case/README.md' \
 	  --include='*/kicad/*.kicad_pcb' --include='*/kicad/*.kicad_pro' --include='*/kicad/*.kicad_dru' \
 	  --include='*/*_bom.csv' --include='*/*_nets.csv' --include='*/*_pos.csv' --include='*/*_JLC_BOM.csv' --include='*/*_JLC_CPL.csv' \
 	  --include='routed/*.kicad_pcb' --include='routed/*.kicad_pro' --include='routed/*.kicad_dru' --include='routed/*.drc.json' --include='routed/si.csv' \
 	  --include='/README.md' --include='/status.csv' --include='/open_pins.csv' --include='/vendors.csv' --include='/cost.csv' \
 	  --include='/lcsc_parts.csv' --include='/lcsc_parts.md' --include='/si_report.md' --include='/bom_analysis.md' \
+	  --include='/open_pin_policy.csv' \
 	  --include='/audit.md' --include='/sim_report.md' --include='/lceda_report.md' \
 	  --include='flyer/*.pdf' --exclude='*' --exclude='_site' ./ _site/
 	printf '<meta http-equiv="refresh" content="0; url=viewer/">' > _site/index.html

@@ -185,6 +185,7 @@ _SENT = ""
 _SENT_END = ""
 _SENT_RE = re.compile("(\\d+)")
 _IDX_RE = re.compile("⟦(\\d+)⟧")
+_NAMED_RE = re.compile(r"\{([A-Za-z0-9_]+)\}")
 _ATTR = re.compile(r'\b(title|placeholder|aria-label|alt)="([^"]*)"')
 
 # The static page around the script: (English, Chinese). Each must occur exactly once.
@@ -195,6 +196,10 @@ _HTML_ZH = [
      '<a class="lang" id="lang" href="index.html" title="Switch to English">English</a>'),
     ('<button id="theme" title="Switch between light and dark">Theme</button>',
      '<button id="theme" title="切换浅色/深色主题">主题</button>'),
+    ('<button id="refresh" title="Reload the latest generated data">Refresh</button>',
+     '<button id="refresh" title="重新加载最新生成数据">刷新</button>'),
+    ('<span class="fresh" id="fresh" role="status" title="Generated from current repository checks"></span>',
+     '<span class="fresh" id="fresh" role="status" title="由当前仓库检查生成"></span>'),
     ('alt="UnoMove mark"', 'alt="UnoMove 标志"'),
 ]
 
@@ -211,6 +216,7 @@ DATA_PATHS = [
     "files[].title", "files[].note", "files[].sections[].name", "files[].sections[].files[].what",
     "files[].sections[].files[].note",
     "issues.si.kinds[].what", "issues.open_pins[].name", "issues.open_pins[].reasons[][]",
+    "issues.open_pin_policy[].action",
     "issues.external[].what", "issues.external[].detail",
     "system.arch", "system.not_arch", "system.module", "system.cpu", "system.npu", "system.accel", "system.gpu",
     "system.os", "system.links", "system.camera_path", "system.fpga", "system.power", "system.supply",
@@ -249,14 +255,31 @@ def translate_data(data, table=None):
     def shown(path):
         return any(r.fullmatch(path) for r in _PATH_RES)
 
+    def translate_value(value):
+        if value in strings:
+            return strings[value]
+        for source, target in strings.items():
+            names = _NAMED_RE.findall(source)
+            if not names:
+                continue
+            pattern = re.escape(source)
+            for name in names:
+                pattern = pattern.replace(re.escape("{" + name + "}"), "(.*?)", 1)
+            match = re.fullmatch(pattern, value)
+            if match:
+                out = target
+                for name, replacement in zip(names, match.groups()):
+                    out = out.replace("{" + name + "}", replacement)
+                return out
+        return value
+
     def walk(node, path):
         if isinstance(node, dict):
             for k in list(node):
                 v = node[k]
                 p = path + "." + k if path else k
                 if isinstance(v, str) and shown(p):
-                    if v in strings:
-                        node[k] = strings[v]
+                    node[k] = translate_value(v)
                 else:
                     node[k] = walk(v, p)
         elif isinstance(node, (list, tuple)):
@@ -266,8 +289,7 @@ def translate_data(data, table=None):
             for i, v in enumerate(seq):
                 p = path + "[]"
                 if isinstance(v, str) and shown(p):
-                    if v in strings:
-                        seq[i] = strings[v]
+                    seq[i] = translate_value(v)
                 else:
                     seq[i] = walk(v, p)
             return seq

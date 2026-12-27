@@ -1,95 +1,151 @@
 """Capture board: FPGA pin plan, connector pinouts and every part with its nets."""
 import csv
+import math
 import os
+import re
 
 from model import ADP_H, ADP_Y0, BH, BW, PCB, ROOT, Board, err, pairs, pinmap, rows
 
-PINOUT = os.path.join(ROOT, "vendor", "lattice_FPGA-SC-02022_certuspro-nx-100k_pinout.csv")
+PINOUT = os.path.join(ROOT, "vendor", "amd_xc7a100t_csg324_pinout.csv")
 
 
-# ---- FPGA pin plan (LFCPNX-100) -------------------------------------------
-# Package: the CBG256 (14 x 14 mm, 0.8 mm pitch) rather than the ASG256 (9 x 9 mm, 0.5 mm). Same die and
-# the same pads, functions and banks (checked against the vendor pinout file, 2 Dec); the ball names and
-# the pitch differ. At 0.5 mm the channel between two ball lands is 0.20 mm and takes no track, so the
-# array's interior balls could only leave through blind vias to In3 and the board would not route; at
-# 0.8 mm the channel is 0.40 mm, a 0.075 mm track and its clearance fit, and the balls may take through vias.
-PACKAGE = "CBG256"
+# ---- FPGA pin plan (AMD XC7A100T-2CSG324I) --------------------------------
+# Replaces the Lattice LFCPNX-100-9CBG256I of 2-4 Dec, which 嘉立创 does not stock: no part of the
+# 256-ball family is listed, DigiKey has none (next date 2027-06-29) and the module's own order was
+# 25 pieces at 800 CNY each. The Artix-7 CSG324 has the same 0.8 mm pitch (15 x 15 mm body, 18 x 18
+# balls, 210 HR user I/O). XC7A100T-2CSG324I (C1521791) was in stock on 27 Dec (170, $153.62); the
+# XC7A50T-2CSG324I (C3277434, 131) has the same 324 balls and the same pinout and can be fitted in its
+# place if the 100T runs out. The RTL was sized for both with the open flow (yosys synth_xilinx; nextpnr
+# does not cover 7 series): 27,383 LUT, 22,672 flip-flops, 9 RAMB36, 11 DSP48E1, 1,211 CARRY4 - 43 % of
+# the 100T's 63,400 LUT, 97 % of the 50T's 28,150, which is why the 100T is the design part.
+# Pinout: AMD package file xc7a100tcsg324pkg.txt (UG475), copied to vendor/amd_xc7a100t_csg324_pinout.csv.
+PACKAGE = "CSG324"
+BALL_ROWS = "ABCDEFGHJKLMNPRTUV"        # 18 rows: no I, O, Q, S
+BALL_PITCH = 0.8                         # the CSG324's 0.8 mm grid
 
 
-def load_pinout(package=PACKAGE):
-    """Vendor file -> ([(function, ball)] for all 256 balls, {pad: details} for user I/O)."""
-    rows = [r for r in csv.reader(open(PINOUT, encoding="utf-8"))
-            if r and not r[0].startswith("#") and any(x.strip() for x in r)]
-    col = [h.strip() for h in rows[0]].index(package)
-    balls, pads = [], {}
-    for r in rows[1:]:
-        if len(r) > col and r[col].strip() not in ("-", ""):
-            balls.append((r[1].strip(), r[col].strip()))
-            pads[r[1].strip()] = dict(ball=r[col].strip(), bank=r[3].strip(), dual=r[4].strip())
+def load_pinout():
+    """Vendor file -> ([(function, ball)] for all 324 balls, {ball: details} for every ball)."""
+    with open(PINOUT, encoding="utf-8") as f:
+        text = [line for line in f if line.strip() and not line.startswith("#")]
+    out = list(csv.DictReader(text))
+    balls = [(r["function"].strip(), r["ball"].strip()) for r in out]
+    pads = {r["ball"].strip(): dict(ball=r["ball"].strip(), function=r["function"].strip(),
+                                    bank=r["bank"].strip(), io_type=r["io_type"].strip()) for r in out}
     return balls, pads
 
 
 BALLS, PADS = load_pinout()
-if len(BALLS) != 256:
-    err(f"FPGA: {len(BALLS)} balls in the vendor file, expected 256")
+if len(BALLS) != 324 or len(PADS) != 324:
+    err(f"FPGA: {len(BALLS)} balls in the vendor file, expected 324")
+FN = {}                                  # user I/O function name -> ball (the supply names repeat)
+for _ball, _d in PADS.items():
+    if _d["io_type"] == "HR":
+        if _d["function"] in FN:
+            err(f"FPGA: function name {_d['function']} is on two balls")
+        FN[_d["function"]] = _ball
 
-# Bank 5 must be 1.2 V: MIPI D-PHY with low-power mode needs it (data sheet 3.12.6).
-BANK_V = {"0": 3.3, "1": 3.3, "2": 1.8, "6": 3.3, "7": 3.3, "3": 1.8, "4": 1.8, "5": 1.2}
-RESERVED = {  # configuration and JTAG pads
-    "PT136A": "CFG_MCLK", "PT138A": "CFG_MCSN", "PT138B": "CFG_MOSI_D0", "PT140A": "CFG_MISO_D1",
-    "PT140B": "CFG_D2", "PT142A": "CFG_D3", "PT136B": "CFG_DONE_F", "PT134B": "CFG_PROGRAMN_F",
-    "PT134A": "CFG_INITN", "PR13A": "JTAG_TCK", "PR10B": "JTAG_TDO", "PR8B": "JTAG_TDI",
-    "PR6B": "JTAG_TMS",
+# Bank voltages. The 1.8 V nets (CAN, the on-board IMU, ultrasonic echo, the compute-board link) leave
+# to the left of the board and the 3.3 V ones (UART, RS-485, triggers, GPIO, camera I2C) to the right
+# and top, so with the part turned 90 degrees (row A at the left edge, column 1 at the bottom) the two
+# left banks (35 below, 15 above) are 1.8 V and the two right banks (34 below, 14 above) 3.3 V. Bank 14
+# is the configuration bank and is 3.3 V anyway: the flash's VCC, VCCO_0 and CFGBVS (high) are 3.3 V.
+# Bank 16, ten I/O on the left edge, is 3.3 V too.
+BANK_V = {"0": 3.3, "14": 3.3, "15": 1.8, "16": 3.3, "34": 3.3, "35": 1.8}
+RAIL_OF_V = {3.3: "+3V3", 1.8: "+1V8"}
+
+# Power and ground balls, by function name. VCCINT and VCCBRAM share +1V0; VCCAUX and VCCADC +1V8
+# (DS181: VCCADC tied to VCCAUX even when the XADC is not used; VCCBATT to GND without encryption).
+RAIL = {"VCCINT": "+1V0", "VCCBRAM": "+1V0", "VCCAUX": "+1V8", "VCCADC_0": "+1V8", "GNDADC_0": "GND",
+        "VCCBATT_0": "GND", "GND": "GND",
+        "VCCO_0": "+3V3", "VCCO_14": "+3V3", "VCCO_15": "+1V8", "VCCO_16": "+3V3", "VCCO_34": "+3V3",
+        "VCCO_35": "+1V8"}
+ALLFN = {}                               # every non-supply function name -> ball (configuration names are unique)
+for _ball, _d in PADS.items():
+    if _d["function"] not in RAIL:
+        if _d["function"] in ALLFN:
+            err(f"FPGA: function name {_d['function']} is on two balls")
+        ALLFN[_d["function"]] = _ball
+# Configuration, JTAG and the unused analog pins of bank 0 (UG470, UG475, UG480, DS181).
+RESERVED = {
+    "P10": "CFG_DONE_F",      # DONE_0, open-drain, 4.7 k pull-up
+    "E9": "CFG_MCLK",         # CCLK_0, to the flash clock
+    "P7": "CFG_INITN",        # INIT_B_0, 4.7 k pull-up to VCCO_0
+    "P9": "CFG_PROGRAMN_F",   # PROGRAM_B_0, 4.7 k pull-up; the module pulls it low through Q1
+    "P8": "+3V3",             # CFGBVS_0 high: bank 0 at 3.3 V
+    "P12": "CFG_M0",          # M[2:0] = 001: Master SPI x1 (1 k each: M0 up, M1 and M2 down)
+    "P13": "CFG_M1",
+    "P11": "CFG_M2",
+    "K10": "GND",             # VREFP_0 to GNDADC: on-chip reference (UG480)
+    "J9": "GND",              # VREFN_0
+    "J10": "GND",             # VP_0 and VN_0: unused analog input to ground (UG480)
+    "K9": "GND",
+    "L10": "GND",             # DXP_0 and DXN_0: thermal diode not used, tie to GND (UG475)
+    "L9": "GND",
+    "E10": "JTAG_TCK", "E11": "JTAG_TDI", "E12": "JTAG_TMS", "E13": "JTAG_TDO",
+    "K17": "CFG_MOSI_D0",     # D00_MOSI -> flash DI
+    "K18": "CFG_MISO_D1",     # D01_DIN  <- flash DO
+    "L13": "CFG_MCSN",        # FCS_B -> flash CS#
+    "L15": "CFG_PUDC_B",      # PUDC_B high (1 k to VCCO_14): user I/O 3-stated during configuration
 }
-ALLOC = {}  # pad -> (net, io_standard, note)
+# Dual-purpose configuration pins that Master SPI x1 does not use: left open (the flash's WP# and
+# HOLD# are pulled up to +3V3 on their own, UG470 Figure 2-10).
+SPI_UNUSED = {"L14": "D02", "M14": "D03", "L16": "EMCCLK", "L18": "D04", "M18": "D05", "R12": "D06",
+              "R13": "D07", "M13": "D08", "R18": "D09", "T18": "D10", "N14": "D11", "P14": "D12",
+              "P18": "D13", "M16": "D14", "M17": "D15", "R16": "RDWR_B", "T16": "DOUT_CSO_B", "V15": "CSI_B",
+              "V16": "A15_D31", "U17": "A14_D30", "U18": "A13_D29", "U16": "A12_D28", "V17": "A11_D27",
+              "T11": "A10_D26", "U11": "A09_D25", "U12": "A08_D24", "V12": "A07_D23", "V11": "A06_D22",
+              "U14": "A05_D21", "V14": "A04_D20", "T13": "A03_D19", "U13": "A02_D18", "T9": "A01_D17",
+              "T10": "A00_D16"}
+PLAIN = re.compile(r"^IO_(L\d+[PN]_T\d+(?:_DQS)?(?:_(SRCC|MRCC))?|\d+)_\d+$")
+PAIR = {}                                # ball -> its P/N partner, where the function names give one
+for _fn, _ball in FN.items():
+    _m = re.match(r"^(IO_L\d+)P_", _fn)
+    if _m and _fn.replace(_m.group(1) + "P_", _m.group(1) + "N_", 1) in FN:
+        _other = FN[_fn.replace(_m.group(1) + "P_", _m.group(1) + "N_", 1)]
+        PAIR[_ball] = _other
+        PAIR[_other] = _ball
+ALLOC = {}  # ball -> (net, io_standard, note)
 
 
-def put(pad, net, std, note=""):
-    if pad not in PADS:
-        err(f"FPGA: pad {pad} not in the {PACKAGE} package")
-    elif pad in ALLOC or pad in RESERVED:
-        err(f"FPGA: pad {pad} allocated twice ({net})")
+def put(ball, net, std, note=""):
+    if ball not in PADS:
+        err(f"FPGA: ball {ball} not in the {PACKAGE} package")
+    elif ball in ALLOC or ball in RESERVED:
+        err(f"FPGA: ball {ball} allocated twice ({net})")
+    elif PADS[ball]["io_type"] != "HR":
+        err(f"FPGA: ball {ball} is {PADS[ball]['function']}, not a user I/O")
     else:
-        ALLOC[pad] = (net, std, note)
+        ALLOC[ball] = (net, std, note)
 
 
-def pair(base, net, std, note=""):
-    put(base + "A", net + "_P", std, note)
-    put(base + "B", net + "_N", std, note)
+def pair(ball, net, std, note=""):
+    if ball not in PAIR:
+        err(f"FPGA: ball {ball} has no P/N partner")
+        return
+    put(ball, net + "_P", std, note)
+    put(PAIR[ball], net + "_N", std, note)
 
 
-def bank_pads(banks, prefix):
-    pads = [p for p in PADS if PADS[p]["bank"] in banks and p.startswith(prefix) and p not in RESERVED]
-    return sorted(pads, key=lambda p: (PADS[p]["bank"], int(p[2:-1]), p[-1]))
+def bank_pads(banks, plain_only=False):
+    out = [b for b, d in PADS.items() if d["bank"] in banks and d["io_type"] == "HR" and b not in RESERVED
+           and b not in ALLOC and (not plain_only or PLAIN.match(d["function"]))]
+    return sorted(out, key=lambda b: (PADS[b]["bank"], BALL_ROWS.index(b[0]), int(b[1:])))
 
 
 # No camera port touches the FPGA: all four run from J2 straight to J1 and into the processor's own camera
-# inputs (hardware image pipeline, frames in DMA buffers). Bank 5 keeps only the two spare pairs.
+# inputs (hardware image pipeline, frames in DMA buffers). Two spare pairs to J2 on the 3.3 V bank beside
+# it (the adapter cards do not use them). HR banks at 1.8 or 3.3 V have no MIPI D-PHY, so these are
+# plain LVCMOS33 pairs where the Lattice part had 1.2 V SLVS.
 CSI = {}
-for n, (clk, d0, d1) in CSI.items():
-    if "PCLK" not in PADS[clk + "A"]["dual"]:
-        err(f"FPGA: CSI{n} clock pair {clk} is not clock capable")
-    pair(clk, f"CSI{n}_CLK", "MIPI_DPHY")
-    pair(d0, f"CSI{n}_D0", "MIPI_DPHY")
-    pair(d1, f"CSI{n}_D1", "MIPI_DPHY")
-# On the two pad pairs at the edge of the array that faces J2 (balls R14/T14 and T13/R13): from
-# PB26 and PB28, three and four rows in, the pairs ran 3 mm under the array, where the ground planes
-# are mostly via clearance holes.
-pair("PB30", "ADP_SPARE0", "SLVS/LVCMOS12H", "spare to J2")
-pair("PB36", "ADP_SPARE1", "SLVS/LVCMOS12H", "spare to J2")
+pair("P15", "ADP_SPARE0", "LVCMOS33", "spare to J2")
+pair("T14", "ADP_SPARE1", "LVCMOS33", "spare to J2")
 
 # ---- Slow lines: each on the ball nearest to where it goes ------------------
-# The slow single lines were given to their banks' pads in the pads' own order, so a CAN line bound for
-# the bottom edge could sit on a ball of the top rows with an echo line bound for the top edge under
-# it, and every such pair of nets crossed under the array. On the long route of 27 Nov ten of the 14
-# connections left open were balls of rows N to T closed in there. Now each pool of pads at one
-# voltage is matched to its nets so that the total distance from ball to destination is the least
-# (assign): two lines so matched do not cross. Pads of one voltage are one pool whatever their bank;
-# the camera pairs, the clock, the configuration and JTAG pads and the link to the compute board
-# (PPS, SPI) are not in any pool and stay where they were.
-U1_XY = (21.0, 17.0)                     # top side, rotated 90 degrees: ball rows along x, columns along y
-BALL_PITCH = 0.8                         # the CBG256's 0.8 mm grid (the ASG256 was 0.5 mm)
-BALL_ROWS = "ABCDEFGHJKLMNPRT"
+# Each pool of pads at one voltage is matched to its nets so that the total distance from ball to
+# destination is the least (assign): two lines so matched do not cross. The clock, the configuration
+# and JTAG balls and the spare pairs are not in any pool.
+U1_XY = (21.5, 17.0)                     # top side, rotated 90 degrees: ball rows along x, columns along y
 CAN_XY = (2.65, 4.65, 2.75)              # the five CAN transceivers: first x, pitch, y (bottom side)
 BUF_Y = BH - 2.4                         # the four ultrasonic buffers (bottom side), and their centres:
 BUF_X = {"trig_left": 8.7, "echo_left": 14.5, "echo_right": 20.3, "trig_right": 28.8}
@@ -102,7 +158,7 @@ RS232_X, RS485_X = (27.6, 32.2), (27.0, 2.7)
 def ball_xy(ball):
     """Centre of an FPGA ball on the board."""
     r, c = BALL_ROWS.index(ball[0]), int(ball[1:])
-    return U1_XY[0] + (r - 7.5) * BALL_PITCH, U1_XY[1] + (c - 8.5) * BALL_PITCH
+    return U1_XY[0] + (r - 8.5) * BALL_PITCH, U1_XY[1] + (c - 9.5) * BALL_PITCH
 
 
 def toward(net):
@@ -126,7 +182,11 @@ def toward(net):
         return 35.75, 28.0
     return {"IMU0_AUX_SCL": (5.1, 15.0), "IMU0_AUX_SDA": (5.1, 15.0), "MAG_INT": (5.1, 21.7), "BARO_INT": (5.2, 9.2),
             "ADP_PRSNT_N": (36.3, 19.2), "SENS_EN": (34.8, 18.0), "SENS_FAULT_N": (34.8, 18.0),
-            "SPI_MISO": (11.1, 14.0)}.get(net, (5.0, 18.3))          # the rest: the IMU
+            "SPI_MISO": (11.1, 14.0), "PPS_IN": (11.1, 14.0), "PPS_OUT": (11.1, 14.0), "SPI_SCLK": (11.1, 14.0),
+            "SPI_MOSI": (11.1, 14.0), "SPI_CS_N": (11.1, 14.0), "HOST_IRQ_N": (11.1, 14.0),
+            "CAM_I2C0_SCL": (29.0, 25.0), "CAM_I2C0_SDA": (29.0, 25.0), "CAM_I2C1_SCL": (29.0, 25.5),
+            "CAM_I2C1_SDA": (29.0, 25.5), "CAM_RST_N": (36.3, 22.0), "CAM_FSYNC_INT": (36.3, 22.0),
+            "LED_STATUS": (32.5, 25.0)}.get(net, (5.0, 18.3))          # the rest: the IMU
 
 
 def assign(pads, nets):
@@ -167,7 +227,7 @@ def assign(pads, nets):
 def fill_pool(pads, nets, std, what, spare=None):
     if len(nets) > len(pads):
         err(f"FPGA: {what} needs {len(nets)} pads, has {len(pads)}")
-        return
+        return []
     nets = nets + [spare] * (len(pads) - len(nets) if spare else 0)
     placed = assign(pads, list(dict.fromkeys(nets)))
     for net in dict.fromkeys(nets):
@@ -175,75 +235,62 @@ def fill_pool(pads, nets, std, what, spare=None):
     return [p for p in pads if p not in placed.values()]
 
 
-# Banks 3 and 4 (1.8 V): CAN, on-board IMU, ultrasonic echo, board management, and SPI_MISO on the one pad to spare.
+# Banks 15 and 35 (1.8 V): CAN, on-board IMU, ultrasonic echo, board management, the link to the
+# compute board and SPI_MISO. Bank 15 is used for its plain I/O only (its address pins stay open).
 nets18 = [f"CAN{i}_{s}" for i in range(10) for s in ("TXD", "RXD")] + ["CAN_STB_A", "CAN_STB_B"]
 nets18 += ["IMU0_SCLK", "IMU0_MOSI", "IMU0_MISO", "IMU0_CS_N", "IMU0_INT1", "IMU0_CLKIN",
            "IMU0_AUX_SCL", "IMU0_AUX_SDA", "MAG_INT", "BARO_INT"]
 nets18 += [f"US{i}_ECHO" for i in range(12)]
 nets18 += ["ADP_PRSNT_N", "SENS_EN", "SENS_FAULT_N"]
-if fill_pool(bank_pads(("3", "4"), "PB"), nets18, "LVCMOS18H", "banks 3/4", spare="SPI_MISO"):
-    err("FPGA: banks 3/4 have more than one pad to spare")
+rest18 = fill_pool(bank_pads(("35",)) + bank_pads(("15",), plain_only=True), nets18, "LVCMOS18", "banks 15 and 35",
+                   spare="SPI_MISO")
+LINK18 = {"PPS_IN": "from compute board", "PPS_OUT": "to compute board",
+          "SPI_SCLK": "from compute board, up to 20 MHz", "SPI_MOSI": "from compute board",
+          "SPI_CS_N": "from compute board", "HOST_IRQ_N": "alert to compute board"}
+for net, pad in assign(rest18, list(LINK18)).items():
+    put(pad, net, "LVCMOS18", LINK18[net])
 
-# Banks 7 and 1 (3.3 V): UART, RS-485 driver enables, GPIO, ultrasonic triggers, external IMU, and the clock.
-put("PR31A", "CLK25_TCXO", "LVCMOS33", "PCLKT1_0, 25 MHz TCXO")
+# Banks 14, 16 and 34 (3.3 V): UART, RS-485 driver enables, GPIO, ultrasonic triggers, external IMU,
+# the clock, the camera I2C and control lines and the LED.
+put("P17", "CLK25_TCXO", "LVCMOS33", "MRCC clock input, 25 MHz TCXO")
 nets33 = [f"UART{i}_{s}" for i in range(8) for s in ("TXD", "RXD")]
 nets33 += [f"RS485_DE{i}" for i in range(4, 8)] + [f"GPIO{i}" for i in range(8)]
 nets33 += [f"US{i}_TRIG" for i in range(12)]
 nets33 += ["IMU1_SCLK_SCL", "IMU1_MOSI_SDA", "IMU1_MISO_RXD", "IMU1_CS_TXD", "IMU1_INT", "IMU1_SYNC"]
-if fill_pool(bank_pads(("7",), "PL") + [p for p in bank_pads(("1",), "PR") if p != "PR31A"], nets33, "LVCMOS33", "banks 7 and 1"):
-    err("FPGA: banks 7 and 1 have unallocated pads")
+rest33 = fill_pool(bank_pads(("34", "16")) + bank_pads(("14",), plain_only=True), nets33, "LVCMOS33", "banks 14, 16 and 34")
+FIXED33 = {"CAM_I2C0_SCL": "open drain", "CAM_I2C0_SDA": "open drain", "CAM_I2C1_SCL": "open drain",
+           "CAM_I2C1_SDA": "open drain", "CAM_RST_N": "", "CAM_FSYNC_INT": "frame sync / interrupt", "LED_STATUS": ""}
+for net, pad in assign(rest33, list(FIXED33)).items():
+    put(pad, net, "LVCMOS33", FIXED33[net])
 
-for pad, net, std, note in (
-        ("PR42A", "PPS_IN", "LVCMOS18", "PCLKT2_0, from compute board"),
-        ("PR42B", "PPS_OUT", "LVCMOS18", "to compute board"),
-        ("PR44A", "SPI_SCLK", "LVCMOS18", "from compute board, up to 20 MHz"),
-        ("PR44B", "SPI_MOSI", "LVCMOS18", "from compute board"),
-        ("PR46A", "SPI_CS_N", "LVCMOS18", "from compute board"),
-        ("PR46B", "HOST_IRQ_N", "LVCMOS18", "alert to compute board"),
-        ("PL42A", "CAM_I2C0_SCL", "LVCMOS33", "open drain"), ("PL42B", "CAM_I2C0_SDA", "LVCMOS33", "open drain"),
-        ("PL44A", "CAM_I2C1_SCL", "LVCMOS33", "open drain"), ("PL44B", "CAM_I2C1_SDA", "LVCMOS33", "open drain"),
-        ("PL46A", "CAM_RST_N", "LVCMOS33", ""), ("PL46B", "CAM_FSYNC_INT", "LVCMOS33", "frame sync / interrupt"),
-        ("PT142B", "LED_STATUS", "LVCMOS33", "")):
-    put(pad, net, std, note)
-
-# The SerDes is not used: with the video gone the sensors need a few Mbit/s, which SPI carries. That
-# leaves the processor's PCIe port to the AI accelerator.
+# The SerDes of the Lattice part is gone with it: with the video gone the sensors need a few Mbit/s,
+# which SPI carries. The processor's PCIe port stays with the AI accelerator.
 SERDES = {}
-RAIL = {"VCC": "+1V0", "VCCECLK": "+1V0", "VCCAUX": "+1V8", "VCCAUXA": "+1V8", "VCCAUXH3": "+1V8",
-        "VCCAUXH4": "+1V8", "VCCAUXH5": "+1V8", "VCCADC18": "+1V8", "VCCAUXSDQ0": "+1V8_SD",
-        "VCCSDCK": "+1V0_SD", "VCCIO0": "+3V3", "VCCIO1": "+3V3", "VCCIO2": "+1V8", "VCCIO3": "+1V8",
-        "VCCIO4": "+1V8", "VCCIO5": "+1V2", "VCCIO6": "+3V3", "VCCIO7": "+3V3",
-        "VSS": "GND", "VSSSDQ": "GND", "VSSADC": "GND"}
-UNUSED = [p for p in PADS if PADS[p]["bank"] in BANK_V and p[:2] in ("PT", "PR", "PL", "PB")
-          and p not in ALLOC and p not in RESERVED]
+UNUSED = [b for b, d in PADS.items() if d["io_type"] == "HR" and b not in ALLOC and b not in RESERVED]
 
 
 def ball_net(function):
     """Net on an FPGA ball, by its vendor function name ('' = not connected)."""
-    if function in ALLOC:
-        return ALLOC[function][0]
-    for table in (RESERVED, SERDES, RAIL):
-        if function in table:
-            return table[function]
-    if function.startswith("VCCPLLSD"):
-        return "+1V8_SD"
-    if function.startswith("VCCSD"):
-        return "+1V0_SD"
-    if function.startswith("ADC_"):
-        return "GND"                       # unused ADC inputs and references: tie to ground (data sheet)
-    if function == "JTAG_EN" or function.endswith(("_REXT", "_REFRET")):
-        return function                    # strap and SerDes reference pins, wired in build()
-    return ""
+    ball = ALLFN.get(function)
+    if ball is not None:
+        if ball in ALLOC:
+            return ALLOC[ball][0]
+        if ball in RESERVED:
+            return RESERVED[ball]
+    return RAIL.get(function, "")
 
 
 def ball_open(function):
     """Why an FPGA ball without a net may stay open."""
-    if function in UNUSED:
+    ball = FN.get(function)
+    if ball is None:
+        return ""
+    if ball in SPI_UNUSED:
+        return "unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+    if ball not in ALLOC and ball not in RESERVED:
+        if not PLAIN.match(function):
+            return "unused dual-purpose configuration pin: Master SPI x1 does not use it"
         return "unused user I/O"
-    if function.startswith("SD_EXT"):
-        return "unused shared SerDes reference clock input"
-    if function[:2] == "SD" and function[4:7] in ("TXD", "RXD") or function.startswith("SDQ0_REFCLK"):
-        return "SerDes not used: the link to the compute board is SPI"
     return ""
 
 
@@ -253,27 +300,38 @@ for name, n, sigs in (("UART", 8, ("TXD", "RXD")), ("CAN", 10, ("TXD", "RXD")), 
         for s in sigs:
             if f"{name}{i}_{s}" not in used:
                 err(f"FPGA: missing {name}{i}_{s}")
-for pad, (net, std, _) in ALLOC.items():
-    volts = BANK_V[PADS[pad]["bank"]]
-    need = {"MIPI_DPHY": 1.2, "LVCMOS33": 3.3, "LVCMOS18": 1.8, "LVCMOS18H": 1.8}.get(std)
+for ball, (net, std, _) in ALLOC.items():
+    volts = BANK_V[PADS[ball]["bank"]]
+    need = {"LVCMOS33": 3.3, "LVCMOS18": 1.8}.get(std)
     if need and need != volts:
-        err(f"FPGA: {net} is {std} on a {volts} V bank")
-    if net.endswith("_P") and ALLOC.get(pad[:-1] + "B", ("",))[0] != net[:-2] + "_N":
+        err(f"FPGA: {net} is {std} on a {volts} V bank (ball {ball})")
+    if net.endswith("_P") and ALLOC.get(PAIR.get(ball, ""), ("",))[0] != net[:-2] + "_N":
         err(f"FPGA: {net} has no _N partner on the same pair")
+for ball, d in PADS.items():
+    fn = d["function"]
+    if d["io_type"] == "NA" and fn not in RAIL:
+        err(f"FPGA: supply ball {ball} ({fn}) has no rail")
+    if d["io_type"] == "CONFIG" and ball not in RESERVED and fn not in RAIL:
+        err(f"FPGA: bank 0 ball {ball} ({fn}) has no net")
+    if fn.startswith("VCCO_") and fn[5:] in BANK_V and RAIL[fn] != RAIL_OF_V[BANK_V[fn[5:]]]:
+        err(f"FPGA: {fn} ({ball}) is on {RAIL[fn]}, bank {fn[5:]} is {BANK_V[fn[5:]]} V")
 
 
 def fpga_rows():
-    rows = []
+    out = []
     for function, ball in BALLS:
-        if function in PADS and (function in ALLOC or function in RESERVED or function in UNUSED):
-            bank = PADS[function]["bank"]
-            net, std, note = ALLOC.get(function, (RESERVED.get(function, "NC"), "LVCMOS33", "configuration / JTAG"))
-            if function in UNUSED:
-                std, note = "", "unused"
-            rows.append([ball, function, bank, BANK_V[bank], net, std, note])
-        elif function in SERDES:
-            rows.append([ball, function, "SERDES", "", SERDES[function], "", "PCIe hard IP, quad 0"])
-    return sorted(rows, key=lambda r: (str(r[2]), r[4]))
+        d = PADS[ball]
+        if d["io_type"] != "HR":
+            continue
+        bank = d["bank"]
+        if ball in ALLOC:
+            net, std, note = ALLOC[ball]
+        elif ball in RESERVED:
+            net, std, note = RESERVED[ball], "LVCMOS33", "configuration / JTAG"
+        else:
+            net, std, note = "NC", "", "unused"
+        out.append([ball, function, bank, BANK_V[bank], net, std, note])
+    return sorted(out, key=lambda r: (str(r[2]), r[4], r[0]))
 
 
 # ---- Connector pinouts ----------------------------------------------------
@@ -469,13 +527,19 @@ def supply_copper():
     j1 = _span(df40_pads("J1", "VCAM"))
     patch = (j1[0], j1[1] - 0.9, j1[2], j1[3])
     pours += [("B.Cu", "VCAM") + patch]
-    # The pins lie under the CBG256's first five ball columns (the 14 mm array reaches x = 15.0 on
+    # The pins lie under the CSG324's first five ball columns (the 15 mm body reaches x = 14.0 on
     # F.Cu), so each via stands in the centre of a four-ball square, 0.4 mm from every ball, where a
-    # 0.25 mm land keeps 0.28 mm to the nearest square pad edge. The centres are on a 1.6 mm lattice,
-    # so each ball inside the patch keeps two of its four squares for its own dogbone.
-    left = (U1_XY[0] - 7.5 * BALL_PITCH, 11.0)     # the array's first ball centre (column A, row 1)
-    spots = [(round(left[0] + 0.4 + 0.8 * i, 3), round(left[1] + 0.4 + 1.6 * j, 3))
-             for j in range(3) for i in range(4)]
+    # 0.25 mm land keeps 0.24 mm to the nearest 0.40 mm round land. The centres are on a 1.6 mm
+    # lattice, so each ball inside the patch keeps two of its four squares for its own dogbone.
+    left = (U1_XY[0] - 8.5 * BALL_PITCH, U1_XY[1] - 8.5 * BALL_PITCH)     # the array's first ball centre (ball A1)
+    # The lattice starts at the first square centre inside the patch, so the spots keep to the part
+    # of the In8 band and strip the pour reaches: the band covers y up to 13.2 and the strip x up to
+    # 16.85, and the vias have to land in those (with the lattice 0.8 mm lower only 5 of 9 did, 2.85 A).
+    first = lambda p0, lo: math.ceil(round((lo - p0 - 0.4) / 0.8, 6))     # ball index of the first centre inside
+    x0 = left[0] + 0.4 + 0.8 * first(left[0], patch[0])
+    y0 = left[1] + 0.4 + 0.8 * first(left[1], patch[1])
+    spots = [(round(x0 + 0.8 * i, 3), round(y0 + 1.6 * j, 3))
+             for j in range(4) for i in range(4)]
     spots = [(x, y) for x, y in spots if patch[0] < x < patch[2] and patch[1] < y < patch[3]]
     vias += [("VCAM", x, y) for x, y in spots]
     pours += [(POWER_LAYER, "VCAM", patch[0], VCAM_BAND[0], 16.85, j1[3] - DF40_PAD[1]),
@@ -500,10 +564,15 @@ def supply_copper():
     gap = (low[0], low[3] + 0.19, high[2], high[1] - 0.19)
     pours += [("B.Cu", "+5V", low[0], low[1], low[2], gap[1]), ("B.Cu", "+5V") + gap,
               ("B.Cu", "+5V", high[0], gap[3], high[2], high[3])]
-    vias += [("+5V", x, y) for x, y in _grid(gap[0] + 0.45, gap[2] - 0.85, gap[1] + 0.4, gap[3] - 0.4, pitch=0.8)][:4]
+    v5 = _grid(gap[0] + 0.45, gap[2] - 0.85, gap[1] + 0.4, gap[3] - 0.4, pitch=0.8)[:4]
+    vias += [("+5V", x, y) for x, y in v5]
     e5 = (34.3, P1V8_STRIP[0] - 0.2)                                   # under J2, as far as the +1V8 strip under its east row
     pours += [(POWER_LAYER, "+5V", gap[0], P5V_BAND[0], gap[2] - 0.4, gap[3]),
               (POWER_LAYER, "+5V", gap[0], P5V_BAND[0], e5[1], P5V_BAND[1])]
+    # No via of another net may stand in the strip between the four vias and the band: 1.8 mm wide
+    # there, where the band is 2.6. The router put seven in it and the audit cut the strip to 0.30 mm
+    # (+5V 112 K at 1.45 A, 28 Dec); the band keeps its vias, which its width can afford.
+    no_vias += [(POWER_LAYER, gap[0], P5V_BAND[1], gap[2] - 0.4, min(y for _, y in v5) - 0.4)]
     # +5V at the sensor switch (pin 6 and its capacitor) and at J2's four pins
     p6 = (U34_XY[0] + 0.7, U34_XY[1] - 0.85, U34_XY[0] + 2.1, U34_XY[1] - 0.39)
     pours += [("B.Cu", "+5V", p6[0], p6[1] - 0.85, p6[2], p6[3])]
@@ -518,6 +587,9 @@ def supply_copper():
               ("B.Cu", "+5V_SENS", SENS_RISER[0] - 0.4, SENS_BAR[0] + 0.2, SENS_RISER[1] + 1.1, SENS_BAR[1] - 0.2)]
     centre = (SENS_BAR[0] + SENS_BAR[1]) / 2
     vias += [("+5V_SENS", SENS_RISER[0] - 0.1 + SUPPLY_VIA_PITCH * i, round(centre, 3)) for i in range(3)]
+    # The 0.5 mm strip north on the bottom side takes no via of another net: one at (32.985, 25.0) cut
+    # it to 0.14 mm (+5V_SENS 37 K at 1 A, 28 Dec). The three vias at its north end stay outside the box.
+    no_vias += [("B.Cu", SENS_RISER[0], U34_XY[1] - 0.85, SENS_RISER[1], centre - 0.5)]
     xs = [J4_X[1] - 0.5 * i for i, name in enumerate(j4_pins()) if name == "+5V_SENS"]
     pours += [("F.Cu", "+5V_SENS", min(xs) - FFC_PAD[0] / 2, SENS_BAR[0], max(xs) + FFC_PAD[0] / 2, SENS_BAR[1])]
     pours += [("F.Cu", "+5V_SENS", x - FFC_PAD[0] / 2, J4_PAD_Y, x + FFC_PAD[0] / 2, SENS_BAR[0]) for x in xs]
@@ -547,16 +619,17 @@ def supply_copper():
 # two of those vias at 0.5 mm. The one place a capacitor fits is straight across a diagonal pair of
 # a supply ball and a ground ball, 0.71 mm apart: a 0201 turned 45 degrees lands a pad on each via,
 # the shortest loop the board can give. The rest of the decoupling sits round the array.
-DIAGONAL_RAILS = ["+1V0", "+1V8", "+3V3", "+1V2", "+1V0_SD", "+1V8_SD"]   # in order of priority
+DIAGONAL_RAILS = ["+1V0", "+1V8", "+3V3"]   # in order of priority
 CAP_0201_HALF = 0.765                    # half the courtyard box of a 0201 turned 45 degrees
 
 
 def diagonal_caps():
     """[]: nothing sits under the array in this package.
 
-    In the ASG256 (0.5 mm) a 0201 turned 45 degrees could span a diagonal pair of a supply ball and a
-    ground ball, 0.71 mm apart. In the CBG256 the same diagonal is 1.13 mm, too far for a 0201; the
-    three capacitors that scheme gave stand in the ring below the array instead (build())."""
+    In the 0.5 mm ASG256 the Lattice board first used, a 0201 turned 45 degrees could span a diagonal
+    pair of a supply ball and a ground ball, 0.71 mm apart. On the 0.8 mm grids (CBG256, CSG324) the
+    same diagonal is 1.13 mm, too far for an 0201; the three capacitors that scheme gave stand in the
+    ring beside the array instead (build())."""
     return []
 
 
@@ -578,9 +651,13 @@ def build():
     b.add("J2", "DF40_J3", *J2_XY, pinmap(j2_pins()), rot=90)
     b.add("J3", "FFC60", FFC_X, 2.79, pinmap(j3_pins(), MP="GND"))
     b.add("J4", "FFC60", FFC_X, BH - 2.79, pinmap(j4_pins(), MP="GND"), rot=180)
-    b.add("U2", "FLASH", 10.2, 21.0, {1: "CFG_MCSN", 2: "CFG_MISO_D1", 3: "CFG_D2", 4: "GND",
-                                      5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_D3", 8: "+3V3", 9: "GND"})
-    b.add("Y1", "TCXO", 24.3, 8.2, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
+    # Master SPI x1: the flash's WP# and HOLD# are pulled up to +3V3 (UG470 Figure 2-10); the FPGA's
+    # D02 and D03 are not used in x1 mode and stay open.
+    b.add("U2", "FLASH", 10.2, 21.0, {1: "CFG_MCSN", 2: "CFG_MISO_D1", 3: "CFG_WP", 4: "GND",
+                                      5: "CFG_MOSI_D0", 6: "CFG_MCLK", 7: "CFG_HOLD", 8: "+3V3", 9: "GND"})
+    # The oscillator stands above the array beside the clock ball P17 (MRCC, bank 14): the CSG324 body
+    # reaches y = 9.5 and leaves no room between the array and J3.
+    b.add("Y1", "TCXO", 25.1, 28.8, {2: "GND", 3: "CLK25_TCXO", 4: "+3V3"},
           nc={1: "enable / no-connect pad of the oscillator; confirm when the part is chosen"})
     # The three sensors stood on the top side right over J1's camera pins (the IMU at y = 15.6, the
     # barometer at 11.2), so the twelve pairs had nowhere beside their pins to change layer and ran
@@ -599,10 +676,16 @@ def build():
                       ("R", "2.2k", "IMU0_AUX_SCL", "+1V8"), ("R", "2.2k", "IMU0_AUX_SDA", "+1V8")],
           side="top", per_row=1, dy=0.9)
     b.two("C", "2.2u", "MAG_CRST", "GND", 2.2, 22.3, size="0603", rot=90, side="top")   # low-ESR X7R: 400 mA pulses
+    # Configuration straps (UG470): M[2:0] = 001 sets Master SPI x1 (M0 up, M1 and M2 down, 1 k each);
+    # PUDC_B high keeps the user I/O 3-stated while the FPGA configures; FCS_B, INIT_B, PROGRAM_B and
+    # DONE pull up to VCCO_0 (4.7 k or 10 k); the flash's WP# and HOLD# pull up to +3V3 (2.4 k in
+    # Figure 2-10). One row from x = 9.2 to 27.8 along the bottom edge, below the 15 mm body.
     b.row(9.2, 8.3, [("C", "100n", "+1V8", "GND"), ("C", "100n", "+3V3", "GND"), ("C", "100n", "+3V3", "GND"),
                      ("R", "10k", "CFG_MCSN", "+3V3"), ("R", "4.7k", "CFG_PROGRAMN_F", "+3V3"),
                      ("R", "4.7k", "CFG_INITN", "+3V3"), ("R", "4.7k", "CFG_DONE_F", "+3V3"),
-                     ("R", "4.7k", "JTAG_EN", "+3V3")], side="top")       # JTAG_EN high: JTAG port enabled
+                     ("R", "1k", "CFG_M0", "+3V3"), ("R", "1k", "CFG_M1", "GND"), ("R", "1k", "CFG_M2", "GND"),
+                     ("R", "1k", "CFG_PUDC_B", "+3V3"), ("R", "2.2k", "CFG_WP", "+3V3"),
+                     ("R", "2.2k", "CFG_HOLD", "+3V3")], side="top")
     # PROGRAMN and DONE are 3.3 V lines of the FPGA's configuration bank; the module's GPIO 62 and 63
     # at the other end of J1 are 1.8 V pins (found 3 Dec: they were wired straight through).
     #   PROGRAMN  one N-FET, gate on +1V8: the module pulls its side low and the FET pulls the FPGA's
@@ -619,16 +702,16 @@ def build():
     for i, net in enumerate(("JTAG_TCK", "JTAG_TMS", "JTAG_TDI", "JTAG_TDO", "+3V3", "GND", "SPI_MISO")):
         # one column between the FPGA and the VCAM band's run north, and the last above the FPGA
         # (they stood where that band now lies)
-        # the array grew to 14 x 14 mm with the CBG256 package, and J3's and J4's courtyards hold the
-        # strips above and below it: the column stands in the 5.6 mm channel between the array and J2,
-        # which tracks may still cross on the inner layers, and the seventh pad in the band above the
-        # array beside the oscillator
-        b.add(f"TP{i + 1}", "TP", *((32.35, 10.8 + i * 2.3) if i < 6 else (27.0, 8.2)), {1: net})
+        # the CSG324's 15 mm body leaves a 4.6 mm channel between the array and J2, where the column
+        # stands (tracks may still cross it on the inner layers); the seventh pad is on the bottom side
+        # where the SerDes reference resistors stood, beside J1's SPI_MISO pin
+        b.add(f"TP{i + 1}", "TP", *((32.35, 10.8 + i * 2.3) if i < 6 else (2.5, 18.3)), {1: net},
+              side="bottom" if i == 6 else "top")
     b.add("D20", "LED", 32.5, 25.0, {1: "GND", 2: "LED_A"})      # right of its resistor row, clear of the VCAM band
-    b.row(27.5, 25.0, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
-                       ("R", "2.2k", "CAM_I2C0_SDA", "+3V3")], side="top")
-    b.row(27.5, 25.9, [("R", "2.2k", "CAM_I2C1_SCL", "+3V3"), ("R", "2.2k", "CAM_I2C1_SDA", "+3V3"),
-                       ("R", "10k", "ADP_PRSNT_N", "+1V8")], side="top")
+    b.row(27.5, 25.15, [("R", "1k", "LED_STATUS", "LED_A"), ("R", "2.2k", "CAM_I2C0_SCL", "+3V3"),
+                        ("R", "2.2k", "CAM_I2C0_SDA", "+3V3")], side="top")      # clear of the 15 mm body above y = 24.75
+    b.row(27.5, 25.95, [("R", "2.2k", "CAM_I2C1_SCL", "+3V3"), ("R", "2.2k", "CAM_I2C1_SDA", "+3V3"),
+                        ("R", "10k", "ADP_PRSNT_N", "+1V8")], side="top")
     # idle levels while the FPGA is unconfigured: RS-232 inputs at mark; RS-485 receive lines
     # defined while the receiver is disabled during transmit. Clear of J2's longer body.
     b.row(14.0, 26.8, [("R", "10k", f"UART{i}_TXD", "+3V3") for i in range(4)]
@@ -688,9 +771,6 @@ def build():
 
     # ---- bottom side, middle: compute-board link and FPGA decoupling ----
     b.add("J1", "DF40_J4", *J1_XY, pinmap(j1_pins()), side="bottom")
-    # SerDes reference: 976 ohm sets 85 ohm termination; the return pin is AC coupled to the PLL supply
-    b.row(2.0, 18.3, [it for i in range(4) for it in (("R", "976R 1%", f"SD{i}_REXT", f"SD{i}_REFRET"),
-                                                      ("C", "100n", f"SD{i}_REFRET", "+1V8_SD"))])
     # The 80-pin J1 occupies the middle of the bottom side, and the FPGA's balls carry vias in their
     # pads (see diagonal_caps), so the FPGA decoupling sits round the array: below and left of it
     # beside J1, a row above it, a column on its right, a strip on the top side beside its edge, and a
@@ -699,14 +779,17 @@ def build():
     b.caps(14.4, 16.9, ["+1V0", "+1V0", "+1V8", "+1V8"], per_row=2)
     b.caps(14.6, 21.8, ["+1V0"] * 4 + ["+1V8"] * 3)
     b.caps(26.0, 13.6, ["+1V0"] * 2 + ["+1V8"] * 3 + ["+3V3"] * 2, per_row=1)
-    b.caps(4.6, 24.85, ["+3V3"] * 6 + ["+1V2"] * 4 + ["+1V0_SD"] * 4 + ["+1V8_SD"] * 4,
-           per_row=9, side="top")
-    b.caps(11.5, 23.0, ["+1V0", "+1V0", "+1V8", "+3V3", "+1V2"], value="4.7u", size="0402", per_row=5)
-    # No capacitor stands under the array in the CBG256 package: a diagonal pair of balls is 1.13 mm
-    # apart, too far for an 0201 to span, and the grid's vias leave no other room. The three 0201s the
-    # diagonal scheme gave the ASG256's array sit in the ring below it instead.
+    # The CSG324's 15 mm body takes the top-side strip from x = 13.75 to 29.25: the top row stops at
+    # six and the rest of the 1.8 V and 1.0 V decoupling, whose banks gained balls, stands in the
+    # second row above it (y = 25.75, below the UART pull-ups).
+    b.caps(4.6, 24.85, ["+3V3"] * 6, per_row=6, side="top")
+    b.caps(4.6, 25.75, ["+1V8"] * 5 + ["+1V0"] * 4, per_row=9, side="top")
+    b.caps(11.5, 23.0, ["+1V0", "+1V0", "+1V8", "+3V3"], value="4.7u", size="0402", per_row=4)
+    # No capacitor stands under the array in this package: a diagonal pair of balls is 1.13 mm apart,
+    # too far for an 0201 to span, and the grid's vias leave no other room. The three 0201s the
+    # diagonal scheme gave the ASG256's array sit in the ring east of it instead.
     for i, rail in enumerate(("+1V0", "+1V8", "+3V3")):
-        b.two("C", "100n", rail, "GND", 29.6, 13.0 + i * 1.0, side="top")
+        b.two("C", "100n", rail, "GND", 30.3, 13.0 + i * 1.0, side="top")
     # CAN: keep TXD recessive and the transceivers in standby while the FPGA is unconfigured
     can_tx = [f"CAN{i}_TXD" for i in range(10)]
     b.row(2.0, 20.4, [("R", "2.2k", n, "+1V8") for n in can_tx[:8]], per_row=8)
@@ -721,14 +804,13 @@ def build():
     # escape vias crowd the strip, and at 33.8..36.9, under J2. They now stand at their converters'
     # output capacitors, and U31's east of J2 in the free margin, so the FB node and its tracks get
     # room (4 Dec: six of the twenty-three links left open were these).
-    for ref, pins, x in (("R61", {"1": "+1V0", "2": "+1V0_FB"}, 30.8), ("R62", {"1": "+1V0_FB", "2": "GND"}, 32.35),
-                         ("C96", {"1": "+1V0", "2": "+1V0_FB"}, 33.9), ("R63", {"1": "+1V8", "2": "+1V8_FB"}, 40.0),
-                         ("R64", {"1": "+1V8_FB", "2": "GND"}, 41.55), ("C100", {"1": "+1V8", "2": "+1V8_FB"}, 43.1)):
-        p = next(q for q in b.parts if q.ref == ref and q.side == "bottom")
-        assert p.pins == pins, (ref, p.pins)
-        p.x, p.y = x, 13.2
-    b.add("U33", "LDO12", 34.2, 15.0, {1: "+1V2", 2: "GND", 3: "+1V8", 4: "+1V8", 5: "GND"}, side="bottom")
-    b.row(36.2, 14.6, [("C", "1u", "+1V8", "GND"), ("C", "1u", "+1V2", "GND")], size="0402", per_row=1, dy=1.05)
+    for ref, value, pins, x in (("R61", "66.5k", {"1": "+1V0", "2": "+1V0_FB"}, 30.8), ("R62", "100k", {"1": "+1V0_FB", "2": "GND"}, 32.35),
+                                ("C96", "120p", {"1": "+1V0", "2": "+1V0_FB"}, 33.9), ("R63", "200k", {"1": "+1V8", "2": "+1V8_FB"}, 40.0),
+                                ("R64", "100k", {"1": "+1V8_FB", "2": "GND"}, 41.55),
+                                ("C100", "120p", {"1": "+1V8", "2": "+1V8_FB"}, 43.1)):
+        found = [q for q in b.parts if q.side == "bottom" and q.pins == pins and q.value.split()[0] == value]
+        assert len(found) == 1, (ref, pins, [q.ref for q in found])          # found by value and nets: numbering moves
+        found[0].x, found[0].y = x, 13.2
     b.add("U34", "SW5V", *U34_XY, {1: "+5V_SENS", 2: "SENS_ILIM", 3: "SENS_FAULT_N", 4: "SENS_EN",
                                    5: "GND", 6: "+5V", 7: "GND"}, side="bottom")
     # Each capacitor beside the pin it serves, inside that pin's supply area (supply_copper): the output
@@ -740,8 +822,6 @@ def build():
     b.row(25.6, 19.9, [("R", "24.9k", "SENS_ILIM", "GND"), ("R", "10k", "SENS_FAULT_N", "+1V8"),
                        ("R", "100k", "SENS_EN", "GND"), ("R", "100k", "CAPT_PWR_EN", "GND"),
                        ("R", "10k", "CAPT_PGOOD", "+1V8")])
-    b.row(25.8, 21.0, [("FB", "120R", "+1V0", "+1V0_SD"), ("C", "4.7u", "+1V0_SD", "GND"),
-                       ("FB", "120R", "+1V8", "+1V8_SD"), ("C", "4.7u", "+1V8_SD", "GND")], size="0402")
     b.row(27.8, 22.6, [("C", "10u", "+5V", "GND"), ("C", "10u", "+5V", "GND")], size="0402")
 
     # ---- bottom side, upper strip (next to J4): ultrasonic buffers and field ESD ----
@@ -808,7 +888,7 @@ def build():
                 b.row(c - 0.775, PULL_Y - 0.9 if over_j4 else PULL_Y + 1.9, [("R", "33R", n, n + "_F") for n in series], per_row=2, dy=-0.9)
 
     b.fiducials("top", [(2.5, 8.6), (32.5, 8.9), (2.5, 25.5)])
-    b.fiducials("bottom", [(3.0, 24.0), (FFC_X + 2.0, 24.0), (BW - 2.5, 25.0)])
+    b.fiducials("bottom", [(3.0, 24.0), (FFC_X + 2.0, 25.4), (BW - 2.5, 25.0)])     # the middle one clear of the array
     b.pours, b.vias, b.no_vias = supply_copper()
     b.floods = supply_floods()
     b.label = ("UNO-CAP", 31.6, BH / 2 + 9.9, "top")

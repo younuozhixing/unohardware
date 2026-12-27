@@ -12,6 +12,7 @@ import compute
 
 VENDORS = {  # prefix used in the part catalogue -> (full name, website)
     "TI": ("Texas Instruments", "https://www.ti.com"),
+    "AMD": ("AMD (Xilinx)", "https://www.amd.com"),
     "Lattice": ("Lattice Semiconductor", "https://www.latticesemi.com"),
     "Winbond": ("Winbond", "https://www.winbond.com"),
     "Murata": ("Murata", "https://www.murata.com"),
@@ -29,6 +30,7 @@ VENDORS = {  # prefix used in the part catalogue -> (full name, website)
     "Bourns": ("Bourns", "https://www.bourns.com"),
     "Coilcraft": ("Coilcraft", "https://www.coilcraft.com"),
     "Vishay": ("Vishay", "https://www.vishay.com"),
+    "Diodes": ("Diodes Incorporated", "https://www.diodes.com"),
     "onsemi": ("onsemi", "https://www.onsemi.com"),
     "u-blox": ("u-blox", "https://www.u-blox.com"),
     "GCT": ("Global Connector Technology", "https://gct.co"),

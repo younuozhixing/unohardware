@@ -55,12 +55,12 @@ HEIGHT = {"FPGA": 1.1, "FLASH": 0.8, "TCXO": 0.8, "CAN": 1.1, "CAN_ESD": 1.1, "R
           "I2CMUX": 1.2, "EEPROM": 0.6, "ESD4": 0.6, "DESER": 0.8, "POC_SW": 0.8, "POC_SWB": 0.8, "XTAL25": 0.6,
           "L_POC": 2.5, "L_POC1": 1.0, "UFL": 2.5, "0201": 0.33, "0402": 0.55, "0603": 0.9,
           "BUCK12": 1.2, "L3u3": 1.2, "DF40_S15": 1.5,
-          # compute board. Data-sheet maxima: LM656x5 0.7, XGL4020 2.1, 2410 fuse 2.16 + 0.20, SMBJ 2.44,
-          # PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16 (GCT drawing), Pico-Lock
-          # 2 + 0.15 (Molex 5040500000-SD), F32Q 2.00 + 0.20 general tolerance (Amphenol A-S0200).
-          # Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines) and the large
-          # capacitors (typical maxima).
-          "BUCK65": 0.7, "L2u2": 2.1, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
+          # compute board. Data-sheet maxima: TPS54560DDA 1.7, XGL6030 3.1, PDS560 PowerDI5 1.15, 2410 fuse
+          # 2.16 + 0.20, SMBJ 2.44, PowerPAK 1212-8 1.12, FUSB302B 0.8, MAYA-W2 2.02 + 0.1, USB4080 3.16
+          # (GCT drawing), Pico-Lock 2 + 0.15 (Molex 5040500000-SD), F32Q 2.00 + 0.20 general tolerance
+          # (Amphenol A-S0200). Not from a manufacturer drawing: SOT-23-6 and SOT-23 (JEDEC outlines) and
+          # the large capacitors (typical maxima).
+          "BUCK60": 1.7, "L6u8": 3.1, "SCH60": 1.15, "FUSE7": 2.36, "TVS36": 2.44, "QREV": 1.12, "IDEAL": 1.45,
           "PDCTL": 0.8, "MAYA": 2.12, "USBC": 3.16, "BATT": 2.15, "FAN_HDR": 2.15, "FFC18": 2.2, "QFAN": 1.12, "QLVL": 1.12,
           "0805": 1.45, "1206": 1.8}
 
@@ -73,14 +73,15 @@ def height(part):
 # Footprints are "Library:Name" from the stock KiCad libraries, or "uno:Name"
 # for the two land patterns built in tools/kicad.py.
 CATALOG = {
-    "FPGA": ("Lattice LFCPNX-100-9CBG256I", "FPGA, 256-ball 14x14 mm, 0.8 mm pitch",
-             "uno:Lattice_CBG256_14x14mm_P0.8mm",
-             "Vendor pinout FPGA-SC-02022 rev 0.9: the CBG256 column carries the same pads, functions "
-             "and banks as the ASG256, so the pin plan moved over unchanged; ball names and pitch differ. "
-             "Lattice Package Diagrams FPGA-DS-02053-8.1, sheet 101 (\"applies to CertusPro-NX\"): "
-             "body 14.0 BSC, array 12 x 12, pitch e 0.80 BSC, ball b 0.45/0.50/0.55, land S 0.40 BSC; "
-             "the board's 0.40 mm NSMD land is that land. Chosen 2 Dec: at 0.5 mm pitch no track fits "
-             "between ball lands and the board would not route"),
+    "FPGA": ("AMD XC7A100T-2CSG324I", "FPGA, 324-ball 15x15 mm, 0.8 mm pitch",
+             "uno:AMD_CSG324_15x15mm_P0.8mm",
+             "AMD package pinout file xc7a100tcsg324pkg.txt (UG475; vendor/amd_xc7a100t_csg324_pinout.csv): "
+             "18 x 18 balls, rows A-V without I/O/Q/S, columns 1-18, 0.8 mm pitch, 210 HR user I/O. "
+             "UG475 v1.17 Table 1-4: CSG324 body 15 x 15 mm, ball 0.5 mm, pitch 0.8 mm; land 0.40 mm as in "
+             "KiCad's BGA-324_15.0x15.0mm_Layout18x18_P0.8mm_Ball0.5mm_Pad0.4mm_NSMD, whose 17 mm courtyard "
+             "the uno: footprint replaces with 15.5 mm. In stock at JLCPCB (C1521791) when chosen on 27 Dec "
+             "to replace the Lattice LFCPNX-100-9CBG256I, which was not; the XC7A50T-2CSG324I has the same "
+             "324 balls and fits the same land pattern. DS181 v1.22, UG470 v1.4, UG480 v1.9, UG475 v1.17"),
     "FLASH": ("Winbond W25Q128JVPIQ", "QSPI flash 128 Mbit, 3.3 V",
               "Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm", "Winbond data sheet rev I"),
     "TCXO": ("ECS-TXO-2016-33-250-TR", "25 MHz TCXO, 3.3 V CMOS, +/-2.5 ppm",
@@ -145,22 +146,33 @@ CATALOG = {
               "Connector_FFC-FPC:Amphenol_F32Q-1A7x1-11060_1x60-1MP_P0.5mm_Horizontal",
               "KiCad library (Amphenol drawing)"),
     # ---- compute board: power stage, ports, radio ----
-    "BUCK65": ("TI LM65645SRZTRQ1", "Buck converter, 3 to 65 V in (70 V for 100 ms), 4.5 A, 300 kHz to 2.2 MHz",
-               "uno:Texas_RZT0020A_WQFN-20",
-               "TI data sheet SNVSCH2A (LM656x5-Q1): pin functions Table 5-1, ratings 6.1 and 6.3 (VIN 72 V abs, "
-               "65 V operating; BIAS 3.3 to 30 V), land pattern drawing 4228518/C drawn as "
-               "uno:Texas_RZT0020A_WQFN-20; 0.7 mm high"),
-    "L2u2": ("Coilcraft XGL4020-222MEC", "Inductor 2.2 uH, 4.0 x 4.0 x 2.1 mm, 21.5 mOhm",
-             "Inductor_SMD:L_Coilcraft_XxL4020",
-             "LCSC C6012410 (1463 in stock); the XGL5020 parts this board was drawn with are at zero, and the "
-             "stocked XAL5030 on their land is 3.1 mm high, which the 4.0 mm gap to the capture board does not "
-             "take. Coilcraft Doc 1529-1 (XGL4020, rev 02/19/26): Isat 4.4 A at a 20 % drop and 6.2 A at 30 %, "
-             "Irms 6.7 A for a 20 C rise, DCR 21.5 mOhm max, 2.10 mm high max; its land (0.98 x 3.4 pads, 2.37 "
-             "apart) is the stock XxL4020 pattern. Peak current at full budget from 24 V: +5V 4.7 A, VCAM "
-             "5.1 A, VPH_PWR 4.4 A, each past the 20 % point and inside the 30 % one, where the XGL5020 "
-             "(5.4 and 7.6 A) kept them under 20 %; the converter's own limit, 6.6 A typical, is above the "
-             "30 % point, so a shorted output takes the inductor past it. The 3.3 uH of this size saturates "
-             "at 4.8 A, under VCAM's peak, which is why VCAM carries this part at 2.1 MHz"),
+    "BUCK60": ("TI TPS54560DDAR", "Buck converter, 4.5 to 60 V in (65 V abs), 5 A, 100 kHz to 2.5 MHz, external compensation",
+               "Package_SO:HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm",
+               "TI data sheet SLVSBN0C (TPS54560, rev March 2017): 8-terminal HSOP PowerPAD DDA, 1.7 mm max high "
+               "(drawing DDA0008B); pins 1 BOOT, 2 VIN, 3 EN, 4 RT/CLK, 5 FB, 6 COMP, 7 GND, 8 SW, 9 PowerPAD. "
+               "VIN 4.5 to 60 V (65 V abs), 5 A output, high-side RDS(on) 92 mOhm typ, current limit 6.3 / 7.5 / "
+               "8.3 A min/typ/max, 0.8 V reference, fSW 100 kHz to 2.5 MHz by RT = 101756 / fSW^1.008 (Eq 7). "
+               "In stock at JLCPCB (C31966, 22821) when chosen on 27 Dec to replace the LM65645SRZTRQ1, of which "
+               "one piece was left. Its catch diode is SCH60 and its inductor L6u8; the stock HSOP-8 land is "
+               "TI's DDA footprint (KiCad cites ST L5973D, same 3.9 x 4.9 mm body, 2.41 x 3.1 mm exposed pad)"),
+    "L6u8": ("Coilcraft XGL6030-682MEC", "Inductor 6.8 uH, 6.5 x 6.7 x 3.1 mm, 29.5 mOhm max, shielded",
+             "uno:Coilcraft_XGL6030",
+             "LCSC C3911557 (445 in stock on 27 Dec); chosen with the TPS54560's 600 kHz (RT 162k): the 6.8 uH of "
+             "Table 8-1 for 12 V at 400 kHz, carried to 600 kHz to hold the VCAM peak under the converter's 6.3 A "
+             "minimum current limit. Coilcraft Doc 1635-1 (XGL6030, rev 02/19/26): Isat 5.2 A at a 20 % drop and "
+             "7.3 A at 30 %, Irms 6.0 A at 20 C and 8.2 A at 40 C, DCR 29.5 mOhm max, 3.1 mm high max; its "
+             "recommended land (two 4.04 x 5.50 mm pads 1.43 mm apart) is drawn as uno:Coilcraft_XGL6030, no "
+             "stock footprint being that size. Peak at full budget with the inductance 20 % low (5.44 uH): VCAM "
+             "5.69 A at 36 V, +5V 4.47 A, VPH_PWR 4.22 A; the 3.1 mm height is the tallest part under the 4.0 mm "
+             "gap to the capture board, where it must sit over 0.55 mm parts or nothing (tools/case.py)"),
+    "SCH60": ("Diodes Incorporated PDS560-13", "Schottky rectifier 60 V, 5 A, 0.54 V at 5 A 125 C, PowerDI5",
+              "Diode_SMD:D_PowerDI-5",
+              "Diodes data sheet DS30480 Rev. 17-2 (PDS560, Sept 2018): VRRM 60 V, IO 5 A, IFSM 120 A, VF 0.54 V "
+              "typ / 0.60 V max at 5 A 125 C (0.61 / 0.67 V at 25 C), IR 150 uA at 60 V 25 C, RthJS 2.0 C/W, "
+              "1.05 to 1.15 mm high; suggested land X1 4.86 x Y1 3.36 cathode, X2 1.40 x Y 1.39 anode at "
+              "C 1.84, G 0.852, which the stock D_PowerDI-5 footprint draws (pad 1 cathode, pads 2 anode). "
+              "LCSC C96109 (4433 in stock). The TPS54560's catch diode: 60 V for the TVS clamp, 3.64 A rms at "
+              "VCAM's budget and 36 V, 1.8 W conduction and switching at 36 V"),
     "FUSE7": ("Littelfuse 0451007.MRL", "Fuse 7 A fast, 125 V AC/DC, 2410",
               "uno:Bourns_SF-2410FP",
               "LCSC C99548 (6269 in stock); the Bourns it replaces is at zero. Littelfuse 0451 data sheet: "
@@ -495,11 +507,22 @@ SUPPLY = {
     "BUCK": {7: (2.4, 5.5)}, "BUCK12": {3: (4.5, 17.0)}, "LDO12": {4: (1.45, 5.5)}, "SW5V": {6: (2.5, 6.5)},
     "RETIMER": {11: (1.62, 1.98)}, "I2CMUX": {16: (1.65, 5.5)}, "EEPROM": {8: (1.8, 5.5)},
     "DESER": {7: (1.7, 1.9), 21: (1.7, 1.9), 24: (1.7, 3.6), 30: (1.14, 1.26), 55: (0.95, 1.05), 56: (0.95, 1.05)},
+    "FPGA": {
+        "F8": (0.95, 1.05), "G7": (0.95, 1.05), "G9": (0.95, 1.05), "H8": (0.95, 1.05), "J11": (0.95, 1.05), "J7": (0.95, 1.05),
+        "K8": (0.95, 1.05), "L11": (0.95, 1.05), "L7": (0.95, 1.05), "M10": (0.95, 1.05), "M8": (0.95, 1.05), "N11": (0.95, 1.05),
+        "N7": (0.95, 1.05), "N9": (0.95, 1.05), "F10": (0.95, 1.05), "G11": (0.95, 1.05), "F12": (1.71, 1.89), "H12": (1.71, 1.89),
+        "K12": (1.71, 1.89), "M12": (1.71, 1.89), "H10": (1.71, 1.89), "R9": (3.135, 3.465), "L17": (3.135, 3.465),
+        "N13": (3.135, 3.465), "P16": (3.135, 3.465), "T12": (3.135, 3.465), "U15": (3.135, 3.465), "V18": (3.135, 3.465),
+        "A17": (1.71, 1.89), "C13": (1.71, 1.89), "D16": (1.71, 1.89), "G15": (1.71, 1.89), "H18": (1.71, 1.89), "K14": (1.71, 1.89),
+        "B10": (3.135, 3.465), "K4": (3.135, 3.465), "N3": (3.135, 3.465), "P6": (3.135, 3.465), "T2": (3.135, 3.465),
+        "U5": (3.135, 3.465), "V8": (3.135, 3.465), "A7": (1.71, 1.89), "C3": (1.71, 1.89), "D6": (1.71, 1.89), "F2": (1.71, 1.89),
+        "G5": (1.71, 1.89), "J1": (1.71, 1.89)
+    },
     "POC_SW": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
     "POC_SWB": {11: (3.0, 5.5), 2: (3.0, 15.0), 3: (3.0, 15.0), 4: (3.0, 15.0)},
-    # compute board: VIN1, VIN2 and BIAS of the 65 V buck; ANODE of the ideal-diode controller; VDD and
+    # compute board: VIN of the 60 V buck (pin 2, 4.5 to 60 V); ANODE of the ideal-diode controller; VDD and
     # VCONN of the port controller; 1V8, VIO_SD, VIO and 3V3 of the radio module
-    "BUCK65": {11: (3.0, 65.0), 17: (3.0, 65.0), 20: (3.3, 30.0)}, "IDEAL": {6: (3.2, 65.0)},
+    "BUCK60": {2: (4.5, 60.0)}, "IDEAL": {6: (3.2, 65.0)},
     "PDCTL": {3: (2.7, 5.5), 4: (2.7, 5.5), 12: (2.7, 5.5), 13: (2.7, 5.5)},
     "MAYA": {"A2": (1.71, 1.89), "A6": (1.71, 1.89), "A8": (1.71, 1.89), "A7": (3.14, 3.46), "B7": (3.14, 3.46)},
 }

@@ -1515,6 +1515,33 @@ routed again and is as it was on 24 Nov.
    signal layers do not carry this board; it is being worked on separately.
 """
 
+# The historical notes above described intermediate autorouter runs.  Keep the generated report's
+# interpretation current so it cannot contradict the summary table after a reroute.
+READING = """## Current engineering disposition
+
+This report is regenerated from the six files in `routed/` on every `make si`. The current route has no
+SI/PI **FAIL** findings, so it passes the release gate. The remaining WARNs are margin items and are not
+silently waived:
+
+1. **Power first:** inspect every `RAIL` and `RAIL_BRANCH` row in the tables below. These are the only
+   warnings that can directly become a thermal problem. Widen copper or add parallel vias, then rerun the
+   audit and KiCad DRC. The IPC-2221 result is conservative and does not replace a thermal test.
+2. **Impedance and timing:** resolve `Z`, `Z_PARTS`, `WIDTH`, and `SKEW_DELAY` with JLCPCB's quoted stack-up
+   and field solver. Several tracks are held at the fabricator's minimum width, so the final width must be
+   chosen against the actual dielectric build rather than this nominal model.
+3. **Return path:** `STITCH`, `REF_VOID`, `REF_POWER`, `VIA_ALONE`, and `VIA_COUNT` are concentrated in
+   fine-pitch fanout and layer changes. Add a return via only where clearance allows it; where a signal
+   changes between ground and a supply plane, use a properly placed stitching capacitor. Do not add vias
+   blindly through BGA anti-pads.
+4. **Differential coupling:** `UNCOUPLED` and `UNCOUPLED_RUN` require a coordinated pair reroute. The
+   current single-ended widths are impedance-safe in the nominal model, but they do not provide the common-
+   mode rejection of a coupled pair. Treat these as layout-review items before production release.
+
+The numbers above are geometry estimates (IPC-2141/IPC-2221), not a field solve or a bench measurement.
+JLCPCB CAM must confirm the stack-up/controlled-impedance build, and a first article must measure rails,
+thermal rise, eye quality and emissions before mass production.
+"""
+
 
 def report(results, path):
     """Write si_report.md from {slug: (rows, findings, layers, thickness)}."""

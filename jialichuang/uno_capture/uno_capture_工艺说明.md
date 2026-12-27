@@ -57,15 +57,15 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Kind | Count |
 |---|---|
-| blind F.Cu to In1.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 90 |
-| blind In1.Cu to In2.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 90 |
-| blind In2.Cu to In3.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 104 |
-| through, 0.25 mm land, 0.15 mm drill | 986 |
-| through, 0.25 mm land, 0.15 mm drill, filled and capped | 10 |
-| through, 0.45 mm land, 0.2 mm drill | 36 |
+| blind F.Cu to In1.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 63 |
+| blind In1.Cu to In2.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 63 |
+| blind In2.Cu to In3.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 69 |
+| through, 0.25 mm land, 0.15 mm drill | 858 |
+| through, 0.25 mm land, 0.15 mm drill, filled and capped | 198 |
+| through, 0.45 mm land, 0.2 mm drill | 34 |
 | through, 0.45 mm land, 0.2 mm drill, filled and capped | 1 |
 
-**295 of these are filled and capped, or blind: say so on the order.** The drill files do not.
+**394 of these are filled and capped, or blind: say so on the order.** The drill files do not.
 
 ## Files
 
@@ -81,6 +81,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_capture.step`, `uno_capture.xml` | 3D model and IPC-2581 netlist |
 | `uno_capture.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 
@@ -92,11 +93,10 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 | Part | Qty per board | 立创 part | Stock | What to do |
 |---|---|---|---|---|
-| TI ESD2CAN24DCKRQ1 | 10 | C7469913 | 756 | covers this order of 5 boards, but under 20 orders' worth is left |
 | Amphenol F32Q-1A7H1-11060 | 2 | C3169740 | 9 | stock does not cover 5 boards |
-| TI TCAN1046AVDYYRQ1 | 5 | C3233845 | 234 | covers this order of 5 boards, but under 20 orders' worth is left |
+| TI TCAN1046AVDYYRQ1 | 5 | C3233845 | 174 | covers this order of 5 boards, but under 20 orders' worth is left |
 | TI SN74LV8T245RKSR | 4 | C20345800 | 20 | covers this order of 5 boards, but under 20 orders' worth is left |
-| Lattice LFCPNX-100-9CBG256I | 1 | - | 0 | not stocked: buy it and send it in (客供料) before the SMT order. not stocked, as the whole 256-ball family is at JLCPCB: bought from a Lattice distributor and consigned |
+| TI TPS62823DLCR | 3 | C2693497 | 200 | covers this order of 5 boards, but under 20 orders' worth is left |
 
 ## Ordering at 嘉立创 (JLCPCB)
 
@@ -135,7 +135,7 @@ This is a local design check, not factory acceptance or a purchase order:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 128 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 112 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

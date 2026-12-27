@@ -26,6 +26,8 @@ records the values it was checked against in its README, so a fabricator can con
 them before the order is placed.
 """
 import csv
+import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -362,6 +364,7 @@ def release(slug):
         out = kicad.fab_release(slug, routed, layers, out=part)
         supply = jlc_order(out, slug)
         _write_readme(out, slug, layers, board, blockers, warns, supply)
+        _write_release_manifest(out, slug, routed, board, blockers, warns, supply)
         kicad.replace_dir(part, final)
     except BaseException:
         shutil.rmtree(part, ignore_errors=True)
@@ -485,6 +488,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `{slug}.step`, `{slug}.xml` | 3D model and IPC-2581 netlist |
 | `{slug}.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 
@@ -536,6 +540,30 @@ margin that an engineer has to judge and none of them resolved here. The audit i
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.
 """)
+
+
+def _write_release_manifest(out, slug, routed, board, blockers, warns, supply):
+    """Record the exact routed source and gate scope beside the fabrication files.
+
+    The Gerber archive remains the buyer-facing upload. This JSON is provenance for the viewer and
+    CI: if the routed board changes after release, the old packet is no longer treated as current.
+    """
+    blob = open(routed, "rb").read()
+    manifest = {
+        "schema": 1,
+        "board": slug,
+        "source": os.path.relpath(routed, ROOT),
+        "source_sha256": hashlib.sha256(blob).hexdigest(),
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "scope": "bare_board_fabrication",
+        "layer_count": board.GetCopperLayerCount(),
+        "board_thickness_mm": mm(board.GetDesignSettings().GetBoardThickness()),
+        "si_warn": warns,
+        "bom_blockers": len(blockers),
+        "supply_attention": len(supply),
+        "assembly_ready": not blockers and not any(row[2] in ("consign", "short") for row in supply),
+    }
+    kicad.atomic_write(os.path.join(out, "release_manifest.json"), json.dumps(manifest, indent=2) + "\n")
 
 
 def main():

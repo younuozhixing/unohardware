@@ -86,8 +86,12 @@ module uno_top #(
     reg [1:0]  rst_sync = 2'b11;
     wire       por_done = &por_cnt;                        // high 256 clocks after configuration
     always @(posedge clk) if (!por_done) por_cnt <= por_cnt + 1'b1;
-    always @(posedge clk or posedge rst) begin
-        if (rst || !por_done) rst_sync <= 2'b11;           // held while configured or counting
+    // The asynchronous reset is one signal. A tool that maps the flop to a primitive with a single
+    // set/reset pin (yosys, and so the open ECP5 flow) cannot take `rst || !por_done` in the
+    // sensitivity list; por_done only ever rises, once, so the OR cannot pulse it low by accident.
+    wire       rst_async = rst | ~por_done;                // held while configured or counting
+    always @(posedge clk or posedge rst_async) begin
+        if (rst_async) rst_sync <= 2'b11;
         else rst_sync <= {rst_sync[0], 1'b0};              // release two clocks after the count
     end
     wire rst_i = rst_sync[1];

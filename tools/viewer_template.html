@@ -6,11 +6,11 @@
 <title>UNO hardware viewer</title>
 <style>
 :root{color-scheme:light;--bg:#f3f4f7;--panel:#ffffff;--panel2:#f7f8fa;--ink:#0b0b0b;--ink2:#52514e;--mute:#6f7480;--line:#dfe2e8;
---pcb:#0f5132;--pcb2:#146c43;--pcbline:#0a3622;--accent:#2a78d6;--accent-soft:#cfe0f7;--good:#008300;--warn:#b26a00;--shadow:0 1px 2px #0000000f,0 8px 24px #0000000f}
+--pcb:#0f5132;--pcb2:#146c43;--pcbline:#0a3622;--accent:#1d5fa9;--accent-fill:#1e66b3;--accent-soft:#cfe0f7;--good:#008300;--warn:#b26a00;--shadow:0 1px 2px #0000000f,0 8px 24px #0000000f}
 @media(prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--bg:#0e1014;--panel:#171a20;--panel2:#1d2129;--ink:#f0efec;--ink2:#c3c2b7;--mute:#8d93a0;--line:#2a2f3a;
---pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#3987e5;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}}
+--pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#5aa0ee;--accent-fill:#1d6fbd;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0e1014;--panel:#171a20;--panel2:#1d2129;--ink:#f0efec;--ink2:#c3c2b7;--mute:#8d93a0;--line:#2a2f3a;
---pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#3987e5;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}
+--pcb:#0d3b26;--pcb2:#12563a;--pcbline:#3fa46a;--accent:#5aa0ee;--accent-fill:#1d6fbd;--accent-soft:#1c3353;--good:#3fb950;--warn:#d29922;--shadow:0 1px 2px #0006,0 12px 32px #0006}
 *{box-sizing:border-box}
 html{height:100%}
 body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);
@@ -127,8 +127,8 @@ input[type=range]{accent-color:var(--accent);width:180px}
 .layt input[type=checkbox]{accent-color:var(--accent);margin:0;vertical-align:middle}
 .lchk label{min-width:calc(50% - 14px)}
 .lsw{border-color:#8892a0}
-.lbl{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--accent);color:#fff;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow);z-index:1;max-width:60%;overflow:hidden;text-overflow:ellipsis}
-.lbl::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;margin-left:-1px;background:var(--accent)}
+.lbl{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:var(--accent-fill);color:#fff;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow);z-index:1;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.lbl::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;margin-left:-1px;background:var(--accent-fill)}
 .subnav{grid-column:1/-1;display:flex;gap:2px;flex-wrap:wrap;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);align-self:start;width:fit-content;max-width:100%}
 .subnav button{font-size:13px;padding:3px 10px}
 .tools select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
@@ -137,8 +137,8 @@ input[type=range]{accent-color:var(--accent);width:180px}
 .chip{display:inline-block;padding:1px 7px;margin:2px 3px 0 0;border-radius:99px;border:1px solid var(--line);font:11px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel)}
 .chip.pw{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}
 .m3i{margin:10px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);min-height:58px}
-.cta{margin-top:10px;background:var(--accent);color:#fff;font-weight:600;padding:6px 14px}
-.cta:hover{background:color-mix(in srgb,var(--accent) 86%,#000);color:#fff}
+.cta{margin-top:10px;background:var(--accent-fill);color:#fff;font-weight:600;padding:6px 14px}
+.cta:hover{background:color-mix(in srgb,var(--accent-fill) 86%,#000);color:#fff}
 .lnk{display:block;margin-top:8px;padding:4px 10px;border-color:var(--line);color:var(--accent)}
 .checks{display:flex;flex-wrap:wrap;gap:4px 14px}
 .checks label{display:flex;align-items:center;gap:5px;cursor:pointer}
@@ -182,6 +182,11 @@ a.badge{text-decoration:none!important;transition:border-color .15s,transform .1
 a.badge:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent);transform:translateY(-1px)}
 /* ui polish: header, spacing, cards, tables */
 .rev{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink2);border:1px solid var(--line);border-radius:99px;padding:2px 10px;background:var(--panel2);letter-spacing:.02em}
+.fresh{display:inline-flex;align-items:center;gap:6px;max-width:30ch;color:var(--mute);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fresh::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 12%,transparent)}
+.fresh.unknown::before{background:var(--mute);box-shadow:0 0 0 3px color-mix(in srgb,var(--mute) 12%,transparent)}
+#refresh{border-color:var(--line);color:var(--ink2)}
+#refresh:hover{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 9%,transparent)}
 header{padding:12px 24px 10px;gap:10px}
 .top{gap:14px}
 .brand{font-size:15.5px;letter-spacing:.005em}
@@ -281,34 +286,84 @@ details table{margin:4px 0 10px}
 .prooflist{display:grid;gap:8px}.proof{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .proof .label{font-weight:600}.proof .value{font:700 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--good)}
 @media(max-width:760px){.statusbar{padding-left:0}.statusbar .scta{margin-left:0}.preflight-hero,.preflight-grid{grid-template-columns:1fr}}
+/* final surface polish: quiet depth, stronger hierarchy, and keyboard/touch affordances */
+body{background:
+  radial-gradient(900px 520px at 6% -12%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 68%),
+  radial-gradient(820px 460px at 100% 0%,color-mix(in srgb,var(--pcb2) 8%,transparent),transparent 64%),var(--bg)}
+header{box-shadow:0 1px 0 color-mix(in srgb,var(--line) 70%,transparent),0 8px 28px color-mix(in srgb,var(--ink) 5%,transparent)}
+.top{min-height:34px}
+.brand{position:relative}
+.brand::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 14%,transparent);margin-left:-4px}
+nav{box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 2px 8px color-mix(in srgb,var(--ink) 4%,transparent)}
+nav button{min-height:34px}
+button.on{background:var(--accent-fill)}
+nav button.on{background:linear-gradient(135deg,var(--accent-fill),color-mix(in srgb,var(--accent-fill) 78%,#000));box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 28%,transparent)}
+.statusbar{padding-top:2px;padding-bottom:1px}
+.statusbar .sitem{min-height:28px;box-shadow:0 1px 2px color-mix(in srgb,var(--ink) 4%,transparent)}
+.statusbar .sitem.warn{border-color:color-mix(in srgb,var(--warn) 38%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
+.statusbar .sitem.good{border-color:color-mix(in srgb,var(--good) 28%,var(--line))}
+.statusbar .scta{min-height:30px;display:inline-flex;align-items:center}
+main{gap:18px}
+main:not(.wide) aside{position:sticky;top:128px;max-height:calc(100vh - 148px)}
+.stage{background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 94%,var(--accent)),var(--panel));box-shadow:0 12px 34px color-mix(in srgb,var(--ink) 8%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent)}
+.stage::before{content:'';position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(color-mix(in srgb,var(--line) 24%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 24%,transparent) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(to bottom right,#000,transparent 72%);opacity:.28}
+.stage>*{position:relative}
+.card,aside{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.card:hover{border-color:color-mix(in srgb,var(--accent) 22%,var(--line));box-shadow:0 10px 28px color-mix(in srgb,var(--ink) 7%,transparent),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent)}
+.hero{isolation:isolate}
+.hero::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,transparent),transparent 48%),repeating-linear-gradient(135deg,transparent 0 18px,color-mix(in srgb,var(--line) 18%,transparent) 18px 19px);opacity:.5;pointer-events:none}
+.hero .tag{z-index:1}
+.tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px color-mix(in srgb,var(--ink) 8%,transparent)}
+button:active,a.badge:active,.fchip:active{transform:scale(.98)}
+.skip{position:fixed;left:16px;top:10px;z-index:20;transform:translateY(-150%);padding:9px 14px;border-radius:10px;background:var(--accent-fill);color:#fff;text-decoration:none;font-weight:650;box-shadow:var(--shadow)}
+.skip:focus{transform:translateY(0)}
+@media(max-width:900px){main:not(.wide) aside{position:relative;top:auto;max-height:none}}
+@media(max-width:760px){
+  .fresh{max-width:18ch}
+  #refresh{padding-inline:9px}
+  nav{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain}
+  nav button{min-height:44px;padding-inline:14px}
+  .statusbar{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-left:0;padding-bottom:4px}
+  .statusbar .sitem,.statusbar .scta{flex:none}
+  .statusbar .scta{margin-left:0}
+  .hero{padding:24px 18px;min-height:360px}
+  .hero h2{font-size:24px}
+  .hero p{font-size:14px}
+}
+@media(prefers-reduced-transparency:reduce){header,.tools,.ctl,.pills{backdrop-filter:none;background:var(--panel)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.001ms!important}}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
   <div class="top">
     <div class="brand"><img class="logo" src="__LOGO__" alt="UnoMove mark">UNO hardware</div>
     <span class="rev" id="rev" hidden></span>
+    <span class="fresh" id="fresh" role="status" title="Generated from current repository checks"></span>
     <span class="spacer"></span>
     <a class="lang" id="lang" href="index.zh.html" title="切换到中文">中文</a>
+    <button id="refresh" title="Reload the latest generated data">Refresh</button>
     <button id="theme" title="Switch between light and dark">Theme</button>
   </div>
-  <nav id="nav"></nav>
-  <div class="statusbar" id="statusbar" aria-label="Manufacturing status"></div>
+  <nav id="nav" aria-label="Primary navigation"></nav>
+  <div class="statusbar" id="statusbar" aria-label="Manufacturing status" aria-live="polite"></div>
 </header>
 <main id="main">
   <div class="stage" id="stage"><div class="tools" id="tools"></div><svg id="svg"></svg><canvas id="gl" hidden></canvas><canvas id="lc" hidden></canvas><div class="lbl" id="lbl" hidden></div><div class="scene" id="scene" hidden></div><div class="ctl" id="ctl" hidden></div></div>
   <aside id="side"></aside>
 </main>
 <div class="tip" id="tip"></div>
-<script src="/static/unoai-store.js"></script>
+<script src="unoai-store.js"></script>
 <script>
 const DATA = /*DATA*/;
 const COL = {ic:"#2b2f36",conn:"#d8c7a0",pwr:"#c96f4a",passive:"#b9a37a",mod:"#9fb4c8"};
 const INK = {ic:"#e9edf2",conn:"#1c1a14",pwr:"#fff",passive:"#1c1a14",mod:"#10151c"};
 const KIND = {ic:"IC",conn:"Connector",pwr:"Power",passive:"Passives",zone:"Outline of a board or module above this one"};
-const BANKCOL = {"0":"#f9d98c","1":"#f6b26b","2":"#e69138","6":"#ffe599","7":"#f4a460","3":"#9fc5e8","4":"#6fa8dc","5":"#b4e197",SERDES:"#d5a6e6",PWR:"#ea9999",GND:"#b7b7b7",NC:"#f3f3f3"};
+const BANKCOL = {"0":"#f9d98c","14":"#ffe599","15":"#9fc5e8","16":"#f6b26b","34":"#e69138","35":"#6fa8dc",PWR:"#ea9999",GND:"#b7b7b7",NC:"#f3f3f3"};
 const svg = document.getElementById("svg"), side = document.getElementById("side"), tools = document.getElementById("tools");
 const statusbar = document.getElementById("statusbar");
+const M = DATA.manufacturing || {};
 const NS = "http://www.w3.org/2000/svg";
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -320,7 +375,9 @@ let view = H.get("view") || "home", sideSel = H.get("side") === "bottom" ? "bott
 const main = document.getElementById("main"), stage = document.getElementById("stage"), scene = document.getElementById("scene"), ctl = document.getElementById("ctl"), tip = document.getElementById("tip");
 const themeBtn = document.getElementById("theme");
 const langBtn = document.getElementById("lang");
+const refreshBtn = document.getElementById("refresh");
 if (langBtn) langBtn.onclick = e => { e.preventDefault(); location.href = langBtn.getAttribute("href") + location.hash; };
+if (refreshBtn) refreshBtn.onclick = () => { const u = new URL(location.href); u.searchParams.set("v", String(Date.now())); location.replace(u.href); };
 try { const t = localStorage.getItem("uno.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
 themeBtn.onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; try { localStorage.setItem("uno.theme", r.dataset.theme); } catch (e) {} };
 document.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip(); if (view === "model" && M3.pick) choose(null, false); } });
@@ -332,11 +389,16 @@ let preflightState = {};
 const PREFLIGHT_TASKS = [
   {title: "Confirm the JLCPCB stack-up and HDI process", detail: "Have CAM confirm the layer stack, 1 oz copper, ENIG, green mask and the three stacked laser-drill spans."},
   {title: "Re-check controlled impedance", detail: "Compare the release widths with JLCPCB's calculator for the stack they quote, then keep the signed result with the order."},
-  {title: "Approve the 735 SI/PI warnings", detail: "A layout engineer must review the remaining WARN findings; the release gate only blocks FAIL findings."},
-  {title: "Resolve customer-supplied and short-stock parts", detail: "Send the three consigned parts and resolve the two lines that do not cover the five-board SMT build."},
+  {title: "Approve the current SI/PI warnings", detail: "SI/PI WARN findings need engineering review.", metric: "si"},
+  {title: "Resolve customer-supplied and short-stock parts", detail: "Fitted BOM lines are still not ready for an SMT order.", metric: "assembly"},
   {title: "Preview every SMT rotation", detail: "Open JLCPCB's placement preview and check every reference, side and rotation before payment."},
   {title: "Release the first article", detail: "Order the six bare-board packs separately, ask for CAM feedback, and keep the signed first-article report."},
 ];
+function preflightDetail(t) {
+  if (t.metric === "si") return `${M.si_warn || 0} ${tr(t.detail)}`;
+  if (t.metric === "assembly") return `${M.assembly_blockers || 0} ${tr(t.detail)}`;
+  return tr(t.detail);
+}
 async function loadPreflight() {
   try {
     if (window.unoStore && typeof window.unoStore.load === "function") preflightState = await window.unoStore.load(PREFLIGHT_KEY) || {};
@@ -352,14 +414,11 @@ async function savePreflight() {
 }
 function renderStatusbar() {
   if (!statusbar) return;
-  const total = Object.keys(DATA.boards || {}).length, released = (DATA.released || []).length;
-  const open = Object.values(DATA.routed || {}).reduce((s, r) => s + (r.unrouted === "" ? 0 : +r.unrouted || 0), 0);
-  const drc = Object.values(DATA.status || {}).reduce((s, b) => s + (+b.violations || 0), 0);
-  const si = DATA.issues && DATA.issues.si ? DATA.issues.si.total : {fail: 0, warn: 0};
-  const good = released === total && open === 0 && drc === 0 && !si.fail;
-  statusbar.innerHTML = `<span class="sitem ${good ? "good" : "warn"}"><i></i><strong>${released}/${total}</strong> ${tr("boards released")}</span>
-    <span class="sitem ${open || drc ? "warn" : "good"}"><i></i><strong>${open || drc ? open + drc : "0"}</strong> ${tr("routing / DRC blockers")}</span>
-    <span class="sitem ${si.fail ? "warn" : "good"}"><i></i><strong>${si.fail || 0} FAIL</strong> · ${si.warn || 0} WARN ${tr("in SI/PI audit")}</span>
+  const stockFresh = M.stock_age_days != null && M.stock_age_days <= 14;
+  statusbar.innerHTML = `<span class="sitem ${M.bare_board_ready ? "good" : "warn"}"><i></i><strong>${M.released || 0}/${M.total || 0}</strong> ${tr("bare boards released")}</span>
+    <span class="sitem ${M.assembly_ready ? "good" : "warn"}"><i></i><strong>${M.assembly_ready ? tr("SMT ready") : tr("SMT blocked")}</strong> · ${M.assembly_blockers || 0} ${tr("assembly blockers")}</span>
+    <span class="sitem ${M.si_fail ? "warn" : "good"}"><i></i><strong>${M.si_fail || 0} FAIL</strong> · ${M.si_warn || 0} WARN ${tr("in SI/PI audit")}</span>
+    <span class="sitem ${stockFresh ? "good" : "warn"}"><i></i><strong>${M.stock_age_days == null ? "—" : M.stock_age_days + "d"}</strong> ${tr("stock age")}</span>
     <a class="scta" href="#view=preflight">${tr("Open manufacturing preflight")} →</a>`;
 }
 const VIEWS = [["home","Overview"],["sys","System"],["power","Power"],["bom","BOM and vendors"],["jlc","JLCPCB order"],["preflight","Manufacturing readiness"],["sch","Schematics"],["files","Downloads"],["docs","Review docs"],["issues","Open issues"],["cost","Cost"],["model","3D model"],["3d","Exploded stack"],["capture","Capture board"],["adp_h","HDMI adapter"],["adp_g","GMSL2 adapter"],["adp_g12","12-camera adapter"],["base","Compute board"],["som","Module frame"],["stack","Stack (side view)"],["fpga","FPGA pin map"],["conn","Connector pinouts"],["pcb","KiCad board"],["layout","Layout"],["case","Case"]];
@@ -375,6 +434,15 @@ const GROUPS = [["home", "Overview", null], ["sys", "System", ["sys", "power"]],
                 ["issues", "Open issues", null], ["preflight", "Manufacturing", null], ["build", "Build", ["bom", "cost"]], ["case", "Case", null]];
 const revChip = document.getElementById("rev");
 if (DATA.revision) { revChip.textContent = "rev " + DATA.revision; revChip.hidden = false; }
+const freshChip = document.getElementById("fresh");
+if (freshChip) {
+  const d = DATA.generated_at && new Date(DATA.generated_at);
+  const valid = d && Number.isFinite(d.getTime());
+  const stamp = valid ? new Intl.DateTimeFormat(undefined, {year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC"}).format(d) + " UTC" : "unknown";
+  freshChip.classList.toggle("unknown", !valid);
+  freshChip.textContent = `${tr("Updated")} ${stamp}`;
+  freshChip.title = `${tr("Generated from current repository checks")}: ${stamp}`;
+}
 renderStatusbar();
 loadPreflight();
 const nav = document.getElementById("nav");
@@ -513,9 +581,9 @@ function renderStack() {
 }
 
 function renderFpga() {
-  const rowsL = "ABCDEFGHJKLMNPRT".split(""), g = el("g"); svg.appendChild(g), P = 1;
-  g.appendChild(el("rect", {x: 0, y: 0, width: 17, height: 17, rx: .3, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .06}));
-  for (let i = 0; i < 16; i++) { g.appendChild(el("text", {x: i + 1, y: .45, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, i + 1)); g.appendChild(el("text", {x: .3, y: i + 1.12, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, rowsL[i])); }
+  const rowsL = "ABCDEFGHJKLMNPRTUV".split(""), g = el("g"); svg.appendChild(g), P = 1;
+  g.appendChild(el("rect", {x: 0, y: 0, width: 19, height: 19, rx: .3, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .06}));
+  for (let i = 0; i < 18; i++) { g.appendChild(el("text", {x: i + 1, y: .45, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, i + 1)); g.appendChild(el("text", {x: .3, y: i + 1.12, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, rowsL[i])); }
   const cls = b => b.net === "NC" ? "NC" : b.group;
   DATA.balls.forEach(b => {
     const r = rowsL.indexOf(b.ball[0]), c = parseInt(b.ball.slice(1));
@@ -524,9 +592,9 @@ function renderFpga() {
     const t = b.net.replace(/^(PCIE_|CSI|CAN|UART|US|IMU0_|IMU1_|CFG_|JTAG_)/, m => m === "CSI" ? "C" : m === "CAN" ? "N" : m === "UART" ? "U" : m === "US" ? "S" : "").slice(0, 6);
     if (b.group !== "GND" && b.group !== "PWR" && b.net !== "NC") g.appendChild(el("text", {x: c, y: r + 1.06, "font-size": .17, "text-anchor": "middle"}, t));
   });
-  fit(17, 17, 1);
-  const groups = [["5","Bank 5, 1.2 V (cameras)"],["3","Bank 3, 1.8 V"],["4","Bank 4, 1.8 V"],["7","Bank 7, 3.3 V"],["1","Bank 1, 3.3 V"],["2","Bank 2, 3.3 V"],["6","Bank 6, 3.3 V"],["0","Bank 0, 3.3 V (config)"],["SERDES","SerDes (PCIe)"],["PWR","Power"],["GND","Ground"],["NC","Unused"]];
-  side.innerHTML = `<h2>FPGA pin map</h2><div class="mute">LFCPNX-100, ASG256, 9 x 9 mm, 0.5 mm pitch. Top view, ball A1 at top left.</div>
+  fit(19, 19, 1);
+  const groups = [["35","Bank 35, 1.8 V"],["15","Bank 15, 1.8 V"],["34","Bank 34, 3.3 V"],["16","Bank 16, 3.3 V"],["14","Bank 14, 3.3 V"],["0","Bank 0, 3.3 V (config)"],["PWR","Power"],["GND","Ground"],["NC","Unused"]];
+  side.innerHTML = `<h2>FPGA pin map</h2><div class="mute">XC7A100T-2CSG324I, CSG324, 15 x 15 mm, 0.8 mm pitch. Top view, ball A1 at top left.</div>
   <div id="info" style="margin:10px 0;min-height:64px"></div><input type="search" id="q" placeholder="Filter by net, ball or bank">
   <h3>Legend</h3>${groups.map(([k, n]) => `<div><span class="sw" style="background:${BANKCOL[k]}"></span>${n} <span class="mute">(${DATA.balls.filter(b => cls(b) === k).length})</span></div>`).join("")}
   <h3>Signals</h3><table id="tb"></table>`;
@@ -567,6 +635,12 @@ function renderPcb() {
   toolBtn("Bottom side", sideSel === "bottom", () => { sideSel = "bottom"; render(); });
   const b = DATA.boards[pcbSel];
   if (!b) { side.innerHTML = `<h2>KiCad board</h2><div class="mute">No board data was generated. Run <code>make boards</code>.</div>`; return; }
+  toolBtn("Layout", false, () => {
+    const key = Object.keys(DATA.boards || {}).find(k => DATA.boards[k].slug === b.slug);
+    if (key) LAY.sel = key;
+    view = "layout";
+    render();
+  });
   const st = DATA.status[b.slug] || {parts: "—", nets: "—", unrouted: "—", violations: "—"}, rt = DATA.routed[b.slug] || null;
   if (rt && rt.unrouted !== "") { toolBtn("Placed", !pcbRouted, () => { pcbRouted = false; render(); }); toolBtn("Autorouted", pcbRouted, () => { pcbRouted = true; render(); }); }
   const shown = pcbRouted && rt && rt.unrouted !== "", base = shown ? `../routed/${b.slug}` : `../${b.folder}/kicad/${b.slug}`;
@@ -1047,8 +1121,8 @@ function renderJlc() {
    <tr><td>Orientation</td><td>Rotations are KiCad's. JLCPCB's library holds some packages a quarter or half turn from KiCad's drawing, so check every part in the placement preview before paying; no order has been previewed yet.</td></tr>
    <tr><td>Stock date</td><td>Read ${esc(J.date || "never")}. <code>make lcsc</code> reads LCSC's stock again and rebuilds this page.</td></tr></table></div>`;
   const fileRows = J.boards.map(b => `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px">${rel(b) ? "released" : "held"}</div></td>
-   <td>${fileOf(b, "Gerbers")}</td><td>${fileOf(b, "SMT BOM")}</td><td>${fileOf(b, "SMT placement file")}</td><td>${fileOf(b, "Fabrication notes")}</td><td>${fileOf(b, "Release README")}</td></tr>`).join("");
-  const files = `<div class="card"><h3>Order files, board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Gerbers (zip)</th><th>SMT BOM</th><th>SMT placement</th><th>Fabrication notes</th><th>Release README</th></tr>${fileRows}</table></div>
+   <td>${fileOf(b, "Gerbers")}</td><td>${fileOf(b, "SMT BOM")}</td><td>${fileOf(b, "SMT placement file")}</td><td>${fileOf(b, "Fabrication notes")}</td><td>${fileOf(b, "Release README")}</td><td>${fileOf(b, "Release provenance")}</td></tr>`).join("");
+  const files = `<div class="card"><h3>Order files, board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Gerbers (zip)</th><th>SMT BOM</th><th>SMT placement</th><th>Fabrication notes</th><th>Release README</th><th>Provenance</th></tr>${fileRows}</table></div>
    <div class="mute" style="margin-top:8px;font-size:12px">The gerbers zip holds every copper layer, mask, paste, silk, the outline and both drill files, as JLCPCB's board order takes it. The SMT pair is the BOM and placement file written from the routed board. Fabrication notes is the one-page process note to send with the pack; the release README adds the check table, stack-up, via counts and the signal-integrity warnings.</div></div>
   <div class="card"><h3>Beside the board packs</h3><table>
    <tr><td>User manual</td><td><a href="../jialichuang/用户手册.pdf" target="_blank" rel="noopener"><code>用户手册.pdf</code></a>, regenerated from <code>用户手册.md</code>: the box, its connectors and its power.</td></tr>
@@ -1126,7 +1200,7 @@ function renderCost() {
     <div class="mute" style="margin-top:8px;font-size:12px">Capture board, compute board, module frame and one adapter card, electronics only. The IMDT module is on the frame's BOM at no price (IMDT publishes none), and the case parts, the flat cables and the bare boards are not in any BOM, so none of them is in these totals: a real unit costs well above the number here.</div>
     ${delta()}</div>
    <div class="card"><h3>Where the money goes</h3>${frows}
-    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all six boards, at the prices below, converted at ¥7.2/$. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("LFCPNX") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
+    <div class="mute" style="margin-top:8px;font-size:12px">Fitted parts on all six boards, at the prices below, converted at ¥7.2/$. One FPGA is ${Math.round(+C.items.reduce((s, i) => s + (i.part.includes("XC7A100T") ? +i.ext : 0), 0) / C.systems[2].total * 100)}% of a twelve-camera system.</div></div>
   </div>
   <div class="card"><h3>The twelve most expensive lines</h3><table><tr><th>Board</th><th>Part</th><th>Qty</th><th>Total</th><th>Price from</th></tr>${topRows}</table></div>
   <div class="card"><h3>What this total is, and is not</h3>
@@ -1212,7 +1286,7 @@ function renderSys() {
     <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--mute)"/></marker></defs>
     ${ins.map(([t, u], i) => box(10, 10 + i * 72, 190, 58, t, u) + (i ? arrow(200, 39 + i * 72, 318, 150 + i * 14) : arrow(200, 39, 678, 84, "CSI-2 direct, zero-copy"))).join("")}
     ${box(320, 96, 240, 180, "Capture board", "FPGA: timestamps sensors, sets frame sync")}
-    <text x="440" y="250" text-anchor="middle" font-size="10.5" style="fill:var(--mute)">Lattice CertusPro-NX, 96k cells</text>
+    <text x="440" y="250" text-anchor="middle" font-size="10.5" style="fill:var(--mute)">Artix-7 XC7A100T, 101k cells</text>
     ${arrow(560, 186, 678, 186, "SPI + interrupt")}
     ${box(680, 60, 250, 252, "Compute module", s.soc, true)}
     <text x="805" y="232" text-anchor="middle" font-size="11" style="fill:#ffffffcc">${s.cores} Kryo cores, ${esc(s.cpu_layout)}</text>
@@ -1925,32 +1999,37 @@ function renderIssues() {
    ${I.open_pins.map(p => `<tr><td><b>${esc(p.name.replace(/ \(.*/, ""))}</b></td><td class="num">${p.n}</td><td><details><summary>${esc(p.reasons[0][0])} (${p.reasons[0][1]})${p.reasons.length > 1 ? ` and ${p.reasons.length - 1} more reason${p.reasons.length === 2 ? "" : "s"}` : ""}</summary><table>${p.reasons.map(([why, n]) => `<tr><td>${esc(why)}</td><td class="num">${n}</td></tr>`).join("")}</table></details></td></tr>`).join("")}</table></div>` : '<div class="mute">No open-pin list.</div>';
   const pins = `<div class="card"><h3>Pins left open, by decision: ${pinsN}</h3>${pinTable}
    <div class="mute" style="margin-top:8px;font-size:12px">Every NC pin with its data-sheet reason is in <code>open_pins.csv</code>; nothing else is unconnected. The generator fails on a pad with neither a net nor a written reason.</div></div>`;
+  const policyNames = {datasheet_nc: "Datasheet NC / isolation", required_float: "Required to float", unused_function: "Unused function", optional_link: "Optional link"};
+  const policyRows = (I.open_pin_policy || []).map(p => `<tr><td><b>${esc(tr(policyNames[p.policy] || p.policy))}</b></td><td class="num">${p.n}</td><td>${esc(p.action)}</td></tr>`).join("");
+  const policy = `<div class="card"><h3>Open-pin production disposition</h3>
+   <div class="mute" style="margin-bottom:8px;font-size:12px">These are intentional opens, not unresolved routing. Do not strap them to power or ground unless the stated disposition changes.</div>
+   ${policyRows ? `<div style="overflow:auto"><table><tr><th>Disposition</th><th class="num">Pads</th><th>Production action</th></tr>${policyRows}</table></div>` : '<div class="mute">No open-pin policy was generated.</div>'}
+   <div style="margin-top:8px"><a class="fchip" href="../open_pin_policy.csv" download="open_pin_policy.csv"><span class="fkind" data-k="csv">csv</span><span class="flabel">open_pin_policy.csv</span></a></div></div>`;
   const outside = `<div class="card"><h3>Outside this repository: ${I.external.length} item${I.external.length === 1 ? "" : "s"}</h3><ul class="open">
    ${I.external.map(x => `<li><b>${esc(x.what)}.</b> ${esc(x.detail)}</li>`).join("")}</ul>
    <div class="mute" style="margin-top:8px;font-size:12px">The production gaps behind these are set out in the <a href="#view=docs">Review docs</a> tab (production gap list, first-article plan, EMC pre-test plan).</div></div>`;
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
-   ${tiles}${sig}${supply}${pins}${outside}
+   ${tiles}${sig}${supply}${pins}${policy}${outside}
    <div class="mute" style="font-size:12px;padding:0 4px">Everything on this page is generated from the repository: <code>routed/si.csv</code>, <code>si_report.md</code>, <code>open_pins.csv</code>, <code>jlc</code> stock data and <code>tools/gen.py</code>'s <code>ISSUES_EXTERNAL</code>. Regenerate with <code>make boards</code>.</div>
   </div>`);
 }
 function renderPreflight() {
   const total = PREFLIGHT_TASKS.length, done = PREFLIGHT_TASKS.filter((_, i) => !!preflightState["c" + i]).length;
-  const score = Math.round(done / total * 100), released = (DATA.released || []).length, boardCount = Object.keys(DATA.boards || {}).length;
-  const open = Object.values(DATA.routed || {}).reduce((s, r) => s + (r.unrouted === "" ? 0 : +r.unrouted || 0), 0);
-  const drc = Object.values(DATA.status || {}).reduce((s, b) => s + (+b.violations || 0), 0);
-  const si = DATA.issues && DATA.issues.si ? DATA.issues.si.total : {fail: 0, warn: 0};
-  const releaseGood = released === boardCount && open === 0 && drc === 0 && !si.fail;
+  const score = Math.round(done / total * 100), released = M.released || 0, boardCount = M.total || Object.keys(DATA.boards || {}).length;
+  const releaseGood = !!M.bare_board_ready;
   const evidence = [
     [tr("Released boards"), `${released} / ${boardCount}`, releaseGood],
-    [tr("Open connections"), String(open), !open],
-    [tr("KiCad DRC violations"), String(drc), !drc],
-    [tr("SI/PI FAIL findings"), String(si.fail || 0), !si.fail],
+    [tr("Open connections"), String(M.routed_open || 0), !(M.routed_open || 0)],
+    [tr("KiCad DRC violations"), String(M.drc_violations || 0), !(M.drc_violations || 0)],
+    [tr("SI/PI FAIL findings"), String(M.si_fail || 0), !(M.si_fail || 0)],
+    [tr("SMT assembly blockers"), String(M.assembly_blockers || 0), !(M.assembly_blockers || 0)],
+    [tr("Stock age"), M.stock_age_days == null ? "—" : `${M.stock_age_days} days`, M.stock_age_days != null && M.stock_age_days <= 14],
     [tr("Gerber packs"), `${boardCount} / ${boardCount}`, true],
   ];
-  const checklist = PREFLIGHT_TASKS.map((t, i) => `<label class="preflight-task"><input type="checkbox" data-preflight="c${i}"${preflightState["c" + i] ? " checked" : ""}><span><b>${esc(tr(t.title))}</b><span class="mute">${esc(tr(t.detail))}</span></span></label>`).join("");
+  const checklist = PREFLIGHT_TASKS.map((t, i) => `<label class="preflight-task"><input type="checkbox" data-preflight="c${i}"${preflightState["c" + i] ? " checked" : ""}><span><b>${esc(tr(t.title))}</b><span class="mute">${esc(preflightDetail(t))}</span></span></label>`).join("");
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
   <div class="card preflight-hero">
-    <div><div class="badge ${releaseGood ? "good" : "warn"}"><b>${releaseGood ? "✓" : "!"}</b> ${tr(releaseGood ? "release gate passed" : "engineering review required")}</div>
+    <div><div class="badge ${releaseGood ? "good" : "warn"}"><b>${releaseGood ? "✓" : "!"}</b> ${tr(releaseGood ? "bare-board gate passed" : "engineering review required")}</div>
       <h2>${tr("Manufacturing readiness")}</h2>
       <p>${tr("A calm handoff for JLCPCB CAM review: the routed copper is frozen, the order files are complete, and the remaining decisions are called out before anyone pays.")}</p>
       <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px"><a class="cta" href="#view=jlc&jlc=check">${tr("Open the order checklist")} →</a><a class="badge" href="../jialichuang/发布说明.md" target="_blank" rel="noopener">${tr("Read release notes")}</a></div>

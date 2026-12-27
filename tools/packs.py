@@ -6,6 +6,7 @@ against what the release wrote. Fails if a board folder lacks one of its four cu
 manual beside them is missing: a line left out of the manifest is a gap the buyer cannot see.
 """
 import csv
+import datetime
 import hashlib
 import os
 import zipfile
@@ -14,6 +15,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK = os.path.join(ROOT, "jialichuang")
 BOARDS = ["uno_capture", "uno_compute", "uno_som", "uno_adp_hdmi", "uno_adp_gmsl", "uno_adp_gmsl12"]
 FILES = ["_gerbers.zip", "_JLC_BOM.csv", "_JLC_CPL.csv", "_工艺说明.md"]
+MAX_STOCK_AGE_DAYS = 14
+
+
+def check_stock_freshness():
+    """Do not sign an SMT handoff with a stale or missing LCSC stock snapshot."""
+    table = os.path.join(os.path.dirname(__file__), "lcsc.csv")
+    rows = list(csv.DictReader(open(table, newline="", encoding="utf-8")))
+    today = datetime.date.today()
+    stale = []
+    for row in rows:
+        if row["supply"] == "consign":
+            continue
+        if not row["date"]:
+            stale.append(f"{row['part']}: no stock date")
+            continue
+        try:
+            age = (today - datetime.date.fromisoformat(row["date"])).days
+        except ValueError:
+            stale.append(f"{row['part']}: invalid stock date {row['date']}")
+            continue
+        if age > MAX_STOCK_AGE_DAYS:
+            stale.append(f"{row['part']}: {age} days old")
+    if stale and os.environ.get("ALLOW_STALE_STOCK") != "1":
+        raise SystemExit("packs: LCSC stock snapshot is stale; run `make lcsc` before making a handoff\n  "
+                         + "\n  ".join(stale[:8])
+                         + (f"\n  ... {len(stale) - 8} more" if len(stale) > 8 else ""))
 
 
 def pack_files():
@@ -32,6 +59,7 @@ def pack_files():
 
 
 def main():
+    check_stock_freshness()
     rows = []
     for board, rel in pack_files():
         with open(os.path.join(PACK, rel), "rb") as f:

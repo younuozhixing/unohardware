@@ -62,14 +62,19 @@ footprint-level swaps being checked against the land patterns.
    from IMDT. A replacement SOM would sit on a different 504-pad BGA land pattern,
    i.e. a full board respin.
 
-2. **Lattice LFCPNX-100-9CBG256I** (capture FPGA, 1 pc). The board moved from the
-   9 x 9 mm 0.5 mm ASG256 to the 14 x 14 mm 0.8 mm CBG256 on 2 Dec — same die,
-   pads, functions and banks, so the pin plan carried over; at 0.5 mm no track fits
-   between the ball lands and the board would not route. The CBG256 is at zero on
-   立创商城 too (C19979134), as are the other 256-ball CertusPro-NX parts (the
-   ASG256 9ASG256I C19979105, 7ASG256I C19979105/…); only a JLCPCB-created
-   placeholder exists (C9900279441, 0 stock, package mislabelled "256-WLCSP").
-   It is therefore bought from a distributor and sent in (客供料), like the module.
+2. **Lattice LFCPNX-100-9CBG256I** (capture FPGA, 1 pc) — **replaced 27 Dec.**
+   The whole 256-ball CertusPro-NX family is at zero on 立创商城: the CBG256
+   (C19979134), the 9 x 9 mm 0.5 mm ASG256 (9ASG256I C19979105, 7ASG256I
+   C19979105/…); only a JLCPCB-created placeholder exists (C9900279441, 0 stock,
+   package mislabelled "256-WLCSP"). Digi-Key's next date is 2027-06-29 and its
+   order was 25 pieces at 800 CNY each. The board now uses the **AMD Artix-7
+   XC7A100T-2CSG324I, C1521791, 170 in stock on 27 Dec, $153.62** (324-ball
+   CSG324, 15 x 15 mm, 0.8 mm pitch; Extended library). The pin-compatible
+   **XC7A50T-2CSG324I, C3277434, 131 in stock** fits the same 324 balls and pinout
+   if the 100T runs out; the RTL uses 27,383 LUT (43 % of the 100T, 97 % of the
+   50T), so the 100T is the design part. `tools/capture.py` was rewritten for the
+   Artix-7 banks, supplies and Master SPI x1 configuration (see `audit.md`,
+   Fourteenth pass).
 
 3. **u-blox MAYA-W261-00B** (Wi-Fi 6 / BT, 1 pc). Listed with exactly one piece in
    stock (C19942031); MAYA-W260-00B likewise has one. Effectively distributor-only.
@@ -118,7 +123,10 @@ footprint-level swaps being checked against the land patterns.
    **Sunlord MWSA0518S-3R3MT, C408346, 8422** (3.3 µH, 58 mΩ, 4.5 A vs the Coilcraft
    27 mΩ / 6.5 A — ~30 % less current margin, check the LM65645 peak) and
    **MWSA0503S-2R2MT, C408408, 5196** (2.2 µH, 29 mΩ, 7 A). 5.4x5.2 mm bodies versus
-   5.3x5.5 mm: verify the pads.
+   5.3x5.5 mm: verify the pads. **Superseded 27 Dec:** the compute board's three
+   bucks are now TI TPS54560DDAR (C31966, 22821) with Coilcraft XGL6030-682MEC
+   6.8 µH (C3911557, 445) and PDS560-13 catch diodes (C96109, 4433); neither
+   XGL5020 nor the LM65645-Q1 is used any more (see `compute-board/README.md`).
 
 10. **Abracon ABM11-25.000MHZ-D2X-T3** (crystal, 1 pc). 0 stock; the reel-size
     variant **ABM11-25.000MHZ-D2X-T, C6455117, 1590** is the identical crystal
@@ -165,11 +173,15 @@ These are the parts where "found" is not the same as "you can build 100 boards":
 The other MAX20087/MAX96724/DPHY440 reel suffixes are also thin, so none of the
 video-side line items can be re-ordered cheaply later.
 
+**28 Dec:** this table is the 30 Nov snapshot. On 27 Dec SN65DPHY440SSRHRR was
+back at 3139 in stock (C2652790) and the LM65645SRZTRQ1 is no longer on any
+board; `tools/lcsc.csv` and `bom_analysis.md` hold the current stock.
+
 ## Verified vs inferred
 
 Verified against live responses in this run: every C-number, stock count and
 library type in `lcsc_parts.csv`; that IM-SOM-8553 / LQW18CNR65J00D / 554k 0201 are
-absent; that the LFCPNX ASG256 family is at zero; that the USB4080 and
+absent; that the LFCPNX ASG256 family was at zero on 30 Nov (and the whole 256-ball family on 27 Dec); that the USB4080 and
 F32Q-1A7H1-11018 are at zero.
 
 Inferred, not verified: the suffix differences inside the Molex 46765 family

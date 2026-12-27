@@ -77,6 +77,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_som.step`, `uno_som.xml` | 3D model and IPC-2581 netlist |
 | `uno_som.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 

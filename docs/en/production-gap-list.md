@@ -52,7 +52,7 @@ replace a human schematic review. A production-standard design still needs a han
 |---|---|
 | The schematic is not an independent design input | Schematic and PCB share one source (`tools/*.py`); no hand-drawn schematic → the design intent cannot be cross-checked |
 | Autorouting plus a path search, not an engineer's layout | The README says it plainly: "an autorouter's work followed by a path search, not a layout engineer's"; routing the same board again can give a different result |
-| No layout-engineer review | `si_report.md` says it: "no layout engineer has reviewed these boards"; each of the 735 WARNs is a margin loss nobody has judged |
+| No layout-engineer review | `si_report.md` says it: "no layout engineer has reviewed these boards"; each of the 679 WARNs is a margin loss nobody has judged |
 | Open items | Three connector outlines on the module board are unconfirmed; IMDT's A195 power-detect pin is unanswered; the module height comes from a 3D model; the AI accelerator carrier and flex are not designed (`compute-board/README.md`) |
 
 ### 3.2 Fabrication and stack-up
@@ -69,34 +69,34 @@ replace a human schematic review. A production-standard design still needs a han
 - Above six layers JLCPCB does not offer HASL; every board is ENIG. The 0.25 mm BGA pads need ENIG too.
 - The previous EasyEDA report predates this route. Ask CAM to review all three laser files and the stacks.
 
-### 3.3 Signal integrity (0 FAIL, 735 WARN)
+### 3.3 Signal integrity (0 FAIL, 679 WARN)
 
 **Added in this revision, return vias**: `return_vias()` in `tools/route.py` (run automatically by `finish()` at the end of routing, and on its own with
 `route.py --returns <board>`) takes every via that changes layer between two GND reference planes and, within 1 mm, finds the nearest spot that is
 clear of other nets' copper and drills and inside both GND pours, and adds a GND return via there. 33 were added
 (capture 2, compute 10, module frame 4, GMSL card 8, 12-camera card 6, HDMI card 3); KiCad rule check is still 0 violations and 0 unrouted on all six boards;
-STITCH 119 → 85, total WARN 811 → 777 → 735. Layer changes between different reference planes (GND to a supply plane) are left to the stitching
+STITCH 119 → 85 → 69, total WARN 811 → 777 → 735 → 679 (after the capture and compute boards were routed again on 28 Dec). Layer changes between different reference planes (GND to a supply plane) are left to the stitching
 capacitance and were not touched; dense fan-out areas where no via fits within 1 mm were not touched either.
 
 The numbers below are from "Findings by kind" in `si_report.md` (each finding counts once; several findings on one net count separately,
-735 in total). The previous version of this table counted by net (492 in total), which did not match the 811 in the heading; it now uses the report's count.
+679 in total). The previous version of this table counted by net (492 in total), which did not match the 811 in the heading; it now uses the report's count.
 
 | Kind | Count | Meaning | Before production |
 |---|---|---|---|
-| REF_VOID | 120 | a track crosses a void in its reference plane | must change: return-path continuity |
+| REF_VOID | 84 | a track crosses a void in its reference plane | must change: return-path continuity |
 | STITCH | 85 | no return via within 1 mm of a reference-plane change | 33 GND return vias added in this revision (119 → 85); of the 85 left, 26 are between GND and a supply plane (capture board 24, module frame 2) and need stitching capacitors; 59 sit in dense fan-out areas where no via fits within 1 mm and need rerouting |
-| VIA_ALONE | 228 | a via on one side of a differential pair with none within 1 mm on the other | must change: vias in pairs (the other side has to be rerouted) |
-| VIA_COUNT | 25 | different via counts on the P and N of a pair | must change: symmetry |
-| UNCOUPLED | 77 | coupled length of a pair under 80% | must change: reroute as true differential pairs |
-| UNCOUPLED_RUN | 54 | a single uncoupled run longer than 5 mm | as above |
+| VIA_ALONE | 220 | a via on one side of a differential pair with none within 1 mm on the other | must change: vias in pairs (the other side has to be rerouted) |
+| VIA_COUNT | 31 | different via counts on the P and N of a pair | must change: symmetry |
+| UNCOUPLED | 76 | coupled length of a pair under 80% | must change: reroute as true differential pairs |
+| UNCOUPLED_RUN | 53 | a single uncoupled run longer than 5 mm | as above |
 | WIDTH | 81 | track width more than 5% off its class width | reroute to the new class widths after the stack-up is recomputed |
 | Z / Z_PARTS | 26 / 10 | mean impedance or a partial length more than ±10% off | recheck after the stack-up is confirmed and the impedance recomputed |
-| RAIL / RAIL_BRANCH | 12 / 2 | supply copper rise above 10 K at the budgeted current | wider / more vias (section 3.5) |
+| RAIL / RAIL_BRANCH / RAIL_OPEN | 12 / 2 / 1 | supply copper rise above 10 K at the budgeted current / a supply path the audit could not follow | wider / more vias (section 3.5) |
 | REF_POWER / IN_PLANE | 6 / 2 | referenced to a supply plane only / track routed inside a plane layer | change after review |
-| SKEW_DELAY | 7 | intra-pair delay skew above 5% UI | equal length is not equal delay; retune for the layer's propagation speed |
+| SKEW_DELAY | 6 | intra-pair delay skew above 5% UI | equal length is not equal delay; retune for the layer's propagation speed |
 
-By board (WARN findings; see `si_report.md` and `routed/si.csv`): `uno_capture` 128,
-`uno_compute` 190, `uno_som` 146, `uno_adp_hdmi` 147, `uno_adp_gmsl12` 100,
+By board (WARN findings; see `si_report.md` and `routed/si.csv`): `uno_capture` 112,
+`uno_compute` 150, `uno_som` 146, `uno_adp_hdmi` 147, `uno_adp_gmsl12` 100,
 `uno_adp_gmsl` 24. The audit itself is an estimate from IPC formulas (IPC-2141 / IPC-2221), not a field solve; the GMSL2 channels have their own
 S-parameter pre-simulation under `sim/`, which meets ADI's channel template.
 
@@ -125,11 +125,12 @@ input EMI filter and no 24 V load-dump protection, so the first-article pre-test
 
 ### 3.5 Power
 
-- Architecture: 24 V (18–36 V) → fuse → ideal diode → TVS → 3× 65 V buck (12 V cameras, 3.8 V module, +5 V and so on)
+- Architecture: 24 V (18–36 V) → fuse → ideal diode → TVS → 3× 60 V buck (TI TPS54560DDAR, 65 V absolute maximum; 12 V cameras, 3.8 V module, +5 V and so on)
   → second-stage buck/LDO; VBUS has a current-limit switch; every camera has its own current-limit switch. High-current paths are declared as pours with vias placed before routing.
-- Supply-copper rise read by the audit (routing after 26 Nov): compute board VBUS 9 K, VCAM 18 K, VBAT_F 12 K;
+- Supply-copper rise read by the audit (28 Dec routing): compute board VBAT 11 K, VBAT_F 12 K, VBAT_P 14 K, VBUS 9 K, VCAM 9 K, VPH_PWR 20 K (warning);
+  capture board VCAM 27 K (warning; the two FAILs, +5V and +5V_SENS, are fixed at 11 K and within budget);
   12-camera card VCAM 16 K, +1V8 14 K; HDMI card 3-camera 5 V branches 15–26 K; module frame P3 branch 12 K;
-  2 more branch warnings — all within the 30 K limit, but the margin is for an engineer to judge.
+  several more branch warnings — all within the 30 K limit, but the margin is for an engineer to judge.
 - Missing: loop stability (Bode plot), load transients, measured efficiency and temperature rise, the full 18–36 V battery range and fuse selection verified,
   power-up sequencing verified.
 
@@ -144,8 +145,8 @@ input EMI filter and no 24 V load-dump protection, so the first-article pre-test
 
 | Item | State |
 |---|---|
-| 3 consigned parts | IMDT IM-SOM-8553 (compute module, direct from IMDT), Lattice LFCPNX-100-9CBG256I (FPGA), u-blox MAYA-W261-00B (radio) — not stocked by JLCPCB, to be bought and sent in; Digi-Key lists the last two (220-LFCPNX-100-9CBG256I-ND, 672-MAYA-W261-00B), stock and lead time by quote |
-| 2 short parts | ① capture board 60-pin FFC (Amphenol F32Q-1A7H1-11060): LCSC stock 9, five boards need 10; Digi-Key lists it too (609-F32Q-1A7H1-11060CT-ND cut tape / TR-ND full reel of 1800), 3 more can be sent in with the consigned parts. ② HDMI card retimers (TI SN65DPHY440SSRHRR, U1–U4, 4 per board): LCSC stock 4, five boards need 20; Digi-Key has 296-48650-1-ND cut tape / 296-48650-2-ND full reel, 16 more can be bought |
+| 2 consigned parts | IMDT IM-SOM-8553 (compute module, direct from IMDT) and u-blox MAYA-W261-00B (radio) — not stocked by JLCPCB, to be bought and sent in; Digi-Key lists the radio (672-MAYA-W261-00B), stock and lead time by quote. The capture-board FPGA is no longer consigned: the Lattice LFCPNX-100-9CBG256I (the whole 256-ball family is out of stock) was replaced on 27 Dec by the AMD XC7A100T-2CSG324I (C1521791, 170 in stock at JLCPCB) |
+| 1 short part | capture board 60-pin FFC (Amphenol F32Q-1A7H1-11060): LCSC stock 9, five boards need 10; Digi-Key lists it too (609-F32Q-1A7H1-11060CT-ND cut tape / TR-ND full reel of 1800), one more is required. The compute-board bucks are now the stocked TI TPS54560DDAR (C31966, stock 22821 on 27 Dec; replaces the LM65645SRZTRQ1, of which one piece was left) and the HDMI retimers (TI SN65DPHY440SSRHRR) are back in stock (C2652790, 3139). The 402 ohm and 45.3 kohm resistor shortages were closed with verified same-value 0201 drop-ins C473664 and C166189. |
 | SMT rotation | never checked in JLCPCB's placement preview (`ROTATION` table in `tools/kicad.py`); JLCPCB's footprint 0° follows the EIA-481 tape orientation, which need not match KiCad's drawing; only the order preview can check each part |
 | Quote | never asked for; `tools/prices.csv` is a hand-kept distributor price list |
 | JLCPCB order pack | `jialichuang/` is split by board (Gerber zip, JLC BOM, JLC CPL, fabrication notes), checked by `MANIFEST.csv` + `SHA256SUMS` |

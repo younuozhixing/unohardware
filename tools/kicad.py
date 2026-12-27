@@ -141,16 +141,18 @@ def _outline(fp, w, h):
         fp.Add(s)
 
 
-def lattice_cbg256(board):
-    """16 x 16 balls at 0.8 mm pitch, 0.40 mm NSMD lands, 14 x 14 mm body (CBG256).
+def amd_csg324(board):
+    """18 x 18 balls at 0.8 mm pitch, 0.40 mm NSMD lands, 15 x 15 mm body (CSG324).
 
-    The ball names and grid are the vendor pinout file's; the 0.40 mm land is the usual 0.8 mm-pitch
-    CABGA land and is to confirm against Lattice's package drawing for this part before an order."""
+    Rows A-V without I, O, Q, S; columns 1-18; ball A1 at the top left as seen from the top. The
+    0.40 mm land and 0.5 mm ball are those of KiCad's BGA-324_15.0x15.0mm_Layout18x18_P0.8mm_
+    Ball0.5mm_Pad0.4mm_NSMD footprint (UG475: CSG324 body 15 x 15 mm, pitch 0.8 mm, 0.5 mm ball); its
+    17.05 mm courtyard is replaced by 15.5 mm so parts may stand 0.25 mm from the body."""
     fp = pcbnew.FOOTPRINT(board)
-    for r, row in enumerate("ABCDEFGHJKLMNPRT"):
-        for c in range(1, 17):
-            _pad(fp, f"{row}{c}", (c - 8.5) * 0.8, (r - 7.5) * 0.8, 0.40, 0.40, pcbnew.PAD_SHAPE_CIRCLE)
-    _outline(fp, 14.5, 14.5)
+    for r, row in enumerate("ABCDEFGHJKLMNPRTUV"):
+        for c in range(1, 19):
+            _pad(fp, f"{row}{c}", (c - 9.5) * 0.8, (r - 8.5) * 0.8, 0.40, 0.40, pcbnew.PAD_SHAPE_CIRCLE)
+    _outline(fp, 15.5, 15.5)
     return fp
 
 
@@ -263,6 +265,17 @@ def tdk_spm3012t(board):
     return fp
 
 
+def coilcraft_xgl6030(board):
+    """Coilcraft XGL6030 land pattern, Doc 1635-1 (XGL6030, rev 02/19/26) recommended land: two
+    4.04 x 5.50 mm pads with 1.43 mm between them, centres at +/-2.735 mm. Body 6.5 x 6.7 x 3.1 mm.
+    Courtyard: the pads plus 0.25 mm."""
+    fp = pcbnew.FOOTPRINT(board)
+    _pad(fp, "1", -2.735, 0, 4.04, 5.50, pcbnew.PAD_SHAPE_RECT)
+    _pad(fp, "2", 2.735, 0, 4.04, 5.50, pcbnew.PAD_SHAPE_RECT)
+    _outline(fp, 10.0, 6.0)
+    return fp
+
+
 def _box(fp, x0, y0, x1, y1, layers=(pcbnew.F_CrtYd, pcbnew.F_Fab)):
     """A rectangle that need not be centred on the footprint's origin."""
     for layer in layers:
@@ -302,33 +315,6 @@ def _hole(fp, name, x, y, w, h, dw, dh, plated=True):
     pad.SetLayerSet(pcbnew.PAD.PTHMask() if plated else pcbnew.PAD.UnplatedHoleMask())
     pad.SetFPRelativePosition(pcbnew.VECTOR2I(MM(x), MM(y)))
     fp.Add(pad)
-
-
-def texas_rzt0020a(board):
-    """TI RZT0020A (WQFN-FCRLF, 20 pins, 2.6 x 3.6 mm, 0.7 mm high) land pattern, drawing 4228518/C
-    in the LM656x5-Q1 data sheet SNVSCH2A: sixteen 0.60 x 0.25 side and end pads (side pads centred
-    1.2 mm from the centre line at 0.5 mm pitch; end pads 1.7 mm from it at x = -0.55, -0.05 and
-    +0.50), four L-shaped corner pads (a 0.25 x 0.625 leg at x = 1.05 and a 0.575 x 0.25 leg at
-    y = 1.5), and a 0.95 x 2.1 mm exposed pad whose centre is 0.075 mm left of the package centre.
-    Pin 1 is the top-left corner; the numbers run down the left side (1 to 7), along the bottom
-    (8 to 10), up the right side (11 to 17) and back along the top (18 to 20). The exposed pad is
-    printed in two windows, as TI's stencil example does (85 % coverage)."""
-    fp = pcbnew.FOOTPRINT(board)
-    R = pcbnew.PAD_SHAPE_RECT
-    for i in range(5):                                   # 2-6 down the left side, 12-16 up the right
-        _pad(fp, str(2 + i), -1.2, -1.0 + 0.5 * i, 0.60, 0.25, R)
-        _pad(fp, str(12 + i), 1.2, 1.0 - 0.5 * i, 0.60, 0.25, R)
-    for i, x in enumerate((-0.55, -0.05, 0.50)):         # 8-10 along the bottom, 20-18 along the top
-        _pad(fp, str(8 + i), x, 1.7, 0.25, 0.60, R)
-        _pad(fp, str(20 - i), x, -1.7, 0.25, 0.60, R)
-    for name, sx, sy in (("1", -1, -1), ("7", -1, 1), ("11", 1, 1), ("17", 1, -1)):
-        _pad(fp, name, sx * 1.05, sy * 1.6875, 0.25, 0.625, R)
-        _pad(fp, name, sx * 1.2125, sy * 1.5, 0.575, 0.25, R)
-    _pad(fp, "21", -0.075, 0, 0.95, 2.10, R, exposed=True)
-    for y in (-0.53, 0.53):
-        _paste(fp, -0.075, y, 0.85, 0.95)
-    _outline(fp, 3.3, 4.3)
-    return fp
 
 
 def bourns_sf2410(board):
@@ -438,14 +424,14 @@ def _no_silk(lib, name):
     return make
 
 
-CUSTOM = {"Texas_RZT0020A_WQFN-20": texas_rzt0020a, "Bourns_SF-2410FP": bourns_sf2410,
+CUSTOM = {"Coilcraft_XGL6030": coilcraft_xgl6030, "Bourns_SF-2410FP": bourns_sf2410,
           "ublox_MAYA-W2": ublox_maya_w2, "GCT_USB4080": gct_usb4080,
           "Bourns_SRP3012TA": bourns_srp3012ta, "TDK_SPM3012T": tdk_spm3012t,
           "IMDT_SOM_BGA504": imdt_som_bga504, "TestPad_D0.8mm": test_pad_d08,
           "Hirose_DF40C-80DP-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DP-0.4V_2x40-1MP_P0.4mm"),
           "Hirose_DF40C-80DS-0.4V_NoSilk": _no_silk("Connector_Hirose_DF40", "Hirose_DF40C-80DS-0.4V_2x40_P0.4mm"),
           "Bosch_BMP581_LGA-10": bosch_bmp581,
-          "Lattice_CBG256_14x14mm_P0.8mm": lattice_cbg256, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
+          "AMD_CSG324_15x15mm_P0.8mm": amd_csg324, "Texas_DYY0014A_SOT-23-THIN-14": texas_dyy0014a,
           "ST_UFDFPN8_2x3mm": st_ufdfpn8,
           "ADI_MAX96724_TQFN-56": adi_max96724, "ADI_MAX20087_TQFN-20": adi_max20087}
 

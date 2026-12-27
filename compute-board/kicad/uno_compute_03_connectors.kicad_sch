@@ -544,18 +544,18 @@
         (number "MP" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX39"
+  (symbol "uno:BX56"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX39_0_1"
+    (symbol "BX56_0_1"
       (rectangle (start -17.78 17.78) (end 17.78 -17.78)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX39_1_1"
+    (symbol "BX56_1_1"
       (pin passive line (at -20.32 15.24 0) (length 2.54)
         (name "GND" (effects (font (size 1.27 1.27))))
         (number "A1" (effects (font (size 1.0 1.0)))))
@@ -633,18 +633,18 @@
         (number "SH" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX59"
+  (symbol "uno:BX76"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX59_0_1"
+    (symbol "BX76_0_1"
       (rectangle (start -8.89 2.54) (end 8.89 -2.54)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX59_1_1"
+    (symbol "BX76_1_1"
       (pin passive line (at -11.43 0 0) (length 2.54)
         (name "RF_ANT_WL" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -653,18 +653,18 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX60"
+  (symbol "uno:BX77"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX60_0_1"
+    (symbol "BX77_0_1"
       (rectangle (start -8.89 2.54) (end 8.89 -2.54)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX60_1_1"
+    (symbol "BX77_1_1"
       (pin passive line (at -11.43 0 0) (length 2.54)
         (name "RF_ANT_BT" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -673,18 +673,18 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX78"
+  (symbol "uno:BX95"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX78_0_1"
+    (symbol "BX95_0_1"
       (rectangle (start -17.78 13.97) (end 17.78 -13.97)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX78_1_1"
+    (symbol "BX95_1_1"
       (pin passive line (at -20.32 11.43 0) (length 2.54)
         (name "GND" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -744,18 +744,18 @@
         (number "MP" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX82"
+  (symbol "uno:BX99"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX82_0_1"
+    (symbol "BX99_0_1"
       (rectangle (start -7.62 3.81) (end 7.62 -3.81)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX82_1_1"
+    (symbol "BX99_1_1"
       (pin passive line (at -10.16 1.27 0) (length 2.54)
         (name "+5V" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -3686,7 +3686,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX39")
+    (lib_id "uno:BX56")
     (at 223.52 38.1 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -4039,7 +4039,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX78")
+    (lib_id "uno:BX95")
     (at 312.42 34.29 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -4513,7 +4513,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX82")
+    (lib_id "uno:BX99")
     (at 439.42 24.13 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -4590,7 +4590,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX59")
+    (lib_id "uno:BX76")
     (at 497.84 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -4643,7 +4643,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX60")
+    (lib_id "uno:BX77")
     (at 41.91 144.78 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)

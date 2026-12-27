@@ -98,6 +98,21 @@ def test_the_manifest_refuses_a_pack_missing_a_file(tmp_path, monkeypatch):
         packs.pack_files()
 
 
+def test_packs_refuse_stale_stock_but_allow_customer_supplied_rows(tmp_path, monkeypatch):
+    """An SMT handoff cannot silently use an old stock read; consigned parts have no stock date."""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import packs                                                  # noqa: E402
+    tool_dir = tmp_path / "tools"
+    tool_dir.mkdir()
+    (tool_dir / "lcsc.csv").write_text(
+        "part,mpn,lcsc,library,stock,date,supply,note\n"
+        "stocked,Maker,C1,Basic,1,2020-01-01,stock,\n"
+        "consigned,Maker,,, , ,consign,buy elsewhere\n")
+    monkeypatch.setattr(packs, "__file__", str(tool_dir / "packs.py"))
+    with pytest.raises(SystemExit, match="stock snapshot is stale"):
+        packs.check_stock_freshness()
+
+
 def test_the_module_clean_does_not_need_a_kernel_tree():
     """Cleaning a checkout must not need kernel headers: `make` forwards to KDIR, and a laptop with
     none used to stop `make clean` before it removed anything."""

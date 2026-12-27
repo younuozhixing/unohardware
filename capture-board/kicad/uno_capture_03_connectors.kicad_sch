@@ -261,18 +261,18 @@
         (number "80" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX105"
+  (symbol "uno:BX110"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX105_0_1"
+    (symbol "BX110_0_1"
       (rectangle (start -15.24 52.07) (end 15.24 -52.07)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX105_1_1"
+    (symbol "BX110_1_1"
       (pin passive line (at -17.78 49.53 0) (length 2.54)
         (name "GND" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -1044,7 +1044,7 @@
   )
   )
   (symbol
-    (lib_id "uno:BX105")
+    (lib_id "uno:BX110")
     (at 48.26 72.39 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)

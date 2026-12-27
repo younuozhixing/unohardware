@@ -7,13 +7,15 @@ Run with KiCad's Python (it provides pcbnew):
 
 Outputs, per board: kicad/<name>.kicad_pcb and .kicad_pro, two renders, <name>_bom.csv,
 <name>_nets.csv and <name>_pos.csv (pick and place).
-Outputs, for the whole design: capture-board/fpga_pins.csv, connectors.csv and uno_capture.pdc, status.csv, sim/ and sim_report.md,
-open_pins.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index.html.
+Outputs, for the whole design: capture-board/fpga_pins.csv, connectors.csv and uno_capture.xdc, status.csv, sim/ and sim_report.md,
+open_pins.csv, open_pin_policy.csv, bom_analysis.md, vendors.csv, case/uno_case.scad and viewer/index.html.
 
 It exits non-zero if any design check or KiCad's own rule check fails.
 """
 import base64
 import csv
+import datetime
+import hashlib
 import io
 import json
 import math
@@ -39,7 +41,7 @@ from model import (BW, CATALOG, EDGE_KEEP, PCB, REVISION, ROOT, SUPPLY, err, err
 
 # Viewer colouring: the power parts are called out, everything else follows its class (model.part_class).
 POWER_KEYS = ("BUCK", "BUCK12", "LDO12", "SW5V", "POC_SW", "POC_SWB", "L470n", "L3u3", "L_POC", "L_POC1",
-              "BUCK65", "L2u2", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN", "QLVL")
+              "BUCK60", "L6u8", "SCH60", "FUSE7", "TVS36", "QREV", "IDEAL", "QFAN", "QLVL")
 COLOR_KIND = {"capacitor": "passive", "resistor": "passive", "ferrite": "passive", "led": "passive",
               "connector": "conn", "copper": "conn"}
 
@@ -87,6 +89,42 @@ def check_nets(b):
     for net, pins in b.nets().items():
         if len(pins) < 2 and pins[0][0] not in mates:
             err(f"{b.slug}: net {net} has only one pin ({pins[0][0]}.{pins[0][1]})")
+
+
+def open_pin_policy(reason):
+    """Classify an intentional NC and state the safe production action.
+
+    A pad without a net is not automatically a defect: several are true NC pads, boot straps that
+    must float, unused outputs, or optional interfaces.  This table makes that distinction explicit
+    and fails generation if a new open-pin reason is added without an engineering disposition.
+    """
+    text = reason.lower()
+    if "pcie wake not connected" in text:
+        return "optional_link", "Leave open in this architecture; only connect after a routed, DRC-clean wake redesign"
+    if any(s in text for s in ("must float", "boot strap", "configuration pins", "3-level strap",
+                               "enable / no-connect")):
+        return "required_float", "Leave open; the documented default/boot mode depends on the pad floating"
+    if any(s in text for s in ("no internal connection", "n.c.", "no connection", "reserved", "must stay isolated")):
+        return "datasheet_nc", "Do not connect; the data sheet requires NC, isolation, or a reserved pad"
+    if any(s in text for s in ("power-good", "fault flag", "unused", "not used", "not brought out", "spare protection",
+                               "antenna feed", "module regulator", "module signal", "jtag", "sbu")):
+        return "unused_function", "Leave open; the function is unused and has no consumer in this revision"
+    raise ValueError(f"unclassified open-pin reason: {reason}")
+
+
+def check_open_pins(boards):
+    """Return policy rows and reject any open pad whose reason is not classified above."""
+    rows = []
+    for b in boards:
+        for p in b.parts:
+            for pin, reason in sorted(p.nc.items()):
+                try:
+                    policy, action = open_pin_policy(reason)
+                except ValueError as exc:
+                    err(f"{b.slug} {p.ref}.{pin}: {exc}")
+                    continue
+                rows.append([b.slug, p.ref, p.value, pin, reason, policy, action])
+    return rows
 
 
 def check_supplies(b):
@@ -230,8 +268,6 @@ def viewer_bom(boards):
 ORDER_NOTES = {
     "uno_som": "The module's PCIe wake pad (PCIE1_WAKE_N) is left open, by decision: the accelerator cannot wake "
                "the module over PCIe.",
-    "uno_capture": "Held: the full route at JLCPCB's drills is not complete, and a few via pairs stand closer than "
-                   "its 0.2 mm between holes. Every stack needs this board.",
 }
 
 
@@ -255,6 +291,78 @@ def lceda_verdicts():
             current = os.path.getmtime(report) + 2 >= os.path.getmtime(routed)
         out[slug] = (rep.get("verdict", ""), current, rep.get("reasons", []))
     return out
+
+
+def release_manifest(slug):
+    """Return a release provenance record only when it still names the current routed source."""
+    route = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+    path = os.path.join(ROOT, "fab", "release", slug, "release_manifest.json")
+    if not (os.path.exists(route) and os.path.exists(path)):
+        return None
+    try:
+        record = json.load(open(path, encoding="utf-8"))
+        if record.get("source_sha256") != hashlib.sha256(open(route, "rb").read()).hexdigest():
+            return None
+        return record
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def current_releases(slugs):
+    """The released set, excluding a packet made from an older routed board."""
+    return {slug for slug in slugs if release_manifest(slug) is not None}
+
+
+def viewer_manufacturing(data):
+    """Aggregate machine evidence into a conservative manufacturing state for the viewer."""
+    jlc = data["jlc"]
+    slugs = [b["slug"] for b in jlc["boards"]]
+    released = current_releases(slugs)
+    routed_open = sum(int(r["unrouted"]) for r in data.get("routed", {}).values()
+                      if r.get("unrouted", "") not in ("", None))
+    drc = sum(int(b.get("violations") or 0) for b in data.get("status", {}).values())
+    si = data.get("issues", {}).get("si", {}).get("total", {})
+    attention = [a for b in jlc["boards"] for a in b.get("attention", [])]
+    hard_supply = [a for a in attention if a.get("supply") in ("short", "consign")]
+    bom_risk = sum(1 for b in data.get("bom", {}).get("boards", {}).values()
+                   for row in b if row.get("risk") and not row.get("dnp"))
+    stock_rows = [r for r in lcscmod.load().values() if r.get("date") and r.get("supply") != "consign"]
+    dates = [datetime.date.fromisoformat(r["date"]) for r in stock_rows]
+    stock_age = (datetime.date.today() - min(dates)).days if dates else None
+    source_hashes = {}
+    for slug in slugs:
+        route = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
+        if os.path.exists(route):
+            source_hashes[slug] = hashlib.sha256(open(route, "rb").read()).hexdigest()
+    bare_ready = len(released) == len(slugs) and routed_open == 0 and drc == 0 and not si.get("fail")
+    assembly_ready = bare_ready and not hard_supply and not bom_risk
+    blockers = []
+    if len(released) != len(slugs):
+        blockers.append(dict(code="release", detail=f"{len(slugs) - len(released)} board release packet(s) are missing or stale"))
+    if routed_open:
+        blockers.append(dict(code="routing", detail=f"{routed_open} routed connections remain open"))
+    if drc:
+        blockers.append(dict(code="drc", detail=f"{drc} KiCad rule violations remain"))
+    if si.get("fail"):
+        blockers.append(dict(code="si", detail=f"{si['fail']} signal/power-integrity FAIL findings remain"))
+    if hard_supply:
+        blockers.append(dict(code="stock", detail=f"{len(hard_supply)} fitted BOM line(s) are consigned or short of stock"))
+    if bom_risk:
+        blockers.append(dict(code="bom", detail=f"{bom_risk} fitted BOM line(s) still carry a part/land-pattern risk"))
+    if si.get("warn"):
+        blockers.append(dict(code="review", detail=f"{si['warn']} SI/PI WARN findings need engineering disposition"))
+    blockers.append(dict(code="cam", detail="JLCPCB CAM must confirm the quoted stack-up, impedance and HDI process"))
+    blockers.append(dict(code="first_article", detail="A first article must be built, inspected and measured before mass production"))
+    state = "production_review" if assembly_ready else "assembly_blocked" if bare_ready else "design_blocked"
+    return dict(
+        generated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        stock_date=jlc.get("date", ""), stock_oldest_date=min((r["date"] for r in stock_rows), default=""),
+        stock_age_days=stock_age,
+        released=len(released), total=len(slugs), routed_open=routed_open, drc_violations=drc,
+        si_fail=si.get("fail", 0), si_warn=si.get("warn", 0),
+        supply_attention=len(attention), assembly_blockers=len(hard_supply) + bom_risk,
+        bare_board_ready=bare_ready, assembly_ready=assembly_ready, production_ready=False,
+        state=state, source_sha256=source_hashes, blockers=blockers)
 
 
 def release_vias(slug):
@@ -290,7 +398,8 @@ def viewer_jlc(boards):
                            ("SMT BOM", f"jialichuang/{b.slug}/{b.slug}_JLC_BOM.csv"),
                            ("SMT placement file", f"jialichuang/{b.slug}/{b.slug}_JLC_CPL.csv"),
                            ("Fabrication notes", f"jialichuang/{b.slug}/{b.slug}_工艺说明.md"),
-                           ("Release README", f"fab/release/{b.slug}/README.md")):
+                           ("Release README", f"fab/release/{b.slug}/README.md"),
+                           ("Release provenance", f"fab/release/{b.slug}/release_manifest.json")):
             full = os.path.join(ROOT, path)
             if os.path.exists(full):
                 import hashlib
@@ -311,9 +420,7 @@ def viewer_jlc(boards):
             attention=[dict(part=r["part"], mpn=r["mpn"], lcsc=r["lcsc"], stock=r["stock"], qty=r["qty"],
                             supply=r["supply"], note=r.get("supply_note", "")) for r in lines if r["supply"] != "stock"]))
     # Stacks that can be ordered today: a stack is capture + compute + module frame + one adapter card.
-    rel = os.path.join(ROOT, "fab", "release")
-    released = {d for d in (os.listdir(rel) if os.path.isdir(rel) else [])
-                if os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))}
+    released = current_releases([b.slug for b in boards])
     core = ("uno_capture", "uno_compute", "uno_som")
     stacks = [dict(name=name, card=card, cameras=cams, boards=list(core) + [card],
                    missing=[s for s in list(core) + [card] if s not in released])
@@ -430,6 +537,7 @@ def viewer_files(boards, sch):
                                      (f"routed/{b.slug}.drc.json", "KiCad rule-check report")], b.slug))
     secs.append(section("Build outputs", [(p, w) for p, w in (
         ("status.csv", "Board status"), ("open_pins.csv", "Open pins and why"),
+        ("open_pin_policy.csv", "Open-pin safety classification and production action"),
         ("routed/status.csv", "Routing status"), ("routed/pairs.csv", "Differential pair length matching"),
         ("routed/si.csv", "Signal-integrity audit"), ("si_report.md", "Signal-integrity report"),
         ("bom_analysis.md", "BOM analysis"), ("audit.md", "Design audit"), ("vendors.csv", "Vendor roll-up"),
@@ -654,11 +762,8 @@ ISSUES_EXTERNAL = [
      "F.Cu to In3.Cu) of the capture board and the module frame, and quote the order. tools/prices.csv is "
      "a hand-kept distributor price list; no quote has been asked for."),
     ("Consigned and short parts",
-     "Three fitted lines are not stocked by JLCPCB and have to be bought elsewhere and sent in (customer-supplied): "
-     "the compute module IMDT IM-SOM-8553, the FPGA Lattice LFCPNX-100-9CBG256I and the radio u-blox "
-     "MAYA-W261-00B. Two are short for five boards: the capture board's 60-pin FFC (Amphenol "
-     "F32Q-1A7H1-11060, 9 in stock, 10 needed) and the HDMI card's four retimers (TI SN65DPHY440SSRHRR, "
-     "4 in stock, 20 needed). Every line is listed in the supply table above."),
+     "The current JLCPCB supply table lists every customer-supplied and short line; resolve those lines "
+     "before the SMT order."),
     ("SMT rotation preview",
      "No JLCPCB order has been previewed yet. JLCPCB's footprint 0° follows the EIA-481 tape orientation, "
      "which can be a quarter or half turn from KiCad's drawing, so every part's rotation has to be checked "
@@ -733,6 +838,15 @@ def viewer_issues(boards):
     open_pins = [dict(slug=b.slug, name=b.name, n=sum(pins[b.slug].values()),
                       reasons=sorted(pins[b.slug].items(), key=lambda kv: (-kv[1], kv[0])))
                  for b in boards if b.slug in pins]
+    policy = {}
+    policy_path = os.path.join(ROOT, "open_pin_policy.csv")
+    if os.path.exists(policy_path):
+        for row in csv.DictReader(open(policy_path)):
+            item = policy.setdefault(row["policy"], dict(policy=row["policy"], n=0,
+                                                         action=row["production_action"]))
+            item["n"] += 1
+    open_pin_policy = [policy[k] for k in ("datasheet_nc", "required_float", "unused_function", "optional_link")
+                       if k in policy]
     # The English edition and the Chinese original are the same checklist; a translation that loses
     # or gains a tick box is a build error rather than a count the two pages disagree on.
     counts = {}
@@ -744,7 +858,7 @@ def viewer_issues(boards):
         err("the first-article checklists differ: " + ", ".join(f"{p}: {n}" for p, n in counts.items()))
     first_checks = next(iter(counts.values()), 0)
     external = [dict(what=w, detail=d.replace("{first_checks}", str(first_checks))) for w, d in ISSUES_EXTERNAL]
-    return dict(si=si, open_pins=open_pins, external=external)
+    return dict(si=si, open_pins=open_pins, open_pin_policy=open_pin_policy, external=external)
 
 
 def viewer_drivers():
@@ -950,27 +1064,23 @@ def rtl_port(net):
             "CAN_STB_B": "can_stb_b", "CAM_RST_N": "cam_rst_n", "CAM_FSYNC_INT": "cam_fsync"}.get(net)
 
 
-def write_pdc():
-    """Lattice Radiant pin constraints from the FPGA pin plan. Differential inputs are placed by
-    their positive pin; configuration, JTAG and SerDes pins are dedicated and need no constraint.
-    Pins the logic has no port for yet are written as comments, so the file stays a true picture of
-    what is constrained without a bare-board pin silently going unplaced."""
-    out = ["# Generated by tools/gen.py from tools/capture.py. Not yet run through Lattice Radiant.",
+def write_xdc():
+    """Vivado pin constraints (XDC) from the FPGA pin plan. Configuration, JTAG and supply balls are
+    dedicated and need no constraint. Pins the logic has no port for yet are written as comments, so
+    the file stays a true picture of what is constrained without a bare-board pin silently going
+    unplaced."""
+    out = ["# Generated by tools/gen.py from tools/capture.py. Not yet run through Vivado.",
            "# get_ports names are the ports of rtl/uno_top.v; a pin with no port there is commented out."]
-    for ball, _, bank, _, net, std, note in capture.fpga_rows():
-        pair = std.startswith(("MIPI", "SLVS"))
-        if not std or bank == "SERDES" or note == "configuration / JTAG" or (pair and net.endswith("_N")):
+    for ball, function, bank, _, net, std, note in capture.fpga_rows():
+        if not std or note == "configuration / JTAG":
             continue
-        port = rtl_port(net[:-2] if pair else net)
+        port = rtl_port(net)
         if port is None:
-            out.append(f"# {ball} {net}: no port in uno_top.v yet" + (f" ({std})" if "/" in std else ""))
+            out.append(f"# {ball} {net}: no port in uno_top.v yet")
             continue
-        out.append(f"ldc_set_location -site {{{ball}}} [get_ports {{{port}}}]")
-        if "/" in std:
-            out.append(f"# {port}: {std}, choose the I/O type when the spare pair is given a use")
-        else:
-            out.append(f"ldc_set_port -iobuf {{IO_TYPE={std}}} [get_ports {{{port}}}]")
-    kicad.atomic_write(os.path.join(ROOT, "capture-board", "uno_capture.pdc"), "\n".join(out) + "\n")
+        out.append(f"set_property PACKAGE_PIN {ball} [get_ports {{{port}}}]")
+        out.append(f"set_property IOSTANDARD {std} [get_ports {{{port}}}]")
+    kicad.atomic_write(os.path.join(ROOT, "capture-board", "uno_capture.xdc"), "\n".join(out) + "\n")
 
 
 def natural(ref):
@@ -1172,16 +1282,14 @@ def viewer_balls():
     for function, ball in capture.BALLS:
         net = capture.ball_net(function)
         d = dict(ball=ball, pad=function, net=net or "NC", bank="", volt="", std="", note="", group="NC")
-        if function in capture.PADS and capture.PADS[function]["bank"] in capture.BANK_V and function[:2] in ("PT", "PR", "PL", "PB"):
-            bank = capture.PADS[function]["bank"]
-            _, std, note = capture.ALLOC.get(function, ("", "", "configuration / JTAG" if function in capture.RESERVED else "unused"))
+        if capture.PADS[ball]["io_type"] == "HR":
+            bank = capture.PADS[ball]["bank"]
+            _, std, note = capture.ALLOC.get(ball, ("", "", "configuration / JTAG" if ball in capture.RESERVED else "unused"))
             d.update(bank=bank, volt=capture.BANK_V[bank], std=std, note=note, group=bank)
         elif net == "GND":
             d["group"] = "GND"
         elif net.startswith("+"):
             d["group"] = "PWR"
-        elif function.startswith("SD"):
-            d.update(group="SERDES", note="PCIe hard IP, quad 0" if function in capture.SERDES else "SerDes support pin")
         balls.append(d)
     return balls
 
@@ -1234,6 +1342,7 @@ def embed_json(obj):
 
 def main():
     boards = [capture.build(), adapters.hdmi(), adapters.gmsl(), compute.build(), adapters.gmsl12(), som.build()]
+    open_policy = check_open_pins(boards)
     kicad.write_library()
     placed, status, open_pins, sch = {}, [], [], {}
     for b in boards:
@@ -1274,10 +1383,12 @@ def main():
     sim_rows = sim.run(placed)
     check_driver(boards[0])
     check_register_map(boards[0])
-    write_pdc()
+    write_xdc()
     write_rtl_header()
     write_dts()
     table(os.path.join(ROOT, "open_pins.csv"), ["board", "ref", "part", "pin", "why_it_is_open"], open_pins)
+    table(os.path.join(ROOT, "open_pin_policy.csv"),
+          ["board", "ref", "part", "pin", "why_it_is_open", "policy", "production_action"], open_policy)
     case.check_heights(boards[0], [boards[1], boards[2], boards[4]], boards[3], boards[5])
     size = case.write(boards[0], boards[1], boards[3], boards[5], others=[boards[2], boards[4]])
     ai = case.write(boards[0], boards[1], boards[3], boards[5], others=[boards[2], boards[4]], accel=True,
@@ -1306,10 +1417,7 @@ def main():
     data["pairs"] = list(csv.DictReader(open(pairs))) if os.path.exists(pairs) else []
     # Boards whose gerbers are actually in fab/release/: the viewer must not claim a board is
     # unreleasable when a release is sitting there, nor that one is released when the gate refused it.
-    rel = os.path.join(ROOT, "fab", "release")
-    data["released"] = sorted(d for d in os.listdir(rel)
-                              if os.path.isdir(os.path.join(rel, d))
-                              and os.path.exists(os.path.join(rel, d, d + "-job.gbrjob"))) if os.path.isdir(rel) else []
+    data["released"] = sorted(current_releases([b.slug for b in boards]))
     data["cost"] = system_cost
     data["sim"] = [dict(zip(("check", "geometry", "result", "limit", "margin", "verdict"), r)) for r in sim_rows]
     data["adp_y0"] = boards[1].y0
@@ -1322,6 +1430,8 @@ def main():
     data["files"] = viewer_files(boards, sch)
     data["docs"] = viewer_docs()
     data["issues"] = viewer_issues(boards)
+    data["manufacturing"] = viewer_manufacturing(data)
+    data["generated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     data["revision"] = REVISION
     template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
     # The company mark travels inside the page: the viewer is one file, and `make site` copies only

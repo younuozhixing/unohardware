@@ -116,7 +116,7 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 
 | Board | Part | Driven by | State |
 |---|---|---|---|
-| Capture | Lattice LFCPNX-100 FPGA | `rtl/` and `uno_capture` | simulated; not synthesised |
+| Capture | AMD Artix-7 XC7A100T-2CSG324I FPGA | `rtl/` (its `.xdc` pin constraints are `capture-board/uno_capture.xdc`) and `uno_capture` | simulated; not synthesised |
 | Capture | its supplies (3 x TPS62823, TLV75512) and configuration | `uno_capture`: `power-gpios`, `pgood-gpios`, `program-gpios`, `done-gpios` | simulated. Without these the board stays off: CAPT_PWR_EN is pulled low |
 | Capture | Winbond W25Q128 flash | the FPGA loads from it by itself | **no way to write a new image from Linux**; JTAG only |
 | Capture | 5 x TCAN1046 (ten CAN buses) | `uno_can`: `unocan0`-`unocan9`, send and receive | simulated; classic CAN, one bit rate for all ten |
@@ -135,7 +135,7 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 | Compute | fan (Q2) | mainline `pwm-fan` (`dts/unobox.dtso`) | not tried |
 | Compute | u-blox MAYA-W261 (NXP IW611) | the BSP's SDIO and UART; NXP's driver | **not in these sources** |
 | Compute | Axelera accelerator on J12 | Axelera's driver and SDK | not in these sources |
-| Compute | LM74700, 3 x LM65645, 2 x TPS62823 | none: no software interface | |
+| Compute | LM74700, 3 x TPS54560, 2 x TPS62823 | none: no software interface | |
 | Module | IMDT IM-SOM-8553 | IMDT's BSP | |
 
 `make gmsl-test` runs on the host, without a container: the deserializer passes 179 checks and the power protector 56, all against register models. `make cosim` and `make rtl` need the `uno-kbuild22` and `uno-rtl` images.

@@ -70,6 +70,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_adp_hdmi.step`, `uno_adp_hdmi.xml` | 3D model and IPC-2581 netlist |
 | `uno_adp_hdmi.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 
@@ -77,11 +78,7 @@ Every line has a manufacturer part number and a checked land pattern.
 
 ### Supply at 嘉立创
 
-These lines need attention before the SMT order; every other fitted line is placed from 嘉立创's stock.
-
-| Part | Qty per board | 立创 part | Stock | What to do |
-|---|---|---|---|---|
-| TI SN65DPHY440SSRHRR | 4 | C2652790 | 4 | stock does not cover 5 boards |
+Every fitted line is placed from 嘉立创's own stock, with at least 20 orders' worth on the shelf when it was last read (`make lcsc`).
 
 ## Ordering at 嘉立创 (JLCPCB)
 

@@ -1,60 +1,98 @@
 board,ref,part,pin,why_it_is_open
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A11,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A12,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A14,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A15,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A2,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A5,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A6,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A8,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,A9,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B1,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B13,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B2,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B3,unused shared SerDes reference clock input
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,B7,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C11,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C14,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C5,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C6,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,C8,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D1,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,D2,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,E10,SerDes not used: the link to the compute board is SPI
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,K16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,L16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,M16,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N11,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,N15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,P15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R14,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,R15,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T12,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T13,unused user I/O
-uno_capture,U1,Lattice LFCPNX-100-9CBG256I,T14,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,A13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,A14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,A15,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,A16,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,A18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B12,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B16,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,B18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,C12,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,C14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,C16,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,C17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,D13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,D14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,D17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,D18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,E17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,F13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,F14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,F18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,F3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,F4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,F5,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,F6,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,G14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,G17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,G18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,G3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,G4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,G6,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,H15,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,H17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,H4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,H5,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,H6,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,J13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,J14,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,J15,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,J17,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,J18,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,J3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,K13,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,K15,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,K3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,K5,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,K6,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,L14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,L16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,L18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,L3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,L4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,L5,unused dual-purpose configuration pin: Master SPI x1 does not use it
+uno_capture,U1,AMD XC7A100T-2CSG324I,L6,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,M13,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,M14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,M16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,M17,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,M18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,M3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,M4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,N14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,N4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,N5,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,P14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,P18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,P3,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,P4,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,P5,unused user I/O
+uno_capture,U1,AMD XC7A100T-2CSG324I,R12,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,R13,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,R16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,R18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T10,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T11,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T13,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,T9,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U11,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U12,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U13,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U17,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,U18,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V11,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V12,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V14,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V15,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V16,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
+uno_capture,U1,AMD XC7A100T-2CSG324I,V17,"unused dual-purpose configuration pin: Master SPI x1 uses D00, D01, FCS_B and CCLK only"
 uno_capture,Y1,ECS-TXO-2016-33-250-TR,1,enable / no-connect pad of the oscillator; confirm when the part is chosen
 uno_capture,U20,TDK ICM-45686,10,reserved; may be left open (TDK signal table)
 uno_capture,U20,TDK ICM-45686,11,reserved; may be left open (TDK signal table)
@@ -182,27 +220,6 @@ uno_adp_gmsl,U3,TI TPS62823DLCR,4,no internal connection (data sheet)
 uno_adp_gmsl,U3,TI TPS62823DLCR,8,power-good not used; may float (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,18,N.C. (data sheet)
 uno_adp_gmsl,U2,ADI MAX20087ATPA/VY+,8,N.C. (data sheet)
-uno_compute,U2,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U2,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U2,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U2,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U2,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U2,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
-uno_compute,U2,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U3,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
-uno_compute,U3,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,1,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,10,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,12,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,16,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,18,no connection: leave floating (data sheet Table 5-1)
-uno_compute,U4,TI LM65645SRZTRQ1,2,"open-drain power-good flag, not read: left open"
-uno_compute,U4,TI LM65645SRZTRQ1,8,no connection: leave floating (data sheet Table 5-1)
 uno_compute,J7,XKB U262-241N-4BV64,A8,SBU: no DisplayPort alternate mode in this revision
 uno_compute,J7,XKB U262-241N-4BV64,B8,SBU: no DisplayPort alternate mode in this revision
 uno_compute,U21,TI TPS2553DRVR,3,open-drain fault flag: no module pin is assigned to read it

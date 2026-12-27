@@ -3,7 +3,8 @@
 The compute module (IMDT IM-SOM-8553) is soldered to its own frame board (tools/som.py), which plugs
 into J5 and J6 on the top side of this board, 1.5 mm above it. Everything else is here:
 
-  battery in (18 to 36 V) -> fuse -> ideal diode -> TVS -> three 65 V bucks: 12 V for the cameras,
+  battery in (18 to 36 V) -> fuse -> ideal diode -> TVS -> three 60 V bucks (TI TPS54560, 5 A, with a
+  6.8 uH Coilcraft XGL6030 inductor and a PDS560 Schottky diode): 12 V for the cameras,
   5 V for the capture board, the USB port and the fan, 3.8 V for the module;
   one USB Type-C port, a Wi-Fi 6 / Bluetooth module, the flat cable to the AI accelerator's carrier,
   the fan header, and the plug P1 to the capture board 4.0 mm below.
@@ -37,7 +38,7 @@ EXTERNAL = [
 PLANNED = []
 
 # What the system is, for the viewer. Module figures are IMDT's (data sheet rev 1.6, brochure, pin
-# map), the accelerator's are Axelera's, the FPGA's Lattice's; none is measured on this design.
+# map), the accelerator's are Axelera's, the FPGA's AMD's; none is measured on this design.
 SYSTEM = dict(
     arch="Arm 64-bit", not_arch="not x86",
     soc="Qualcomm QCS8550", module="IMDT IM-SOM-8553, 37 x 30 mm solder-down module on its own frame board",
@@ -54,7 +55,7 @@ SYSTEM = dict(
           "a UART to the Wi-Fi 6 / Bluetooth module; one USB 3.2 Gen 2 Type-C port (no DisplayPort in this revision)",
     camera_path="Deserializer to processor with no FPGA in between: hardware image pipeline, frames in DMA buffers "
                 "the GPU and NPU import without a copy. The FPGA sets the frame-sync pulse and records its time.",
-    fpga="Lattice CertusPro-NX LFCPNX-100, about 96k logic cells, 9 x 9 mm; its SerDes and camera receivers are unused",
+    fpga="AMD Artix-7 XC7A100T-2CSG324I, about 101k logic cells, 15 x 15 mm, 0.8 mm pitch; the design uses about 43% of its LUTs",
     io=[("Cameras", "up to 12 over GMSL2 coax (3 deserializers, 4 cameras per CSI-2 port), "
          "or 4 over HDMI cable; 1080p30 RAW10"),
         ("CAN-FD", "10 channels"), ("UART", "8: 4 x RS-232, 4 x RS-485"),
@@ -70,7 +71,7 @@ SYSTEM = dict(
 )
 
 # ---- supply budget, in amps at each rail --------------------------------------------------------
-BUCK_A = 4.5                        # LM65645-Q1 output rating (data sheet 6.3)
+BUCK_A = 5.0                        # TPS54560 output rating (data sheet 7.5); its switch current limit is 6.3 A minimum
 ACCEL_A = 0.93                      # accelerator: 10 W design power through a 90 % converter on its carrier, at 12 V
 USB_A = 1.5                         # VBUS, limited by the TPS2553 (15 k: 1.61 A minimum trip)
 FAN_A = 0.12                        # 0.56 W at 5 V
@@ -86,78 +87,91 @@ BATTERY_MIN_V, EFFICIENCY, CONTACT_A, FUSE_A = 18.0, 0.90, 3.0, 7.0
 INPUT_A = sum(LOADS[r] * VOLTS[r] for r in LOADS) / EFFICIENCY / BATTERY_MIN_V       # every rail at its worst, at 18 V
 for _rail, _amps in LOADS.items():
     if _amps > BUCK_A:
-        err(f"uno_compute: {_rail} is budgeted {_amps:.2f} A, the LM65645 is rated {BUCK_A} A")
+        err(f"uno_compute: {_rail} is budgeted {_amps:.2f} A, the TPS54560 is rated {BUCK_A:g} A")
 if INPUT_A > 2 * CONTACT_A or INPUT_A > FUSE_A:
     err(f"uno_compute: {INPUT_A:.2f} A from an {BATTERY_MIN_V:g} V battery is more than two contacts or the fuse carry")
 
 VIA = (0.45, 0.2)                   # mm: land and drill of the supply vias; filled and capped where they sit in a pad
 
 
-def _cell(b, n, rail, cx, cy, s, l_key, rt, fb_bottom, grp, cout, vias_l=(-1.38, -0.92, -0.46, 0.0, 0.46, 0.92, 1.38),
-          dap=(-0.7, 0.0, 0.7), hf=((-0.6, 3.4), (-0.6, -3.4)), cin_dy=(0.0, 0.0), sw_via=(4.135, -1.4),
-          cout_vias=(("rail", 1.05), ("gnd", 2.95), ("rail", -1.05), ("gnd", -2.95)), vias_x=(6.505,), cout_via_x=8.92, cout_via_size=None):
-    """One LM65645 buck on the underside, drawn for s = 1 with the inductor to the right of the
-    converter and turned half a turn for s = -1. From the centre of the converter: its two input
-    capacitors above and below it (VIN at the corner pins, PGND at the middle of each end, as the
-    data sheet lays it out), the inductor 5.32 mm along (its far pad at 6.505, under the rail's vias), two
-    output capacitors beyond it; on the top
-    side, the small parts round the control pins. Vout = 0.8 V x (1 + 100k / fb_bottom); with no
-    fb_bottom the converter's fixed 5 V is selected (FB to VCC). rt sets the frequency:
-    f[MHz] = 16.4 / (rt[k] + 0.633)."""
-    sw, bst, vcc, fb, rtn = (f"{rail}_{k}" for k in ("SW", "BST", "VCC", "FB", "RT"))
+def _cell(b, n, rail, cx, cy, s, fb_bottom, comp_r, comp_c, pole_c, cout, rt="162k", en_top="442k", en_bot="33.2k"):
+    """One TPS54560 buck (TI SLVSBN0C, 60 V, 5 A) on the underside, drawn for s = 1 with the inductor
+    to the right of the converter and turned half a turn for s = -1. A footprint on the underside at
+    0 degrees sits in the model's y-down frame as its own file gives it: pin 1 (BOOT) lower left,
+    pin 4 (RT) upper left, pin 5 (FB) upper right, pin 8 (SW) lower right, the exposed pad in the
+    middle. From the centre of the converter: its two input capacitors above and below it (VBAT_P on
+    the left pad, ground on the right), the 6.8 uH inductor to the right (its far pad under the
+    rail's vias), the catch diode above the inductor, two output capacitors beyond it; on the top
+    side, the enable divider, timing resistor, compensation and feedback in a row above the
+    converter and the boot capacitor and second high-frequency input capacitor below it.
+    Vout = 0.8 V x (1 + 100k / fb_bottom). fSW[kHz] = 92417 / rt[k]^0.991 (Eq. 7): 162k gives
+    597 kHz on all three rails. Compensation (Eq. 44 to 51): R4 = comp_r, C5 = comp_c, C8 = pole_c.
+    The enable divider en_top / en_bot starts the converter at 16.65 V and stops it at 15.14 V
+    (Eq. 4 and 5: internal pull-up 1.2 uA, hysteresis 3.4 uA)."""
+    sw, bst, fb, rtn, comp, compx, en = (f"{rail}_{k}" for k in ("SW", "BST", "FB", "RT", "COMP", "COMPX", "EN"))
     if rail.startswith("VPH"):
-        sw, bst, vcc, fb, rtn = (f"VPH_{k}" for k in ("SW", "BST", "VCC", "FB", "RT"))
+        sw, bst, fb, rtn, comp, compx, en = (f"VPH_{k}" for k in ("SW", "BST", "FB", "RT", "COMP", "COMPX", "EN"))
     P = lambda x, y: (round(cx + s * x, 3), round(cy + s * y, 3))
     R = lambda x0, y0, x1, y1: (min(cx + s * x0, cx + s * x1), min(cy + s * y0, cy + s * y1),
                                 max(cx + s * x0, cx + s * x1), max(cy + s * y0, cy + s * y1))
     rot = 0 if s > 0 else 180
-    u, ell = f"U{n}", f"L{n}"
-    b.add(u, "BUCK65", *P(0, 0), {2: "", 3: fb if fb_bottom else vcc, 4: vcc, 5: vcc, 6: rtn, 7: "VBAT_P", 9: "GND",
-                                  11: "VBAT_P", 13: sw, 14: sw, 15: bst, 17: "VBAT_P", 19: "GND", 20: rail, 21: "GND"},
-          rot=rot, side="bottom",
-          nc={"1 8 10 12 16 18": "no connection: leave floating (data sheet Table 5-1)",
-              "2": "open-drain power-good flag, not read: left open"})
-    # XGL4020 land: 0.98 x 3.4 pads at +/-1.185. The vias in a pad are 0.45 mm lands, so they stay within
-    # 1.475 mm of its centre line: seven at 0.46 mm pitch, where the 4.7 mm pad of the XGL5020 took 0.6 mm.
-    b.add(ell, l_key, *P(5.32, 0), {1: sw, 2: rail}, rot=rot, side="bottom")
-    for k, sy in enumerate((1, -1)):                       # input capacitors: ground on the left pad, VIN on the right
-        x, y = P(-0.6, sy * 3.40)
-        b.two("C", "4.7u 100V", "GND", "VBAT_P", x, y, size="1206", rot=rot, side="bottom")
-        # each capacitor pad, and a strip from it to its pin: the two nets come no closer than the pads do
-        b.pours += [("B.Cu", "GND") + R(-2.65, sy * 2.45, -1.50, sy * 4.30), ("B.Cu", "GND") + R(-2.65, sy * 2.07, 0.075, sy * 2.45),
-                    ("B.Cu", "GND") + R(-0.175, sy * 1.05, 0.075, sy * 2.45),
-                    ("B.Cu", "VBAT_P") + R(0.30, sy * 2.45, 1.45, sy * 4.30), ("B.Cu", "VBAT_P") + R(0.925, sy * 1.375, 1.50, sy * 2.60)]
-        dy = cin_dy[k]
-        b.vias += [("GND",) + P(-2.075 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
-        b.vias += [("VBAT_P",) + P(0.875 + dx, sy * 3.40 + dy) for dx in (-0.3, 0.3)]
-    b.vias += [("GND",) + P(-0.075, y) for y in dap]       # under the exposed pad, into the ground planes
-    # The converter's output-sense pin (20) lies between the two input-capacitor areas on this side, and
-    # the autorouter left it open on the 12 V and 3.8 V rails run after run (30 Nov, twice). A via in its
-    # pad, filled and capped, lets it leave on an inner layer.
-    b.vias += [(rail,) + P(-0.55, -1.7) + (0.25, 0.15)]
-    # switch node: both SW pins to the inductor, and one via (in the inductor's pad) for the bootstrap capacitor
-    b.pours += [("B.Cu", sw) + R(0.90, -0.125, 4.135, 0.625)]
-    b.vias += [(sw,) + P(*sw_via)]
-    # output: vias in the inductor's far pad into the rail's plane, and two capacitors beyond it
-    b.vias += [(rail,) + P(x, y) for x in vias_x for y in vias_l]
+    u, ell, d = f"U{n}", f"L{n}", f"D{n + 3}"
+    # HSOP-8 PowerPAD: 1 BOOT, 2 VIN, 3 EN, 4 RT/CLK, 5 FB, 6 COMP, 7 GND, 8 SW, 9 exposed pad (GND)
+    b.add(u, "BUCK60", *P(0, 0), {1: bst, 2: "VBAT_P", 3: en, 4: rtn, 5: fb, 6: comp, 7: "GND", 8: sw, 9: "GND"},
+          rot=rot, side="bottom")
+    # XGL6030 land: two 4.04 x 5.50 pads at +/-2.735, 1.43 mm apart; its far pad takes twelve vias
+    b.add(ell, "L6u8", *P(8.8, -2.33), {1: sw, 2: rail}, rot=rot, side="bottom")
+    # PDS560-13 (PowerDI-5): pad 1 the cathode, two pads 2 the anode
+    b.add(d, "SCH60", *P(8.8, 3.05), {1: sw, 2: "GND"}, rot=rot, side="bottom")
+    # input capacitors: VBAT_P on the left pad, ground on the right; their vias stand 0.55 mm in from
+    # the pad centres, clear of the top-side row at y = +/-4.35
     for sy in (1, -1):
-        x, y = P(8.92, sy * 2.0)
+        b.two("C", "4.7u 100V", "VBAT_P", "GND", *P(-0.6, sy * 4.0), size="1206", rot=rot, side="bottom")
+        b.vias += [("VBAT_P",) + P(-2.375 + dx, sy * 3.45) for dx in (0.0, 0.6)]
+        b.vias += [("GND",) + P(0.575 + dx, sy * 3.45) for dx in (0.0, 0.6)]
+    # ground: six vias under the exposed pad, a strip from it to pin 7 (lower right), and the diode's
+    # anode area with its nine vias kept below the top-side row
+    b.vias += [("GND",) + P(x, y) for x in (-0.5, 0.5) for y in (-1.0, 0.0, 1.0)]
+    b.pours += [("B.Cu", "GND") + R(1.0, -0.935, 2.0, -0.335)]
+    b.pours += [("B.Cu", "GND") + R(10.96, 1.43, 13.2, 4.67)]
+    b.vias += [("GND",) + P(x, y) for x in (11.66, 12.2, 12.74) for y in (2.13, 2.59, 3.05)]
+    # switch node: pin 8 (lower right) to the inductor's near pad, and the near pad to the diode's
+    # cathode through the gap between them; a via in the near pad for the boot capacitor on the top side
+    b.pours += [("B.Cu", sw) + R(1.85, -2.205, 4.3, -1.605), ("B.Cu", sw) + R(4.045, -1.7, 8.085, 1.7)]
+    b.vias += [(sw,) + P(4.6, -4.35)]
+    # battery input: a bar beside the converter's left pins, the two input capacitors' pads and a strip
+    # along pin 2 (VIN, lower left) to the bar; a 0.45 mm channel between the pins and the exposed pad
+    # with the link from pin 2. The top and bottom bars cover the VBAT_P pads of the input capacitors
+    # (their vias and centres, which the supply audit reads), the strip covers pin 2's pad; the pins
+    # beside pin 2 keep their gaps for the escape vias.
+    b.pours += [("B.Cu", "VBAT_P") + R(-4.8, -3.2, -3.55, 3.2),
+                ("B.Cu", "VBAT_P") + R(-4.8, -0.935, -1.85, -0.335),
+                ("B.Cu", "VBAT_P") + R(-4.8, 2.3, -1.5, 4.9), ("B.Cu", "VBAT_P") + R(-4.8, -4.9, -1.5, -2.3),
+                ("B.Cu", "VBAT_P") + R(-1.75, -3.4, -1.30, 3.4),
+                ("B.Cu", "VBAT_P") + R(-2.0, -0.935, -1.30, -0.335)]
+    # output: the inductor's far pad and two capacitors beyond it, a via in each pad of both
+    b.pours += [("B.Cu", rail) + R(9.515, -5.08, 13.6, 0.42), ("B.Cu", rail) + R(13.555, -1.575, 15.4, 1.575)]
+    b.vias += [(rail,) + P(x, y) for x in (10.3, 11.5, 12.7) for y in (-4.4, -3.0, -1.6, -0.2)]
+    for sy in (1, -1):
         nets = (rail, "GND") if (sy > 0) == (s > 0) else ("GND", rail)      # pad 1 is the lower pad when turned 90
-        b.two("C", cout, nets[0], nets[1], x, y, size="0805", rot=90, side="bottom")
-    b.vias += [(rail if kind == "rail" else "GND",) + P(cout_via_x, y) + tuple(cout_via_size or ()) for kind, y in cout_vias]
-    b.pours += [("B.Cu", rail) + R(5.915, -1.55, 9.645, 1.55)]
-    # top side: high-frequency input capacitors over the input vias, then the control parts
-    for x, y in hf:
-        hx, hy = P(x, y)
-        b.two("C", "100n 100V", "GND" if s > 0 else "VBAT_P", "VBAT_P" if s > 0 else "GND", hx, hy, size="0402", side="top")
-    gx, gy = P(*grp)
-    b.two("C", "1u", vcc, "GND", gx, gy, size="0402", side="top")
-    b.two("C", "100n", bst, sw, gx + 2.0, gy, size="0402", side="top")
-    b.two("R", rt, rtn, "GND", gx - 0.2, gy - 1.0, side="top")
-    if fb_bottom:
-        b.two("R", "100k 1%", rail, fb, gx + 1.35, gy - 1.0, side="top")
-        b.two("R", fb_bottom, fb, "GND", gx + 2.9, gy - 1.0, side="top")
-        b.two("C", "10p", rail, fb, gx + 1.35, gy - 1.85, side="top")
+        b.two("C", cout, nets[0], nets[1], *P(14.9, sy * 1.8), size="0805", rot=90, side="bottom")
+    b.vias += [(rail,) + P(14.9, sy * 0.85) for sy in (1, -1)]
+    b.vias += [("GND",) + P(14.9, sy * 2.75) for sy in (1, -1)]
+    # top side: the enable divider, a high-frequency input capacitor between the VBAT_P and ground via
+    # columns, then timing, compensation and feedback; below, the second high-frequency capacitor and
+    # the boot capacitor (its SW pad meets the via in the inductor's near pad)
+    b.two("R", en_top, "VBAT_P", en, *P(-2.6, 4.35), side="top")
+    b.two("R", en_bot, en, "GND", *P(-0.6, 4.35), side="top")
+    b.two("C", "100n 100V", "VBAT_P", "GND", *P(1.4, 4.35), size="0402", side="top")
+    b.two("R", rt, rtn, "GND", *P(3.4, 4.35), side="top")
+    b.two("R", comp_r, comp, compx, *P(5.4, 4.35), side="top")
+    b.two("C", comp_c, compx, "GND", *P(7.4, 4.35), side="top")
+    b.two("C", pole_c, comp, "GND", *P(9.4, 4.35), side="top")
+    b.two("R", "100k 1%", rail, fb, *P(11.4, 4.35), side="top")
+    b.two("R", fb_bottom, fb, "GND", *P(13.4, 4.35), side="top")
+    b.two("C", "10p", rail, fb, *P(15.4, 4.35), side="top")
+    b.two("C", "100n 100V", "VBAT_P", "GND", *P(-0.6, -4.35), size="0402", side="top")
+    b.two("C", "100n", bst, sw, *P(1.4, -4.35), size="0402", side="top")
 
 
 def _wl_buck(b, ref, y, rail, r_top):
@@ -207,7 +221,8 @@ def build():
     b.pours += [("B.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4), ("In3.Cu", "VBAT", 21.475, 5.5, 30.55, 8.4),
                 ("B.Cu", "VBAT_F", 22.5, 11.1, 25.7, 16.07),
                 ("B.Cu", "VBAT_P", 21.94, 16.7, 24.16, 18.42),
-                ("In3.Cu", "VBAT_P", 21.3, 8.6, 38.8, 33.7),
+                ("In3.Cu", "VBAT_P", 21.3, 8.6, 41.5, 33.7),
+                ("In3.Cu", "VBAT_P", 37.5, 2.0, 41.5, 8.8),
                 ("In3.Cu", "VBAT_P", 18.3, row + 0.295, 21.4, row + 2.595)]
     b.vias += [("VBAT", x, 7.9) for x in (25.2, 25.9, 26.6, 27.3, 28.0, 28.7)]
     b.vias += [("VBAT_F", 23.6, y) for y in (14.6,)]                     # where the controller's ANODE and EN are reached
@@ -217,24 +232,29 @@ def build():
         + [("GND", 15.25, row + dy) for dy in (0.745, 1.445, 2.145)]
 
     # ---- the three rails ----
-    _cell(b, 2, "+5V", 35.82, 12.35, -1, "L2u2", "15.8k", None, grp=(4.4, 0.6), cout="22u 10V")
-    # VCAM runs at 2.1 MHz (RT 7.15k) on the same 2.2 uH part as the other two: at 18 V in its duty is
-    # 67 %, and above 50 % TI asks for L >= 0.29 x Vout / Fsw (SNVSCH2A, Equation 9), 1.65 uH at 2.1 MHz
-    # against 1.76 uH at the part's -20 %. Ripple is 1.3 A at 24 V, 29 % of the converter's 4.5 A.
-    _cell(b, 3, "VCAM", 28.85, 20.7, 1, "L2u2", "7.15k", "7.15k", grp=(2.3, 1.7), cout="22u 25V")
-    _cell(b, 4, "VPH_PWR", 35.82, 29.05, -1, "L2u2", "15.8k", "26.7k", grp=(5.6, 2.9), cout="47u 6.3V",
-          vias_l=(0.0, 0.46, 0.92, 1.38), dap=(-0.7, 0.0), hf=((-0.6, 3.4), (-0.6, -4.25)), cin_dy=(0.0, 0.55),
-          sw_via=(4.135, 1.4), cout_vias=(("rail", 1.05), ("gnd", 2.95), ("gnd", -2.95)),
-          # two columns in the inductor's pad: four vias carried 2.3 A of the 3.7 (30 K)
-          vias_x=(6.255, 6.755), cout_via_x=9.02, cout_via_size=(0.25, 0.15))
-    # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12
-    # The camera supply's area is 1.4 and 1.6 mm taller where it passes under its own converter: the three
-    # ground vias of the exposed pad stand in a column across it there and left 3.5 mm of its 5.2 (25 K at
-    # 4.46 A, 26 Nov audit). The taller part takes in the input capacitors' vias, which are 2.7 mm from that column.
+    # One cell shape for all three: 6.8 uH (Coilcraft XGL6030-682MEC, 5.2 A saturation at 20 % drop) at
+    # 597 kHz (RT 162k). Peak inductor current at 36 V: VCAM 5.69 A, +5V 4.47 A, VPH_PWR 4.22 A, all under
+    # the TPS54560's 6.3 A minimum switch current limit. The cells stand in a column at the right edge,
+    # under the module frame's ring: the +5V one on the +5V plane, VCAM and VPH_PWR fed by the In5 and
+    # In2 areas below.
+    # Compensation from the data sheet's Eq. 44 to 51 with the derated output capacitance (26, 18 and
+    # 48 uF, 4 mOhm): R4 9.63k, 14.73k and 9.65k and C5 3.55, 3.29 and 5.11 nF for the crossover the
+    # equations give. The values fitted are the stock 0201 parts nearest: C5 3.3n (R4 10.2k), 3.3n
+    # (14.7k) and 4.7n (10.5k), which keep R4 x C5 at the zero (fp, the modulator pole) within 2 %;
+    # C8 = 1/(R4 fSW pi) is 52, 36 and 51 pF, fitted as 56p, 36p and 56p.
+    _cell(b, 2, "+5V", 42.4, 6.53, 1, "19.1k 1%", "10.2k", "3.3n", "56p", "22u 10V")
+    _cell(b, 3, "VCAM", 42.4, 17.33, 1, "7.15k 1%", "14.7k", "3.3n", "36p", "22u 25V")
+    _cell(b, 4, "VPH_PWR", 42.4, 28.13, 1, "26.7k 1%", "10.5k", "4.7n", "56p", "47u 6.3V")
+    # module supply: from the 3.8 V inductor to the VPH_PWR contacts of J5 and J6; camera supply: to P1 and J12.
+    # Each area now reaches its converter's vias in the right-hand column: the In2 band along y 23.5 to 29.5
+    # from the old vertical band, the In5 band along y 17.5 to 22 and the block over the camera cell's
+    # rail vias. The In3 battery area takes in the six input-capacitor via pairs and the new row's block.
     b.pours += [("In2.Cu", "VPH_PWR", 24.0, 3.3, 33.2, 6.0), ("In2.Cu", "VPH_PWR", 29.0, 6.0, 33.2, 33.6),
+                ("In2.Cu", "VPH_PWR", 32.0, 23.5, 57.8, 29.5),
                 ("In5.Cu", "VCAM", 14.8, 18.0, 38.8, BH - 12.8),
                 ("In5.Cu", "VCAM", 18.6, 23.2, 20.8, BH - 7.0),
-                ("In5.Cu", "VCAM", 26.0, 16.6, 33.4, 24.8)]
+                ("In5.Cu", "VCAM", 37.5, 14.8, 58.0, 24.3),
+                ("In5.Cu", "VCAM", 51.5, 12.2, 58.0, 19.0)]
 
     # The far ends of those two paths, which the router used to make with a 0.09 mm track or a single via
     # (25 Nov audit: both far beyond 200 K). Camera supply: P1's sixteen pins and the block between its

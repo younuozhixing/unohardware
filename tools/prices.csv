@@ -6,12 +6,13 @@ Abracon ABM11-25.000MHZ-D2X-T,1.3191,100,JLCPCB,2026-11-30,"LCSC C6455117, 1590 
 Amphenol F32Q-1A7H1-11060,1.9864,100,DigiKey,2026-11-15,cut tape; reel 1800 $1.62
 Bosch BMM350,2.26,1,DigiKey,2026-11-15,only the single-unit price is published
 Bosch BMP581,3.55,1,DigiKey,2026-11-15,only the single-unit price is published
-Coilcraft XGL4020-222MEC,3.8276,100,JLCPCB,2026-11-30,"LCSC C6012410, 1463 in stock; replaces the XGL5020-222 (zero)"
+Coilcraft XGL6030-682MEC,5.2333,100,JLCPCB,2026-12-27,"LCSC C3911557, 445 in stock; replaces the XGL4020-222MEC"
+Diodes Incorporated PDS560-13,0.3432,100,JLCPCB,2026-12-27,"LCSC C96109, 4433 in stock"
 Hirose DF40C-80DP-0.4V(51),1.395,100,DigiKey,2026-11-15,cut tape; 47k in stock
 Hirose DF40HC(3.0)-80DS-0.4V(51),2.2628,100,DigiKey,2026-11-15,cut tape; reel 3000 $1.78
 Hirose DF40HC(4.0)-80DS-0.4V(51),2.3748,100,DigiKey,2026-11-15,cut tape; reel 2000 $1.92
 Hirose U.FL-R-SMT-1(10),1.2038,100,DigiKey,2026-11-15,cut tape; reel 2500 $0.96
-Lattice LFCPNX-100-9CBG256I,167.25,1,estimate,2026-12-02,NOT FOUND at DigiKey for the CBG256; the ASG256 variant was 167.25 with none in stock, quoted as a placeholder
+AMD XC7A100T-2CSG324I,153.62,1,JLCPCB,2026-12-27,in stock 170 at LCSC/JLCPCB (C1521791) on 27 Dec; DigiKey $175.88, none in stock, next 2027-06-29
 Littelfuse 0451007.MRL,0.1818,150,JLCPCB,2026-11-30,"LCSC C99548, 6269 in stock; replaces the SF-2410FP700W-2 (zero)"
 Molex 46765-0301,1.4503,100,JLCPCB,2026-11-30,"LCSC C563877, 2123 in stock; replaces the out-of-stock 46765-0001"
 Murata DFE201610P-R47M,0.1512,100,DigiKey,2026-11-15,cut tape; reel 3000 $0.111
@@ -43,7 +44,7 @@ capacitor 0201,0.0139,100,DigiKey,2026-11-15,Murata GRM033; reel 15k $0.0049
 capacitor 0402,0.058,100,DigiKey,2026-11-15,Murata GRM155R60J106ME15D 10u; reel 10k $0.027
 capacitor 0603,0.0407,100,DigiKey,2026-11-15,Murata GRM188R60J106ME47D 10u; reel 4k $0.020
 ferrite 0402,0.045,100,DigiKey,2026-11-15,Murata BLM15AG121SN1D; reel 10k $0.0188
-TI LM65645SRZTRQ1,4.68,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $3.12
+TI TPS54560DDAR,0.6912,100,JLCPCB,2026-12-27,"LCSC C31966, 22821 in stock; replaces the LM65645SRZTRQ1 (one piece)"
 TI LM74700QDBVRQ1,2.095,100,TI.com,2026-11-23,100 to 249 pieces on ti.com; 1000 $1.132
 Vishay SMBJ36A-E3/52,0.15,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted
 Vishay SiS862ADN-T1-GE3,0.60,100,estimate,2026-11-23,PLACEHOLDER: price not found; a round figure to be quoted

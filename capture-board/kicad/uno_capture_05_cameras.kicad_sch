@@ -7,7 +7,7 @@
   (title_block (title "uno_capture - Cameras") (rev "A")
     (comment 1 "Review schematic generated from the board description in tools/."))
   (lib_symbols
-  (symbol "uno:BX32"
+  (symbol "uno:BX37"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -15,11 +15,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX32_0_1"
+    (symbol "BX37_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX32_1_1"
+    (symbol "BX37_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -28,7 +28,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX33"
+  (symbol "uno:BX38"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -36,11 +36,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX33_0_1"
+    (symbol "BX38_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX33_1_1"
+    (symbol "BX38_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -49,7 +49,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX34"
+  (symbol "uno:BX39"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -57,11 +57,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX34_0_1"
+    (symbol "BX39_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX34_1_1"
+    (symbol "BX39_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -70,7 +70,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX35"
+  (symbol "uno:BX40"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -78,11 +78,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX35_0_1"
+    (symbol "BX40_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX35_1_1"
+    (symbol "BX40_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -112,13 +112,13 @@
   )
   )
   (symbol
-    (lib_id "uno:BX32")
+    (lib_id "uno:BX37")
     (at 36.83 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "9645b33b-94bf-524b-a92a-937cdc5e4e3a")
-    (property "Reference" "R12" (at 36.83 19.05 0)
+    (uuid "b1185771-e6cf-52a6-af42-10297648eceb")
+    (property "Reference" "R17" (at 36.83 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "2.2k 0201" (at 36.83 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -126,29 +126,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 36.83 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "7afea83c-ebc1-5c18-8f75-e1e3ae7b37b7"))
-    (pin "2" (uuid "66ed528b-aa9e-5e79-b517-b02793f88e32"))
+    (pin "1" (uuid "b046d0cf-3239-5188-8741-e5af0b437a1c"))
+    (pin "2" (uuid "c6e4067e-db91-5544-87ca-9f42600ad8a7"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
-          (reference "R12") (unit 1)))
+          (reference "R17") (unit 1)))
     )
   )
   (wire (pts (xy 33.02 22.86) (xy 30.48 22.86))
-    (stroke (width 0) (type default)) (uuid "8db63ac5-48b1-5f14-bf9f-36ac96e6eca5"))
+    (stroke (width 0) (type default)) (uuid "2e3b0c28-4c71-5258-8451-2a7a677bce57"))
   (global_label "CAM_I2C0_SCL" (shape passive) (at 30.48 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "46c4f1e8-593a-57a5-84fc-15101f66b029")
+    (uuid "89675cf2-741b-5dd9-8703-6bb0f636040a")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 30.48 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 40.64 22.86) (xy 43.18 22.86))
-    (stroke (width 0) (type default)) (uuid "f3452fdb-4c0c-5d54-8290-06ed2c113b31"))
+    (stroke (width 0) (type default)) (uuid "dabbd495-433d-5ce2-acf2-fff442df7bf0"))
   (symbol
     (lib_id "uno:PWR_N_3V3")
     (at 43.18 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "840f4fc8-6a9b-5f30-aa9a-78c60773cf5b")
+    (uuid "d50a9786-7740-51a6-a231-4348636afb17")
     (property "Reference" "#PWR001" (at 43.18 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+3V3" (at 48.62 22.86 90)
@@ -157,7 +157,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 43.18 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "cc97fc9f-0373-551b-8f33-5d22cc92d888"))
+    (pin "1" (uuid "fbd2ee15-0184-5fef-a061-517a1f81cda1"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
@@ -165,13 +165,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX33")
+    (lib_id "uno:BX38")
     (at 85.09 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "fbbeb5cb-ccc4-536e-b852-4a4d9561973a")
-    (property "Reference" "R13" (at 85.09 19.05 0)
+    (uuid "bf5604a9-0fcc-5835-b11c-b2f387348437")
+    (property "Reference" "R18" (at 85.09 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "2.2k 0201" (at 85.09 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -179,29 +179,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 85.09 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "2710b82d-dbdf-569c-9ff0-e9ae6eca46ab"))
-    (pin "2" (uuid "220a3c90-924f-5447-940f-d07444e44730"))
+    (pin "1" (uuid "db469318-7cdb-527c-b24a-0497fddfca35"))
+    (pin "2" (uuid "c6f49b97-533d-51eb-a49b-c00f55449480"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
-          (reference "R13") (unit 1)))
+          (reference "R18") (unit 1)))
     )
   )
   (wire (pts (xy 81.28 22.86) (xy 78.74 22.86))
-    (stroke (width 0) (type default)) (uuid "276bf62a-623f-5391-9609-1b3ba434f1c6"))
+    (stroke (width 0) (type default)) (uuid "a3079901-6795-54fc-b44d-14e067f0c0c8"))
   (global_label "CAM_I2C0_SDA" (shape passive) (at 78.74 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "b8538525-6213-5f12-b766-5e28ede6bb30")
+    (uuid "1fb26080-b407-5ed7-9070-a001115db490")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 78.74 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 88.9 22.86) (xy 91.44 22.86))
-    (stroke (width 0) (type default)) (uuid "a2d132c0-4d0b-55da-bb18-aff87cc5e984"))
+    (stroke (width 0) (type default)) (uuid "5d4acd30-bb3f-5f3c-a26c-e2e58937066a"))
   (symbol
     (lib_id "uno:PWR_N_3V3")
     (at 91.44 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "264263e9-b0fe-57f5-945c-e653c59e8081")
+    (uuid "a1cecec4-08cc-50a3-a87c-ee06c864bf69")
     (property "Reference" "#PWR002" (at 91.44 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+3V3" (at 96.88 22.86 90)
@@ -210,7 +210,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 91.44 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "5eb5ed53-2db0-5029-ae01-f7c5085b9093"))
+    (pin "1" (uuid "6b86b3f1-91d0-5f42-ab9e-a92f7ccb29ad"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
@@ -218,13 +218,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX34")
+    (lib_id "uno:BX39")
     (at 133.35 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "f1ef8d25-a550-56b4-85c5-ff23744cad83")
-    (property "Reference" "R14" (at 133.35 19.05 0)
+    (uuid "94733ed9-addb-5142-aab3-e32395596bce")
+    (property "Reference" "R19" (at 133.35 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "2.2k 0201" (at 133.35 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -232,29 +232,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 133.35 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "15556435-351f-534b-88c7-37e4a4c0577f"))
-    (pin "2" (uuid "e866a4ae-aa74-5713-b077-81d1110cf18f"))
+    (pin "1" (uuid "0b9868ca-4e14-5323-a532-945643ba5170"))
+    (pin "2" (uuid "86a532ec-64ba-504e-8840-0f9370509c77"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
-          (reference "R14") (unit 1)))
+          (reference "R19") (unit 1)))
     )
   )
   (wire (pts (xy 129.54 22.86) (xy 127 22.86))
-    (stroke (width 0) (type default)) (uuid "b36eafca-d429-52bd-bfa8-150a07f0af66"))
+    (stroke (width 0) (type default)) (uuid "a478018a-b604-5e13-9cdc-cd4c712a8b18"))
   (global_label "CAM_I2C1_SCL" (shape passive) (at 127 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "e57c3485-6b37-50a6-ad4d-145e201440a2")
+    (uuid "d1f0687f-0638-5d97-907b-8d5d36287c1c")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 127 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 137.16 22.86) (xy 139.7 22.86))
-    (stroke (width 0) (type default)) (uuid "812bc78a-b5a6-5a6f-8fa8-77b161b1bba4"))
+    (stroke (width 0) (type default)) (uuid "bf430373-29dc-521f-89af-5b9f8f1bb601"))
   (symbol
     (lib_id "uno:PWR_N_3V3")
     (at 139.7 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "f964d700-5f89-5f95-93c2-b49f43d949a5")
+    (uuid "a7317cac-e221-59bd-9fb6-c7182ab00c54")
     (property "Reference" "#PWR003" (at 139.7 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+3V3" (at 145.14 22.86 90)
@@ -263,7 +263,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 139.7 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "e6fbf089-23f5-53c0-94b2-b45641f46475"))
+    (pin "1" (uuid "b6c284f2-855e-5016-8262-e04bf9e6b878"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
@@ -271,13 +271,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX35")
+    (lib_id "uno:BX40")
     (at 181.61 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "54a40f60-9cce-5cfa-812e-652023bba9d6")
-    (property "Reference" "R15" (at 181.61 19.05 0)
+    (uuid "91ddd009-b401-56a4-b464-7588f0421950")
+    (property "Reference" "R20" (at 181.61 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "2.2k 0201" (at 181.61 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -285,29 +285,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 181.61 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "b49dba51-ee5a-58df-9bf4-2b2910de8a72"))
-    (pin "2" (uuid "b36a2d31-2349-5dfd-a9e2-267c4869ece4"))
+    (pin "1" (uuid "61ad73ff-d46e-5862-bc26-7285c806dec3"))
+    (pin "2" (uuid "19dc5e4c-36b2-581e-b6ff-6c0883f6d0f2"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"
-          (reference "R15") (unit 1)))
+          (reference "R20") (unit 1)))
     )
   )
   (wire (pts (xy 177.8 22.86) (xy 175.26 22.86))
-    (stroke (width 0) (type default)) (uuid "2fea7968-7bc8-54d8-bff7-04ba368ce548"))
+    (stroke (width 0) (type default)) (uuid "438b69a2-c5a1-5028-8f0c-4350ee53c0b8"))
   (global_label "CAM_I2C1_SDA" (shape passive) (at 175.26 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "cbbb09cf-4021-5a5f-b4ce-2c96e2b11d35")
+    (uuid "9615bc70-f852-50a8-a81c-1926ca390167")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 175.26 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 185.42 22.86) (xy 187.96 22.86))
-    (stroke (width 0) (type default)) (uuid "a37570a1-0a60-5e32-a7fa-6252e814ac83"))
+    (stroke (width 0) (type default)) (uuid "713c28ea-3814-5ae8-ac43-7ea27647ccf0"))
   (symbol
     (lib_id "uno:PWR_N_3V3")
     (at 187.96 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "e29cf734-6690-5aba-92d4-c1f1235d39b3")
+    (uuid "91953846-9f9e-518b-8ce1-544818005c28")
     (property "Reference" "#PWR004" (at 187.96 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+3V3" (at 193.4 22.86 90)
@@ -316,7 +316,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 187.96 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "3ad6b74b-d718-5380-beba-3fc5559501bf"))
+    (pin "1" (uuid "c4e39b3e-9a3c-5828-8ff7-85785d25af5f"))
     (instances
       (project "uno_capture"
         (path "/763ecf38-5ce1-5f8d-b13f-d5c8c92a87af/de23fe4f-e95a-5a70-a4d1-65e7c6033d39"

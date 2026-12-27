@@ -18,10 +18,10 @@ R11 R13 R15 R17,4,49.9R 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF499JT
 R2 R9,2,10k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
 R4 R5,2,10k 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
 R1,1,0R 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF0000TEE,C473473,Extended,JLCPCB stock
-R3,1,402R 1% 0201,Resistor,R_0201_0603Metric,,,Walsin WR02X4020FAL,C364157,Extended,JLCPCB stock
+R3,1,402R 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4020TEE,C473664,Extended,JLCPCB stock
 R6,1,66.5k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF6652TEE,C62193,Extended,JLCPCB stock
 R7,1,100k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1003TEE,C270364,Extended,JLCPCB stock
-R8,1,45.3k 1% 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF4532TEE,C473543,Extended,JLCPCB stock
+R8,1,45.3k 1% 0201,Resistor,R_0201_0603Metric,,,RALEC RTT014532FTH,C166189,Extended,JLCPCB stock
 TP1 TP2 TP3 TP4 TP9,5,test pad 1.0 mm,Test / solder pad,TestPoint_Pad_D1.0mm,,no part,,,,
 U7,1,ST M24C02-RMC6TG,"I2C EEPROM 2 kbit with address pins (card identity, 0x57)",ST_UFDFPN8_2x3mm,,"ST DS9398 Rev 8: pinout Figure 2, land from Figure 20 (0.30 x 0.60 pads, 0.50 pitch, rows 1.40 from centre, 1.60 centre pad on VSS)",ST M24C02-RMC6TG,C495258,Extended,JLCPCB stock
 U1,1,ADI MAX96724GTN/VY+,"Quad GMSL2 deserializer, four cameras merged on one 2-lane CSI-2 port",ADI_MAX96724_TQFN-56,,"ADI 90-100048 Rev C and 21-100046 Rev H: land is 0.80 x 0.30 pads at 0.50 pitch with pad centres 8.00 apart and a 4.80 mm exposed pad, drawn as uno:ADI_MAX96724_TQFN-56; /V is automotive, Y is wettable flank",ADI MAX96724GTN/VY+,C18198080,Extended,JLCPCB stock

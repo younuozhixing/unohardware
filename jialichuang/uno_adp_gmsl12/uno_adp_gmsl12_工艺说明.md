@@ -71,6 +71,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_adp_gmsl12.step`, `uno_adp_gmsl12.xml` | 3D model and IPC-2581 netlist |
 | `uno_adp_gmsl12.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 
@@ -82,10 +83,7 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 | Part | Qty per board | 立创 part | Stock | What to do |
 |---|---|---|---|---|
-| Murata LQW18CNR65J0ZD | 12 | C1857960 | 1163 | covers this order of 5 boards, but under 20 orders' worth is left |
-| 402R 1% 0201 | 3 | C364157 | 50 | covers this order of 5 boards, but under 20 orders' worth is left |
-| ADI MAX96724GTN/VY+ | 3 | C18198080 | 23 | covers this order of 5 boards, but under 20 orders' worth is left |
-| ADI MAX20087ATPA/VY+ | 2 | C3216880 | 117 | covers this order of 5 boards, but under 20 orders' worth is left |
+| ADI MAX96724GTN/VY+ | 3 | C18198080 | 21 | covers this order of 5 boards, but under 20 orders' worth is left |
 | ADI MAX20087ATPB/VY+ | 1 | C3216884 | 10 | covers this order of 5 boards, but under 20 orders' worth is left |
 
 ## Ordering at 嘉立创 (JLCPCB)

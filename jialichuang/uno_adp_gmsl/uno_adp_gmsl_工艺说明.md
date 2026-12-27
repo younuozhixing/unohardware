@@ -61,6 +61,7 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | `uno_adp_gmsl.step`, `uno_adp_gmsl.xml` | 3D model and IPC-2581 netlist |
 | `uno_adp_gmsl.odb` | ODB++, if the export produced it |
 | `drc.json` | the rule-check report the board passed |
+| `release_manifest.json` | SHA-256 provenance binding this packet to the routed source |
 
 ## Bill of materials
 
@@ -72,8 +73,7 @@ These lines need attention before the SMT order; every other fitted line is plac
 
 | Part | Qty per board | 立创 part | Stock | What to do |
 |---|---|---|---|---|
-| 402R 1% 0201 | 1 | C364157 | 50 | covers this order of 5 boards, but under 20 orders' worth is left |
-| ADI MAX96724GTN/VY+ | 1 | C18198080 | 23 | covers this order of 5 boards, but under 20 orders' worth is left |
+| ADI MAX96724GTN/VY+ | 1 | C18198080 | 21 | covers this order of 5 boards, but under 20 orders' worth is left |
 
 ## Ordering at 嘉立创 (JLCPCB)
 

@@ -40,8 +40,9 @@ What the design uses of the module:
 | Fuse | Littelfuse 0451007.MRL, 7 A fast, 125 V (立创 C99548), on the Bourns SF-2410FP land it replaced | Littelfuse 0451 data sheet; the land is the Bourns one, larger than Littelfuse asks |
 | Reverse-battery protection | TI LM74700-Q1 ideal-diode controller with a Vishay SiS862ADN (60 V, 7.2 mOhm) | TI and Vishay data sheets |
 | Transient clamp | Vishay SMBJ36A, 36 V stand-off | Vishay data sheet |
-| Three bucks from the battery | TI LM65645-Q1, 65 V in, 4.5 A, one each for VCAM 12 V (2.1 MHz), +5V and VPH_PWR 3.8 V (1 MHz) | TI data sheet SNVSCH2A and its land drawing |
-| Their inductors | 3 x Coilcraft XGL4020-222MEC, 2.2 uH, 4.0 x 4.0 x 2.1 mm (立创 C6012410) | Coilcraft Doc 1529-1; KiCad's stock XxL4020 land. Replaces the XGL5020 (zero stock at 嘉立创); peaks at full budget are 4.4 to 5.1 A, past the part's 20 % saturation point (4.4 A) and inside its 30 % one (6.2 A) |
+| Three bucks from the battery | TI TPS54560DDAR, 60 V in (65 V abs), 5 A, 600 kHz (RT 162 k), one each for VCAM 12 V, +5V and VPH_PWR 3.8 V (立创 C31966, 22821 in stock). Replaces the TI LM65645SRZTRQ1, of which 立创 had one piece left | TI data sheet SLVSBN0C and its DDA land drawing; 6.3 A minimum current limit, 0.8 V reference, external compensation |
+| Their inductors | 3 x Coilcraft XGL6030-682MEC, 6.8 uH, 6.5 x 6.7 x 3.1 mm (立创 C3911557, 445 in stock), on the `uno:Coilcraft_XGL6030` land | Coilcraft Doc 1635-1: Isat 5.2 A (20 % drop) / 7.3 A (30 %), Irms 6.0 A, 29.5 mOhm max. Peaks at full budget with 20 % less inductance: VCAM 5.69 A, +5V 4.47 A, VPH_PWR 4.22 A. The 3.1 mm height is the tallest part in the 4.0 mm gap under the capture board |
+| Their catch diodes | 3 x Diodes Incorporated PDS560-13, 60 V, 5 A Schottky, PowerDI-5 (立创 C96109, 4433 in stock) | Diodes DS30480 Rev. 17-2; the stock `D_PowerDI-5` land (pad 1 cathode, pads 2 anode). 3.64 A rms at VCAM's budget and 36 V |
 | Radio supplies | 2 x TI TPS62823 from +5V: 3.3 V and 1.8 V | TI data sheet |
 | Wi-Fi 6 / Bluetooth | u-blox MAYA-W261-00B (NXP IW611), on SDIO and a UART | u-blox data sheet UBX-22009721 R07 |
 | Antennas | 2 x Hirose U.FL-R-SMT-1 (J10 Wi-Fi, J11 Bluetooth) | Hirose spec sheet |
@@ -64,9 +65,9 @@ Each rail at its worst, as `tools/compute.py` adds it up. These are budgets from
 
 | Rail | Budget | Converter rating | Loads |
 |---|---|---|---|
-| VCAM, 12 V | 4.46 A | 4.5 A | cameras through the capture board; the accelerator at 0.93 A (10 W design power through a 90 % converter) |
-| +5V | 3.80 A | 4.5 A | capture board, USB VBUS 1.5 A, fan 0.12 A, the two radio bucks |
-| VPH_PWR, 3.8 V | 3.70 A | 4.5 A | the module: about 14 W peak, the figure its supply is sized for |
+| VCAM, 12 V | 4.46 A | 5 A | cameras through the capture board; the accelerator at 0.93 A (10 W design power through a 90 % converter) |
+| +5V | 3.80 A | 5 A | capture board, USB VBUS 1.5 A, fan 0.12 A, the two radio bucks |
+| VPH_PWR, 3.8 V | 3.70 A | 5 A | the module: about 14 W peak, the figure its supply is sized for |
 
 From an 18 V battery at an assumed 90 % efficiency that is 5.35 A, under the 7 A fuse and under the 6 A of two 3.0 A contacts per pole. The power of the whole box is not measured and no typical figure is claimed.
 
@@ -78,7 +79,7 @@ An **Axelera Metis M.2 2280 card** (214 TOPS INT8, 3.5 to 9 W, 10 W design power
 
 | Board | Parts | Nets | Connections | Routed | Pairs inside 0.15 mm | Release gate |
 |---|---|---|---|---|---|---|
-| `uno_compute` | 109 | 114 | 514 | 0 open (2 Dec), no rule-check error | 22 of 22 | **released**: no audit FAIL, 201 WARN; 嘉立创EDA agrees |
+| `uno_compute` | 127 | 121 | 531 | 0 open (28 Dec, Freerouting 2.6.0, 2018 tracks, 630 vias), no rule-check error | 22 of 22 | **released**: no audit FAIL, 150 WARN |
 | `uno_som` | 19 | 81 | 284 | 0 open (2 Dec), no rule-check error | 20 of 20 | **released**: no audit FAIL, 191 WARN; 嘉立创EDA agrees; PCIE1_WAKE_N open by decision |
 
 Both are autorouted first passes (`routed/`), with the supply paths laid as copper areas and via groups before the router runs. The gate checks connections, KiCad's rules, pair skew, the DFM limits (assumed fabricator capabilities, not a quotation) and, since 25 Nov, that the signal- and power-integrity audit (`make si`, `../si_report.md`) finds no FAIL. Both boards pass it as routed on 25 Nov with the plane layers closed to signal tracks. What that took after the first attempt of that day (5 and 1 connections open, 9 and 1 audit FAILs):

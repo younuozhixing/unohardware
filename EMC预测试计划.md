@@ -14,7 +14,7 @@
 
 | 位置 | 已有器件 | 作用 |
 |---|---|---|
-| 24 V 电池入口（计算板 J8 `BATT`，18–36 V） | 保险丝 Littelfuse 0451007.MRL（7 A 快断）→ 理想二极管（Vishay SiS862ADN + 控制器）→ TVS Vishay SMBJ36A（36 V 关断，10.3 A 时钳位 58.1 V，600 W 单向） | 过流、反接、浪涌钳位；**之后直接进三路 65 V buck（LM65645-Q1）**，没有任何 EMI 滤波 |
+| 24 V 电池入口（计算板 J8 `BATT`，18–36 V） | 保险丝 Littelfuse 0451007.MRL（7 A 快断）→ 理想二极管（Vishay SiS862ADN + 控制器）→ TVS Vishay SMBJ36A（36 V 关断，10.3 A 时钳位 58.1 V，600 W 单向） | 过流、反接、浪涌钳位；**之后直接进三路 60 V buck（TI TPS54560，绝对最大 65 V）**，没有任何 EMI 滤波 |
 | USB-C（计算板 J7） | 3× ESD4（TI TPD4E05U06DQAR，0.5 pF 4 通道）：USB 2.0 对、CC、两对超高速 | 连接器引脚 ESD |
 | 采集板 CAN ×10 | 10× CAN_ESD（TI ESD2CAN24DCKRQ1，24 V，3 pF）+ CAN 端接；收发器 TI TCAN1046AVDYYRQ1 | 总线引脚 ESD |
 | 采集板 超声 / GPIO / IMU | 5× ESD8（TI TPD8E003DQDR，8 通道）+ 每路串阻；+5V_SENS 经 TPS2553 限流开关（J3 外部 IMU、J4 十二路超声共用，约 1.0 A） | 引脚 ESD、过流 |
@@ -70,7 +70,7 @@
 3. **线缆共模抑制与滤波器位置**。规则：连接器 → ESD（最靠近引脚）→ 共模扼流 → 滤波电容 → IC；
    外部线缆的屏蔽层 360° 接机壳，不要用长"猪尾巴"接地。每条对外线缆在清单里写明长度、是否屏蔽、
    滤波器位置和依据。
-4. **板级**。ACK：`si_report.md` 的 735 条 WARN 里，REF_VOID / STITCH / VIA_ALONE 等回流路径问题
+4. **板级**。ACK：`si_report.md` 的 679 条 WARN 里，REF_VOID / STITCH / VIA_ALONE 等回流路径问题
    本身也是 EMC 问题——量产重新立项按那份报告整改；叠层保证每层信号都有相邻参考平面。
    时钟/晶振与高速串行线远离连接器和板边；去耦电容按电源完整性要求放置。
 5. **认证前置**。若无线功能需要认证，天线布局与匹配在重新立项时单独评审。

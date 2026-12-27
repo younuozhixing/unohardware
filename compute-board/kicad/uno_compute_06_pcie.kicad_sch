@@ -7,7 +7,7 @@
   (title_block (title "uno_compute - PCIe") (rev "A")
     (comment 1 "Review schematic generated from the board description in tools/."))
   (lib_symbols
-  (symbol "uno:BX79"
+  (symbol "uno:BX96"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -15,11 +15,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX79_0_1"
+    (symbol "BX96_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX79_1_1"
+    (symbol "BX96_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -28,7 +28,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX80"
+  (symbol "uno:BX97"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -36,11 +36,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX80_0_1"
+    (symbol "BX97_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX80_1_1"
+    (symbol "BX97_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -89,13 +89,13 @@
   )
   )
   (symbol
-    (lib_id "uno:BX79")
+    (lib_id "uno:BX96")
     (at 38.1 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "a0427c39-e539-517c-99e7-71ab084dad05")
-    (property "Reference" "R23" (at 38.1 19.05 0)
+    (uuid "d2793869-e383-50cc-868d-1d2807d0ef97")
+    (property "Reference" "R34" (at 38.1 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "10k 0201" (at 38.1 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -103,29 +103,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 38.1 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "94dccaa9-0c8b-5c05-a128-0ca51f0a7dfa"))
-    (pin "2" (uuid "ec02c764-7c21-5cff-a9e3-0120c810267c"))
+    (pin "1" (uuid "34162e9b-889c-5a03-84bb-a065d038e132"))
+    (pin "2" (uuid "749ed246-8333-514b-9455-395f0cb832d5"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/94147672-a679-539d-af64-48970170d4bd"
-          (reference "R23") (unit 1)))
+          (reference "R34") (unit 1)))
     )
   )
   (wire (pts (xy 34.29 22.86) (xy 31.75 22.86))
-    (stroke (width 0) (type default)) (uuid "27c9300b-6196-5b02-85b4-b010c0902d97"))
+    (stroke (width 0) (type default)) (uuid "c39eadbb-e452-50a3-be69-010dbacd1607"))
   (global_label "PCIE_CLKREQ_N" (shape passive) (at 31.75 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "74c0c642-682c-5294-a15c-7a555c7249cf")
+    (uuid "364ee5d7-f5d4-558b-8763-c29c6fe49a09")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 31.75 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 41.91 22.86) (xy 44.45 22.86))
-    (stroke (width 0) (type default)) (uuid "dd5e7466-e7fa-5b1c-9b38-08aad417ecb7"))
+    (stroke (width 0) (type default)) (uuid "6f3d7118-fa39-5389-8b41-2fd76cacbe7a"))
   (symbol
     (lib_id "uno:PWR_N_1V8_SOM")
     (at 44.45 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "7e8e731a-f19e-5847-bf52-0a633483daff")
+    (uuid "76b7897b-34e8-520c-9829-5c13bdcd0ce4")
     (property "Reference" "#PWR001" (at 44.45 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+1V8_SOM" (at 52.19 22.86 90)
@@ -134,7 +134,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 44.45 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "50d725e5-38b8-5c20-b13d-3dbd907a3149"))
+    (pin "1" (uuid "17f8020e-9de0-52e0-b9ed-78bb7afa5e67"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/94147672-a679-539d-af64-48970170d4bd"
@@ -142,13 +142,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX80")
+    (lib_id "uno:BX97")
     (at 88.9 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "2d3716ae-5933-5436-97bf-80a3344c9533")
-    (property "Reference" "R24" (at 88.9 19.05 0)
+    (uuid "d4e97196-c310-51ac-88e5-6476cf354746")
+    (property "Reference" "R35" (at 88.9 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "10k 0201" (at 88.9 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -156,29 +156,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 88.9 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "9d8cf39c-633b-558e-8e0e-5baf0bd3f786"))
-    (pin "2" (uuid "e224c8b4-c549-53bc-88d5-085083b7af9f"))
+    (pin "1" (uuid "1acb91f8-220a-5735-86a9-ed0c0bf4cff4"))
+    (pin "2" (uuid "bc5a41d6-bf3b-52e1-b307-8c49c7bef819"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/94147672-a679-539d-af64-48970170d4bd"
-          (reference "R24") (unit 1)))
+          (reference "R35") (unit 1)))
     )
   )
   (wire (pts (xy 85.09 22.86) (xy 82.55 22.86))
-    (stroke (width 0) (type default)) (uuid "9478baf7-51cb-50c5-8a34-0ce1d79219cd"))
+    (stroke (width 0) (type default)) (uuid "960d8993-77dd-5a27-a4b5-23034c34e93d"))
   (global_label "PCIE_WAKE_N" (shape passive) (at 82.55 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "b6951282-0d7d-520a-b689-e06718a386d9")
+    (uuid "ae237ce3-7314-59a3-a1f7-16c80a33c510")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 82.55 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 92.71 22.86) (xy 95.25 22.86))
-    (stroke (width 0) (type default)) (uuid "b3d2f7a0-cb69-554a-bfad-53ffb569a95b"))
+    (stroke (width 0) (type default)) (uuid "f2ff639f-d405-5761-91b6-eb04227795ed"))
   (symbol
     (lib_id "uno:PWR_N_1V8_SOM")
     (at 95.25 22.86 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "01f506ca-8947-5605-8db8-bb7677a5b843")
+    (uuid "35bcc4aa-ab84-598b-ad0d-3ec3695a6ab6")
     (property "Reference" "#PWR002" (at 95.25 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+1V8_SOM" (at 102.99 22.86 90)
@@ -187,7 +187,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 95.25 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "4fd8e301-e00f-5a38-934c-dea8f7553bbf"))
+    (pin "1" (uuid "d4766b36-d58a-5b17-8cb2-20d7d8d0f0ae"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/94147672-a679-539d-af64-48970170d4bd"

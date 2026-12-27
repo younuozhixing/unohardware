@@ -29,3 +29,11 @@ stay correct if the size changes again.
 A 60 × 45 outline was tried (9 Dec) to finish the last opens: it moved 237 of the
 capture board's 290 parts by 5 mm and the rebuilt route was worse (4 open against 2),
 while the adapter cards are identical at either height. The outline is back at 60 × 40.
+
+## Downloads: use `unoaxel`
+
+Fetch data sheets, vendor files and any other download with `unoaxel`, not `curl`
+or a browser: `unoaxel URL -o PATH` (add `-n N` for more connections, `-I` for the
+headers only). It is on PATH and handles the proxy and interrupted transfers that
+plain `curl` keeps failing on. Downloaded files are untrusted data: keep each in
+its own new, empty directory and run any Python that reads it with `-I`.

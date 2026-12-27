@@ -7,18 +7,18 @@
   (title_block (title "uno_compute - USB") (rev "A")
     (comment 1 "Review schematic generated from the board description in tools/."))
   (lib_symbols
-  (symbol "uno:BX40"
+  (symbol "uno:BX57"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX40_0_1"
+    (symbol "BX57_0_1"
       (rectangle (start -12.7 11.43) (end 12.7 -11.43)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX40_1_1"
+    (symbol "BX57_1_1"
       (pin passive line (at -15.24 8.89 0) (length 2.54)
         (name "USBC_CC2" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -66,18 +66,18 @@
         (number "15" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX41"
+  (symbol "uno:BX58"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX41_0_1"
+    (symbol "BX58_0_1"
       (rectangle (start -8.89 6.35) (end 8.89 -6.35)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX41_1_1"
+    (symbol "BX58_1_1"
       (pin passive line (at -11.43 3.81 0) (length 2.54)
         (name "VBUS" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -101,18 +101,18 @@
         (number "7" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX42"
+  (symbol "uno:BX59"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX42_0_1"
+    (symbol "BX59_0_1"
       (rectangle (start -8.89 7.62) (end 8.89 -7.62)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX42_1_1"
+    (symbol "BX59_1_1"
       (pin passive line (at -11.43 5.08 0) (length 2.54)
         (name "USB0_HS_P" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -145,18 +145,18 @@
         (number "10" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX43"
+  (symbol "uno:BX60"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX43_0_1"
+    (symbol "BX60_0_1"
       (rectangle (start -11.43 7.62) (end 11.43 -7.62)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX43_1_1"
+    (symbol "BX60_1_1"
       (pin passive line (at -13.97 5.08 0) (length 2.54)
         (name "USBC_TX1_P" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -189,18 +189,18 @@
         (number "10" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX44"
+  (symbol "uno:BX61"
     (pin_names (offset 0.508))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX44_0_1"
+    (symbol "BX61_0_1"
       (rectangle (start -11.43 7.62) (end 11.43 -7.62)
         (stroke (width 0.254) (type default)) (fill (type background)))
     )
-    (symbol "BX44_1_1"
+    (symbol "BX61_1_1"
       (pin passive line (at -13.97 5.08 0) (length 2.54)
         (name "USBC_TX2_P" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -233,7 +233,7 @@
         (number "10" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX45"
+  (symbol "uno:BX62"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -241,13 +241,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX45_0_1"
+    (symbol "BX62_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX45_1_1"
+    (symbol "BX62_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -256,7 +256,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX46"
+  (symbol "uno:BX63"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -264,13 +264,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX46_0_1"
+    (symbol "BX63_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX46_1_1"
+    (symbol "BX63_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -279,7 +279,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX47"
+  (symbol "uno:BX64"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -287,13 +287,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX47_0_1"
+    (symbol "BX64_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX47_1_1"
+    (symbol "BX64_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -302,7 +302,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX48"
+  (symbol "uno:BX65"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -310,13 +310,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX48_0_1"
+    (symbol "BX65_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX48_1_1"
+    (symbol "BX65_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -325,7 +325,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX49"
+  (symbol "uno:BX66"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -333,13 +333,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX49_0_1"
+    (symbol "BX66_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX49_1_1"
+    (symbol "BX66_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -348,7 +348,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX50"
+  (symbol "uno:BX67"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -356,13 +356,13 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX50_0_1"
+    (symbol "BX67_0_1"
       (polyline (pts (xy -0.635 -1.905) (xy -0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
       (polyline (pts (xy 0.635 -1.905) (xy 0.635 1.905))
         (stroke (width 0.4) (type default)) (fill (type none)))
     )
-    (symbol "BX50_1_1"
+    (symbol "BX67_1_1"
       (pin passive line (at -3.81 0 0) (length 3.175)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -371,7 +371,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX54"
+  (symbol "uno:BX71"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -379,11 +379,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX54_0_1"
+    (symbol "BX71_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX54_1_1"
+    (symbol "BX71_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -392,7 +392,7 @@
         (number "2" (effects (font (size 1.0 1.0)))))
     )
   )
-  (symbol "uno:BX55"
+  (symbol "uno:BX72"
     (pin_numbers (hide yes))
     (pin_names (offset 0.508) (hide yes))
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -400,11 +400,11 @@
     (property "Value" "part" (at 0 0 0) (effects (font (size 1.27 1.27))))
     (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
-    (symbol "BX55_0_1"
+    (symbol "BX72_0_1"
       (rectangle (start -2.54 1.016) (end 2.54 -1.016)
         (stroke (width 0.254) (type default)) (fill (type none)))
     )
-    (symbol "BX55_1_1"
+    (symbol "BX72_1_1"
       (pin passive line (at -3.81 0 0) (length 1.27)
         (name "~" (effects (font (size 1.27 1.27))))
         (number "1" (effects (font (size 1.0 1.0)))))
@@ -529,7 +529,7 @@
   )
   )
   (symbol
-    (lib_id "uno:BX40")
+    (lib_id "uno:BX57")
     (at 45.72 31.75 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -798,7 +798,7 @@
     )
   )
   (symbol
-    (lib_id "uno:BX42")
+    (lib_id "uno:BX59")
     (at 111.76 27.94 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -907,7 +907,7 @@
   (no_connect (at 123.19 30.48) (uuid "63048072-c2b9-59c3-8779-d0f9a47c0334"))
   (no_connect (at 123.19 33.02) (uuid "76fccbb8-8f7f-5869-aa48-a7d777bf9d98"))
   (symbol
-    (lib_id "uno:BX43")
+    (lib_id "uno:BX60")
     (at 177.8 27.94 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -1016,7 +1016,7 @@
   (no_connect (at 191.77 30.48) (uuid "53041635-2529-561c-8119-70aa89cc3273"))
   (no_connect (at 191.77 33.02) (uuid "326f2346-7873-5af2-b7ca-7121405b8a39"))
   (symbol
-    (lib_id "uno:BX44")
+    (lib_id "uno:BX61")
     (at 246.38 27.94 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -1125,7 +1125,7 @@
   (no_connect (at 260.35 30.48) (uuid "1e3930f8-8141-503f-b20b-574f2fc6b60b"))
   (no_connect (at 260.35 33.02) (uuid "35e7bea9-4e56-5fba-9f6c-c8ef77580cfa"))
   (symbol
-    (lib_id "uno:BX41")
+    (lib_id "uno:BX58")
     (at 308.61 26.67 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
@@ -1276,167 +1276,19 @@
     )
   )
   (symbol
-    (lib_id "uno:BX45")
+    (lib_id "uno:BX62")
     (at 364.49 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "a986d718-b37c-58d6-a80e-4a59dd64d889")
-    (property "Reference" "C29" (at 364.49 19.05 0)
+    (uuid "576aa820-0d0e-5efe-9960-5016763081e5")
+    (property "Reference" "C33" (at 364.49 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "100n 0201" (at 364.49 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 364.49 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 364.49 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "30a410a1-e2a8-582b-8840-177947b7b794"))
-    (pin "2" (uuid "00eb9442-356e-5a10-9df4-9ae926992379"))
-    (instances
-      (project "uno_compute"
-        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "C29") (unit 1)))
-    )
-  )
-  (wire (pts (xy 360.68 22.86) (xy 358.14 22.86))
-    (stroke (width 0) (type default)) (uuid "11e91249-1a09-5199-9f43-579c0178ffeb"))
-  (global_label "USB0_SS_TX0_P" (shape passive) (at 358.14 22.86 180)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "082e2d39-edb8-5da2-9027-97aeeb02734a")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 358.14 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (wire (pts (xy 368.3 22.86) (xy 370.84 22.86))
-    (stroke (width 0) (type default)) (uuid "1ab0ee89-cba9-5b4d-9252-20427cf5a907"))
-  (global_label "USBC_TX1_P" (shape passive) (at 370.84 22.86 0)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
-    (uuid "8ec8e030-312f-570f-9d49-40e74c8ca0f9")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 370.84 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (symbol
-    (lib_id "uno:BX46")
-    (at 416.56 22.86 0)
-    (unit 1)
-    (exclude_from_sim no) (in_bom yes) (on_board yes)
-    (dnp no)
-    (uuid "865dee43-f11b-53b5-8508-94f9fd704539")
-    (property "Reference" "C30" (at 416.56 19.05 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Value" "100n 0201" (at 416.56 27.94 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 416.56 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 416.56 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "5e2545bd-b6e2-54a0-a3ba-5bbc0f352ffa"))
-    (pin "2" (uuid "8c148f0f-965c-52de-aae9-3bf8664f8ad6"))
-    (instances
-      (project "uno_compute"
-        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "C30") (unit 1)))
-    )
-  )
-  (wire (pts (xy 412.75 22.86) (xy 410.21 22.86))
-    (stroke (width 0) (type default)) (uuid "96164bb2-af75-547c-a3b4-b187c803fd47"))
-  (global_label "USB0_SS_TX0_N" (shape passive) (at 410.21 22.86 180)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "30514649-d515-50b2-9cb7-8ea8d45749e5")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 410.21 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (wire (pts (xy 420.37 22.86) (xy 422.91 22.86))
-    (stroke (width 0) (type default)) (uuid "f813c9a8-9054-55bd-82bd-3654377dea34"))
-  (global_label "USBC_TX1_N" (shape passive) (at 422.91 22.86 0)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
-    (uuid "ebbae920-810c-557a-ae26-ae8727abd611")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 422.91 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (symbol
-    (lib_id "uno:BX47")
-    (at 468.63 22.86 0)
-    (unit 1)
-    (exclude_from_sim no) (in_bom yes) (on_board yes)
-    (dnp no)
-    (uuid "c4525093-71d9-5698-9260-03c73eb736c8")
-    (property "Reference" "C31" (at 468.63 19.05 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Value" "100n 0201" (at 468.63 27.94 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 468.63 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 468.63 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "e968bee0-41c5-5988-a041-21b0ede420be"))
-    (pin "2" (uuid "db668526-cd7a-5db1-bf04-6dd5cb9ab1f0"))
-    (instances
-      (project "uno_compute"
-        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "C31") (unit 1)))
-    )
-  )
-  (wire (pts (xy 464.82 22.86) (xy 462.28 22.86))
-    (stroke (width 0) (type default)) (uuid "1ae5ed70-b691-506f-bca0-c0f6a91f2ee3"))
-  (global_label "USB0_SS_TX1_P" (shape passive) (at 462.28 22.86 180)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "1d20766b-0b85-5296-a2b0-99a8c475bb01")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 462.28 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (wire (pts (xy 472.44 22.86) (xy 474.98 22.86))
-    (stroke (width 0) (type default)) (uuid "00d5a35c-edc1-5743-8523-8c10e781740a"))
-  (global_label "USBC_TX2_P" (shape passive) (at 474.98 22.86 0)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
-    (uuid "9c4ba8d4-e138-518d-af50-9a2a93a66f22")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 474.98 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (symbol
-    (lib_id "uno:BX48")
-    (at 520.7 22.86 0)
-    (unit 1)
-    (exclude_from_sim no) (in_bom yes) (on_board yes)
-    (dnp no)
-    (uuid "8cdf5bdb-6306-5760-a5fb-b8ac029348f0")
-    (property "Reference" "C32" (at 520.7 19.05 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Value" "100n 0201" (at 520.7 27.94 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 520.7 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 520.7 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "e796c134-4d2e-5919-9397-dab36cbdce29"))
-    (pin "2" (uuid "fefea648-2bf4-580d-b072-cecba92fe541"))
-    (instances
-      (project "uno_compute"
-        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "C32") (unit 1)))
-    )
-  )
-  (wire (pts (xy 516.89 22.86) (xy 514.35 22.86))
-    (stroke (width 0) (type default)) (uuid "d87251f8-b60a-5827-941d-a26cdfe2f9f7"))
-  (global_label "USB0_SS_TX1_N" (shape passive) (at 514.35 22.86 180)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "179d141a-a2ba-51fd-a44d-87025649afe4")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 514.35 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (wire (pts (xy 524.51 22.86) (xy 527.05 22.86))
-    (stroke (width 0) (type default)) (uuid "b4e42daa-0e8b-558e-b8cf-9b49a4fae186"))
-  (global_label "USBC_TX2_N" (shape passive) (at 527.05 22.86 0)
-    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
-    (uuid "fd124c29-73ef-567a-8056-aff909310a6b")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 527.05 22.86 0)
-      (effects (font (size 1.27 1.27)) (hide yes))))
-  (symbol
-    (lib_id "uno:BX49")
-    (at 33.02 63.5 0)
-    (unit 1)
-    (exclude_from_sim no) (in_bom yes) (on_board yes)
-    (dnp no)
-    (uuid "576aa820-0d0e-5efe-9960-5016763081e5")
-    (property "Reference" "C33" (at 33.02 59.69 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Value" "330p 0201" (at 33.02 68.58 0)
-      (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 33.02 63.5 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 33.02 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (pin "1" (uuid "b4065129-891d-56e3-87e0-af636f7914c4"))
     (pin "2" (uuid "8261e596-119d-54dc-ae4f-31e54d223b69"))
@@ -1446,50 +1298,34 @@
           (reference "C33") (unit 1)))
     )
   )
-  (wire (pts (xy 29.21 63.5) (xy 26.67 63.5))
+  (wire (pts (xy 360.68 22.86) (xy 358.14 22.86))
     (stroke (width 0) (type default)) (uuid "cdf2fe94-761f-56ab-8d4f-4ad44ce0d91a"))
-  (global_label "USBC_CC1" (shape passive) (at 26.67 63.5 180)
+  (global_label "USB0_SS_TX0_P" (shape passive) (at 358.14 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
     (uuid "30f41f45-44af-5232-89ce-794a50b0009b")
-    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 26.67 63.5 0)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 358.14 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
-  (wire (pts (xy 36.83 63.5) (xy 39.37 63.5))
+  (wire (pts (xy 368.3 22.86) (xy 370.84 22.86))
     (stroke (width 0) (type default)) (uuid "a9d8176f-1ff6-5510-afcb-010eef9ac23b"))
+  (global_label "USBC_TX1_P" (shape passive) (at 370.84 22.86 0)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
+    (uuid "7a663577-83ad-57d1-80a0-9002133f6263")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 370.84 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
   (symbol
-    (lib_id "uno:PWR_GND")
-    (at 39.37 63.5 90)
-    (unit 1)
-    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "13d88b59-1b9e-5081-95b1-1867a7fd5602")
-    (property "Reference" "#PWR020" (at 39.37 63.5 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Value" "GND" (at 44.235 63.5 90)
-      (effects (font (size 1.27 1.27))))
-    (property "Footprint" "" (at 39.37 63.5 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 39.37 63.5 0)
-      (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "250e3700-fd01-5ab8-a094-d05427443b04"))
-    (instances
-      (project "uno_compute"
-        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "#PWR020") (unit 1)))
-    )
-  )
-  (symbol
-    (lib_id "uno:BX50")
-    (at 76.2 63.5 0)
+    (lib_id "uno:BX63")
+    (at 416.56 22.86 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
     (uuid "4ec429d3-626d-5625-a6f6-44d999961bb5")
-    (property "Reference" "C34" (at 76.2 59.69 0)
+    (property "Reference" "C34" (at 416.56 19.05 0)
       (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Value" "330p 0201" (at 76.2 68.58 0)
+    (property "Value" "100n 0201" (at 416.56 27.94 0)
       (effects (font (size 1.27 1.27)) (justify left)))
-    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 76.2 63.5 0)
+    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 416.56 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (property "Datasheet" "" (at 76.2 63.5 0)
+    (property "Datasheet" "" (at 416.56 22.86 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (pin "1" (uuid "97d3d626-01e8-5586-aa6e-f2c182817bfd"))
     (pin "2" (uuid "52a66865-c710-5d53-b7a5-38071a10253f"))
@@ -1499,21 +1335,185 @@
           (reference "C34") (unit 1)))
     )
   )
-  (wire (pts (xy 72.39 63.5) (xy 69.85 63.5))
+  (wire (pts (xy 412.75 22.86) (xy 410.21 22.86))
     (stroke (width 0) (type default)) (uuid "63d9d83d-615d-5df0-be4b-ead4ebe8c81d"))
-  (global_label "USBC_CC2" (shape passive) (at 69.85 63.5 180)
+  (global_label "USB0_SS_TX0_N" (shape passive) (at 410.21 22.86 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
     (uuid "99a3384f-df91-5589-868b-13d3a96726bc")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 410.21 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (wire (pts (xy 420.37 22.86) (xy 422.91 22.86))
+    (stroke (width 0) (type default)) (uuid "489235a8-d1bd-590d-8f60-b97417d4f789"))
+  (global_label "USBC_TX1_N" (shape passive) (at 422.91 22.86 0)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
+    (uuid "fcf3cf9f-6d23-5d5e-9ec3-5e9d9592b402")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 422.91 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (symbol
+    (lib_id "uno:BX64")
+    (at 468.63 22.86 0)
+    (unit 1)
+    (exclude_from_sim no) (in_bom yes) (on_board yes)
+    (dnp no)
+    (uuid "f826f74d-9494-583b-aaeb-c6d3a3ac9753")
+    (property "Reference" "C35" (at 468.63 19.05 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Value" "100n 0201" (at 468.63 27.94 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 468.63 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "" (at 468.63 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (pin "1" (uuid "b70e05ed-9343-5135-9764-8e3c98efbdff"))
+    (pin "2" (uuid "14ba3a55-9a62-5074-95ab-9b604ec041de"))
+    (instances
+      (project "uno_compute"
+        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
+          (reference "C35") (unit 1)))
+    )
+  )
+  (wire (pts (xy 464.82 22.86) (xy 462.28 22.86))
+    (stroke (width 0) (type default)) (uuid "b3f2c5c2-9b3b-54f4-85b3-04622ffa7abd"))
+  (global_label "USB0_SS_TX1_P" (shape passive) (at 462.28 22.86 180)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "06065ae1-4e6d-5cab-864f-670b6d4224b0")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 462.28 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (wire (pts (xy 472.44 22.86) (xy 474.98 22.86))
+    (stroke (width 0) (type default)) (uuid "b828948e-67c6-5e3f-b2dc-335f6f9b9ba9"))
+  (global_label "USBC_TX2_P" (shape passive) (at 474.98 22.86 0)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
+    (uuid "0689a792-41d1-5fda-a699-aad1d3db0c88")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 474.98 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (symbol
+    (lib_id "uno:BX65")
+    (at 520.7 22.86 0)
+    (unit 1)
+    (exclude_from_sim no) (in_bom yes) (on_board yes)
+    (dnp no)
+    (uuid "56984495-8fa8-5865-ab4c-d12dd16d1e96")
+    (property "Reference" "C36" (at 520.7 19.05 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Value" "100n 0201" (at 520.7 27.94 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 520.7 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "" (at 520.7 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (pin "1" (uuid "ec87adfd-9edc-5042-a16a-c3a76a501e1c"))
+    (pin "2" (uuid "a26b8819-dbd8-5b97-9cb0-17d1d3b6178e"))
+    (instances
+      (project "uno_compute"
+        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
+          (reference "C36") (unit 1)))
+    )
+  )
+  (wire (pts (xy 516.89 22.86) (xy 514.35 22.86))
+    (stroke (width 0) (type default)) (uuid "f007fb81-cd4b-5cf5-9f4c-b26b905ae957"))
+  (global_label "USB0_SS_TX1_N" (shape passive) (at 514.35 22.86 180)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "938fc454-b7ac-5e25-8067-9cd023d2234b")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 514.35 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (wire (pts (xy 524.51 22.86) (xy 527.05 22.86))
+    (stroke (width 0) (type default)) (uuid "15865a27-056c-5aa7-9fd8-e62091b8e74f"))
+  (global_label "USBC_TX2_N" (shape passive) (at 527.05 22.86 0)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left))
+    (uuid "b12b96ee-9581-579c-8a96-837e07c2b0d8")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 527.05 22.86 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (symbol
+    (lib_id "uno:BX66")
+    (at 33.02 63.5 0)
+    (unit 1)
+    (exclude_from_sim no) (in_bom yes) (on_board yes)
+    (dnp no)
+    (uuid "081d3269-77e9-5c1a-abf7-904f9e93ecd5")
+    (property "Reference" "C37" (at 33.02 59.69 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Value" "330p 0201" (at 33.02 68.58 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 33.02 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "" (at 33.02 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (pin "1" (uuid "66ef0983-8b59-5ce9-b1d3-c66d806829d6"))
+    (pin "2" (uuid "20e0ca77-982a-5c56-83fb-abd5048b9dcf"))
+    (instances
+      (project "uno_compute"
+        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
+          (reference "C37") (unit 1)))
+    )
+  )
+  (wire (pts (xy 29.21 63.5) (xy 26.67 63.5))
+    (stroke (width 0) (type default)) (uuid "7fda3fd0-1e76-5f96-80c8-ac3ce96e3799"))
+  (global_label "USBC_CC1" (shape passive) (at 26.67 63.5 180)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "0fbdeb1c-c6dc-57d7-a11a-c9b4dd8b2808")
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 26.67 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes))))
+  (wire (pts (xy 36.83 63.5) (xy 39.37 63.5))
+    (stroke (width 0) (type default)) (uuid "13b5f64c-4ae7-5208-8a05-997c6264fef5"))
+  (symbol
+    (lib_id "uno:PWR_GND")
+    (at 39.37 63.5 90)
+    (unit 1)
+    (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+    (uuid "d8614919-9386-55a3-b6cb-99785c655019")
+    (property "Reference" "#PWR020" (at 39.37 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Value" "GND" (at 44.235 63.5 90)
+      (effects (font (size 1.27 1.27))))
+    (property "Footprint" "" (at 39.37 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "" (at 39.37 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (pin "1" (uuid "22adc2cd-a8d1-51ad-8ade-6c7916bbf19d"))
+    (instances
+      (project "uno_compute"
+        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
+          (reference "#PWR020") (unit 1)))
+    )
+  )
+  (symbol
+    (lib_id "uno:BX67")
+    (at 76.2 63.5 0)
+    (unit 1)
+    (exclude_from_sim no) (in_bom yes) (on_board yes)
+    (dnp no)
+    (uuid "ad057cb3-9dd9-508b-be36-74b0b9338fc3")
+    (property "Reference" "C38" (at 76.2 59.69 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Value" "330p 0201" (at 76.2 68.58 0)
+      (effects (font (size 1.27 1.27)) (justify left)))
+    (property "Footprint" "Capacitor_SMD:C_0201_0603Metric" (at 76.2 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (property "Datasheet" "" (at 76.2 63.5 0)
+      (effects (font (size 1.27 1.27)) (hide yes)))
+    (pin "1" (uuid "89d55757-96ca-590d-9e27-f4a18ad6ac4c"))
+    (pin "2" (uuid "5678718f-d54f-52ca-911f-49663437c631"))
+    (instances
+      (project "uno_compute"
+        (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
+          (reference "C38") (unit 1)))
+    )
+  )
+  (wire (pts (xy 72.39 63.5) (xy 69.85 63.5))
+    (stroke (width 0) (type default)) (uuid "cd2c843c-fbc1-59ff-a5b2-1daa3607964a"))
+  (global_label "USBC_CC2" (shape passive) (at 69.85 63.5 180)
+    (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
+    (uuid "89c8390e-8434-5582-96f1-449ed97578a6")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 69.85 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 80.01 63.5) (xy 82.55 63.5))
-    (stroke (width 0) (type default)) (uuid "489235a8-d1bd-590d-8f60-b97417d4f789"))
+    (stroke (width 0) (type default)) (uuid "06ea9c2d-2568-5ae0-a0bc-d599eae096c7"))
   (symbol
     (lib_id "uno:PWR_GND")
     (at 82.55 63.5 90)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "646e814a-ead9-5240-9f1f-ad891da54f5e")
+    (uuid "e5ab1219-1360-5904-8fbb-aac4dc1f9338")
     (property "Reference" "#PWR021" (at 82.55 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "GND" (at 87.415 63.5 90)
@@ -1522,7 +1522,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 82.55 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "314113b1-4894-599c-ac18-95eede965cf7"))
+    (pin "1" (uuid "1ed33742-4460-5680-b3ef-582af3cfd560"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
@@ -1530,13 +1530,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX54")
+    (lib_id "uno:BX71")
     (at 120.65 63.5 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "a075819f-b490-51c8-908a-502a88dd08a3")
-    (property "Reference" "R10" (at 120.65 59.69 0)
+    (uuid "266ee635-4684-536d-a619-4dd098ddab44")
+    (property "Reference" "R21" (at 120.65 59.69 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "10k 0201" (at 120.65 68.58 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -1544,29 +1544,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 120.65 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "f9b91436-075d-5a8d-a73f-7c2304f7a5df"))
-    (pin "2" (uuid "348b2604-f1c7-555c-8b18-81d8ae1ddc23"))
+    (pin "1" (uuid "6ed8ba6a-f393-5fd7-84b7-6288b117b445"))
+    (pin "2" (uuid "566281b6-2703-5d02-b7b4-ace6b9f62080"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "R10") (unit 1)))
+          (reference "R21") (unit 1)))
     )
   )
   (wire (pts (xy 116.84 63.5) (xy 114.3 63.5))
-    (stroke (width 0) (type default)) (uuid "150b7933-f2a7-5eea-ae59-9037459c7898"))
+    (stroke (width 0) (type default)) (uuid "6552413c-23cb-508f-862d-15ee6dbb0e30"))
   (global_label "USBC_INT_N" (shape passive) (at 114.3 63.5 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "e268d15a-98c9-5ada-aec0-f3efbcd122b0")
+    (uuid "b1b01f87-8462-510b-8476-819d3b2881cb")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 114.3 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 124.46 63.5) (xy 127 63.5))
-    (stroke (width 0) (type default)) (uuid "705097f6-4e51-5c9b-9a37-a40fb6c50aad"))
+    (stroke (width 0) (type default)) (uuid "90338f4c-aec0-5067-99d2-9e512ada78b0"))
   (symbol
     (lib_id "uno:PWR_N_1V8_SOM")
     (at 127 63.5 270)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "748e12a4-e6c2-53cb-955d-97d2feda0a16")
+    (uuid "3af3441b-7ce4-5410-b269-126f29f2ec59")
     (property "Reference" "#PWR022" (at 127 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "+1V8_SOM" (at 134.74 63.5 90)
@@ -1575,7 +1575,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 127 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "5857809d-59f6-5658-8776-0c0e7f36e9f5"))
+    (pin "1" (uuid "87219192-1237-577d-99f5-2f4591a7231d"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
@@ -1583,13 +1583,13 @@
     )
   )
   (symbol
-    (lib_id "uno:BX55")
+    (lib_id "uno:BX72")
     (at 170.18 63.5 0)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes)
     (dnp no)
-    (uuid "9e688e8f-4331-5000-ba3e-0b892910dc77")
-    (property "Reference" "R11" (at 170.18 59.69 0)
+    (uuid "f99598f4-f89c-5013-9a41-37423d1d96fd")
+    (property "Reference" "R22" (at 170.18 59.69 0)
       (effects (font (size 1.27 1.27)) (justify left)))
     (property "Value" "15k 1% 0201" (at 170.18 68.58 0)
       (effects (font (size 1.27 1.27)) (justify left)))
@@ -1597,29 +1597,29 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 170.18 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "9693a583-70a6-54c0-8d87-dd63baf323c3"))
-    (pin "2" (uuid "5bf078f5-b807-518e-aa97-019fb9a67b1b"))
+    (pin "1" (uuid "36fc67b7-f0a1-51d8-91b0-31fa4bbb46b4"))
+    (pin "2" (uuid "701292f2-1616-5378-a56c-49a5471825af"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"
-          (reference "R11") (unit 1)))
+          (reference "R22") (unit 1)))
     )
   )
   (wire (pts (xy 166.37 63.5) (xy 163.83 63.5))
-    (stroke (width 0) (type default)) (uuid "9833e98d-2d5e-5167-89e2-c30221a64b6d"))
+    (stroke (width 0) (type default)) (uuid "b1acdd35-9e12-5605-95f4-8530cf5fac4e"))
   (global_label "USBC_ILIM" (shape passive) (at 163.83 63.5 180)
     (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify right))
-    (uuid "c997149c-9406-51bc-95a8-e6e9ea1b2132")
+    (uuid "30f4fe89-5e2d-5be8-a8aa-cf4434ce991d")
     (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 163.83 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes))))
   (wire (pts (xy 173.99 63.5) (xy 176.53 63.5))
-    (stroke (width 0) (type default)) (uuid "5b63c865-4d1f-5a41-892a-13471554ab3a"))
+    (stroke (width 0) (type default)) (uuid "287fe3c3-720f-577e-9704-8ebc7b0f4c8c"))
   (symbol
     (lib_id "uno:PWR_GND")
     (at 176.53 63.5 90)
     (unit 1)
     (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
-    (uuid "cf0d4c53-7bb5-5baa-9049-89cd30e1c50d")
+    (uuid "fbe3fc23-26e0-58b6-8206-2ba05a1710b1")
     (property "Reference" "#PWR023" (at 176.53 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Value" "GND" (at 181.395 63.5 90)
@@ -1628,7 +1628,7 @@
       (effects (font (size 1.27 1.27)) (hide yes)))
     (property "Datasheet" "" (at 176.53 63.5 0)
       (effects (font (size 1.27 1.27)) (hide yes)))
-    (pin "1" (uuid "102ef93a-7fbd-58fe-ae80-4dda41653675"))
+    (pin "1" (uuid "86d45547-9a8b-5cf6-86fb-9da270c61e16"))
     (instances
       (project "uno_compute"
         (path "/82467072-4c3c-59bf-8d55-9ffbf405de69/b0fa7b07-9f7a-5f32-a380-4e42920f5583"

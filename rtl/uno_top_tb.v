@@ -53,6 +53,9 @@ module uno_top_tb;
     reg [7:0] txb [0:63];
     reg [15:0] hear_div = 16'd0;                             // 0: the benches' usual bit time
     wire [7:0] txv, txe; wire [63:0] txd_w;
+    // Widen the four RS-485 enables before indexing with the eight-channel generate
+    // variable; this keeps the RS-232 monitor channels in range at elaboration too.
+    wire [7:0] rs485_de_ext = {rs485_de, 4'b0};
     genvar gt;
     generate for (gt = 0; gt < 8; gt = gt + 1) begin : hear
         uno_uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) rx (.clk(clk), .rst(rst), .rxd(uart_txd[gt]), .div(hear_div),
@@ -60,7 +63,7 @@ module uno_top_tb;
         always @(posedge clk) if (txv[gt] && !txe[gt]) begin
             if (txn < 64) txb[txn] = txd_w[8*gt +: 8];
             txn = txn + 1; txch = gt;
-            if (gt >= 4 && rs485_de[gt - 4]) de_low = de_low + 1;   // counted while the driver is still on
+            if (gt >= 4 && rs485_de_ext[gt]) de_low = de_low + 1;   // counted while the driver is still on
         end
     end endgenerate
     reg [639:0] rec [0:127];

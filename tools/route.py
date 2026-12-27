@@ -158,7 +158,17 @@ ROUTER_MARGIN = {4: 0.0, 8: 0.0, 10: 0.0}
 # One board routes to completion only with a hair more clearance in the router's copy: without it
 # the GMSL1 coax track is laid tight around R13's ground pad and nothing can reach that pad. The
 # margin is the router's alone; the result is still checked against the board's real rules.
-BOARD_MARGIN = {"uno_adp_gmsl": 0.005}
+# The capture board's router (2.6.0) reads one clearance per class from the Specctra file and knows
+# nothing of the 0.09 mm pad-to-track rule the board adds in its .kicad_dru: at the netclass 0.075
+# it laid 111 tracks 0.077 to 0.089 mm from pads, many between 0.5 mm-pitch lands where no 0.09 mm
+# track fits (28 Dec). Given 0.015 mm more, its copy asks 0.09 mm of every pair and the tracks keep
+# the rule; the board's own track-to-track minimum stays 0.075.
+BOARD_MARGIN = {"uno_adp_gmsl": 0.005, "uno_capture": 0.015}
+# The pad-to-track rule kicad.write_rules() adds to the BOARD_RULES boards (0.09 mm, above the 0.075 mm
+# netclass). The router's copy gets it through BOARD_MARGIN; the stubs and fanout vias route.py places
+# itself get it from track_fits(): at 0.075 mm it set six locked stubs 0.080 to 0.085 mm from a pad
+# on the capture board (28 Dec), which the rule check then flagged.
+PAD_TRACK_CLEAR = 0.09
 
 # board -> (folder, planes as {inner layer: net} from model.PLANES, autorouter passes)
 BOARDS = {
@@ -589,6 +599,7 @@ class Rules(NamedTuple):
     via_drill: float
     hole_to_hole: float       # via centres, any net: two drills 0.25 mm apart, with margin
     hole_clear: float = 0.0   # drill edge to another net's copper: its own design rule
+    pad_clear: float = 0.0    # track edge to another net's pad: the board's own rule when it has one (kicad.PAD_TRACK)
 
 
 FOUR_LAYER = Rules(0.09, 0.09, 0.45, 0.2, 0.5, 0.2)
@@ -604,8 +615,9 @@ def rules_for(board, smallest=False):
     nc = ds.m_NetSettings.GetDefaultNetclass()
     drill = ds.m_MinThroughDrill / 1e6 if smallest else nc.GetViaDrill() / 1e6
     via = ds.m_ViasMinSize / 1e6 if smallest else nc.GetViaDiameter() / 1e6
+    pad_clear = PAD_TRACK_CLEAR if _slug(board) in kicad.BOARD_RULES else 0.0
     return Rules(nc.GetClearance() / 1e6, nc.GetTrackWidth() / 1e6, via, drill, drill + 0.3,
-                 max(ds.m_HoleClearance / 1e6, 0.0))
+                 max(ds.m_HoleClearance / 1e6, 0.0), pad_clear)
 
 
 def _seg_pt(a, b, p):
@@ -800,7 +812,12 @@ def track_fits(a, b, layer, copper, rules=FOUR_LAYER, areas=None):
     points = [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
     if areas and any(_in_keepout(areas, p, "track", rules, layer) for p in points):
         return False
-    return all(_dist(shape, p) >= rules.track_w / 2 + rules.clear for shape in shapes for p in points)
+    for shape in shapes:
+        # a foreign pad carries the board's pad-to-track rule when it is wider than the netclass clearance
+        gap = rules.track_w / 2 + (max(rules.clear, rules.pad_clear) if shape[0] == "r" else rules.clear)
+        if any(_dist(shape, p) < gap for p in points):
+            return False
+    return True
 
 
 def via_spots(cx, cy, reach, layer, copper, edges, rules=FOUR_LAYER, areas=None):
@@ -938,7 +955,7 @@ def _fanout_fits(p, copper, edges, rules, areas=None):
 # The via is filled and capped (IPC-4761 type VII), so the ball is soldered onto a flat plated
 # surface; that is a fabrication requirement.
 # The module frame needs it for nearly every ball (0.5 mm pitch, gaps shared with the plugs' pins).
-# On the capture board the CBG256's 0.8 mm pitch gives most balls a dogbone, but its 14 x 14 mm array
+# On the capture board the CSG324's 0.8 mm pitch gives most balls a dogbone, but its 15 x 15 mm array
 # now covers part of the bottom-side decoupling ring and J1's corner: whichever balls those parts box
 # in take the in-pad via instead.
 VIA_IN_PAD = {"uno_som": ["U1"], "uno_capture": ["U1"]}
@@ -973,7 +990,7 @@ def _power_like(net):
 def _array_grid(fp):
     """(pads, xs, ys) of a fine-pitch ball array, or None when the footprint is not one.
 
-    0.8 mm is the loosest grid the dogbone scheme still holds on: the capture board's CBG256 has square
+    0.8 mm is the loosest grid the dogbone scheme still holds on: the capture board's CSG324 has square
     0.40 mm lands, so the centre of a four-ball square is 0.57 mm from each ball, and a 0.15 mm-drill
     via there clears the lands. Every ball array on the boards is 0.4 to 0.8 mm; a footprint of
     rectangular pads (a QFN or a connector) leaves no gap and is dropped below by the pad-size test."""
@@ -1119,12 +1136,12 @@ def fanout_gaps(slug, path):
 
 # Pads no ball fanout serves, on parts the router leaves open every run. On the 12-layer capture board
 # the buck's +5V land (U32.7) has the +3V3 output cap over it on the top side, and R68.1's land has the
-# FPGA's ball field over it, so a through via fits at neither centre; C106.1 and FB2.2 are supplies the
-# router boxed in. On the som the mezzanine's 0.4 mm-pitch ground lands (P2.7, P2.49, P3.66, P3.68) have
-# no room for a via beside them: the 0.17 mm gap between two lands takes no 0.25 mm land and no track.
-# A via at the edge of the land -- one clearance from the neighbour, its annulus still over the pad, so
-# no track between pad and via -- serves each (5 Dec).
-LAND_VIAS = {"uno_capture": [("C106", "1"), ("FB2", "2"), ("U32", "7"), ("R68", "1")],
+# FPGA's ball field over it, so a through via fits at neither centre. On the som the mezzanine's
+# 0.4 mm-pitch ground lands (P2.7, P2.49, P3.66, P3.68) have no room for a via beside them: the
+# 0.17 mm gap between two lands takes no 0.25 mm land and no track. A via at the edge of the land --
+# one clearance from the neighbour, its annulus still over the pad, so no track between pad and via --
+# serves each (5 Dec).
+LAND_VIAS = {"uno_capture": [("U32", "7"), ("R68", "1")],
              "uno_som": [("P2", "7"), ("P2", "49"), ("P3", "66"), ("P3", "68")]}
 
 
@@ -1205,8 +1222,8 @@ def fanout(board, rules, skip=()):
     """Dogbone fanout for a fine-pitch ball array: a via in the diagonal gap beside every interior
     ball, with a short stub to it. Without it those balls are unreachable — the 0.20 mm channel
     between two 0.30 mm lands at 0.5 mm pitch takes no track and no through via — so the autorouter
-    leaves them open however long it runs. Lattice breaks out this board's 256-ball FOWLP the same
-    way (FPGA-TN-02024-5.3 §4.6.1: 0.10 mm neck, 0.20 mm via land, 0.10 mm drill). Balls on the
+    leaves them open however long it runs. A dogbone is the usual breakout of a 0.8 mm BGA too (Lattice
+    gives 0.10 mm neck, 0.20 mm via land, 0.10 mm drill for its 256-ball FOWLP, FPGA-TN-02024-5.3 §4.6.1). Balls on the
     outer ring escape outward and are left to the router. Returns the pads served, as "ref.pad"."""
     added, taken = [], []
     edges, areas = board_edges(board), keepouts(board)
@@ -1277,7 +1294,8 @@ def _capture_escapes():
     ring = sorted(ball for function, ball in capture.BALLS
                   if capture.ball_net(function) and not _power_like(capture.ball_net(function))
                   and capture.ball_net(function)[-2:] not in ("_P", "_N")            # a pair's sides stay as they are matched
-                  and (ball[0] in "AT" or ball[1:] in ("1", "16")))
+                  and (ball[0] in (capture.BALL_ROWS[0], capture.BALL_ROWS[-1])
+                       or ball[1:] in ("1", str(len(capture.BALL_ROWS)))))
     out = {"U1": " ".join(ring), "J1": "39 43 45 47 49 51 40 42 44 46 48 77 79", "J3": "52",
            "U8": "7 8 9 10 14", "U9": "7 8 9 10 14"}
     out.update({f"U{n}": "1 4 6 7" for n in (3, 4, 5, 6, 7, 14, 15, 16, 17)})
@@ -1301,7 +1319,12 @@ ESCAPES = {"uno_capture": _capture_escapes(),
            # Left to the router the pin was open on two of the runs of 25 Nov.
            # The receptacle's CC1, TX1- and D+ contacts and the I2C pull-up beside it were the five links left
            # open on the route of 30 Nov (a different handful on each of three runs, always at J7).
-           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "J5": "63", "J7": "A3 A6 B5"},
+           # The three TPS54560s: the VBAT_P strip on B.Cu runs along the converter's left pins 0.1 mm
+           # from their pads and the channel between the pins and the exposed pad closes the other side,
+           # so pins 1 (BOOT), 3 (EN) and 4 (RT) leave through a via in the gap between pins first; 5
+           # (FB) and 6 (COMP) face the switch-node copper the same way.
+           "uno_compute": {"Q1": "4", "U1": "5", "P1": "40 42 44 45", "J5": "63", "J7": "A3 A6 B5",
+                           **{ref: "1 3 4 5 6" for ref in ("U2", "U3", "U4")}},
            # The protector's I2C data pin faces the deserializer across 1.2 mm; the router closed that channel (25 Nov).
            # So did the track to its fourth camera's supply pin, on the side that faces the coax filters.
            "uno_adp_gmsl": {"U2": "13 19"},
@@ -1840,7 +1863,7 @@ def _route(slug, minutes):
         first, _ = via_in_pad(board, slug, nets={net for net in planes.values() if net not in _deep_nets(board, slug, planes)})
         print(f"{slug}: {len(first)} balls of the plane nets given a blind via in their land, before the dogbones")
     # Supply copper before the fanout: on the capture board the VCAM vias stand in the middle of the
-    # CBG256's four-ball squares, where a dogbone also wants to go, and supply_copper() only checks
+    # CSG324's four-ball squares, where a dogbone also wants to go, and supply_copper() only checks
     # pads, not vias, so fanning out first put a 0.25 mm dogbone and a 0.45 mm supply via at the same
     # point (2 Dec). Freerouting skipped the pair and hung; laid first, the fanout sees them.
     joined = {(ref, pad.GetNumber(), pad.GetPosition().x, pad.GetPosition().y) for ref, pad in supply_copper(board, slug)}

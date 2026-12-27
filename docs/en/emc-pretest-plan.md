@@ -19,7 +19,7 @@ re-opened design.
 
 | Where | Part fitted | What it does |
 |---|---|---|
-| 24 V battery input (compute board J8 `BATT`, 18–36 V) | fuse Littelfuse 0451007.MRL (7 A fast) → ideal diode (Vishay SiS862ADN + controller) → TVS Vishay SMBJ36A (36 V standoff, clamps at 58.1 V at 10.3 A, 600 W unidirectional) | overcurrent, reverse polarity, surge clamping; **then straight into the three 65 V bucks (LM65645-Q1)**, with no EMI filter at all |
+| 24 V battery input (compute board J8 `BATT`, 18–36 V) | fuse Littelfuse 0451007.MRL (7 A fast) → ideal diode (Vishay SiS862ADN + controller) → TVS Vishay SMBJ36A (36 V standoff, clamps at 58.1 V at 10.3 A, 600 W unidirectional) | overcurrent, reverse polarity, surge clamping; **then straight into the three 60 V bucks (TI TPS54560, 65 V absolute maximum)**, with no EMI filter at all |
 | USB-C (compute board J7) | 3× ESD4 (TI TPD4E05U06DQAR, 0.5 pF 4-channel): USB 2.0 pair, CC, two super-speed pairs | ESD at the connector pins |
 | Capture board CAN ×10 | 10× CAN_ESD (TI ESD2CAN24DCKRQ1, 24 V, 3 pF) + CAN termination; transceiver TI TCAN1046AVDYYRQ1 | ESD at the bus pins |
 | Capture board ultrasonic / GPIO / IMU | 5× ESD8 (TI TPD8E003DQDR, 8-channel) + a series resistor on every line; +5V_SENS through a TPS2553 current-limit switch (J3 external IMU and J4 twelve-channel ultrasonic share it, about 1.0 A) | pin ESD, overcurrent |
@@ -74,7 +74,7 @@ Advice:
 3. **Cable common-mode suppression and filter placement**. Rule: connector → ESD (closest to the pins) → common-mode choke → filter capacitor → IC;
    external cable shields bond to the chassis 360°, never through a long "pigtail". For every external cable the list states its length, whether it is shielded,
    where the filter sits and why.
-4. **Board level**. Acknowledge: among the 735 WARNs in `si_report.md`, the return-path findings REF_VOID / STITCH / VIA_ALONE are EMC problems as well —
+4. **Board level**. Acknowledge: among the 679 WARNs in `si_report.md`, the return-path findings REF_VOID / STITCH / VIA_ALONE are EMC problems as well —
    fix them as that report says when the production design is re-opened; the stack-up gives every signal layer an adjacent reference plane.
    Keep clocks / crystals and high-speed serial lines away from connectors and board edges; place decoupling capacitors for power integrity.
 5. **Certification early**. If the radio needs certification, review its antenna layout and matching separately in the re-opened design.
