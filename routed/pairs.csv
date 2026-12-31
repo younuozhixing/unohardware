@@ -1,7 +1,7 @@
 board,pair,before_mm,after_mm,state
-uno_adp_gmsl,CSI0_CLK,0.699,0.000,tuned
-uno_adp_gmsl,CSI0_D0,4.006,0.000,tuned
-uno_adp_gmsl,CSI0_D1,0.504,0.000,tuned
+uno_adp_gmsl,CSI0_CLK,0.720,0.000,tuned
+uno_adp_gmsl,CSI0_D0,2.460,0.000,tuned
+uno_adp_gmsl,CSI0_D1,6.896,0.000,tuned
 uno_adp_gmsl12,CSI0_CLK,1.021,0.000,tuned
 uno_adp_gmsl12,CSI0_D0,5.176,0.000,tuned
 uno_adp_gmsl12,CSI0_D1,1.242,0.000,tuned

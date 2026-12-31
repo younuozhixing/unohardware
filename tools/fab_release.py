@@ -45,6 +45,13 @@ from model import PLANES, ROOT, stackup
 # blind vias go down to 0.075 mm; a through hole is 0.15 mm there too.
 MIN_ANNULAR = 0.050       # mm of copper around a drilled hole, every via and plated pad
 MIN_DRILL = 0.150         # mm: a through hole, plated pad or unplated hole
+# 嘉立创's small-via rule (feedback on the first order, 28 Dec 2026): a via whose hole is under 0.3 mm
+# and whose land is 0.4 mm or less is hard to drill. The order must take the 0.15/(0.25/0.3) mm via
+# option, a TG155 laminate and the four-wire low-resistance via test (surcharged); the alternative
+# they offer is a via hole of at least 0.3 mm in a land of 0.4 mm. The DF40 links (0.4 mm pitch,
+# in-pad vias of 0.25-0.28 mm land) cannot take the larger via, so the option is the one to order.
+SMALL_VIA_DRILL = 0.300   # mm: through-hole drill under this ...
+SMALL_VIA_LAND = 0.400    # ... with a land at or below this is 嘉立创's small-via class
 MIN_BLIND = 0.075         # mm: 嘉立创 HDI laser drill floor; board-specific sizes are checked below
 MAX_MICROVIA_ASPECT = 0.8  # design target, subject to CAM confirmation
 MAX_DRILL = 6.300         # mm
@@ -395,6 +402,25 @@ def via_kinds(board):
             for (span, land, drill, filled), n in sorted(kinds.items())]
 
 
+def small_vias(board):
+    """The through vias 嘉立创's CAM flags as hard small holes (feedback, 28 Dec 2026): drill under
+    SMALL_VIA_DRILL and land at or below SMALL_VIA_LAND, as [(land, drill, count)]. Laser blind vias
+    are not counted here: they belong to the HDI process the order is already on. A via with no
+    land or no drill (a malformed item, not a drillable hole) is skipped rather than counted."""
+    if board is None:
+        return []
+    hits = {}
+    for t in board.GetTracks():
+        if t.Type() != pcbnew.PCB_VIA_T or t.GetViaType() != pcbnew.VIATYPE_THROUGH:
+            continue
+        land, drill = round(mm(t.GetWidth(t.TopLayer())), 3), round(mm(t.GetDrillValue()), 3)
+        if land <= 0 or drill <= 0:
+            continue
+        if drill < SMALL_VIA_DRILL - EPSILON and land <= SMALL_VIA_LAND + EPSILON:
+            hits[(land, drill)] = hits.get((land, drill), 0) + 1
+    return [(land, drill, n) for (land, drill), n in sorted(hits.items())]
+
+
 def _supply_text(supply):
     import lcsc
     if not supply:
@@ -414,11 +440,29 @@ def _write_readme(out, slug, layers, board, blockers, warns=0, supply=()):
     vias = via_kinds(board)
     special = sum(n for what, n in vias if "filled" in what or "blind" in what)
     hdi = slug in kicad.LASER_DRILL
+    small = small_vias(board)
+    small_n = sum(n for _, _, n in small)
     profile = ("0.075 mm HDI (2.95 mil; confirm extreme process)" if hdi else "0.09 mm multilayer")
     process = ("三阶 HDI。L1–L2、L2–L3、L3–L4 分层激光钻孔，电镀填平，叠孔对位。"
                f"孔径 {kicad.LASER_DRILL[slug]:g} mm。内层文件标记 Buried 仍为激光孔，不可改为机械埋孔。"
                "各层孔数可不同，按各自钻带加工。请先确认叠层、极限线距、盘中孔与阻抗。"
-               if hdi else "普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。")
+               "**下单时板材类型必须选「HDI 盲埋孔板」（三阶 HDI），不能选 FR-4 普通板**（嘉立创审核反馈）。"
+               if hdi else "普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。"
+               "下单时板材类型选「FR-4 普通板」。"
+               + (f"本板有 {small_n} 个过孔内径 < 0.3 mm、外径 ≤ 0.4 mm：嘉立创要求下单时选 0.15/(外径 0.25/0.3) mm"
+                  " 过孔选项、板材选 TG155，并勾选「四线低阻过孔全测」（会加收费用）；"
+                  "或把过孔改到 ≥ 0.3/0.4 mm 重新下单，但 0.4 mm 间距 DF40 连接器的盘中孔只能保持现尺寸。"
+                  if small_n else ""))
+    board_type = ("select **HDI blind/buried (HDI 盲埋孔板), third-order**. Leaving the order on the\n"
+                  "  default FR-4 standard board type makes 嘉立创's CAM return it: the files carry blind/buried vias."
+                  if hdi else "select **FR-4 standard multilayer (FR-4 普通板)**.")
+    small_via = ("" if not small_n or hdi else
+                 f"\n- **Small vias:** {small_n} through vias have a drill under {SMALL_VIA_DRILL:g} mm in a land of "
+                 f"{SMALL_VIA_LAND:g} mm or less ({', '.join(f'{n} x {drill:g}/{land:g} mm' for land, drill, n in small)}"
+                 " drill/land). 嘉立创's CAM\n"
+                 "  requires the **0.15/(0.25/0.3) mm via option, a TG155 laminate and the four-wire low-resistance\n"
+                 "  via test** for them, at extra cost (feedback, 28 Dec 2026). Re-ordering with 0.3/0.4 mm vias is\n"
+                 "  not possible here: the 0.4 mm-pitch DF40 links take only the 0.25-0.28 mm in-pad via.")
     if blockers:
         bom_text = ("**Assembly is blocked.** The bare board can be ordered; these lines must be settled "
                     "before parts are bought or placed:\n\n| Part | Qty | What is open |\n|---|---|---|\n"
@@ -503,14 +547,15 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 - **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
   [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
   fine-pitch pad clearances and for the exact stack before committing to a build.
+- **Board type (板材类型):** {board_type}{small_via}
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
   ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
   purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
   boards are checked at 0.10 mm.
-- **Cost drivers:** 嘉立创 lists the 0.15 mm drill as non-standard and expensive; every board but
-  the 4-layer card uses it.
+- **Cost drivers:** 嘉立创 lists the 0.15 mm drill as non-standard and expensive; every board uses
+  it (the 4-layer card became 6 layers on 31 Dec 2026, with 0.2 mm drills as before).
 - **Controlled impedance:** the pair and line widths in `{slug}.kicad_dru` were computed for the
   stack-up in this README (dielectric heights, Er 4.2). 嘉立创's impedance calculator offers its own
   structures; choose the one whose dielectric heights are closest, then check the widths it gives

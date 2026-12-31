@@ -1,6 +1,6 @@
 # uno_adp_gmsl: 工艺说明 / prototype CAM review
 
-4 层，1 mm，内外层均 1 oz，沉金、绿油。普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。
+6 层，1 mm，内外层均 1 oz，沉金、绿油。普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。下单时板材类型选「FR-4 普通板」。本板有 7 个过孔内径 < 0.3 mm、外径 ≤ 0.4 mm：嘉立创要求下单时选 0.15/(外径 0.25/0.3) mm 过孔选项、板材选 TG155，并勾选「四线低阻过孔全测」（会加收费用）；或把过孔改到 ≥ 0.3/0.4 mm 重新下单，但 0.4 mm 间距 DF40 连接器的盘中孔只能保持现尺寸。
 本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/uno_adp_gmsl.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
@@ -32,8 +32,12 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 | F.Cu | signal, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.1 |
 | In1.Cu | ground plane, 1 oz | 0.035 |
-| core | FR-4 | 0.66 |
+| core | FR-4 | 0.196667 |
 | In2.Cu | ground plane, 1 oz | 0.035 |
+| core | FR-4 | 0.196667 |
+| In3.Cu | ground plane, 1 oz | 0.035 |
+| core | FR-4 | 0.196667 |
+| In4.Cu | ground plane, 1 oz | 0.035 |
 | prepreg | Er 4.2 | 0.1 |
 | B.Cu | signal, 1 oz | 0.035 |
 
@@ -41,8 +45,8 @@ ring or drill is larger, change the constants in `tools/fab_release.py` and re-r
 
 | Kind | Count |
 |---|---|
-| through, 0.3 mm land, 0.2 mm drill | 2 |
-| through, 0.45 mm land, 0.2 mm drill | 187 |
+| through, 0.3 mm land, 0.2 mm drill | 7 |
+| through, 0.45 mm land, 0.2 mm drill | 182 |
 | through, 0.45 mm land, 0.2 mm drill, filled and capped | 7 |
 
 **7 of these are filled and capped, or blind: say so on the order.** The drill files do not.
@@ -80,14 +84,19 @@ These lines need attention before the SMT order; every other fitted line is plac
 - **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
   [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
   fine-pitch pad clearances and for the exact stack before committing to a build.
+- **Board type (板材类型):** select **FR-4 standard multilayer (FR-4 普通板)**.
+- **Small vias:** 7 through vias have a drill under 0.3 mm in a land of 0.4 mm or less (7 x 0.2/0.3 mm drill/land). 嘉立创's CAM
+  requires the **0.15/(0.25/0.3) mm via option, a TG155 laminate and the four-wire low-resistance
+  via test** for them, at extra cost (feedback, 28 Dec 2026). Re-ordering with 0.3/0.4 mm vias is
+  not possible here: the 0.4 mm-pitch DF40 links take only the 0.25-0.28 mm in-pad via.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for
   ENIG wherever a BGA land is 0.25 mm or smaller. Solder mask green, red, yellow, blue or
   purple: its smallest mask bridge is 0.10 mm in those and 0.13 mm in black or white, and the
   boards are checked at 0.10 mm.
-- **Cost drivers:** 嘉立创 lists the 0.15 mm drill as non-standard and expensive; every board but
-  the 4-layer card uses it.
+- **Cost drivers:** 嘉立创 lists the 0.15 mm drill as non-standard and expensive; every board uses
+  it (the 4-layer card became 6 layers on 31 Dec 2026, with 0.2 mm drills as before).
 - **Controlled impedance:** the pair and line widths in `uno_adp_gmsl.kicad_dru` were computed for the
   stack-up in this README (dielectric heights, Er 4.2). 嘉立创's impedance calculator offers its own
   structures; choose the one whose dielectric heights are closest, then check the widths it gives
@@ -112,7 +121,7 @@ This is a local design check, not factory acceptance or a purchase order:
 the finish and mask colour above are chosen on 嘉立创's order form, not written in any file. The board has been through an
 autorouter and a rule check, not a layout engineer: controlled-impedance pairs are length-matched,
 and an automated impedance, coupling, return-path, via and supply-copper audit (`make si`,
-si_report.md) is a release gate: this board has no FAIL in it and 24 WARN, each a loss of
+si_report.md) is a release gate: this board has no FAIL in it and 22 WARN, each a loss of
 margin that an engineer has to judge and none of them resolved here. The audit is an estimate from
 geometry, not a field solve, and no layout engineer has reviewed the board; nothing has been built
 or measured.

@@ -1,6 +1,6 @@
 # uno_capture: 工艺说明 / prototype CAM review
 
-12 层，1.2 mm，内外层均 1 oz，沉金、绿油。三阶 HDI。L1–L2、L2–L3、L3–L4 分层激光钻孔，电镀填平，叠孔对位。孔径 0.1 mm。内层文件标记 Buried 仍为激光孔，不可改为机械埋孔。各层孔数可不同，按各自钻带加工。请先确认叠层、极限线距、盘中孔与阻抗。
+12 层，1.2 mm，内外层均 1 oz，沉金、绿油。三阶 HDI。L1–L2、L2–L3、L3–L4 分层激光钻孔，电镀填平，叠孔对位。孔径 0.1 mm。内层文件标记 Buried 仍为激光孔，不可改为机械埋孔。各层孔数可不同，按各自钻带加工。请先确认叠层、极限线距、盘中孔与阻抗。**下单时板材类型必须选「HDI 盲埋孔板」（三阶 HDI），不能选 FR-4 普通板**（嘉立创审核反馈）。
 本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/uno_capture.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
@@ -103,6 +103,8 @@ These lines need attention before the SMT order; every other fitted line is plac
 - **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
   [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
   fine-pitch pad clearances and for the exact stack before committing to a build.
+- **Board type (板材类型):** select **HDI blind/buried (HDI 盲埋孔板), third-order**. Leaving the order on the
+  default FR-4 standard board type makes 嘉立创's CAM return it: the files carry blind/buried vias.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for

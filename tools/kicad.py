@@ -75,11 +75,13 @@ OX, OY = 100.0, 100.0                       # sheet position of the board's top-
 # The default via is 0.28 mm, not the 0.25 mm minimum: the autorouter knows copper clearance and no
 # hole spacing, and two 0.25 mm vias at 0.09 mm leave 0.19 mm between their drills, under 嘉立创's 0.2 mm.
 RULES = {12: (0.09, 0.09, 0.28, 0.15, 0.14), 10: (0.09, 0.09, 0.28, 0.15, 0.14),
-         8: (0.09, 0.09, 0.28, 0.15, 0.14), 4: (0.09, 0.09, 0.45, 0.2, 0.2)}
+         8: (0.09, 0.09, 0.28, 0.15, 0.14), 6: (0.09, 0.09, 0.45, 0.2, 0.2),
+         4: (0.09, 0.09, 0.45, 0.2, 0.2)}
 THROUGH_DRILL = 0.15      # mm: the smallest hole 嘉立创 drills through, on any multilayer board
 # The smallest via the rules allow. On the 8- and 10-layer boards it is the default via: 嘉立创 makes
-# nothing smaller than 0.25 mm on a 0.15 mm drill.
-VIA_MIN = {12: 0.25, 10: 0.25, 8: 0.25, 4: 0.30}
+# nothing smaller than 0.25 mm on a 0.15 mm drill. The 6-layer card keeps the 4-layer card's 0.45 mm
+# via on a 0.20 mm drill (handoff, 31 Dec 2026: do not copy the 8-layer 0.15 mm drill before a quote).
+VIA_MIN = {12: 0.25, 10: 0.25, 8: 0.25, 6: 0.30, 4: 0.30}
 # The boards that keep the fine geometry, on 嘉立创's HDI service (read again 30 Nov 2026): 3/3 mil track
 # and space as standard and 2.7/2.7 mil at the extreme, so the 0.075 mm here is 1.2 um under its standard
 # 0.0762 mm and inside the extreme. The 0.15 drill here is mechanical only; third-order HDI
@@ -186,6 +188,9 @@ def adi_max96724(board):
         n += 1
         _pad(fp, str(n), 3.25 - i * 0.5, -half, 0.30, 0.80, pcbnew.PAD_SHAPE_RECT)
     _pad(fp, "57", 0, 0, 4.80, 4.80, pcbnew.PAD_SHAPE_RECT, exposed=True)
+    # stencil, by ADI's QFN assembly guideline (50 to 80 % coverage, several openings): 3 x 3 windows
+    # of 1.20 mm on a 0.30 mm web, 0.30 mm inside the pad edge, 56 % of the pad
+    _paste_windows(fp, 4.80, 3, 3, 1.20, 0.30)
     _outline(fp, 8.4, 8.4)
     return fp
 
@@ -209,6 +214,8 @@ def adi_max20087(board):
         n += 1
         _pad(fp, str(n), 1.0 - i * 0.5, -half, 0.30, 0.60, pcbnew.PAD_SHAPE_RECT)
     _pad(fp, "21", 0, 0, 2.85, 2.85, pcbnew.PAD_SHAPE_RECT, exposed=True)
+    # stencil, as U1: 2 x 2 windows of 1.05 mm on a 0.25 mm web, 0.25 mm inside the pad edge, 54 %
+    _paste_windows(fp, 2.85, 2, 2, 1.05, 0.25)
     _outline(fp, 4.4, 4.4)
     return fp
 
@@ -300,6 +307,20 @@ def _paste(fp, x, y, w, h):
     pad.SetLayerSet(layers)
     pad.SetFPRelativePosition(pcbnew.VECTOR2I(MM(x), MM(y)))
     fp.Add(pad)
+
+
+def _paste_windows(fp, pad, cols, rows, win, web):
+    """Stencil windows for a square exposed pad of `pad` mm: cols x rows apertures of `win` mm with
+    `web` mm of metal between them, centred on the footprint origin. ADI's QFN assembly guideline
+    asks for 50 to 80 % paste coverage of the thermal pad in several smaller openings instead of
+    one big one, to limit voiding; returns the coverage fraction."""
+    span_x, span_y = cols * win + (cols - 1) * web, rows * win + (rows - 1) * web
+    if span_x > pad + 1e-9 or span_y > pad + 1e-9:
+        err(f"paste windows {span_x:g} x {span_y:g} mm do not fit the {pad:g} mm exposed pad")
+    for i in range(cols):
+        for j in range(rows):
+            _paste(fp, (i - (cols - 1) / 2) * (win + web), (j - (rows - 1) / 2) * (win + web), win, win)
+    return cols * rows * win * win / (pad * pad)
 
 
 def _hole(fp, name, x, y, w, h, dw, dh, plated=True):
@@ -813,10 +834,11 @@ def trace(ohms, layers, pair=False, layer="F.Cu", planes=None, thickness=None, f
     them the layer next to each outer layer is taken as the plane. A width under the fabricator's
     minimum is raised to the minimum, the nearest legal width, and reported. None for a layer with no
     plane on either side, or with its one plane beyond a signal layer, where no width sets an impedance."""
-    stack = Stack(layers, thickness or {4: 1.0, 8: 1.0, 10: 1.2}[layers],
+    stack = Stack(layers, thickness or {4: 1.0, 6: 1.0, 8: 1.0, 10: 1.2}[layers],
                   "uno_som" if planes == PLANES["uno_som"] else "")
     names = stack.names
-    plane_idx = {names.index(n) for n in planes} if planes else {1, layers - 2}
+    # a plane the stack does not have is not one: a 4-layer board called with a 6-layer card's PLANES
+    plane_idx = {names.index(n) for n in planes if n in names} if planes else {1, layers - 2}
     li = names.index(layer)
     if li in plane_idx or layer_impedance(0.1, pair, stack, li, plane_idx) is None:
         return None

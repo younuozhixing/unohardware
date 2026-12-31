@@ -1,6 +1,6 @@
 # uno_adp_hdmi: 工艺说明 / prototype CAM review
 
-8 层，1 mm，内外层均 1 oz，沉金、绿油。普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。
+8 层，1 mm，内外层均 1 oz，沉金、绿油。普通多层通孔板，盘中孔树脂塞孔并电镀盖帽。请先确认叠层与阻抗。下单时板材类型选「FR-4 普通板」。本板有 327 个过孔内径 < 0.3 mm、外径 ≤ 0.4 mm：嘉立创要求下单时选 0.15/(外径 0.25/0.3) mm 过孔选项、板材选 TG155，并勾选「四线低阻过孔全测」（会加收费用）；或把过孔改到 ≥ 0.3/0.4 mm 重新下单，但 0.4 mm 间距 DF40 连接器的盘中孔只能保持现尺寸。
 本包供首件工程审核，非量产放行。未获嘉立创工程确认前请勿投产。
 
 Built from `routed/uno_adp_hdmi.kicad_pcb`, which passes every gate in `tools/fab_release.py`:
@@ -85,6 +85,11 @@ Every fitted line is placed from 嘉立创's own stock, with at least 20 orders'
 - **PCB:** upload only the board's Gerber ZIP. The table uses design assumptions based on
   [嘉立创's capability page](https://www.jlc.com/portal/vtechnology.html). Request approval for
   fine-pitch pad clearances and for the exact stack before committing to a build.
+- **Board type (板材类型):** select **FR-4 standard multilayer (FR-4 普通板)**.
+- **Small vias:** 327 through vias have a drill under 0.3 mm in a land of 0.4 mm or less (4 x 0.15/0.25 mm, 323 x 0.15/0.28 mm drill/land). 嘉立创's CAM
+  requires the **0.15/(0.25/0.3) mm via option, a TG155 laminate and the four-wire low-resistance
+  via test** for them, at extra cost (feedback, 28 Dec 2026). Re-ordering with 0.3/0.4 mm vias is
+  not possible here: the 0.4 mm-pitch DF40 links take only the 0.25-0.28 mm in-pad via.
 - **Plugging:** on 6 or more layers 嘉立创 plugs vias with resin and caps them by default. The
   filled and capped vias in the table are the ones inside pads; the drill file cannot say so.
 - **Finish and mask:** ENIG (沉金). 嘉立创 does not tin boards of six layers or more, and asks for

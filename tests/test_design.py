@@ -358,7 +358,7 @@ def test_single_pin_net_is_rejected():
 
 # ---- stack-up and impedance ----
 
-@pytest.mark.parametrize("layers,thickness", [(8, 1.0), (4, 1.0), (8, 1.2)])
+@pytest.mark.parametrize("layers,thickness", [(8, 1.0), (6, 1.0), (4, 1.0), (8, 1.2)])
 def test_stackup_adds_up(layers, thickness):
     stack = model.stackup(layers, thickness)
     assert abs(sum(t for _, _, t in stack) - thickness) < 1e-6
@@ -1176,7 +1176,9 @@ def test_the_rules_are_the_capability_the_boards_are_ordered_at():
         track, clearance, via, drill, hole = kicad.rules(board, 8)
         assert (track, clearance) == (0.09, 0.09) and via >= 0.28 and drill == 0.15
     assert kicad.rules("uno_capture", 10)[0] == 0.075 and kicad.via_min("uno_capture", 10) == 0.25
-    assert kicad.rules("uno_som", 8)[0] == 0.075 and kicad.rules("uno_adp_gmsl", 4)[1] == 0.09
+    assert kicad.rules("uno_som", 8)[0] == 0.075 and kicad.rules("uno_adp_gmsl", 6)[1] == 0.09
+    # the 6-layer GMSL card keeps the 4-layer card's 0.45 mm via on a 0.2 mm drill (handoff, 31 Dec 2026)
+    assert kicad.rules("uno_adp_gmsl", 6)[2:] == (0.45, 0.2, 0.2) and kicad.via_min("uno_adp_gmsl", 6) == 0.30
     assert kicad.HOLE_TO_HOLE == 0.2 and kicad.ERRORS == ("hole_to_hole", "isolated_copper")
     # every through via the autorouter lays gets a drill 嘉立创 can make, whatever the board's profile
     pro = json.load(open(os.path.join(model.ROOT, "capture-board", "kicad", "uno_capture.kicad_pro")))
@@ -1864,6 +1866,33 @@ def test_the_jlc_sheet_is_all_a_bare_board_order_needs(design):
             assert all(isinstance(k, str) and n > 0 for k, n in b["vias"]), b["slug"]
 
 
+def test_the_order_sheet_names_the_board_type_and_small_via_option(design):
+    """The 嘉立创 order form takes a board type and, for vias under 0.3 mm drill in a land of 0.4 mm
+    or less, the 0.15/(0.25/0.3) mm via option with a TG155 laminate and the four-wire
+    low-resistance via test (feedback on the first order, 28 Dec 2026). The two HDI boards carry
+    blind/buried vias and must be ordered as HDI blind/buried, not FR-4 standard; the four
+    multilayer boards keep 0.15 mm vias at the 0.4 mm-pitch DF40 links and take the small-via
+    option. The viewer's count must be the routed boards' own vias."""
+    import fab_release
+    import pcbnew
+    j = {b["slug"]: b for b in gen.viewer_jlc(design["boards"])["boards"]}
+    for slug in ("uno_capture", "uno_som"):
+        text = open(os.path.join(model.ROOT, "fab", "release", slug, "README.md"), encoding="utf-8").read()
+        assert j[slug]["hdi"] and "HDI 盲埋孔板" in text and "不能选 FR-4 普通板" in text, slug
+    for slug in ("uno_compute", "uno_adp_hdmi", "uno_adp_gmsl12", "uno_adp_gmsl"):
+        text = open(os.path.join(model.ROOT, "fab", "release", slug, "README.md"), encoding="utf-8").read()
+        assert not j[slug]["hdi"] and j[slug]["small_vias"] > 0, slug
+        assert "TG155" in text and "四线低阻过孔全测" in text and "0.15/(外径 0.25/0.3) mm" in text, slug
+    for slug in j:
+        board = pcbnew.LoadBoard(os.path.join(model.ROOT, "routed", slug + ".kicad_pcb"))
+        assert gen.small_via_count(slug) == sum(n for _, _, n in fab_release.small_vias(board)), slug
+    # the Chinese page says the same in Chinese: the new order-sheet rows are in the translation table
+    zh = open(os.path.join(model.ROOT, "viewer", "index.zh.html"), encoding="utf-8").read()
+    for w in ("板材类型", "四线低阻过孔全测", "HDI 盲埋孔板", "0.15/(0.25/0.3) mm 过孔选项"):
+        assert w in zh, w
+    assert "Board type:" not in zh and "carry through vias under 0.3 mm drill" not in zh
+
+
 def test_the_jlc_packs_are_the_release_outputs(design):
     """What is sent to 嘉立创 must be the release's own files. The SMT pair is compared byte for byte;
     the gerber archive by member name and CRC, because KiCad stamps every archive with the time it
@@ -2098,7 +2127,8 @@ def test_the_viewer_has_an_open_issues_tab():
     assert iss["si"]["total"]["warn"] == sum(int(r["warn"] or 0) for r in rows)
     assert sum(k["warn"] for k in iss["si"]["kinds"]) == iss["si"]["total"]["warn"]
     codes = {k["code"]: k["warn"] for k in iss["si"]["kinds"]}
-    assert codes["STITCH"] == 69 and codes["VIA_ALONE"] == 220 and all(k["what"] for k in iss["si"]["kinds"])
+    # the 6-layer GMSL card (31 Dec 2026) took 1 STITCH and 2 VIA_ALONE warnings out of the totals
+    assert codes["STITCH"] == 68 and codes["VIA_ALONE"] == 218 and all(k["what"] for k in iss["si"]["kinds"])
     assert len(iss["si"]["boards"]) == 6
     for b in iss["si"]["boards"]:
         assert sum(b["kinds"].values()) == b["warn"] + b["fail"], b["slug"]

@@ -24,7 +24,7 @@ first article is in hand.
 | `uno_adp_hdmi` HDMI adapter card | 8 layers / 1.0 mm | 60 × 24 | ENIG; 9 vias in pads | 4 × HDMI |
 | `uno_adp_gmsl12` 12-camera GMSL2 card | 8 layers / 1.0 mm | 60 × 24 | ENIG; 8 vias in pads | 12 cameras |
 
-These four have no blind vias: JLCPCB's standard multilayer with resin-plugged and capped vias. **Confirm the stack-up and impedance first**: the
+These four have no blind vias: JLCPCB's standard multilayer with resin-plugged and capped vias; set the board type to **FR-4 standard**. **Via option:** these four boards carry through vias under 0.3 mm drill in a land of 0.4 mm or less; JLCPCB requires the **0.15/(0.25/0.3) mm via option, a TG155 laminate and the four-wire low-resistance via test**, surcharged (their CAM repriced the first order on this, 28 Dec 2026; see `用户手册.md` section 3.4). **Confirm the stack-up and impedance first**: the
 warnings `make boards` prints show a 100 Ω pair reading 88–90 Ω and a 50 Ω single-ended line 46 Ω at the minimum track, computed for the assumed stack-up; when ordering, send
 the stack-up table in the `工艺说明.md` file to JLCPCB, have the factory recompute and confirm the impedance, and if needed recompute the widths for the factory's stack-up before making the Gerbers.
 

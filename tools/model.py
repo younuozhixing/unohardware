@@ -347,7 +347,10 @@ def part_class(key, fp):
 # The 12-layer build (the capture board, 1.2 mm) has inner dielectrics of 0.071 mm, where the 10-layer
 # one has 0.101 mm: at the 0.075 mm minimum track a 100 ohm pair between two planes reads 91 ohm with a
 # 0.10 mm gap and 96 to 97 ohm with 0.15 mm, so its pairs are drawn 0.15 mm apart.
-IMPEDANCE = {12: (0.07, 4.2, 0.15), 10: (0.07, 4.2, 0.15), 8: (0.07, 4.2, 0.10), 4: (0.10, 4.2, 0.15)}
+# The 6-layer card (uno_adp_gmsl, 1.0 mm) keeps the 4-layer card's 0.10 mm outer prepreg, Er 4.2 and
+# 0.15 mm pair gap, so its outer-layer widths are the ones the 4-layer build had (handoff, 31 Dec 2026).
+IMPEDANCE = {12: (0.07, 4.2, 0.15), 10: (0.07, 4.2, 0.15), 8: (0.07, 4.2, 0.10), 6: (0.10, 4.2, 0.15),
+             4: (0.10, 4.2, 0.15)}
 CU_MM = 0.035                     # copper of every layer of stackup(), mm
 
 
@@ -446,8 +449,10 @@ class Stack:
 # Full-board planes of each board, {inner layer: net}. tools/route.py pours them before routing and
 # keeps tracks off them; tools/kicad.py sizes each layer's impedance widths against them.
 PLANES = {
-    # two ground planes on the 4-layer card: where a track cuts one, the other still joins the islands
-    "uno_adp_gmsl": {"In1.Cu": "GND", "In2.Cu": "GND"},
+    # four ground planes on the 6-layer card (31 Dec 2026): the 4-layer card's In1/In2 and their
+    # mirror In3/In4, a symmetric build. Where a track cuts one plane the other three still join the
+    # islands, and with all four inner layers planes the routing stays on F.Cu and B.Cu.
+    "uno_adp_gmsl": {"In1.Cu": "GND", "In2.Cu": "GND", "In3.Cu": "GND", "In4.Cu": "GND"},
     # the HDMI and 12-camera cards are 8-layer boards like the capture board: a ground plane under each outer layer
     "uno_adp_hdmi": {"In1.Cu": "GND", "In6.Cu": "GND"},
     # The 12-camera card gives In4 to the camera supply: 3.53 A to three power protectors 10 mm apart.
@@ -476,6 +481,7 @@ def stackup(layers, thickness, slug=""):
     roles = {12: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal", "signal", "signal"],
              10: ["signal", "ground", "signal", "signal", "ground", "signal", "signal", "ground", "signal", "signal"],
              8: ["signal", "ground", "signal", "power", "ground", "signal", "ground", "signal"],
+             6: ["signal", "ground", "ground", "ground", "ground", "signal"],
              4: ["signal", "ground", "power", "signal"]}[layers]
     names = ["F.Cu"] + [f"In{i}.Cu" for i in range(1, layers - 1)] + ["B.Cu"]
     pairs = layers - 1                                  # dielectric between each pair of copper layers

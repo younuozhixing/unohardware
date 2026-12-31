@@ -171,3 +171,75 @@ def test_bad_close_radii_stop_with_a_sentence(monkeypatch):
     with pytest.raises(SystemExit) as stopped:
         close_links._radii((0.45, 0.8, 1.2))
     assert "CLOSE_RADII" in str(stopped.value)
+
+
+# ---- 嘉立创's small-via class and the board type on the order form ---------------------------------
+
+def _via(board, land, drill, blind=None):
+    """A via on a bare board: a through via, or a blind one spanning the layers in `blind`."""
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(10.0), pcbnew.FromMM(10.0)))
+    v.SetWidth(pcbnew.FromMM(land))
+    v.SetDrill(pcbnew.FromMM(drill))
+    if blind:
+        v.SetViaType(pcbnew.VIATYPE_BLIND)
+        v.SetLayerPair(blind[0], blind[1])
+    else:
+        v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+    board.Add(v)
+    return v
+
+
+def test_small_vias_counts_only_through_vias_under_the_limits():
+    """嘉立创 flags a through via as a hard small hole when its drill is under 0.3 mm and its land
+    0.4 mm or less. The limits themselves are not flagged, blind vias belong to the HDI process,
+    and a via with no land or no drill is skipped rather than counted."""
+    import fab_release
+    assert fab_release.small_vias(None) == []
+    assert fab_release.small_vias(pcbnew.BOARD()) == []
+    b = pcbnew.BOARD()
+    _via(b, 0.25, 0.15)                      # flagged
+    _via(b, 0.25, 0.15)                      # flagged, same class
+    _via(b, 0.28, 0.15)                      # flagged
+    _via(b, 0.40, 0.15)                      # flagged: land at the limit
+    _via(b, 0.30, 0.20)                      # flagged: the adapter's 0.3/0.2 via
+    _via(b, 0.25, 0.30)                      # not: drill at the limit, not under
+    _via(b, 0.45, 0.15)                      # not: land over the limit
+    _via(b, 0.45, 0.20)                      # not
+    _via(b, 0.25, 0.10, (pcbnew.F_Cu, pcbnew.In3_Cu))   # not: blind
+    _via(b, 0.0, 0.15)                       # not: no land
+    _via(b, 0.25, 0.0)                       # not: no drill
+    assert fab_release.small_vias(b) == [(0.25, 0.15, 2), (0.28, 0.15, 1),
+                                         (0.3, 0.2, 1), (0.4, 0.15, 1)]
+
+
+def test_small_via_count_reads_the_limits_and_says_what_it_cannot_read(tmp_path, monkeypatch):
+    """gen.small_via_count is the viewer's copy of the release via table's flagged through vias: it
+    uses fab_release's limits, skips blind rows, and names a through row it cannot parse instead of
+    quietly counting it as zero."""
+    import fab_release
+    import gen
+    import model
+    rel = tmp_path / "fab" / "release" / "uno_x"
+    rel.mkdir(parents=True)
+    (rel / "README.md").write_text(
+        "# x\n\n## Vias\n\n| Kind | Count |\n|---|---|\n"
+        "| blind F.Cu to In1.Cu, 0.25 mm land, 0.1 mm drill, filled and capped | 60 |\n"
+        "| through, 0.25 mm land, 0.15 mm drill | 5 |\n"
+        "| through, 0.4 mm land, 0.15 mm drill, filled and capped | 2 |\n"
+        "| through, 0.25 mm land, 0.3 mm drill | 7 |\n"
+        "| through, 0.45 mm land, 0.2 mm drill | 9 |\n")
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        assert gen.small_via_count("uno_x") == 7
+        assert gen.small_via_count("uno_missing") == 0
+        assert not model.errors
+        (rel / "README.md").write_text(
+            "# x\n\n## Vias\n\n| Kind | Count |\n|---|---|\n| through, filled and capped | 4 |\n")
+        assert gen.small_via_count("uno_x") == 0
+        assert any("filled and capped" in e and "uno_x" in e for e in model.errors)
+    finally:
+        model.errors[:] = keep
+    assert fab_release.SMALL_VIA_DRILL == 0.3 and fab_release.SMALL_VIA_LAND == 0.4

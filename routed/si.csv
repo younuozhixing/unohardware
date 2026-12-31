@@ -79,32 +79,32 @@ uno_som,power,VPH_PWR,not in a class,,,4.7,,,,,,,,,,,,,,,,,,41,,,,,,,,,3.7,5.86,
 uno_som,power,VPH_PWR via P2,not in a class,,,4.7,,,,,,,,,,,,,,,,,,41,,,,,,,,,1.85,3.89,2,0.09,5.08,0,0,1,
 uno_som,power,VPH_PWR via P3,not in a class,,,4.7,,,,,,,,,,,,,,,,,,41,,,,,,,,,1.85,1.71,12,0.09,1.91,0,1,0,RAIL_BRANCH:WARN
 uno_adp_gmsl,pair,CSI0_CLK,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,19.10,F 15 B 4,0.117/0.124/0.125/0.128/0.13/0.132/0.135/0.136/0.138/0.139/0.141/0.143/0.148,0.117,100.5,+0.5,3,112,88,0.50,0.107,0.864,0.00,0.00,0,0.00,0.00,0.00,1,1,0,0,0.00,0.000,0.0,0.15,,,,,,,0,1,2,WIDTH:WARN
-uno_adp_gmsl,pair,CSI0_D0,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,21.91,F 6 B 16,0.103/0.104/0.117/0.121/0.123/0.129/0.138/0.142/0.144/0.145/0.147/0.148,0.117,105.2,+5.2,41,109,21,12.37,0.100,9.563,0.20,0.00,0,0.00,0.00,0.00,1,3,4,0,0.00,0.000,15.0,0.16,,,,,,,0,9,3,UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN VIA_COUNT:WARN WIDTH:WARN Z_PARTS:WARN
-uno_adp_gmsl,pair,CSI0_D1,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,23.36,F 15 B 9,0.117/0.126/0.129/0.136/0.138/0.14/0.142/0.144/0.145/0.146/0.148,0.117,101.8,+1.8,0,104,3,19.82,0.139,3.087,0.20,0.00,0,0.00,0.00,0.00,3,3,4,3,0.00,0.000,0.1,0.17,,,,,,,0,10,3,STITCH:WARN UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN WIDTH:WARN
-uno_adp_gmsl,single,GMSL0_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,15.02,F 15,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.28,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,GMSL1_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,15.78,F 16,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.29,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,GMSL2_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,15.07,F 15,0.148,0.148,50.0,-0.1,0,,,,,,0.40,0.20,0,0.00,0.00,0.00,0,,,0,0.00,,,0.28,2.00,,,,,,0,2,2,REF_VOID:WARN
-uno_adp_gmsl,single,GMSL3_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,20.25,F 16 B 5,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,0,0.00,,,0.37,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,SIO0_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,28.41,F 26 B 3,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,2,0.00,,,0.52,2.00,,,,,,0,0,3,
-uno_adp_gmsl,single,SIO0_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,12.93,F 1 B 12,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,1,0.00,,,0.24,2.00,,,,,,0,1,1,STITCH:WARN
+uno_adp_gmsl,pair,CSI0_D0,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,21.63,F 3 B 19,0.103/0.104/0.107/0.117/0.123/0.125/0.128/0.136/0.137/0.138/0.143/0.144/0.148,0.117,104.5,+4.5,28,113,46,10.99,0.102,1.950,0.29,0.00,0,0.00,0.00,0.00,1,1,2,0,0.00,0.000,0.4,0.17,,,,,,,0,6,3,UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN WIDTH:WARN Z_PARTS:WARN
+uno_adp_gmsl,pair,CSI0_D1,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,31.80,F 4 B 28,0.103/0.105/0.106/0.108/0.11/0.117/0.126/0.134/0.136/0.138/0.144/0.146/0.148,0.117,104.4,+4.4,38,114,47,14.64,0.105,7.391,0.66,0.18,0,0.00,0.00,0.00,1,3,4,0,0.00,0.000,15.1,0.25,,,,,,,0,10,3,REF_VOID:WARN UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN VIA_COUNT:WARN WIDTH:WARN Z_PARTS:WARN
+uno_adp_gmsl,single,GMSL0_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,15.20,F 13 B 2,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,0,0.00,,,0.28,2.00,,,,,,0,0,1,
+uno_adp_gmsl,single,GMSL1_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,14.96,F 2 B 13,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,3,,,1,0.00,,,0.28,2.00,,,,,,0,1,1,STITCH:WARN
+uno_adp_gmsl,single,GMSL2_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,16.50,F 9 B 8,0.148,0.148,50.0,-0.1,0,,,,,,0.20,0.00,0,0.00,0.00,0.00,2,,,1,0.00,,,0.30,2.00,,,,,,0,1,2,STITCH:WARN
+uno_adp_gmsl,single,GMSL3_COAX,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,15.90,F 11 B 5,0.148,0.148,50.0,-0.1,0,,,,,,0.10,0.00,0,0.00,0.00,0.00,2,,,1,0.00,,,0.29,2.00,,,,,,0,1,1,STITCH:WARN
+uno_adp_gmsl,single,SIO0_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,16.05,F 16,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.29,2.00,,,,,,0,0,1,
+uno_adp_gmsl,single,SIO0_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,12.34,F 12,0.148,0.148,50.0,-0.1,0,,,,,,0.18,0.18,0,0.00,0.00,0.00,0,,,0,0.00,,,0.23,2.00,,,,,,0,1,2,REF_VOID:WARN
 uno_adp_gmsl,single,SIO0_T,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,1.12,F 1,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.02,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,SIO1_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,8.13,F 1 B 7,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,2,0.00,,,0.15,2.00,,,,,,0,0,3,
-uno_adp_gmsl,single,SIO1_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,7.50,F 7,0.148,0.148,50.0,-0.1,0,,,,,,0.20,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.14,2.00,,,,,,0,0,2,
+uno_adp_gmsl,single,SIO1_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,7.36,F 7,0.148,0.148,50.0,-0.1,0,,,,,,0.16,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.14,2.00,,,,,,0,0,2,
+uno_adp_gmsl,single,SIO1_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,9.85,F 10,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.18,2.00,,,,,,0,0,1,
 uno_adp_gmsl,single,SIO1_T,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,1.12,F 1,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.02,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,SIO2_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,27.06,F 11 B 16,0.148,0.148,50.0,-0.1,0,,,,,,0.20,0.20,0,0.00,0.00,0.00,4,,,2,0.00,,,0.50,2.00,,,,,,0,0,5,
-uno_adp_gmsl,single,SIO2_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,11.36,F 3 B 9,0.148,0.148,50.0,-0.1,0,,,,,,0.09,0.00,0,0.00,0.00,0.00,2,,,1,0.00,,,0.21,2.00,,,,,,0,1,1,STITCH:WARN
+uno_adp_gmsl,single,SIO2_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,29.43,F 7 B 23,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,2,,,1,0.00,,,0.54,2.00,,,,,,0,0,2,
+uno_adp_gmsl,single,SIO2_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,27.52,F 8 B 20,0.148,0.148,50.0,-0.1,0,,,,,,0.10,0.00,0,0.00,0.00,0.00,4,,,1,0.00,,,0.51,2.00,,,,,,0,1,1,STITCH:WARN
 uno_adp_gmsl,single,SIO2_T,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,1.12,F 1,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.02,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,SIO3_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,6.45,F 6,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.12,2.00,,,,,,0,0,1,
-uno_adp_gmsl,single,SIO3_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,6.72,F 7,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.12,2.00,,,,,,0,0,1,
+uno_adp_gmsl,single,SIO3_N,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,6.50,F 6,0.148,0.148,50.0,-0.1,0,,,,,,0.94,0.94,0,0.00,0.00,0.00,0,,,0,0.00,,,0.12,2.00,,,,,,0,0,3,
+uno_adp_gmsl,single,SIO3_P,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,6.68,F 7,0.148,0.148,50.0,-0.1,0,,,,,,0.09,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.12,2.00,,,,,,0,0,1,
 uno_adp_gmsl,single,SIO3_T,GMSL_50R,"GMSL2 forward channel, 6 Gbps",50,1.12,F 1,0.148,0.148,50.0,-0.1,0,,,,,,0.00,0.00,0,0.00,0.00,0.00,0,,,0,0.00,,,0.02,2.00,,,,,,0,0,1,
-uno_adp_gmsl,power,+1V8,POWER,,,38.6,,,,,,,,,,,,,,,,,,3,,,,,,,,,0.4,0.57,4,0.25,,0,0,1,
-uno_adp_gmsl,power,+3V3,POWER,,,97.4,,,,,,,,,,,,,,,,,,7,,,,,,,,,0.05,0.57,0,0.25,,0,0,1,
-uno_adp_gmsl,power,+5V,POWER,,,16.5,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.17,0.57,1,0.25,,0,0,1,
-uno_adp_gmsl,power,CAM0_PWR,POWER,,,14.8,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.295,0.57,2,0.25,,0,0,1,
-uno_adp_gmsl,power,CAM1_PWR,POWER,,,20.6,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.295,0.57,2,0.25,,0,0,1,
-uno_adp_gmsl,power,CAM2_PWR,POWER,,,20.0,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.295,0.57,2,0.25,,0,0,1,
-uno_adp_gmsl,power,CAM3_PWR,POWER,,,15.0,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.295,0.42,5,0.09,,0,0,1,
-uno_adp_gmsl,power,VCAM,POWER,,,6.4,,,,,,,,,,,,,,,,,,4,,,,,,,,,1.18,1.38,7,0.25,0.47,0,0,1,
+uno_adp_gmsl,power,+1V8,POWER,,,29.8,,,,,,,,,,,,,,,,,,3,,,,,,,,,0.4,0.88,2,0.25,,0,0,1,
+uno_adp_gmsl,power,+3V3,POWER,,,63.7,,,,,,,,,,,,,,,,,,5,,,,,,,,,0.05,0.57,0,0.25,,0,0,1,
+uno_adp_gmsl,power,+5V,POWER,,,15.8,,,,,,,,,,,,,,,,,,1,,,,,,,,,0.17,0.57,1,0.25,,0,0,1,
+uno_adp_gmsl,power,CAM0_PWR,POWER,,,14.9,,,,,,,,,,,,,,,,,,0,,,,,,,,,0.295,0.88,1,0.25,,0,0,1,
+uno_adp_gmsl,power,CAM1_PWR,POWER,,,20.8,,,,,,,,,,,,,,,,,,6,,,,,,,,,0.295,0.44,4,0.25,,0,0,1,
+uno_adp_gmsl,power,CAM2_PWR,POWER,,,19.4,,,,,,,,,,,,,,,,,,2,,,,,,,,,0.295,0.57,2,0.25,,0,0,1,
+uno_adp_gmsl,power,CAM3_PWR,POWER,,,16.5,,,,,,,,,,,,,,,,,,0,,,,,,,,,0.295,0.42,5,0.09,,0,0,1,
+uno_adp_gmsl,power,VCAM,POWER,,,6.2,,,,,,,,,,,,,,,,,,4,,,,,,,,,1.18,1.34,8,0.25,0.45,0,0,1,
 uno_adp_gmsl12,pair,CSI0_CLK,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,31.70,In2 15 In5 15 B 1,0.09/0.107,0.09,95.6,-4.4,0,96,0,26.51,0.310,0.691,0.76,0.20,0,0.00,0.00,0.00,2,2,4,1,0.71,0.000,6.2,0.31,,,,,,,0,10,3,REF_VOID:WARN STITCH:WARN UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN WIDTH:WARN
 uno_adp_gmsl12,pair,CSI0_D0,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,34.14,In2 16 In5 16 B 2,0.09/0.107,0.09,95.6,-4.4,0,96,0,29.40,0.313,1.256,0.52,0.19,0,0.00,0.00,0.00,2,2,4,0,0.71,0.000,5.3,0.34,,,,,,,0,9,3,REF_VOID:WARN UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN WIDTH:WARN
 uno_adp_gmsl12,pair,CSI0_D1,MIPI_100R,"CSI-2 D-PHY, 1.5 Gbps per lane",100,29.04,In2 25 In5 2 B 2,0.09/0.098/0.1/0.101/0.107,0.09,98.1,-1.9,0,101,0,25.87,0.307,2.971,0.78,0.00,0,0.00,0.00,0.00,2,3,3,1,0.71,0.000,0.3,0.27,,,,,,,0,8,3,STITCH:WARN UNCOUPLED:WARN UNCOUPLED_RUN:WARN VIA_ALONE:WARN VIA_COUNT:WARN WIDTH:WARN

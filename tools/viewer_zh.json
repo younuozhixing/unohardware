@@ -212,7 +212,7 @@
   "Track and space": "线宽与间距",
   "0.09 mm on the four multilayer boards, 0.075 mm on the two HDI boards: JLCPCB's published capability. Its EasyEDA preset is stricter (0.102 mm track to track, 0.152 mm pad to track) and flags these boards; order the published 0.09 mm tier and have CAM confirm it.": "四块多层板为 0.09 mm，两块 HDI 板为 0.075 mm：这是嘉立创公布的能力。其嘉立创EDA 预设更严格（线到线 0.102 mm、焊盘到线 0.152 mm）并会对这些板报警；请按公布的 0.09 mm 档下单，并让 CAM 确认。",
   "Drill": "钻孔",
-  "0.15 mm is a non-standard, costly drill; every board but the 4-layer card uses it.": "0.15 mm 是非标、较贵的钻头；除 4 层转接卡外其余板都使用。",
+  "0.15 mm is a non-standard, costly drill; every board uses it (the 4-camera GMSL card was 4 layers and is now 6, with 0.2 mm drills).": "0.15 mm 是非标、较贵的钻头；所有板都使用（4 相机 GMSL 卡原为 4 层，现改为 6 层，钻孔仍为 0.2 mm）。",
   "Copper to edge": "铜到板边",
   "0.25 mm or more everywhere, which the DFM check holds.": "各处均 0.25 mm 及以上，DFM 检查已保证这一点。",
   "Mask colour": "阻焊颜色",
@@ -618,7 +618,19 @@
   "Open-pin production disposition": "悬空引脚的生产处置",
   "These are intentional opens, not unresolved routing. Do not strap them to power or ground unless the stated disposition changes.": "这些是有意悬空，不是未完成布线。除非处置结论改变，否则不要将它们接到电源或地。",
   "Disposition": "处置类型",
-  "Production action": "生产动作"
+  "Production action": "生产动作",
+  "${hdiNames}: choose": "⟦0⟧：请选择",
+  "HDI blind/buried (HDI 盲埋孔板)": "HDI 盲埋孔板",
+  ", third-order, in the board-type field — not FR-4 standard: the files carry blind/buried vias and JLCPCB returns an order placed as FR-4 standard.": "（三阶），在板材类型一栏选择——不能选 FR-4 普通板：文件含盲埋孔，按 FR-4 普通板下单会被嘉立创退回。",
+  "${smallBoards.length} board${smallBoards.length === 1 ? \"\" : \"s\"} ${smallBoards.map(b => esc(b.name.replace(/ \\(.*/, \"\"))).join(\", \")} carry through vias under 0.3 mm drill in a land of 0.4 mm or less (${smallBoards.map(b => esc(b.name.replace(/ \\(.*/, \"\")) + \" \" + b.small_vias).join(\", \")}): choose the": "⟦0⟧ 块板（⟦2⟧）有内径 < 0.3 mm、外径 ≤ 0.4 mm 的通孔（⟦3⟧）：请选择",
+  "0.15/(0.25/0.3) mm via option, TG155 laminate and four-wire low-resistance via test": "0.15/(0.25/0.3) mm 过孔选项、TG155 板材和四线低阻过孔全测",
+  "; JLCPCB surcharges it, and 0.3/0.4 mm vias do not fit the 0.4 mm-pitch DF40 in-pad vias.": "；嘉立创会加收费用，且 0.3/0.4 mm 的过孔放不进 0.4 mm 间距 DF40 的盘中孔。",
+  "Board type": "板材类型",
+  "HDI": "HDI",
+  "${hdiNames}: set": "⟦0⟧：设为",
+  "HDI blind/buried": "HDI 盲埋孔板",
+  "(third-order), not FR-4 standard.": "（三阶），不能选 FR-4 普通板。",
+  "${smallBoards.length} board${smallBoards.length === 1 ? \"\" : \"s\"} with vias under 0.3 mm drill in a 0.4 mm or smaller land: take the 0.15/(0.25/0.3) mm via option, TG155 laminate and four-wire low-resistance via test (surcharged).": "⟦0⟧ 块板有内径 < 0.3 mm、外径 ≤ 0.4 mm 的通孔：下单时选 0.15/(0.25/0.3) mm 过孔选项、TG155 板材和四线低阻过孔全测（加收费用）。"
  },
  "str": {
   "Connector": "连接器",
@@ -883,7 +895,12 @@
   "bare boards released": "块裸板已发布",
   "stock age": "库存数据时效",
   "Updated": "更新于",
-  "Generated from current repository checks": "由当前仓库检查生成"
+  "Generated from current repository checks": "由当前仓库检查生成",
+  "Board type: HDI blind/buried": "板材类型：HDI 盲埋孔板",
+  "Board type: FR-4 standard": "板材类型：FR-4 普通板",
+  "Board type and small vias": "板材类型与小过孔",
+  "No board is HDI: FR-4 standard multilayer.": "没有板使用 HDI：全部为 FR-4 普通多层板。",
+  "No board has blind vias: FR-4 standard multilayer.": "没有板有盲孔：FR-4 普通多层板。"
  },
  "attr": {
   "Filter by net, ball or bank": "按网络、焊球或 Bank 筛选",

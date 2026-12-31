@@ -209,7 +209,10 @@ def run(placed):
     os.makedirs(out, exist_ok=True)
     rows, findings = [], []
     slug = "uno_adp_gmsl"
-    layers = 4                                # the 4-camera card; each card's own build is used below
+    import adapters as adp
+
+    card_parts = {b.slug: b for b in (adp.gmsl(), adp.gmsl12())}
+    layers = card_parts[slug].layers          # the 4-camera card's own build (6 layers); each card below uses its own
     h, er, _ = IMPEDANCE[layers]
     w = trace_width(layers, 50.0)             # the net class width the generator writes for GMSL
     budget_il = mask_pcb_il(FREQS)
@@ -222,9 +225,6 @@ def run(placed):
     SIO = (23, 18, 10, 5)                       # the deserializer's SIO pin of channel 0 to 3 (adapters.py)
     cards = [("uno_adp_gmsl", [("U1", 0)]),
              ("uno_adp_gmsl12", [("U1", 0), ("U2", 4), ("U3", 8)])]
-    import adapters as adp
-
-    card_parts = {b.slug: b for b in (adp.gmsl(), adp.gmsl12())}
 
     def coax_ref(card, n):
         """The receptacle whose centre pin carries GMSL<n>_COAX. On the 12-camera card a chip's fourth
@@ -267,7 +267,7 @@ def run(placed):
                 if margin_rl < 0:
                     err(f"sim: {slug} channel {n} exceeds the ADI PCB return-loss mask by {-margin_rl:.1f} dB")
 
-    slug, layers = "uno_adp_gmsl", 4
+    slug, layers = "uno_adp_gmsl", card_parts["uno_adp_gmsl"].layers
     h, er, _ = IMPEDANCE[layers]
     w = trace_width(layers, 50.0)
 

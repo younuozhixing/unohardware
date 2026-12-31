@@ -154,7 +154,7 @@ EDGE_TRACK = 0.30         # mm: tracks stay this far from the board edge (the ru
 # Extra clearance the router can be asked for, by layer count (or ROUTE_MARGIN in mm). It is off:
 # 0.015 mm on the 4-layer cards left more connections open (GMSL2 9 instead of 4, HDMI 38 instead of
 # 25) and the clearance errors it was meant to prevent did not come back without it.
-ROUTER_MARGIN = {4: 0.0, 8: 0.0, 10: 0.0}
+ROUTER_MARGIN = {4: 0.0, 6: 0.0, 8: 0.0, 10: 0.0}
 # One board routes to completion only with a hair more clearance in the router's copy: without it
 # the GMSL1 coax track is laid tight around R13's ground pad and nothing can reach that pad. The
 # margin is the router's alone; the result is still checked against the board's real rules.
@@ -3500,7 +3500,7 @@ def size_pairs(board, slug, dst, only=None):
     count = board.GetCopperLayerCount()
     stack = Stack(count, pcbnew.ToMM(board.GetDesignSettings().GetBoardThickness()), slug)
     index = {board.GetLayerID(n): i for i, n in enumerate(stack.names)}
-    plane_idx = {stack.names.index(n) for n in planes}
+    plane_idx = {stack.names.index(n) for n in planes if n in stack.names}      # only planes this stack has
     floor = kicad.rules(_slug(board), count)[0]
     rules, edges, areas = rules_for(board), board_edges(board), keepouts(board)
     errors, opened = _save_checked(board, dst)

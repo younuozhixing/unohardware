@@ -192,9 +192,16 @@ def hdmi():
 
 def gmsl():
     """ADP-G: MAX96724 quad GMSL2 deserializer with power over coax. Four low-profile coax receptacles
-    take pigtails that leave through the plug openings of the case, so both cards share one case."""
+    take pigtails that leave through the plug openings of the case, so both cards share one case.
+
+    Six layers, 1.0 mm, built as the old 4-layer card plus two more ground planes: 嘉立创 paused
+    orders of 4-layer boards with resin-plugged and capped via-in-pad on 22 Dec 2026, and the
+    deserializer's 4.80 mm exposed pad has seven vias in it. F.Cu and B.Cu stay the only signal
+    layers over the same 0.10 mm outer dielectric, so the 50 and 100 ohm widths are unchanged; the
+    four inner layers are ground (model.PLANES), In1/In2 as before and In3/In4 their mirror, so the
+    board is a symmetric build with 0.197 mm cores and no inner routing (handoff, 31 Dec 2026)."""
     h = 24.0        # same outline and edge strips as the HDMI card
-    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (36.6, 2.0), (32.0, 2.0), vcam=12.0)
+    b = _card("uno_adp_gmsl", "GMSL2 adapter (ADP-G)", h, (36.6, 2.0), (32.0, 2.0), vcam=12.0, layers=6)
     b.keep = [(None, 9.2, 14.8)]         # the same tab of each short edge that the case grips on the HDMI card
     for n, (x, y) in enumerate(((4.1, 9.3), (8.6, 9.3), (4.1, 14.7), (8.6, 14.7))):
         b.add(f"J{20 + n}", "UFL", x, y, {1: f"GMSL{n}_COAX", 2: "GND"})

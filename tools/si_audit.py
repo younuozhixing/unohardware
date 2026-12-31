@@ -1370,7 +1370,7 @@ def width_table(slug, layers, thickness):
     or None, and whether the width is the fabricator's minimum because the target wants less)."""
     st = Stack(layers, thickness, slug)
     planes = PLANES.get(slug) or {st.names[1]: "", st.names[-2]: ""}
-    idx = {st.names.index(n) for n in planes}
+    idx = {st.names.index(n) for n in planes if n in st.names}     # a plane the stack does not have is not one
     h, er, gap = IMPEDANCE[layers]
     out = []
     for name, _, width in kicad.CLASSES:

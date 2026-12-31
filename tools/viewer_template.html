@@ -1054,6 +1054,8 @@ function renderJlc() {
   const WHAT = {consign: "JLCPCB does not stock it: buy it and send it in (customer-supplied) before the SMT order", short: `stock does not cover ${J.build} boards`, thin: `covers ${J.build} boards; under ${J.thin} orders' worth left`};
   const routedN = J.boards.filter(b => { const r = DATA.routed[b.slug]; return r && r.unrouted !== "" && +r.unrouted === 0; }).length;
   const hdi = J.boards.filter(b => b.hdi);
+  const smallBoards = J.boards.filter(b => !b.hdi && b.small_vias);
+  const hdiNames = hdi.map(b => esc(b.name)).join(", ");
   const SEC = [["status", "Overview"], ["fab", "Bare boards"], ["smt", "SMT assembly"], ["files", "Order files"], ["check", "Before you pay"]];
   const manual = `<a class="badge" style="text-decoration:none" href="../jialichuang/用户手册.pdf" target="_blank" rel="noopener">User manual PDF</a>`;
   const pills = `<div class="fl"><span class="pills" role="tablist">${SEC.map(([k, n]) => `<button role="tab" aria-selected="${k === jlcSel}" class="${k === jlcSel ? "on" : ""}" data-jsec="${k}">${n}</button>`).join("")}</span><span class="spacer"></span>${manual}<button id="jlcprint" title="Print this sheet to send with the order">Print this sheet</button></div>`;
@@ -1084,7 +1086,7 @@ function renderJlc() {
   <div class="card"><h3>Lines that need attention before an SMT order</h3>${att.length ? `<div style="max-height:50vh;overflow:auto"><table><tr><th>Board</th><th>Part</th><th>Ordered as</th><th>LCSC part</th><th class="num">Stock</th><th class="num">Per board</th><th class="num">For ${J.build}</th><th>What to do</th></tr>
    ${att.map(a => `<tr><td>${esc(a.board)}</td><td>${esc(a.part)}</td><td>${esc(a.mpn)}</td><td>${lcscLink(a.lcsc)}</td><td class="num">${a.stock == null ? "—" : (+a.stock).toLocaleString()}</td><td class="num">${a.qty}</td><td class="num">${a.qty * J.build}</td><td><span style="color:var(--warn)">${tr(SUPPLY[a.supply][0])}</span>: ${esc(WHAT[a.supply])}${a.note ? `<div class="mute" style="font-size:11px">${esc(a.note)}</div>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="mute">None: every fitted line is in JLCPCB's stock with at least ${J.thin} orders' worth.</div>`}</div>`;
   const fabRows = J.boards.map(b => `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code>, ${b.size} mm</div></td>
-   <td>${b.layers} layers<div class="mute" style="font-size:11px">${b.hdi ? "HDI, third-order: three laser build-ups" : "standard multilayer"}</div></td>
+   <td>${b.layers} layers<div class="mute" style="font-size:11px">${b.hdi ? "HDI, third-order: three laser build-ups" : "standard multilayer"}</div><div class="mute" style="font-size:11px">${b.hdi ? "Board type: HDI blind/buried" : "Board type: FR-4 standard"}</div></td>
    <td>${b.thickness} mm, ${b.cu_oz} oz<div class="mute" style="font-size:11px">${esc(b.finish)} finish</div></td>
    <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} mm on ${b.drill} mm drill</div></td>
    <td>${fileOf(b, "Gerbers")}</td><td>${rel(b) ? mark(true, "released") : mark(false, "held")}</td></tr>`).join("");
@@ -1098,11 +1100,12 @@ function renderJlc() {
    <div class="mute" style="margin-top:8px;font-size:12px">The stack is <code>model.stackup()</code>, the same one the impedance widths and the release READMEs are computed from: 1 oz (35 µm) copper on every layer, Er 4.2, 1.6 mm or 1.2 mm finished. JLCPCB's own stack-up replaces it, and the impedance widths have to be re-checked against the one chosen.</div></div>
   <div class="card"><h3>Say so on the order</h3><table>
    <tr><td>Surface finish</td><td>ENIG (electroless nickel immersion gold) on every board: they carry 0.4 or 0.5 mm pitch lands, and JLCPCB does not tin boards of six layers or more.</td></tr>
+   <tr><td>Board type</td><td>${hdi.length ? `${hdiNames}: choose <b>HDI blind/buried (HDI 盲埋孔板)</b>, third-order, in the board-type field — not FR-4 standard: the files carry blind/buried vias and JLCPCB returns an order placed as FR-4 standard.` : "No board has blind vias: FR-4 standard multilayer."}${smallBoards.length ? ` ${smallBoards.length} board${smallBoards.length === 1 ? "" : "s"} ${smallBoards.map(b => esc(b.name.replace(/ \(.*/, ""))).join(", ")} carry through vias under 0.3 mm drill in a land of 0.4 mm or less (${smallBoards.map(b => esc(b.name.replace(/ \(.*/, "")) + " " + b.small_vias).join(", ")}): choose the <b>0.15/(0.25/0.3) mm via option, TG155 laminate and four-wire low-resistance via test</b>; JLCPCB surcharges it, and 0.3/0.4 mm vias do not fit the 0.4 mm-pitch DF40 in-pad vias.` : ""}</td></tr>
    <tr><td>HDI</td><td>${hdi.length ? `${hdi.map(b => esc(b.name)).join(" and ")}: <b>third-order</b> HDI. Their blind vias run F.Cu to In3.Cu across three dielectrics, so each is three stacked laser vias, not one mechanical drill.` : "None of the boards is HDI."}</td></tr>
    <tr><td>Via plugging</td><td>On six or more layers JLCPCB plugs vias with resin and caps them by default. Every via inside a pad must be filled and capped; the drill file cannot mark them, so the count is in each via table above.</td></tr>
    <tr><td>Controlled impedance</td><td>Yes, on every board: pair and line widths are computed for the stack above. Pick JLCPCB's closest stack-up and check the widths its calculator gives against the board's.</td></tr>
    <tr><td>Track and space</td><td>0.09 mm on the four multilayer boards, 0.075 mm on the two HDI boards: JLCPCB's published capability. Its EasyEDA preset is stricter (0.102 mm track to track, 0.152 mm pad to track) and flags these boards; order the published 0.09 mm tier and have CAM confirm it.</td></tr>
-   <tr><td>Drill</td><td>0.15 mm is a non-standard, costly drill; every board but the 4-layer card uses it.</td></tr>
+   <tr><td>Drill</td><td>0.15 mm is a non-standard, costly drill; every board uses it (the 4-camera GMSL card was 4 layers and is now 6, with 0.2 mm drills).</td></tr>
    <tr><td>Copper to edge</td><td>0.25 mm or more everywhere, which the DFM check holds.</td></tr>
    <tr><td>Mask colour</td><td>Green, red, yellow, blue or purple: JLCPCB's smallest mask bridge there is 0.10 mm, the width the boards are checked at.</td></tr></table></div>`;
   const awayText = c => [c.thin ? `${c.thin} thin` : "", c.short ? `${c.short} short` : "", c.consign ? `${c.consign} consigned` : ""].filter(Boolean).join("; ") || "every line in stock";
@@ -1131,10 +1134,10 @@ function renderJlc() {
    <tr><td>Release gate</td><td>Each released board passed <code>make release</code>: no open connection, no rule-check error, every differential pair matched or waived, the DFM checks, and no FAIL in <code>make si</code>. The README in its directory records what was checked and what the buyer still has to do.</td></tr>
    <tr><td>Not in any file</td><td>Surface finish, mask colour, copper weight and the panel's own options are chosen on JLCPCB's order form; the sheet above says which choice the board needs.</td></tr></table></div>`;
   const consign = [...new Set(att.filter(a => a.supply === "consign").map(a => `${esc(a.part)} (${esc(a.board)})`))];
-  const hdiNames = hdi.map(b => esc(b.name)).join(", ");
   const checks = [
     ["Upload the bare boards", `${REL.size} of ${J.boards.length} boards are released. Upload each board's <code>_gerbers.zip</code> from the order files tab; a held board waits for its release.`],
     ["Set the build", `Layers, thickness and copper per board from the table: ${J.boards.map(b => `${esc(b.name.replace(/ \(.*/, ""))} ${b.layers}-layer ${b.thickness} mm`).join(", ")}.`],
+    ["Board type and small vias", `${hdi.length ? `${hdiNames}: set <b>HDI blind/buried</b> (third-order), not FR-4 standard.` : "No board is HDI: FR-4 standard multilayer."}${smallBoards.length ? ` ${smallBoards.length} board${smallBoards.length === 1 ? "" : "s"} with vias under 0.3 mm drill in a 0.4 mm or smaller land: take the 0.15/(0.25/0.3) mm via option, TG155 laminate and four-wire low-resistance via test (surcharged).` : ""}`],
     ["Finish and mask", "ENIG (electroless nickel immersion gold), and a mask colour with a 0.10 mm bridge: green, red, yellow, blue or purple. Not black or white."],
     ["Controlled impedance", "Order it, pick JLCPCB's closest stack-up, and check the widths its calculator gives against the board's pair widths in the release README."],
     ["HDI statement", hdi.length ? `${hdiNames}: third-order, stacked laser vias (capture 0.100 mm, frame 0.125 mm) from F.Cu to In3.Cu. Have JLCPCB's engineers confirm the three outer dielectrics are thin enough.` : "No board is HDI; standard multilayer for all six."],

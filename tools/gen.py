@@ -371,7 +371,8 @@ def release_vias(slug):
     path = os.path.join(ROOT, "fab", "release", slug, "README.md")
     if not os.path.exists(path):
         return []
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     m = re.search(r"^## Vias\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
         return []
@@ -381,6 +382,27 @@ def release_vias(slug):
         if len(cells) == 2 and cells[1].isdigit():
             rows.append([cells[0], int(cells[1])])
     return rows
+
+
+def small_via_count(slug):
+    """Through vias of a board that 嘉立创's CAM flags as hard small holes (drill under 0.3 mm, land
+    0.4 mm or less), read out of the release via table and tools/fab_release.py's limits. The order
+    for such a board takes the 0.15/(0.25/0.3) mm via option, a TG155 laminate and the four-wire
+    low-resistance via test (feedback on the first order, 28 Dec 2026)."""
+    import fab_release
+    total = 0
+    for what, n in release_vias(slug):
+        if not what.startswith("through"):
+            continue                                  # blind vias belong to the HDI process
+        m = re.search(r"([\d.]+) mm land, ([\d.]+) mm drill", what)
+        if not m:
+            err(f"{slug}: release via row '{what}' names no land and drill; the small-via count is short")
+            continue
+        land, drill = float(m.group(1)), float(m.group(2))
+        if drill < fab_release.SMALL_VIA_DRILL - fab_release.EPSILON \
+                and land <= fab_release.SMALL_VIA_LAND + fab_release.EPSILON:
+            total += n
+    return total
 
 
 def viewer_jlc(boards):
@@ -409,7 +431,8 @@ def viewer_jlc(boards):
         out.append(dict(
             slug=b.slug, name=b.name, folder=b.folder, layers=b.layers, thickness=PCB[b.slug], size=f"{b.w:g} x {b.h:g}",
             track=track, clearance=clearance, via=kicad.via_min(b.slug, b.layers), drill=drill,
-            hdi=b.slug in kicad.BOARD_RULES, lines=len(lines), placements=sum(r["qty"] for r in lines),
+            hdi=b.slug in kicad.BOARD_RULES, small_vias=small_via_count(b.slug),
+            lines=len(lines), placements=sum(r["qty"] for r in lines),
             sides=sorted({p.side for p in b.parts if p.key != "FID"}),
             basic=sum(1 for r in lines if r["library"] == "Basic"), count=count,
             stack=[[n, r, round(t, 4)] for n, r, t in stackup(b.layers, PCB[b.slug], b.slug)],
