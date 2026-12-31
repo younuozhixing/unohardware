@@ -430,3 +430,48 @@ def test_prices_with_a_bad_cny_cell_stop_with_a_sentence(tmp_path):
     ok = tmp_path / "ok.csv"
     ok.write_text("part,usd,cny,break,source,date,note\n10k 0201,0.001,0.007,1,x,2026-12-27,\n", encoding="utf-8")
     assert str(cost.load(str(ok))["10k 0201"]["cny"]) == "0.007"
+
+
+def test_a_truncated_or_damaged_glb_stops_with_a_sentence(tmp_path):
+    """models3d.read_glb names a file that is too short, not glTF 2, truncated in its JSON or binary
+    chunk, or whose JSON does not parse, instead of raising struct.error or IndexError."""
+    import json as _json
+    import struct
+    import models3d
+    doc = _json.dumps({"asset": {"version": "2.0"}}).encode()
+    doc += b" " * ((4 - len(doc) % 4) % 4)
+    blob = b"\x01\x02\x03\x04"
+    good = (b"glTF" + struct.pack("<II", 2, 0) + struct.pack("<I4s", len(doc), b"JSON") + doc
+            + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
+    path = tmp_path / "m.glb"
+    path.write_bytes(good)
+    d, b = models3d.read_glb(str(path))
+    assert d["asset"]["version"] == "2.0" and b == blob
+    for bad in (good[:10], b"nope" + good[4:], good[:16] + struct.pack("<I4s", 9999, b"JSON") + doc,
+                good[:20] + b"{" + doc[1:], good[:20 + len(doc)] + b"xxxx", good[:-2]):
+        path.write_bytes(bad)
+        with pytest.raises(SystemExit) as stopped:
+            models3d.read_glb(str(path))
+        assert "m.glb" in str(stopped.value)
+
+
+def test_an_stl_with_a_non_numeric_vertex_is_not_an_stl(tmp_path):
+    import models3d
+    stl = tmp_path / "a.stl"
+    stl.write_text("solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 one 0\nendloop\nendfacet\nendsolid\n")
+    with pytest.raises(SystemExit) as stopped:
+        models3d.stl_triangles(str(stl))
+    assert "not an ASCII STL file" in str(stopped.value)
+
+
+def test_a_missing_or_damaged_translation_table_is_named(tmp_path):
+    import viewer_zh
+    with pytest.raises(ValueError, match="nope.json"):
+        viewer_zh.load_table(str(tmp_path / "nope.json"))
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json")
+    with pytest.raises(ValueError, match="bad.json"):
+        viewer_zh.load_table(str(bad))
+    bad.write_text("[1, 2]")
+    with pytest.raises(ValueError, match="not a JSON object"):
+        viewer_zh.load_table(str(bad))

@@ -44,19 +44,26 @@ WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
 def read_glb(path):
-    """A binary glTF file as (json, binary chunk)."""
-    data = open(path, "rb").read()
+    """A binary glTF file as (json, binary chunk). A file that is truncated, not glTF 2, or whose
+    JSON does not parse stops with a sentence naming the file."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) < 20:
+        raise SystemExit(f"{path}: too short for a glTF 2 binary file")
     magic, version, _ = struct.unpack("<4sII", data[:12])
     if magic != b"glTF" or version != 2:
         raise SystemExit(f"{path}: not a glTF 2 binary file")
     n, kind = struct.unpack("<I4s", data[12:20])
-    if kind != b"JSON":
-        raise SystemExit(f"{path}: the first chunk is not JSON")
-    doc = json.loads(data[20:20 + n])
+    if kind != b"JSON" or 20 + n + 8 > len(data):
+        raise SystemExit(f"{path}: the first chunk is not JSON, or the file is truncated")
+    try:
+        doc = json.loads(data[20:20 + n])
+    except ValueError as e:
+        raise SystemExit(f"{path}: the glTF JSON does not parse: {e}") from None
     at = 20 + n
     m, kind = struct.unpack("<I4s", data[at:at + 8])
-    if kind != b"BIN\0":
-        raise SystemExit(f"{path}: no binary chunk")
+    if kind != b"BIN\0" or at + 8 + m > len(data):
+        raise SystemExit(f"{path}: no binary chunk, or the file is truncated")
     return doc, data[at + 8:at + 8 + m]
 
 
@@ -134,12 +141,17 @@ def board_triangles(path):
 
 
 def stl_triangles(path):
-    """Points and triangles of an ASCII STL file."""
-    text = open(path).read()
+    """Points and triangles of an ASCII STL file. A vertex that is not three numbers is not an
+    ASCII STL file either."""
+    with open(path, errors="replace") as f:
+        text = f.read()
     nums = re.findall(r"vertex\s+(\S+)\s+(\S+)\s+(\S+)", text)
     if not nums or len(nums) % 3:
         raise SystemExit(f"{path}: not an ASCII STL file")
-    pts = np.array(nums, float)
+    try:
+        pts = np.array(nums, float)
+    except ValueError:
+        raise SystemExit(f"{path}: not an ASCII STL file (a vertex is not a number)") from None
     return pts, np.arange(len(pts)).reshape(-1, 3)
 
 

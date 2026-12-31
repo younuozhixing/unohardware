@@ -235,8 +235,15 @@ DATA_PATHS = [
 
 
 def load_table(path=TABLE_PATH):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
+    """The Chinese translation table. A missing or malformed file stops with a sentence naming it."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            table = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ValueError(f"viewer_zh: the translation table {os.path.basename(path)} cannot be read: {e}") from None
+    if not isinstance(table, dict):
+        raise ValueError(f"viewer_zh: the translation table {os.path.basename(path)} is not a JSON object")
+    return table
 
 
 def _path_re(pattern):

@@ -241,8 +241,11 @@ def main():
     if unknown:
         raise SystemExit(f"unknown board {', '.join(unknown)}; choose from {', '.join(BOARDS)}")
     for slug in names:
-        d = board(slug)                           # one KiCad load per board
-        out = write_data(slug, d)
+        try:
+            d = board(slug)                       # one KiCad load per board
+            out = write_data(slug, d)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"layout: {e}") from None
         print(f"{os.path.relpath(out, ROOT)}: {os.path.getsize(out) // 1024} kB, {len(d['cu'])} copper layers, "
               f"{sum(len(c['t']) // 5 for c in d['cu'])} tracks, {sum(len(c['v']) for c in d['cu'])} vias, "
               f"{sum(len(c['p']) // 7 for c in d['cu'])} pads, {sum(len(c['z']) for c in d['cu'])} pours")
