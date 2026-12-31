@@ -283,13 +283,23 @@ def lceda_verdicts():
         routed = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
         if not (os.path.exists(report) and os.path.exists(routed)):
             continue
-        rep = json.load(open(report))
+        try:
+            with open(report, encoding="utf-8") as f:
+                rep = json.load(f)
+        except (OSError, ValueError) as e:
+            err(f"lceda report {slug}: {e}; the EasyEDA check is not counted")
+            continue
+        if not isinstance(rep, dict):
+            err(f"lceda report {slug}: not a JSON object; the EasyEDA check is not counted")
+            continue
         want = rep.get("source_sha256")
         if want:
-            current = hashlib.sha256(open(routed, "rb").read()).hexdigest() == want
+            with open(routed, "rb") as f:
+                current = hashlib.sha256(f.read()).hexdigest() == want
         else:
             current = os.path.getmtime(report) + 2 >= os.path.getmtime(routed)
-        out[slug] = (rep.get("verdict", ""), current, rep.get("reasons", []))
+        reasons = rep.get("reasons", [])
+        out[slug] = (rep.get("verdict", ""), current, reasons if isinstance(reasons, list) else [])
     return out
 
 
@@ -300,8 +310,11 @@ def release_manifest(slug):
     if not (os.path.exists(route) and os.path.exists(path)):
         return None
     try:
-        record = json.load(open(path, encoding="utf-8"))
-        if record.get("source_sha256") != hashlib.sha256(open(route, "rb").read()).hexdigest():
+        with open(path, encoding="utf-8") as f:
+            record = json.load(f)
+        with open(route, "rb") as f:
+            current = hashlib.sha256(f.read()).hexdigest()
+        if not isinstance(record, dict) or record.get("source_sha256") != current:
             return None
         return record
     except (OSError, ValueError, TypeError):
@@ -318,22 +331,39 @@ def viewer_manufacturing(data):
     jlc = data["jlc"]
     slugs = [b["slug"] for b in jlc["boards"]]
     released = current_releases(slugs)
-    routed_open = sum(int(r["unrouted"]) for r in data.get("routed", {}).values()
-                      if r.get("unrouted", "") not in ("", None))
-    drc = sum(int(b.get("violations") or 0) for b in data.get("status", {}).values())
+    routed_open, drc = 0, 0
+    for slug, r in (data.get("routed") or {}).items():
+        v = r.get("unrouted", "") if isinstance(r, dict) else ""
+        if v in ("", None):
+            continue
+        try:
+            routed_open += int(v)
+        except (TypeError, ValueError):
+            err(f"routed status of {slug}: unrouted '{v}' is not a number")
+    for slug, b in (data.get("status") or {}).items():
+        try:
+            drc += int((b or {}).get("violations") or 0)
+        except (TypeError, ValueError):
+            err(f"status of {slug}: violations '{(b or {}).get('violations')}' is not a number")
     si = data.get("issues", {}).get("si", {}).get("total", {})
     attention = [a for b in jlc["boards"] for a in b.get("attention", [])]
     hard_supply = [a for a in attention if a.get("supply") in ("short", "consign")]
     bom_risk = sum(1 for b in data.get("bom", {}).get("boards", {}).values()
                    for row in b if row.get("risk") and not row.get("dnp"))
     stock_rows = [r for r in lcscmod.load().values() if r.get("date") and r.get("supply") != "consign"]
-    dates = [datetime.date.fromisoformat(r["date"]) for r in stock_rows]
+    dates = []
+    for r in stock_rows:
+        try:
+            dates.append(datetime.date.fromisoformat(r["date"]))
+        except (TypeError, ValueError):
+            err(f"lcsc.csv: stock date '{r['date']}' of {r.get('part', '?')} is not YYYY-MM-DD")
     stock_age = (datetime.date.today() - min(dates)).days if dates else None
     source_hashes = {}
     for slug in slugs:
         route = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
         if os.path.exists(route):
-            source_hashes[slug] = hashlib.sha256(open(route, "rb").read()).hexdigest()
+            with open(route, "rb") as f:
+                source_hashes[slug] = hashlib.sha256(f.read()).hexdigest()
     bare_ready = len(released) == len(slugs) and routed_open == 0 and drc == 0 and not si.get("fail")
     assembly_ready = bare_ready and not hard_supply and not bom_risk
     blockers = []
@@ -371,8 +401,12 @@ def release_vias(slug):
     path = os.path.join(ROOT, "fab", "release", slug, "README.md")
     if not os.path.exists(path):
         return []
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        err(f"{slug}: release README cannot be read ({e}); its via table is not counted")
+        return []
     m = re.search(r"^## Vias\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
     if not m:
         return []
@@ -395,10 +429,11 @@ def small_via_count(slug):
         if not what.startswith("through"):
             continue                                  # blind vias belong to the HDI process
         m = re.search(r"([\d.]+) mm land, ([\d.]+) mm drill", what)
-        if not m:
+        try:
+            land, drill = float(m.group(1)), float(m.group(2))
+        except (AttributeError, ValueError):
             err(f"{slug}: release via row '{what}' names no land and drill; the small-via count is short")
             continue
-        land, drill = float(m.group(1)), float(m.group(2))
         if drill < fab_release.SMALL_VIA_DRILL - fab_release.EPSILON \
                 and land <= fab_release.SMALL_VIA_LAND + fab_release.EPSILON:
             total += n
@@ -424,8 +459,12 @@ def viewer_jlc(boards):
                            ("Release provenance", f"fab/release/{b.slug}/release_manifest.json")):
             full = os.path.join(ROOT, path)
             if os.path.exists(full):
-                import hashlib
-                blob = open(full, "rb").read()
+                try:
+                    with open(full, "rb") as f:
+                        blob = f.read()
+                except OSError as e:
+                    err(f"{b.slug}: {path} cannot be read ({e}); it is not listed for the order")
+                    continue
                 files.append(dict(what=what, path=path, kb=round(max(len(blob), 1) / 1024, 2),
                                   sha=hashlib.sha256(blob).hexdigest()))
         out.append(dict(

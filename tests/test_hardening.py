@@ -243,3 +243,147 @@ def test_small_via_count_reads_the_limits_and_says_what_it_cannot_read(tmp_path,
     finally:
         model.errors[:] = keep
     assert fab_release.SMALL_VIA_DRILL == 0.3 and fab_release.SMALL_VIA_LAND == 0.4
+
+
+# ---- readers of generated files: a damaged report, table or status cell is a sentence, not a traceback --
+
+def test_a_damaged_easyeda_report_is_reported_not_a_traceback(tmp_path, monkeypatch):
+    """gen.lceda_verdicts reads reports the editor wrote; a truncated or non-object one is named in
+    errors and left out, and a report whose reasons are not a list still counts with no reasons."""
+    import gen
+    import model
+    (tmp_path / "lceda_report").mkdir()
+    (tmp_path / "routed").mkdir()
+    (tmp_path / "routed" / "uno_capture.kicad_pcb").write_text("(kicad_pcb)")
+    report = tmp_path / "lceda_report" / "uno_capture.json"
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        report.write_text("{not json")
+        assert gen.lceda_verdicts() == {}
+        assert any("lceda report uno_capture" in e for e in model.errors)
+        model.errors.clear()
+        report.write_text("[1, 2]")
+        assert gen.lceda_verdicts() == {}
+        assert any("not a JSON object" in e for e in model.errors)
+        model.errors.clear()
+        report.write_text('{"verdict": "AGREES", "reasons": "x"}')
+        out = gen.lceda_verdicts()
+        assert out["uno_capture"][0] == "AGREES" and out["uno_capture"][2] == []
+        assert not model.errors
+    finally:
+        model.errors[:] = keep
+
+
+def test_a_damaged_release_manifest_is_not_a_release(tmp_path, monkeypatch):
+    """A provenance record that is valid JSON but not an object (a list, a number) is not a release."""
+    import gen
+    rel = tmp_path / "fab" / "release" / "uno_x"
+    rel.mkdir(parents=True)
+    (tmp_path / "routed").mkdir()
+    (tmp_path / "routed" / "uno_x.kicad_pcb").write_text("(kicad_pcb)")
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    for bad in ("[1]", "7", '"x"', "null"):
+        (rel / "release_manifest.json").write_text(bad)
+        assert gen.release_manifest("uno_x") is None, bad
+        assert gen.current_releases(["uno_x"]) == set(), bad
+
+
+def test_the_manufacturing_summary_survives_a_bad_status_cell(tmp_path, monkeypatch):
+    """viewer_manufacturing adds up status.csv and the stock dates. A cell that is not a number or a
+    date is named in errors and counted as zero rather than stopping the viewer build."""
+    import gen
+    import model
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    monkeypatch.setattr(gen.lcscmod, "load", lambda: {
+        "X": {"part": "X", "date": "2026-13-45", "supply": "stock"},
+        "Z": {"part": "Z", "date": "2026-12-27", "supply": "stock"}})
+    data = {"jlc": {"boards": [{"slug": "uno_x"}], "date": ""},
+            "routed": {"uno_x": {"unrouted": "many"}, "uno_y": {"unrouted": ""}},
+            "status": {"uno_x": {"violations": "n/a"}},
+            "issues": {"si": {"total": {"fail": 0, "warn": 0}}}, "bom": {"boards": {}}}
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        m = gen.viewer_manufacturing(data)
+        assert m["routed_open"] == 0 and m["drc_violations"] == 0
+        assert m["stock_age_days"] is not None and m["stock_age_days"] >= 0     # the one good date is used
+        assert any("many" in e and "uno_x" in e for e in model.errors)
+        assert any("n/a" in e and "uno_x" in e for e in model.errors)
+        assert any("2026-13-45" in e for e in model.errors)
+    finally:
+        model.errors[:] = keep
+
+
+def test_a_release_via_row_with_no_numbers_is_reported(tmp_path, monkeypatch):
+    """A through row whose land or drill reads '1..2' is not a float: the row is named and skipped,
+    the sound rows still count."""
+    import gen
+    import model
+    rel = tmp_path / "fab" / "release" / "uno_x"
+    rel.mkdir(parents=True)
+    (rel / "README.md").write_text(
+        "# x\n\n## Vias\n\n| Kind | Count |\n|---|---|\n"
+        "| through, 1..2 mm land, 0.15 mm drill | 4 |\n"
+        "| through, 0.25 mm land, 0.15 mm drill | 3 |\n")
+    monkeypatch.setattr(gen, "ROOT", str(tmp_path))
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        assert gen.small_via_count("uno_x") == 3
+        assert any("1..2" in e and "uno_x" in e for e in model.errors)
+    finally:
+        model.errors[:] = keep
+
+
+def test_lcsc_load_reports_a_bad_stock_cell(tmp_path, monkeypatch):
+    """tools/lcsc.csv is edited by hand as well as by make lcsc; a stock cell that is not a whole
+    number is named and read as no stock instead of stopping every BOM that loads the table."""
+    import lcsc
+    import model
+    table = tmp_path / "lcsc.csv"
+    table.write_text("part,mpn,lcsc,library,stock,date,supply,note\n"
+                     "X,y,C1,Basic,lots,2026-12-27,stock,\n"
+                     "Z,w,C2,Basic,120,2026-12-27,stock,\n", encoding="utf-8")
+    monkeypatch.setattr(lcsc, "TABLE", str(table))
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        rows = lcsc.load()
+        assert rows["X"]["stock"] is None and rows["Z"]["stock"] == 120
+        assert any("lots" in e and "X" in e for e in model.errors)
+    finally:
+        model.errors[:] = keep
+
+
+def test_the_viewer_tabs_survive_partial_data(tmp_path):
+    """The JLC, Downloads, Open issues and Overview views read DATA that a half-written generation
+    could leave without boards, sections or lists; they default the missing parts instead of throwing,
+    and the live status.csv reader ignores a row that is not the status table."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    for piece in ('if (!J || !Array.isArray(J.boards))',
+                  'Array.isArray(J.boards) ? J.boards.filter(b => b && typeof b === "object") : []',
+                  'const cnt = b => Object.assign({stock: 0, thin: 0, short: 0, consign: 0}, b && b.count);',
+                  'const secsOf = c => (Array.isArray(c.sections) ? c.sections : []).filter(s => s && typeof s === "object");',
+                  'const pinList = (Array.isArray(I.open_pins) ? I.open_pins : []).filter(p => p && Array.isArray(p.reasons)'
+                  ' && p.reasons.length)',
+                  'ext = (Array.isArray(I.external) ? I.external : []).filter(x => x && typeof x === "object")',
+                  'if (!head.includes("board") || !head.includes("unrouted")) return;',
+                  'if (c.length < head.length) return;'):
+        assert piece in page, piece
+    fn = page[page.index("const fmtKb = kb =>"):page.index("function fileShort(f)")]
+    tot = page[page.index("function jlcTotals() {"):page.index("function renderJlc() {")]
+    js = tmp_path / "guards.js"
+    js.write_text("const assert = require('assert');\nlet DATA = {};\n" + fn + "\n" + tot + r'''
+assert.strictEqual(fmtKb(0), "1.0 KB"); assert.strictEqual(fmtKb(2048), "2.00 MB"); assert.strictEqual(fmtKb(20480), "20.0 MB");
+assert.strictEqual(fmtKb("x"), "—"); assert.strictEqual(fmtKb(undefined), "—"); assert.strictEqual(fmtKb(NaN), "—");
+assert.deepStrictEqual(jlcTotals(), {lines: 0, ok: 0, thin: 0, short: 0, consign: 0, basic: 0});
+DATA = {jlc: {boards: [null, {lines: 3, basic: 1, count: {stock: 2, thin: 1}}, {lines: 2, basic: 2}]}};
+assert.deepStrictEqual(jlcTotals(), {lines: 5, ok: 3, thin: 1, short: 0, consign: 0, basic: 3});
+''', encoding="utf-8")
+    import subprocess
+    if shutil.which("node") is None:
+        pytest.skip("needs Node.js")
+    run = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr

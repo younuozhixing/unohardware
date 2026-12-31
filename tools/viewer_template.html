@@ -1037,13 +1037,13 @@ function copyText(text) {
   return Promise.resolve(legacy());
 }
 const SUPPLY = {stock: ["in stock", "var(--good)"], thin: ["thin", "var(--warn)"], short: ["short", "var(--warn)"], consign: ["consigned", "var(--warn)"]};
-function supplyCell(r) { if (!r.supply) return "—"; const n = r.stock == null ? "—" : (+r.stock).toLocaleString();
-  return r.supply === "stock" ? n : `<span style="color:var(--warn)" title="${esc(r.supply_note || r.note || "")}">${n}<div style="font-size:11px">${tr(SUPPLY[r.supply][0])}</div></span>`; }
-function jlcTotals() { const B = (DATA.jlc || {boards: []}).boards, sum = k => B.reduce((s, b) => s + b.count[k], 0);
-  return {lines: B.reduce((s, b) => s + b.lines, 0), ok: sum("stock") + sum("thin"), thin: sum("thin"), short: sum("short"), consign: sum("consign"), basic: B.reduce((s, b) => s + b.basic, 0)}; }
+function supplyCell(r) { if (!r.supply) return "—"; const n = r.stock == null ? "—" : (+r.stock).toLocaleString(), s = SUPPLY[r.supply] || [String(r.supply), "var(--warn)"];
+  return r.supply === "stock" ? n : `<span style="color:var(--warn)" title="${esc(r.supply_note || r.note || "")}">${n}<div style="font-size:11px">${tr(s[0])}</div></span>`; }
+function jlcTotals() { const J = DATA.jlc || {}, B = Array.isArray(J.boards) ? J.boards.filter(b => b && typeof b === "object") : [], sum = k => B.reduce((s, b) => s + (+(b.count && b.count[k]) || 0), 0);
+  return {lines: B.reduce((s, b) => s + (+b.lines || 0), 0), ok: sum("stock") + sum("thin"), thin: sum("thin"), short: sum("short"), consign: sum("consign"), basic: B.reduce((s, b) => s + (+b.basic || 0), 0)}; }
 function renderJlc() {
   const J = DATA.jlc;
-  if (!J) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>JLCPCB order</h2><div class="mute">No order data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
+  if (!J || !Array.isArray(J.boards)) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>JLCPCB order</h2><div class="mute">No order data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   const NAMES = Object.fromEntries(J.boards.map(b => [b.slug, b.name.replace(/ \(.*/, "")]));
   const REL = new Set(DATA.released || []), T = jlcTotals(), mark = (ok, text) => `<span style="color:var(--${ok ? "good" : "warn"})">${ok ? "✓" : "!"} ${text}</span>`;
   const rel = b => REL.has(b.slug);
@@ -1068,7 +1068,8 @@ function renderJlc() {
    <div class="tile"><div class="l">Basic / Extended library</div><div class="v">${T.basic} / ${T.lines - T.basic - T.consign}</div><div class="n">an Extended line carries JLCPCB's loading fee</div></div>
    <div class="tile"><div class="l">Stock read</div><div class="v" style="font-size:20px">${esc(J.date || "never")}</div><div class="n"><code>make lcsc</code> reads it again</div></div>
   </div>`;
-  const rows = J.boards.map(b => { const rt = DATA.routed[b.slug], open = rt && rt.unrouted !== "" ? +rt.unrouted : null, c = b.count, away = c.consign + c.short;
+  const cnt = b => Object.assign({stock: 0, thin: 0, short: 0, consign: 0}, b && b.count);
+  const rows = J.boards.map(b => { const rt = (DATA.routed || {})[b.slug], open = rt && rt.unrouted !== "" ? +rt.unrouted : null, c = cnt(b), away = c.consign + c.short;
     return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code>, ${esc(b.size)} mm</div></td>
      <td>${b.layers} layers, ${b.thickness} mm<div class="mute" style="font-size:11px">${b.hdi ? "HDI service: blind vias" : "multilayer service"}</div></td>
      <td>${b.track} / ${b.clearance} mm<div class="mute" style="font-size:11px">via ${b.via} on ${b.drill} mm drill</div></td>
@@ -1079,7 +1080,7 @@ function renderJlc() {
      <td>${fileOf(b, "SMT BOM")}<br>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
   const status = `${tiles}
   <div class="card"><h3>What can be ordered today</h3><table><tr><th>Stack</th><th>Boards</th><th>State</th></tr>
-   ${(J.stacks || []).map(k => `<tr><td><b>${esc(k.name)}</b></td><td>${k.boards.map(s => `<span style="color:var(--${REL.has(s) ? "good" : "warn"})">${REL.has(s) ? "✓" : "!"} ${esc(NAMES[s] || s)}</span>`).join(" &nbsp; ")}</td><td>${k.missing.length ? mark(false, `waits for ${k.missing.map(s => esc(NAMES[s] || s)).join(", ")}`) : mark(true, "every board released")}</td></tr>`).join("")}</table>
+   ${(J.stacks || []).filter(k => k && typeof k === "object").map(k => { const kb = Array.isArray(k.boards) ? k.boards : [], km = Array.isArray(k.missing) ? k.missing : []; return `<tr><td><b>${esc(k.name)}</b></td><td>${kb.map(s => `<span style="color:var(--${REL.has(s) ? "good" : "warn"})">${REL.has(s) ? "✓" : "!"} ${esc(NAMES[s] || s)}</span>`).join(" &nbsp; ")}</td><td>${km.length ? mark(false, `waits for ${km.map(s => esc(NAMES[s] || s)).join(", ")}`) : mark(true, "every board released")}</td></tr>`; }).join("")}</table>
    <div class="mute" style="margin-top:8px;font-size:12px">A stack is the capture board, the compute board, the module frame and one adapter card. Twelve cameras without the 12-camera card: three stacks on the 4-camera cards, GMSL2, MIPI or a mix; one stack takes one card.</div></div>
   <div class="card"><h3>Board by board</h3><div style="overflow:auto"><table><tr><th>Board</th><th>Build</th><th>Track / space</th><th>Routing</th><th>Bare board</th><th>EasyEDA check</th><th>Parts at JLCPCB</th><th>SMT order files</th></tr>${rows}</table></div>
    <div class="mute" style="margin-top:8px;font-size:12px">Revision ${esc(DATA.revision || "")}. The limits are JLCPCB's published capability the boards are generated to (<code>tools/kicad.py</code>, <code>tools/fab_release.py</code>). A released board's directory also holds its gerbers and drill files zipped, the stack-up, and the BOM and placement files written from the routed board.</div></div>
@@ -1109,9 +1110,9 @@ function renderJlc() {
    <tr><td>Copper to edge</td><td>0.25 mm or more everywhere, which the DFM check holds.</td></tr>
    <tr><td>Mask colour</td><td>Green, red, yellow, blue or purple: JLCPCB's smallest mask bridge there is 0.10 mm, the width the boards are checked at.</td></tr></table></div>`;
   const awayText = c => [c.thin ? `${c.thin} thin` : "", c.short ? `${c.short} short` : "", c.consign ? `${c.consign} consigned` : ""].filter(Boolean).join("; ") || "every line in stock";
-  const smtRows = J.boards.map(b => { const c = b.count, away = c.short + c.consign;
+  const smtRows = J.boards.map(b => { const c = cnt(b), away = c.short + c.consign, sides = Array.isArray(b.sides) ? b.sides : [];
     return `<tr><td><b>${esc(b.name)}</b><div class="mute" style="font-size:11px"><code>${esc(b.slug)}</code></div></td>
-     <td class="num">${b.lines}</td><td class="num">${b.placements}</td><td>${tr(b.sides.length === 2 ? "both sides" : b.sides[0] + " side")}</td>
+     <td class="num">${b.lines}</td><td class="num">${b.placements}</td><td>${tr(sides.length === 2 ? "both sides" : (sides[0] || "—") + " side")}</td>
      <td>${b.basic} Basic<div class="mute" style="font-size:11px">${b.lines - b.basic - c.consign} Extended</div></td>
      <td>${mark(!away, `${c.stock + c.thin} of ${b.lines} in stock`)}<div class="mute" style="font-size:11px">${awayText(c)}</div></td>
      <td>${fileOf(b, "SMT BOM")}<div style="height:4px"></div>${fileOf(b, "SMT placement file")}</td></tr>`; }).join("");
@@ -1242,9 +1243,9 @@ function renderHome() {
     <div class="tile" data-go-jlc style="cursor:pointer"><div class="l">Parts in JLCPCB's stock</div><div class="v">${jlcTotals().ok} / ${jlcTotals().lines}</div><div class="n">fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab</div></div>
     <div class="tile" data-go-preflight style="cursor:pointer;border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--panel2))"><div class="l">${tr("Manufacturing readiness")}</div><div class="v">${(DATA.released || []).length} / ${B.length}</div><div class="n">${tr("open the CAM handoff and first-article checklist")}</div></div>
     <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
-    <div class="tile" data-go-files style="cursor:pointer"><div class="l">Files for download</div><div class="v">${(DATA.files || []).reduce((a, c) => a + c.sections.reduce((b, s) => b + s.files.length, 0), 0)}</div><div class="n">STEP · DXF · Schematics · Gerber · KiCad · STL · Documents, one place</div></div>
+    <div class="tile" data-go-files style="cursor:pointer"><div class="l">Files for download</div><div class="v">${(DATA.files || []).reduce((a, c) => a + (Array.isArray(c.sections) ? c.sections : []).reduce((b, s) => b + (Array.isArray(s.files) ? s.files.length : 0), 0), 0)}</div><div class="n">STEP · DXF · Schematics · Gerber · KiCad · STL · Documents, one place</div></div>
     <div class="tile" data-go-docs style="cursor:pointer"><div class="l">Review docs</div><div class="v">${(DATA.docs || []).length}</div><div class="n">Production gap list · First-article plan · EMC pre-test plan, readable here</div></div>
-    ${DATA.issues ? `<div class="tile" data-go-issues style="cursor:pointer"><div class="l">Open issues</div><div class="v">${DATA.issues.si.total.warn}</div><div class="n">SI audit WARN, ${DATA.issues.open_pins.reduce((s, p) => s + p.n, 0)} pins open by decision, ${DATA.issues.external.length} external items — all in one place</div></div>` : ""}
+    ${DATA.issues ? `<div class="tile" data-go-issues style="cursor:pointer"><div class="l">Open issues</div><div class="v">${((DATA.issues.si || {}).total || {}).warn || 0}</div><div class="n">SI audit WARN, ${(DATA.issues.open_pins || []).reduce((s, p) => s + (+(p && p.n) || 0), 0)} pins open by decision, ${(DATA.issues.external || []).length} external items — all in one place</div></div>` : ""}
     ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">¥${(+DATA.cost.systems[2].total_cny).toLocaleString("en-US", {maximumFractionDigits: 0})}</div><div class="n">electronics at the distributor list, $${(+DATA.cost.systems[2].total).toFixed(0)} at ¥7.2/$; not a quote</div></div>` : ""}
    </div>
    <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? tr("stale") : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
@@ -1857,7 +1858,7 @@ function renderSch() {
 // ---------------------------------------------------------------- Downloads: every file, one place
 let fileCat = (DATA.files || []).some(c => c.id === H.get("cat")) ? H.get("cat") : "all", fileQuery = "";
 let docSel = (DATA.docs || []).some(d => d.id === H.get("doc")) ? H.get("doc") : null;
-const fmtKb = kb => kb >= 1024 ? (kb / 1024).toFixed(kb >= 10240 ? 1 : 2) + " MB" : Math.max(kb, 1).toFixed(kb < 10 ? 1 : 0) + " KB";
+const fmtKb = kb => { const n = +kb; if (!Number.isFinite(n)) return "—"; return n >= 1024 ? (n / 1024).toFixed(n >= 10240 ? 1 : 2) + " MB" : Math.max(n, 1).toFixed(n < 10 ? 1 : 0) + " KB"; };
 function fileShort(f) {                       // the chip's label: a short name for what the file is
   const name = (f.path || "").split("/").pop();
   const w = f.what || "";
@@ -1873,15 +1874,16 @@ function fileChip(f) {
   return `<a class="fchip" href="../${encPath(f.path || "")}" download="${esc(name)}" data-fq="${esc(q)}" title="${esc(tip)}"><span class="fkind" data-k="${esc(kind)}">${esc(kind)}</span><span class="flabel">${esc(fileShort(f))}</span></a>`;
 }
 function renderFiles() {
-  const F = DATA.files || [];
+  const F = (Array.isArray(DATA.files) ? DATA.files : []).filter(c => c && typeof c === "object");
   if (!F.length) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Downloads</h2><div class="mute">No file list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   if (fileCat !== "all" && !F.some(c => c.id === fileCat)) fileCat = "all";
-  const catCount = c => c.sections.reduce((a, s) => a + s.files.length, 0);
-  const catSize = c => c.sections.reduce((a, s) => a + s.files.reduce((u, f) => u + (+f.kb || 0), 0), 0);
+  const secsOf = c => (Array.isArray(c.sections) ? c.sections : []).filter(s => s && typeof s === "object");
+  const catCount = c => secsOf(c).reduce((a, s) => a + (Array.isArray(s.files) ? s.files.length : 0), 0);
+  const catSize = c => secsOf(c).reduce((a, s) => a + (Array.isArray(s.files) ? s.files : []).reduce((u, f) => u + (+(f && f.kb) || 0), 0), 0);
   const all = F.reduce((a, c) => a + catCount(c), 0), allKb = F.reduce((a, c) => a + catSize(c), 0);
   const catN = id => F.reduce((a, c) => a + (c.id === id ? catCount(c) : 0), 0);
   const section = s => {
-    const files = s.files || [];
+    const files = (Array.isArray(s.files) ? s.files : []).filter(f => f && typeof f === "object");
     const sheets = files.filter(f => /^Sheet: /.test(f.what || ""));
     const primary = files.filter(f => !/^Sheet: /.test(f.what || ""));
     const nsch = sheets.filter(f => /\.kicad_sch$/.test(f.path || "")).length;
@@ -1894,7 +1896,7 @@ function renderFiles() {
   const cards = F.map(c => `<div class="card" data-fcard="${esc(c.id)}"${fileCat !== "all" && fileCat !== c.id ? ' hidden' : ''}>
    <h3>${esc(c.title)} <span class="mute" style="text-transform:none;letter-spacing:0;font-weight:500">· ${catCount(c)} files · ${fmtKb(catSize(c))}</span></h3>
    <div class="mute" style="margin-bottom:10px;font-size:12px;max-width:110ch">${esc(c.note || "")}</div>
-   <div class="dlgrid">${c.sections.map(section).join("")}</div></div>`).join("");
+   <div class="dlgrid">${secsOf(c).map(section).join("")}</div></div>`).join("");
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
     <div class="tile"><div class="l">Files, one place</div><div class="v">${all}</div><div class="n">${F.length} groups; click a chip to download, hover for the path and size</div></div>
@@ -1967,14 +1969,18 @@ function renderDocs() {
 function renderIssues() {
   const I = DATA.issues;
   if (!I) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Open issues</h2><div class="mute">No issue list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
-  const S = I.si, J = DATA.jlc || {boards: []}, REL = new Set(DATA.released || []);
+  const S = Object.assign({total: {}, boards: [], kinds: []}, I.si && typeof I.si === "object" ? I.si : {});
+  S.total = S.total && typeof S.total === "object" ? S.total : {}; S.boards = Array.isArray(S.boards) ? S.boards.filter(b => b && typeof b === "object") : []; S.kinds = Array.isArray(S.kinds) ? S.kinds.filter(k => k && typeof k === "object") : [];
+  const pinList = (Array.isArray(I.open_pins) ? I.open_pins : []).filter(p => p && Array.isArray(p.reasons) && p.reasons.length), ext = (Array.isArray(I.external) ? I.external : []).filter(x => x && typeof x === "object");
+  const J = Object.assign({boards: []}, DATA.jlc || {}); if (!Array.isArray(J.boards)) J.boards = [];
+  const REL = new Set(DATA.released || []);
   const COL = {uno_capture: "Capture", uno_compute: "Compute", uno_som: "Frame", uno_adp_gmsl: "GMSL", uno_adp_gmsl12: "GMSL-12", uno_adp_hdmi: "HDMI"};
   const col = s => COL[s] || s;
   const jar = []; J.boards.forEach(b => (b.attention || []).forEach(a => jar.push(Object.assign({board: b.name.replace(/ \(.*/, "")}, a))));
   const away = jar.filter(a => a.supply === "consign" || a.supply === "short").sort((a, b) => ["consign", "short"].indexOf(a.supply) - ["consign", "short"].indexOf(b.supply));
   const consign = away.filter(a => a.supply === "consign").length, short = away.filter(a => a.supply === "short").length;
   const WHAT = {consign: "JLCPCB does not stock it: buy it and send it in (customer-supplied) before the SMT order", short: `stock does not cover ${J.build} boards`, thin: `covers ${J.build} boards; under ${J.thin} orders' worth left`};
-  const pinsN = I.open_pins.reduce((s, p) => s + p.n, 0);
+  const pinsN = pinList.reduce((s, p) => s + (+p.n || 0), 0);
   const routedN = J.boards.filter(b => { const r = DATA.routed[b.slug]; return r && r.unrouted !== "" && +r.unrouted === 0; }).length;
   const openN = Object.values(DATA.routed || {}).reduce((s, r) => s + (r.unrouted === "" ? 0 : +r.unrouted || 0), 0);
   const drc = Object.values(DATA.status || {}).reduce((s, b) => s + (+b.violations || 0), 0);
@@ -1983,7 +1989,7 @@ function renderIssues() {
    <div class="tile"><div class="l">Connections open / rule check</div><div class="v" style="color:var(--${openN + drc ? "warn" : "good"})">${openN} / ${drc}</div><div class="n">${routedN} of ${J.boards.length} boards fully routed; ${REL.size} of ${J.boards.length} released, ${openN} open connections, ${drc} rule-check errors</div></div>
    <div class="tile"><div class="l">Parts to settle at JLCPCB</div><div class="v" style="color:var(--${away.length ? "warn" : "good"})">${away.length}</div><div class="n">${consign} consigned, ${short} short for ${J.build} boards; stock read ${esc(J.date || "never")}</div></div>
    <div class="tile"><div class="l">Pins left open, by decision</div><div class="v">${pinsN}</div><div class="n">each carries its reason in open_pins.csv</div></div>
-   <div class="tile"><div class="l">Outside this repository</div><div class="v">${I.external.length}</div><div class="n">a fabricator's answer, a bench measurement or a person's review</div></div>
+   <div class="tile"><div class="l">Outside this repository</div><div class="v">${ext.length}</div><div class="n">a fabricator's answer, a bench measurement or a person's review</div></div>
   </div>`;
   const kb = Object.fromEntries(S.boards.map(b => [b.slug, b.kinds || {}]));
   const sigTable = S.kinds.length ? `<div style="overflow:auto"><table><tr><th>Code</th><th>What it is</th><th class="num">WARN</th>${S.boards.map(b => `<th class="num" title="${esc(b.name)}">${esc(col(b.slug))}</th>`).join("")}</tr>
@@ -1998,8 +2004,8 @@ function renderIssues() {
    ${away.length ? `<div style="overflow:auto"><table><tr><th>Board</th><th>Part</th><th>Ordered as</th><th>LCSC part</th><th class="num">Stock</th><th class="num">Per board</th><th class="num">For ${J.build}</th><th>What to do</th></tr>
    ${away.map(a => `<tr><td>${esc(a.board)}</td><td>${esc(a.part)}</td><td>${esc(a.mpn)}</td><td>${lcscLink(a.lcsc)}</td><td class="num">${a.stock == null ? "—" : (+a.stock).toLocaleString()}</td><td class="num">${a.qty}</td><td class="num">${a.qty * J.build}</td><td><span style="color:var(--warn)">${tr(SUPPLY[a.supply][0])}</span>: ${esc(WHAT[a.supply])}${a.note ? `<div class="mute" style="font-size:11px">${esc(a.note)}</div>` : ""}</td></tr>`).join("")}</table></div>` : `<div class="mute">None: every fitted line is in JLCPCB's stock for ${J.build} boards.</div>`}
    <div class="mute" style="margin-top:8px;font-size:12px">Stock is a reading of LCSC (<code>make lcsc</code> reads it again), not a reservation. ${jar.filter(a => a.supply === "thin").length} more line${jar.filter(a => a.supply === "thin").length === 1 ? " is" : "s are"} thin (under ${J.thin} orders' worth); the full list is in the <a href="#view=jlc">JLCPCB</a> tab.</div></div>`;
-  const pinTable = I.open_pins.length ? `<div style="overflow:auto"><table><tr><th>Board</th><th class="num">Open pins</th><th>Why they are open</th></tr>
-   ${I.open_pins.map(p => `<tr><td><b>${esc(p.name.replace(/ \(.*/, ""))}</b></td><td class="num">${p.n}</td><td><details><summary>${esc(p.reasons[0][0])} (${p.reasons[0][1]})${p.reasons.length > 1 ? ` and ${p.reasons.length - 1} more reason${p.reasons.length === 2 ? "" : "s"}` : ""}</summary><table>${p.reasons.map(([why, n]) => `<tr><td>${esc(why)}</td><td class="num">${n}</td></tr>`).join("")}</table></details></td></tr>`).join("")}</table></div>` : '<div class="mute">No open-pin list.</div>';
+  const pinTable = pinList.length ? `<div style="overflow:auto"><table><tr><th>Board</th><th class="num">Open pins</th><th>Why they are open</th></tr>
+   ${pinList.map(p => `<tr><td><b>${esc(p.name.replace(/ \(.*/, ""))}</b></td><td class="num">${p.n}</td><td><details><summary>${esc(p.reasons[0][0])} (${p.reasons[0][1]})${p.reasons.length > 1 ? ` and ${p.reasons.length - 1} more reason${p.reasons.length === 2 ? "" : "s"}` : ""}</summary><table>${p.reasons.map(([why, n]) => `<tr><td>${esc(why)}</td><td class="num">${n}</td></tr>`).join("")}</table></details></td></tr>`).join("")}</table></div>` : '<div class="mute">No open-pin list.</div>';
   const pins = `<div class="card"><h3>Pins left open, by decision: ${pinsN}</h3>${pinTable}
    <div class="mute" style="margin-top:8px;font-size:12px">Every NC pin with its data-sheet reason is in <code>open_pins.csv</code>; nothing else is unconnected. The generator fails on a pad with neither a net nor a written reason.</div></div>`;
   const policyNames = {datasheet_nc: "Datasheet NC / isolation", required_float: "Required to float", unused_function: "Unused function", optional_link: "Optional link"};
@@ -2008,8 +2014,8 @@ function renderIssues() {
    <div class="mute" style="margin-bottom:8px;font-size:12px">These are intentional opens, not unresolved routing. Do not strap them to power or ground unless the stated disposition changes.</div>
    ${policyRows ? `<div style="overflow:auto"><table><tr><th>Disposition</th><th class="num">Pads</th><th>Production action</th></tr>${policyRows}</table></div>` : '<div class="mute">No open-pin policy was generated.</div>'}
    <div style="margin-top:8px"><a class="fchip" href="../open_pin_policy.csv" download="open_pin_policy.csv"><span class="fkind" data-k="csv">csv</span><span class="flabel">open_pin_policy.csv</span></a></div></div>`;
-  const outside = `<div class="card"><h3>Outside this repository: ${I.external.length} item${I.external.length === 1 ? "" : "s"}</h3><ul class="open">
-   ${I.external.map(x => `<li><b>${esc(x.what)}.</b> ${esc(x.detail)}</li>`).join("")}</ul>
+  const outside = `<div class="card"><h3>Outside this repository: ${ext.length} item${ext.length === 1 ? "" : "s"}</h3><ul class="open">
+   ${ext.map(x => `<li><b>${esc(x.what)}.</b> ${esc(x.detail)}</li>`).join("")}</ul>
    <div class="mute" style="margin-top:8px;font-size:12px">The production gaps behind these are set out in the <a href="#view=docs">Review docs</a> tab (production gap list, first-article plan, EMC pre-test plan).</div></div>`;
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr">
    ${tiles}${sig}${supply}${pins}${policy}${outside}
@@ -2106,8 +2112,9 @@ window.addEventListener("hashchange", () => {
 function loadRouted() {
   fetch("../routed/status.csv", {cache: "no-store"}).then(r => r.ok ? r.text() : "").then(t => {
     const rows = t.replace(/\r/g, "").trim().split("\n").map(l => l.split(",")); if (rows.length < 2) return;
-    const head = rows[0], out = {};
-    rows.slice(1).forEach(c => { const o = {}; head.forEach((h, i) => o[h] = c.slice(i, i === head.length - 1 ? undefined : i + 1).join(",")); out[o.board] = o; });
+    const head = rows[0].map(h => h.trim()), out = {};
+    if (!head.includes("board") || !head.includes("unrouted")) return;      // not the status table: keep the generated data
+    rows.slice(1).forEach(c => { if (c.length < head.length) return; const o = {}; head.forEach((h, i) => o[h] = c.slice(i, i === head.length - 1 ? undefined : i + 1).join(",").trim()); if (o.board) out[o.board] = o; });
     if (JSON.stringify(out) !== JSON.stringify(DATA.routed)) { DATA.routed = out; if (view === "home" || view === "pcb" || view === "jlc") render(); }
   }).catch(() => {});
 }

@@ -25,7 +25,7 @@ import subprocess
 import sys
 import time
 
-from model import atomic_write
+from model import atomic_write, err
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = os.path.join(ROOT, "tools", "lcsc.csv")
@@ -43,7 +43,11 @@ def load():
     with open(TABLE, newline="") as f:
         rows = list(csv.DictReader(f))
     for r in rows:
-        r["stock"] = int(r["stock"]) if r["stock"] else None
+        try:
+            r["stock"] = int(r["stock"]) if r["stock"] else None
+        except ValueError:
+            err(f"lcsc.csv: stock '{r['stock']}' of {r.get('part', '?')} is not a whole number")
+            r["stock"] = None
     return {r["part"]: r for r in rows}
 
 
