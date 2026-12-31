@@ -93,20 +93,38 @@ def board_gates(path):
     slug = os.path.basename(path)[:-10]
     if slug in kicad.BOARD_RULES:
         dru = path[:-10] + ".kicad_dru"
-        if not os.path.isfile(dru) or kicad.PAD_TRACK not in open(dru).read():
+        try:
+            with open(dru, encoding="utf-8", errors="replace") as f:
+                dru_text = f.read()
+        except OSError:
+            dru_text = ""
+        if kicad.PAD_TRACK not in dru_text:
             reasons.append("missing HDI pad-to-track rule")
     for name, skew in tune_pairs.skews(board).items():
         if skew > SKEW_MAX and not PAIR_WAIVERS.get(name):
             reasons.append(f"pair {name}: measured {skew / 1e6:.6f} mm")
+    reasons += pair_reasons(path)
+    return not reasons, reasons
+
+
+def pair_reasons(path):
+    """Reasons from routed/pairs.csv for this board: a pair that is neither tuned nor matched as
+    routed without a waiver. A row with no state or no pair name is reported, not accepted."""
     pairs = os.path.join(ROOT, "routed", "pairs.csv")
     ok_states = ("tuned", "matched as routed")
+    reasons = []
     if os.path.exists(pairs):
-        for row in csv.DictReader(open(pairs)):
-            if row["board"] != os.path.basename(path)[:-10]:
+        with open(pairs, newline="", encoding="utf-8") as f:
+            pair_rows = list(csv.DictReader(f))
+        for row in pair_rows:
+            if (row.get("board") or "") != os.path.basename(path)[:-10]:
                 continue
-            if row["state"] not in ok_states and not PAIR_WAIVERS.get(row["pair"]):
-                reasons.append(f"pair {row['pair']}: {row['state']}")
-    return not reasons, reasons
+            state, pair = row.get("state") or "", row.get("pair") or ""
+            if not pair:
+                reasons.append(f"pair (no name): {state or 'no state'}")
+            elif state not in ok_states and not PAIR_WAIVERS.get(pair):
+                reasons.append(f"pair {pair}: {state or 'no state'}")
+    return reasons
 
 
 def mask_webs(board):
@@ -227,6 +245,25 @@ def _build(slug):
             "uno_adp_gmsl12": adapters.gmsl12, "uno_compute": compute.build, "uno_som": som.build}[slug]()
 
 
+def excellon_hits(path, slug, span):
+    """The (x, y, drill) hits of one Excellon drill file. A line that is not a tool or a hit, or a
+    hit before any tool diameter, is a sentence naming the file and the line, not a traceback."""
+    drills, actual, tool = {}, [], None
+    with open(path) as stream:
+        for line in stream:
+            try:
+                if line.startswith("T"):
+                    tool, _, diameter = line.strip().partition("C")
+                    if diameter:
+                        drills[tool] = float(diameter)
+                elif line.startswith("X"):
+                    x, y = line[1:].split("Y")
+                    actual.append((float(x), float(y), drills[tool]))
+            except (ValueError, KeyError):
+                raise ValueError(f"{slug}: unreadable drill line on {span}: {line.strip()[:60]!r}") from None
+    return actual
+
+
 def check_plot(out, board, slug):
     """Check the actual CAM layers, not just the pre-export design. KiCad's job size
     includes the outline pen; use the cut centreline for the order dimensions."""
@@ -263,16 +300,7 @@ def check_plot(out, board, slug):
         expected = sorted((mm(v.GetPosition().x), -mm(v.GetPosition().y), mm(v.GetDrillValue()))
                           for v in board.GetTracks() if v.Type() == pcbnew.PCB_VIA_T
                           and (v.TopLayer(), v.BottomLayer()) == tuple(layers[i:i + 2]))
-        drills, actual = {}, []
-        with open(os.path.join(out, f"{slug}-{span}.drl")) as stream:
-            for line in stream:
-                if line.startswith("T"):
-                    tool, _, diameter = line.strip().partition("C")
-                    if diameter:
-                        drills[tool] = float(diameter)
-                elif line.startswith("X"):
-                    x, y = line[1:].split("Y")
-                    actual.append((float(x), float(y), drills[tool]))
+        actual = excellon_hits(os.path.join(out, f"{slug}-{span}.drl"), slug, span)
         # Metric Excellon coordinates are rounded to 1 um. Match both axes and diameter.
         if not expected or len(expected) != len(actual):
             raise ValueError(f"{slug}: wrong number of laser hits on {span}")
@@ -593,7 +621,8 @@ def _write_release_manifest(out, slug, routed, board, blockers, warns, supply):
     The Gerber archive remains the buyer-facing upload. This JSON is provenance for the viewer and
     CI: if the routed board changes after release, the old packet is no longer treated as current.
     """
-    blob = open(routed, "rb").read()
+    with open(routed, "rb") as f:
+        blob = f.read()
     manifest = {
         "schema": 1,
         "board": slug,

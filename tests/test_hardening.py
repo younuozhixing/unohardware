@@ -387,3 +387,46 @@ assert.deepStrictEqual(jlcTotals(), {lines: 5, ok: 3, thin: 1, short: 0, consign
         pytest.skip("needs Node.js")
     run = subprocess.run(["node", str(js)], capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
+
+
+def test_a_damaged_drill_line_is_a_sentence(tmp_path):
+    """fab_release.excellon_hits reads KiCad's Excellon drill files. A hit with no tool diameter or
+    coordinates that are not numbers names the board, the span and the line instead of raising a
+    bare ValueError or KeyError from the parser."""
+    import fab_release
+    good = tmp_path / "uno_x-front-in1.drl"
+    good.write_text("M48\nMETRIC\nT1C0.100\n%\nG90\nT1\nX1.000Y2.000\nX3.500Y-4.000\nM30\n")
+    assert fab_release.excellon_hits(str(good), "uno_x", "front-in1") == [(1.0, 2.0, 0.1), (3.5, -4.0, 0.1)]
+    for body, bad in (("T1C0.100\nX1.0Ytwo\n", "X1.0Ytwo"), ("X1.0Y2.0\n", "X1.0Y2.0"),
+                      ("T1Cwide\nX1.0Y2.0\n", "T1Cwide"), ("T1C0.1\nX1.0Y\n", "X1.0Y")):
+        good.write_text(body)
+        with pytest.raises(ValueError) as stopped:
+            fab_release.excellon_hits(str(good), "uno_x", "front-in1")
+        assert "uno_x" in str(stopped.value) and "front-in1" in str(stopped.value) and bad in str(stopped.value)
+
+
+def test_pair_rows_without_a_state_or_a_name_are_reported(tmp_path, monkeypatch):
+    """routed/pairs.csv is a generated table; a row with an empty state or an empty pair name is not
+    silently dropped, and a row of another board is left to that board."""
+    import fab_release
+    (tmp_path / "routed").mkdir()
+    monkeypatch.setattr(fab_release, "ROOT", str(tmp_path))
+    path = str(tmp_path / "routed" / "uno_x.kicad_pcb")
+    assert fab_release.pair_reasons(path) == []
+    (tmp_path / "routed" / "pairs.csv").write_text(
+        "board,pair,state\nuno_x,CAM0_D0,,\nuno_x,,tuned\nuno_x,CAM1_D0,tuned\nuno_y,CAM0_D0,open\n", encoding="utf-8")
+    reasons = fab_release.pair_reasons(path)
+    assert reasons == ["pair CAM0_D0: no state", "pair (no name): tuned"]
+    assert not any("CAM1_D0" in r or "uno_y" in r for r in reasons)
+
+
+def test_prices_with_a_bad_cny_cell_stop_with_a_sentence(tmp_path):
+    """cost.load names the part whose CNY price is not a number, as it does for the USD price."""
+    import cost
+    bad = tmp_path / "prices.csv"
+    bad.write_text("part,usd,cny,break,source,date,note\n10k 0201,0.001,abc,1,x,2026-12-27,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="10k 0201"):
+        cost.load(str(bad))
+    ok = tmp_path / "ok.csv"
+    ok.write_text("part,usd,cny,break,source,date,note\n10k 0201,0.001,0.007,1,x,2026-12-27,\n", encoding="utf-8")
+    assert str(cost.load(str(ok))["10k 0201"]["cny"]) == "0.007"

@@ -333,7 +333,7 @@
   "worst of ${ch.length} channels on both cards against ADI's mask, modelled": "两张卡共 ⟦0⟧ 个通道相对 ADI 模板的最差值，建模",
   "Parts in JLCPCB's stock": "嘉立创有库存的物料",
   "fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab": "已贴装料行；⟦0⟧ 行客供，⟦1⟧ 行不足。打开下单页",
-  "on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors": "六块板共 ⟦0⟧ 个规则检查错误",
+  "on six boards, ${B.reduce((s, b) => s + (+ST(b.slug).violations || 0), 0)} rule-check errors": "六块板共 ⟦0⟧ 个规则检查错误",
   "Files for download": "文件下载",
   "STEP · DXF · Schematics · Gerber · KiCad · STL · Documents, one place": "STEP · DXF · 原理图 · Gerber · KiCad · STL · 文档，一处下载",
   "Review docs": "评审文档",

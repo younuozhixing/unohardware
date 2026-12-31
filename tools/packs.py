@@ -21,7 +21,8 @@ MAX_STOCK_AGE_DAYS = 14
 def check_stock_freshness():
     """Do not sign an SMT handoff with a stale or missing LCSC stock snapshot."""
     table = os.path.join(os.path.dirname(__file__), "lcsc.csv")
-    rows = list(csv.DictReader(open(table, newline="", encoding="utf-8")))
+    with open(table, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
     today = datetime.date.today()
     stale = []
     for row in rows:

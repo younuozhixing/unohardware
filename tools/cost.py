@@ -41,7 +41,11 @@ def load(path=PRICES):
             except InvalidOperation:
                 raise ValueError(f"prices.csv: {part} has no usable price: {row.get('usd')!r}") from None
             cny = (row.get("cny") or "").strip()
-            out[part] = dict(usd=usd, cny=Decimal(cny) if cny else None, qty=(row.get("break") or "").strip(),
+            try:
+                cny_value = Decimal(cny) if cny else None
+            except InvalidOperation:
+                raise ValueError(f"prices.csv: {part} has no usable CNY price: {row.get('cny')!r}") from None
+            out[part] = dict(usd=usd, cny=cny_value, qty=(row.get("break") or "").strip(),
                              source=(row.get("source") or "").strip(),
                              date=(row.get("date") or "").strip(), note=(row.get("note") or "").strip())
     return out

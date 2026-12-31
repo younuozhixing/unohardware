@@ -1217,18 +1217,20 @@ function renderCost() {
   </div></div>`);
   main.querySelectorAll("[data-sys]").forEach(e => act(e, () => { const slug = e.dataset.sys.split(",")[0], k = Object.keys(DATA.boards || {}).find(x => DATA.boards[x].slug === slug); view = "pcb"; if (k) pcbSel = k; render(); }));
 }
-function pct(slug) { const r = DATA.routed[slug], t = DATA.status[slug] && DATA.status[slug].unrouted; return r && t && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
+const ST = slug => { const s = (DATA.status || {})[slug]; return Object.assign({parts: 0, nets: 0, unrouted: 0, violations: 0}, s && typeof s === "object" ? s : {}); };
+const RT = slug => { const r = (DATA.routed || {})[slug]; return r && typeof r === "object" ? r : null; };
+function pct(slug) { const r = RT(slug), t = (DATA.status || {})[slug] && DATA.status[slug].unrouted; return r && t && r.unrouted !== "" ? Math.max(0, (t - r.unrouted) / t) : null; }
 function releasedLine() {
   const REL = DATA.released || [], NAME = {uno_capture: "capture", uno_compute: "compute", uno_som: "module frame", uno_adp_hdmi: "HDMI", uno_adp_gmsl: "GMSL2", uno_adp_gmsl12: "12-camera"};
-  const left = Object.entries(DATA.routed).filter(([k, r]) => r.unrouted !== "" && +r.unrouted > 0)
+  const left = Object.entries(DATA.routed || {}).filter(([k, r]) => r && r.unrouted !== "" && +r.unrouted > 0)
     .sort((a, b) => a[1].unrouted - b[1].unrouted).map(([k, r]) => `${+r.unrouted} on ${esc(NAME[k] || k)}`).join(", ");
   if (REL.length) return `<b>${REL.length} board${REL.length > 1 ? "s" : ""} released for fabrication</b> (${REL.map(d => esc(NAME[d] || d)).join(", ")}) in <code>fab/release/</code>. ${left ? `Still open: ${left}.` : ""}`;
   return `<b>No board can be fabricated yet.</b> ${left ? `The router leaves ${left} open` : "The router finishes no board"}; <code>make release</code> refuses every board until they are closed.`;
 }
 function renderHome() {
-  const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + DATA.status[b.slug].parts, 0);
-  const tot = B.reduce((s, b) => s + DATA.status[b.slug].unrouted, 0), left = B.reduce((s, b) => { const r = DATA.routed[b.slug]; return s + (r && r.unrouted !== "" ? +r.unrouted : DATA.status[b.slug].unrouted); }, 0);
-  const ch = DATA.sim.filter(r => /^ADP-\S+ ch \d+/.test(r.check) && r.margin.startsWith("IL ")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
+  const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + (+ST(b.slug).parts || 0), 0);
+  const tot = B.reduce((s, b) => s + (+ST(b.slug).unrouted || 0), 0), left = B.reduce((s, b) => { const r = RT(b.slug); return s + (r && r.unrouted !== "" ? (+r.unrouted || 0) : (+ST(b.slug).unrouted || 0)); }, 0);
+  const ch = (Array.isArray(DATA.sim) ? DATA.sim : []).filter(r => r && /^ADP-\S+ ch \d+/.test(r.check || "") && String(r.margin || "").startsWith("IL ")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
   const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base", som: "som"};
   main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov">
   <div class="card hero"><div class="tag"><h2>${DATA.system.total_tops} TOPS in one box</h2><p>${esc(DATA.system.arch)}, ${DATA.system.cores} cores. ${DATA.system.accel_tops} TOPS accelerator card plus the processor's own NPU, ${esc(DATA.system.soc)} with ${esc(DATA.system.cpu_layout)} cores, in ${DATA.case_ai.length} × ${DATA.case_ai.width} × ${DATA.case_ai.height} mm. Without the card the same stack is ${c.length} × ${c.width} × ${c.height} mm.</p><button class="cta" id="go3d">Turn it over in 3D</button></div><img src="../case/uno_case_ai_assembly.png" alt="Render of the case with the accelerator plinth"></div>
@@ -1242,15 +1244,15 @@ function renderHome() {
     <div class="tile"><div class="l">GMSL2 loss margin</div><div class="v">${isFinite(ilm) ? ilm.toFixed(2) + " dB" : "n/a"}</div><div class="n">worst of ${ch.length} channels on both cards against ADI's mask, modelled</div></div>
     <div class="tile" data-go-jlc style="cursor:pointer"><div class="l">Parts in JLCPCB's stock</div><div class="v">${jlcTotals().ok} / ${jlcTotals().lines}</div><div class="n">fitted BOM lines; ${jlcTotals().consign} consigned, ${jlcTotals().short} short. Open the order tab</div></div>
     <div class="tile" data-go-preflight style="cursor:pointer;border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--panel2))"><div class="l">${tr("Manufacturing readiness")}</div><div class="v">${(DATA.released || []).length} / ${B.length}</div><div class="n">${tr("open the CAM handoff and first-article checklist")}</div></div>
-    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + DATA.status[b.slug].violations, 0)} rule-check errors</div></div>
+    <div class="tile"><div class="l">Parts placed</div><div class="v">${parts.toLocaleString()}</div><div class="n">on six boards, ${B.reduce((s, b) => s + (+ST(b.slug).violations || 0), 0)} rule-check errors</div></div>
     <div class="tile" data-go-files style="cursor:pointer"><div class="l">Files for download</div><div class="v">${(DATA.files || []).reduce((a, c) => a + (Array.isArray(c.sections) ? c.sections : []).reduce((b, s) => b + (Array.isArray(s.files) ? s.files.length : 0), 0), 0)}</div><div class="n">STEP · DXF · Schematics · Gerber · KiCad · STL · Documents, one place</div></div>
     <div class="tile" data-go-docs style="cursor:pointer"><div class="l">Review docs</div><div class="v">${(DATA.docs || []).length}</div><div class="n">Production gap list · First-article plan · EMC pre-test plan, readable here</div></div>
     ${DATA.issues ? `<div class="tile" data-go-issues style="cursor:pointer"><div class="l">Open issues</div><div class="v">${((DATA.issues.si || {}).total || {}).warn || 0}</div><div class="n">SI audit WARN, ${(DATA.issues.open_pins || []).reduce((s, p) => s + (+(p && p.n) || 0), 0)} pins open by decision, ${(DATA.issues.external || []).length} external items — all in one place</div></div>` : ""}
     ${DATA.cost ? `<div class="tile" data-go-cost style="cursor:pointer"><div class="l">Parts, one twelve-camera unit</div><div class="v">¥${(+DATA.cost.systems[2].total_cny).toLocaleString("en-US", {maximumFractionDigits: 0})}</div><div class="n">electronics at the distributor list, $${(+DATA.cost.systems[2].total).toFixed(0)} at ¥7.2/$; not a quote</div></div>` : ""}
    </div>
-   <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = DATA.routed[b.slug], t = DATA.status[b.slug].unrouted; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? tr("stale") : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
+   <div class="card"><h3>Routing progress</h3>${Object.entries(DATA.boards).map(([k, b]) => { const p = pct(b.slug), r = RT(b.slug), t = +ST(b.slug).unrouted || 0; return `<div class="row" data-go="${k}" title="Open ${esc(b.name)}"><div class="name">${esc(b.name)}</div><div class="meter" role="img" aria-label="${p == null ? "not routed" : Math.round(p * 100) + " percent routed"}"><i style="width:${p == null ? 0 : p * 100}%"></i></div><div class="num">${p == null ? (r && r.routed === "running" ? "routing…" : r && r.routed === "stale" ? tr("stale") : r ? "no result" : "not run") : (t - r.unrouted) + " / " + t}</div></div>`; }).join("")}
    <div class="mute" style="margin-top:8px">${pairNote()}</div></div>
-   <div class="card"><h3>Checks</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${DATA.sim.map(r => `<span class="badge ${r.verdict === "pass" ? "good" : "warn"}" title="${esc(r.result)}"><b>${r.verdict === "pass" ? "✓ pass" : "! note"}</b>${esc(r.check)}</span>`).join("")}</div>
+   <div class="card"><h3>Checks</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${(Array.isArray(DATA.sim) ? DATA.sim : []).filter(r => r && typeof r === "object").map(r => `<span class="badge ${r.verdict === "pass" ? "good" : "warn"}" title="${esc(r.result)}"><b>${r.verdict === "pass" ? "✓ pass" : "! note"}</b>${esc(r.check)}</span>`).join("")}</div>
    <h3>Still open</h3><ul class="open">
    <li>${releasedLine()}</li>
    ${(DATA.jlc ? DATA.jlc.boards : []).filter(b => b.note).map(b => `<li><b>${esc(b.name.replace(/ \(.*/, ""))}:</b> ${esc(b.note)}</li>`).join("")}
