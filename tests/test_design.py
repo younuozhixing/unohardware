@@ -2343,7 +2343,7 @@ def test_viewer_bom_tracks_the_written_bom_files(design):
                 assert w["part"] == v["part"] and w["footprint"] == v["footprint"]
                 assert (w["fit"] != "") == v["dnp"], (b.slug, w["refs"], w["fit"], v["dnp"])
     finally:
-        kicad.ROOT = root
+        gen.ROOT = root                                # restored on gen, the module the test changed
 
 
 def test_viewer_bom_flags_exactly_the_lines_the_analysis_calls_unready(design):
