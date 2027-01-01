@@ -256,7 +256,11 @@ def open_nets(path):
                        check=True, capture_output=True, timeout=1800)
         if not os.path.exists(out):
             raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
-        report = json.load(open(out))
+        try:
+            with open(out, encoding="utf-8") as f:
+                report = json.load(f)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"kicad-cli pcb drc wrote a report for {path} that cannot be read: {e}") from None
     nets = set()
     for u in report.get("unconnected_items", []):
         for item in u["items"]:
@@ -429,7 +433,13 @@ def tune(slug):
 def previous():
     """The rows of routed/pairs.csv from earlier runs."""
     path = os.path.join(ROOT, "routed", "pairs.csv")
-    return list(csv.DictReader(open(path))) if os.path.exists(path) else []
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        raise SystemExit(f"routed/pairs.csv cannot be read: {e}") from None
 
 
 def save(rows, boards):

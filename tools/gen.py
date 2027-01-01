@@ -165,7 +165,8 @@ def check_adapter(b):
             err(f"{b.slug}: no current budget for {rail}, which it takes from J2")
         elif j2.count(rail) * 0.3 < b.j2_load[rail] * 1.25:
             err(f"{b.slug}: {b.j2_load[rail]} A on {rail} is too much for {j2.count(rail)} pins of J2")
-    source = open(os.path.join(ROOT, "src", "kernel", "uno_capture.c")).read()
+    with open(os.path.join(ROOT, "src", "kernel", "uno_capture.c"), encoding="utf-8") as f:
+        source = f.read()
     driver = {k: int(v, 16) for k, v in re.findall(r"#define\s+(UNO_ADDR_\w+)\s+(0x[0-9a-fA-F]+)", source)}
     on_bus = {ref for ref, _ in b.nets().get("CAM_I2C0_SDA", [])} - {p.ref for p in b.parts if getattr(p, "mate", None)}
     for ref in sorted(on_bus ^ set(b.i2c)):
@@ -181,7 +182,8 @@ def check_adapter(b):
 
 def check_driver(b):
     """The counts in the driver's register header must match the capture board's nets."""
-    text = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
+    with open(os.path.join(ROOT, "src", "include", "uno_capture.h"), encoding="utf-8") as f:
+        text = f.read()
     num = {k: int(v) for k, v in re.findall(r"#define\s+(UNO_NUM_\w+)\s+(\d+)", text)}
     most = max(c.cameras for c in (adapters.hdmi(), adapters.gmsl(), adapters.gmsl12()))
     if num.get("UNO_NUM_CAMERAS") != most:
@@ -201,7 +203,8 @@ def check_register_map(b):
     blocks that overlap make one of them unreadable and the other silently wrong: the IMU receive
     window at 0x0e0 once ran through 0x11c and swallowed the whole event-queue block. Every range
     the header declares must be disjoint from every other, and inside the address space."""
-    text = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
+    with open(os.path.join(ROOT, "src", "include", "uno_capture.h"), encoding="utf-8") as f:
+        text = f.read()
     regs = {m.group(1): int(m.group(2), 0) for m in
             re.finditer(r"#define\s+UNO_REG_(\w+)\s+(0x[0-9a-fA-F]+)", text)}
     regs["I2C0"] = int(re.search(r"#define\s+UNO_REG_I2C\(n\)\s+\((0x[0-9a-fA-F]+)", text).group(1), 16)
@@ -503,7 +506,8 @@ def viewer_files(boards, sch):
         full = os.path.join(ROOT, path)
         if not os.path.exists(full) or os.path.isdir(full):
             return None
-        blob = open(full, "rb").read()
+        with open(full, "rb") as f:
+            blob = f.read()
         ext = os.path.splitext(path)[1].lstrip(".").lower()
         return dict(path=path, what=what, kind=ext, kb=round(max(len(blob), 1) / 1024, 1),
                     sha=hashlib.sha256(blob).hexdigest() if len(blob) < 8 * 1024 * 1024 else "")
@@ -807,7 +811,8 @@ def viewer_docs(lang="en"):
         full = os.path.join(ROOT, path)
         if not os.path.exists(full):
             continue
-        text = open(full, encoding="utf-8").read()
+        with open(full, encoding="utf-8") as f:
+            text = f.read()
         html, toc = md_html(text)
         out.append(dict(id=did, file=path, title=title, note=note, kb=round(len(text.encode("utf-8")) / 1024, 1),
                         html=html, toc=toc))
@@ -857,6 +862,19 @@ ISSUES_EXTERNAL = [
 ]
 
 
+def _csv_rows(path):
+    """A CSV the router or the audit wrote, as rows; a file that is not there is no rows, and a
+    file that cannot be read is a build error rather than a half-drawn page."""
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        err(f"{os.path.relpath(path, ROOT)} cannot be read: {e}")
+        return []
+
+
 def viewer_issues(boards):
     """The Open issues tab's data: every item still open, gathered from the generated files where one
     carries it, and from ISSUES_EXTERNAL where only a person, a fabricator or a bench can close it.
@@ -866,7 +884,8 @@ def viewer_issues(boards):
     si = dict(total=dict(fail=0, warn=0, info=0), kinds=[], boards=[])
     report, csvs = os.path.join(ROOT, "si_report.md"), os.path.join(ROOT, "routed", "si.csv")
     if os.path.exists(report) and os.path.exists(csvs):
-        text = open(report, encoding="utf-8").read()
+        with open(report, encoding="utf-8") as f:
+            text = f.read()
         per = {}
         for slug, body in re.findall(r"^### (uno_\w+): WARN \(\d+\)\s*$\n(.*?)(?=^### |^## |\Z)", text, re.M | re.S):
             per.setdefault(slug, {}).update({a: int(n) for a, n in re.findall(r"^\*\*([A-Z_]+)\*\* \((\d+)\):", body, re.M)})
@@ -885,7 +904,7 @@ def viewer_issues(boards):
             si["kinds"].sort(key=lambda k: (-k["warn"], -k["fail"], k["code"]))
         # the CSV is what the release gate sums; a report that disagrees with it is stale
         sums = dict((b, dict(fail=0, warn=0, info=0)) for b in names)
-        for r in csv.DictReader(open(csvs)):
+        for r in _csv_rows(csvs):
             for k in ("fail", "warn", "info"):
                 sums.setdefault(r["board"], dict(fail=0, warn=0, info=0))[k] += int(r[k] or 0)
         for b in si["boards"]:
@@ -894,7 +913,7 @@ def viewer_issues(boards):
     pins = {}
     path = os.path.join(ROOT, "open_pins.csv")
     if os.path.exists(path):
-        for r in csv.DictReader(open(path)):
+        for r in _csv_rows(path):
             d = pins.setdefault(r["board"], {})
             d[r["why_it_is_open"]] = d.get(r["why_it_is_open"], 0) + 1
     open_pins = [dict(slug=b.slug, name=b.name, n=sum(pins[b.slug].values()),
@@ -903,7 +922,7 @@ def viewer_issues(boards):
     policy = {}
     policy_path = os.path.join(ROOT, "open_pin_policy.csv")
     if os.path.exists(policy_path):
-        for row in csv.DictReader(open(policy_path)):
+        for row in _csv_rows(policy_path):
             item = policy.setdefault(row["policy"], dict(policy=row["policy"], n=0,
                                                          action=row["production_action"]))
             item["n"] += 1
@@ -915,7 +934,8 @@ def viewer_issues(boards):
     for path in (MD_DOCS[1][1], MD_DOCS[1][2]):
         fpath = os.path.join(ROOT, path)
         if os.path.exists(fpath):
-            counts[path] = len(re.findall(r"^\s*- \[ \]", open(fpath, encoding="utf-8").read(), re.M))
+            with open(fpath, encoding="utf-8") as f:
+                counts[path] = len(re.findall(r"^\s*- \[ \]", f.read(), re.M))
     if len(set(counts.values())) > 1:
         err("the first-article checklists differ: " + ", ".join(f"{p}: {n}" for p, n in counts.items()))
     first_checks = next(iter(counts.values()), 0)
@@ -941,10 +961,14 @@ def viewer_sources():
 
     Read out of the three source files rather than retyped, so the viewer cannot claim a channel
     the logic has no port for. Fails the build if one of them stops matching the others."""
-    hdr = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
-    vh = open(os.path.join(ROOT, "rtl", "uno_regs.vh")).read()
-    drv = open(os.path.join(ROOT, "src", "kernel", "uno_capture.c")).read()
-    rs = open(os.path.join(ROOT, "daemon", "src", "topics.rs")).read()
+    with open(os.path.join(ROOT, "src", "include", "uno_capture.h"), encoding="utf-8") as f:
+        hdr = f.read()
+    with open(os.path.join(ROOT, "rtl", "uno_regs.vh"), encoding="utf-8") as f:
+        vh = f.read()
+    with open(os.path.join(ROOT, "src", "kernel", "uno_capture.c"), encoding="utf-8") as f:
+        drv = f.read()
+    with open(os.path.join(ROOT, "daemon", "src", "topics.rs"), encoding="utf-8") as f:
+        rs = f.read()
     num = lambda name: int(re.search(rf"#define\s+UNO_{name}\s+(\d+)", hdr).group(1))
     # The driver's uno_channel_ok() is the contract for each source's channel range; read the
     # limits from it so a channel count here cannot drift from the one the driver enforces.
@@ -976,7 +1000,8 @@ def viewer_sources():
 def write_rtl_header():
     """rtl/uno_regs.vh: the constants of the driver's header as Verilog parameters, so the FPGA logic
     and the Linux driver cannot disagree about the register map."""
-    text = open(os.path.join(ROOT, "src", "include", "uno_capture.h")).read()
+    with open(os.path.join(ROOT, "src", "include", "uno_capture.h"), encoding="utf-8") as f:
+        text = f.read()
     out = ["// Generated by tools/gen.py from src/include/uno_capture.h. Do not edit."]
     for name, value in re.findall(r"#define\s+UNO_(\w+)\s+(0x[0-9a-fA-F]+|\d+)\b", text):
         out.append(f"localparam [31:0] {name} = 32'h{int(value, 0):08x};")
@@ -1474,9 +1499,9 @@ def main():
                 power=viewer_power(boards),
                 status={row[0]: dict(parts=row[3], nets=row[5], unrouted=row[6], violations=row[7]) for row in status})
     routed = os.path.join(ROOT, "routed", "status.csv")            # written by tools/route.py, if it has run
-    data["routed"] = {r["board"]: r for r in csv.DictReader(open(routed))} if os.path.exists(routed) else {}
+    data["routed"] = {r["board"]: r for r in _csv_rows(routed)}
     pairs = os.path.join(ROOT, "routed", "pairs.csv")              # written by tools/tune_pairs.py, if it has run
-    data["pairs"] = list(csv.DictReader(open(pairs))) if os.path.exists(pairs) else []
+    data["pairs"] = _csv_rows(pairs)
     # Boards whose gerbers are actually in fab/release/: the viewer must not claim a board is
     # unreleasable when a release is sitting there, nor that one is released when the gate refused it.
     data["released"] = sorted(current_releases([b.slug for b in boards]))
@@ -1495,10 +1520,12 @@ def main():
     data["manufacturing"] = viewer_manufacturing(data)
     data["generated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
     data["revision"] = REVISION
-    template = open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8").read()
+    with open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8") as f:
+        template = f.read()
     # The company mark travels inside the page: the viewer is one file, and `make site` copies only
     # the page and the pictures it names, so a sibling file would not reach the host.
-    mark = base64.b64encode(open(os.path.join(ROOT, "flyer", "assets", "logo_mark.png"), "rb").read()).decode()
+    with open(os.path.join(ROOT, "flyer", "assets", "logo_mark.png"), "rb") as f:
+        mark = base64.b64encode(f.read()).decode()
     os.makedirs(os.path.join(ROOT, "viewer"), exist_ok=True)
     kicad.atomic_write(os.path.join(ROOT, "viewer", "index.html"),
                        template.replace("/*DATA*/", embed_json(data))      # "<" as <: no </script> in a DATA string can end the script

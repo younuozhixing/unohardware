@@ -1664,7 +1664,8 @@ def report(results, path):
             "- **Nothing has been built or measured.**"]
     notes = os.path.join(ROOT, "tools", "si_analysis.md")
     if os.path.exists(notes):
-        text = open(notes, encoding="utf-8").read()
+        with open(notes, encoding="utf-8") as f:
+            text = f.read()
         stamp = "<!-- counts: " + " ".join(f"{s}={'/'.join(map(str, counts(fs)))}" for s, (_, fs, _, _) in results.items()) + " -->"
         out += ["", "## Reading of these results", ""]
         if stamp not in text:

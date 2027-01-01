@@ -475,3 +475,79 @@ def test_a_missing_or_damaged_translation_table_is_named(tmp_path):
     bad.write_text("[1, 2]")
     with pytest.raises(ValueError, match="not a JSON object"):
         viewer_zh.load_table(str(bad))
+
+
+def test_csv_readers_report_a_damaged_file_and_accept_a_missing_one(tmp_path, monkeypatch):
+    """The generated CSV tables (routed/status.csv, routed/pairs.csv, si.csv, open_pins.csv) are read
+    closed and checked: a missing file is no rows, a file that is not UTF-8 text is named."""
+    import gen
+    import model
+    import route
+    import tune_pairs
+    bad = tmp_path / "status.csv"
+    bad.write_bytes(b"board,unrouted\nuno_x,\xff\xfe\n")
+    assert gen._csv_rows(str(tmp_path / "nope.csv")) == []
+    with pytest.raises(SystemExit, match="status.csv cannot be read"):
+        route._status_rows(str(bad))
+    keep = list(model.errors)
+    model.errors.clear()
+    try:
+        assert gen._csv_rows(str(bad)) == []
+        assert any("status.csv cannot be read" in e for e in model.errors)
+    finally:
+        model.errors[:] = keep
+    good = tmp_path / "pairs.csv"
+    good.write_text("board,pair,state\nuno_x,CAM0_D0,tuned\n", encoding="utf-8")
+    assert gen._csv_rows(str(good)) == [{"board": "uno_x", "pair": "CAM0_D0", "state": "tuned"}]
+    monkeypatch.setattr(tune_pairs, "ROOT", str(tmp_path))
+    (tmp_path / "routed").mkdir()
+    assert tune_pairs.previous() == []
+    (tmp_path / "routed" / "pairs.csv").write_bytes(b"board,pair\nuno_x,\xff\n")
+    with pytest.raises(SystemExit, match="pairs.csv cannot be read"):
+        tune_pairs.previous()
+
+
+def test_a_damaged_mech_or_lceda_or_board_file_stops_with_a_sentence(tmp_path):
+    """mech.read_bytes, lceda_check.read_doc and kicad._stackup name a file they cannot read
+    instead of raising OSError, UnicodeDecodeError or JSONDecodeError."""
+    import lceda_check
+    import mech
+    with pytest.raises(SystemExit, match="nope.dxf cannot be read"):
+        mech.read_bytes(str(tmp_path / "nope.dxf"))
+    doc = tmp_path / "doc.epcb2"
+    doc.write_bytes(b"\xff\xfe not text")
+    with pytest.raises(lceda_check.LcedaError, match="doc.epcb2 cannot be read"):
+        lceda_check.read_doc(str(doc))
+    doc.write_text("not json||{}\n", encoding="utf-8")
+    with pytest.raises(lceda_check.LcedaError, match="not JSON"):
+        lceda_check.read_doc(str(doc))
+    with pytest.raises(SystemExit, match="nope.kicad_pcb cannot be read"):
+        kicad._stackup(str(tmp_path / "nope.kicad_pcb"), 4, 1.6)
+    has = tmp_path / "has.kicad_pcb"
+    has.write_text("(kicad_pcb (stackup (layer \"F.SilkS\")))\n", encoding="utf-8")
+    kicad._stackup(str(has), 4, 1.6)          # already has one: left alone
+    assert has.read_text(encoding="utf-8") == "(kicad_pcb (stackup (layer \"F.SilkS\")))\n"
+
+
+def test_the_other_views_default_missing_data_instead_of_throwing():
+    """The stack, FPGA, board, case, system, power, BOM, schematic and home views read DATA that a
+    half-written generation could leave without the list or map they expect; each defaults it."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    for piece in ('sel: (DATA.boards || {})[H.get("board")] ? H.get("board") : "capture"',
+                  'Object.entries(DATA.boards || {}).map(([k, b]) => [b.slug, k])',
+                  'const L = Array.isArray(DATA.stack) ? DATA.stack : [];',
+                  'const BALLS = Array.isArray(DATA.balls) ? DATA.balls : [];',
+                  'BALLS.filter(b => cls(b) === k)',
+                  'rt = RT(b.slug);',
+                  'const c = (caseAi ? DATA.case_ai : DATA.case) || {};',
+                  'const s = DATA.system || {}, c = DATA.case || {};',
+                  'const P = Array.isArray(DATA.power) ? DATA.power : [], c = DATA.case || {};',
+                  'B.boards = B.boards || {}; B.vendors = Array.isArray(B.vendors) ? B.vendors : [];'
+                  ' B.planned = Array.isArray(B.planned) ? B.planned : [];',
+                  'C.systems = Array.isArray(C.systems) ? C.systems : [];',
+                  'C.items = Array.isArray(C.items) ? C.items : []; C.estimated = Array.isArray(C.estimated) ? C.estimated : [];',
+                  'DATA.system = DATA.system || {}; DATA.case_ai = DATA.case_ai || {}; DATA.boards = DATA.boards || {};',
+                  '((DATA.status || {})[b.slug] || {}).parts || "—"'):
+        assert piece in page, piece
+    fpga = page[page.index("function renderFpga()"):page.index("let connSel")]
+    assert fpga.count("DATA.balls") == 2 and "const BALLS = Array.isArray(DATA.balls) ? DATA.balls : [];" in fpga

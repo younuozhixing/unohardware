@@ -395,7 +395,11 @@ def kicad_drc(path, out):
                    timeout=1800)
     if not os.path.exists(out):
         raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
-    report = json.load(open(out))
+    try:
+        with open(out, encoding="utf-8") as f:
+            report = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"kicad-cli pcb drc wrote a report for {path} that cannot be read: {e}") from None
     nets = collections.Counter()
     for u in report.get("unconnected_items", []):
         m = re.search(r"\[(.*?)\]", u["items"][0]["description"])
@@ -405,7 +409,11 @@ def kicad_drc(path, out):
 
 def our_rules(pro_path, zone_clearance=0.0):
     """Our limits for one board, in mm, from its KiCad project: what KiCad's rule check enforced."""
-    pro = json.load(open(pro_path))
+    try:
+        with open(pro_path, encoding="utf-8") as f:
+            pro = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"KiCad project {pro_path} cannot be read: {e}") from None
     r = pro["board"]["design_settings"]["rules"]
     classes = pro["net_settings"]["classes"]
     clearance = max([r["min_clearance"]] + [c["clearance"] for c in classes])
@@ -520,11 +528,19 @@ def set_rules(s, cfg):
 def read_doc(path):
     """The records of an .epcb2 log document: {type: {id: data}}, the highest ticket of each id."""
     best = {}
-    for line in open(path, encoding="utf-8"):
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError) as e:
+        raise LcedaError(f"{path} cannot be read: {e}") from None
+    for line in lines:
         head, sep, body = line.rstrip("\n").partition("||")
         if not sep:
             continue
-        h = json.loads(head)
+        try:
+            h = json.loads(head)
+        except ValueError as e:
+            raise LcedaError(f"{os.path.basename(path)}: a record header is not JSON: {e}") from None
         body = body[:-1] if body.endswith("|") else body
         key = (h.get("type"), json.dumps(h.get("id")))
         if key not in best or h.get("ticket", 0) >= best[key][0]:
@@ -843,7 +859,12 @@ def drc(s, ids, names, raw):
     if head.get("state") not in ("passed", "failed") or head.get("failedItems"):
         return dict(state="incomplete", detail=head.get("error") or f"state {head.get('state')}, {head.get('failedItems')} rules failed",
                     total=None, classes={}, all=[])
-    r = json.load(open(raw, encoding="utf-8"))
+    try:
+        with open(raw, encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError) as e:
+        return dict(state="incomplete", detail=f"the rule-check report cannot be read: {e}",
+                    total=None, classes={}, all=[])
     if len(r["violations"]) != head["written"] or r["totalCount"] != len(r["violations"]):
         return dict(state="incomplete", detail=f"{r['totalCount']} violations counted, {len(r['violations'])} listed",
                     total=None, classes={}, all=[])
@@ -964,7 +985,11 @@ def check(slug):
         if not inv["netClasses"]:
             used = sorted({c for c, pat in rules["patterns"] if any(fnmatch.fnmatch(n, pat) for n in k["nets"])})
             lost.append(f"net classes: none arrive (ours: {', '.join(used) or 'Default only'}, set by pattern in .kicad_pro)")
-        pairs = [r["pair"] for r in csv.DictReader(open(os.path.join(ROOT, "routed", "pairs.csv"))) if r["board"] == slug]
+        pairs = []
+        pairs_csv = os.path.join(ROOT, "routed", "pairs.csv")
+        if os.path.exists(pairs_csv):
+            with open(pairs_csv, newline="", encoding="utf-8") as f:
+                pairs = [r["pair"] for r in csv.DictReader(f) if r["board"] == slug]
         n_pairs = len(inv["diffPairs"]) if isinstance(inv["diffPairs"], list) else len(inv["diffPairs"] or {})
         rows.append(("net classes", len(rules["classes"]), len(inv["netClasses"]), len(inv["netClasses"]) == len(rules["classes"])))
         rows.append(("differential pairs", len(pairs), n_pairs, n_pairs == len(pairs)))
@@ -1136,8 +1161,17 @@ def main():
         except LcedaError as e:
             print(f"lceda_check: FAILED: {e}", file=sys.stderr)
             return 2
-    reports = [json.load(open(os.path.join(REPORT_DIR, s + ".json"))) for s in BOARDS
-               if os.path.exists(os.path.join(REPORT_DIR, s + ".json"))]
+    reports = []
+    for s in BOARDS:
+        path = os.path.join(REPORT_DIR, s + ".json")
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                reports.append(json.load(f))
+        except (OSError, ValueError) as e:
+            print(f"lceda_check: {path} cannot be read: {e}", file=sys.stderr)
+            return 2
     if not reports:
         print("lceda_check: no reports", file=sys.stderr)
         return 2

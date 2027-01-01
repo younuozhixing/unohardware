@@ -892,7 +892,11 @@ def width_rules(layers, thickness, planes, floor=None):
 
 
 def _net_classes(pro, layers, planes=None, thickness=None, design=None, smallest=None):
-    project = json.load(open(pro))
+    try:
+        with open(pro, encoding="utf-8") as f:
+            project = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"KiCad project {pro} cannot be read: {e}") from None
     settings = project["net_settings"]
     default = settings["classes"][0]
     if design:
@@ -938,7 +942,11 @@ def check(path):
         _cli([CLI, "pcb", "drc", "--format", "json", "--severity-all", "-o", out, path])
         if not os.path.exists(out):
             raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
-        report = json.load(open(out))
+        try:
+            with open(out, encoding="utf-8") as f:
+                report = json.load(f)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"kicad-cli pcb drc wrote a report for {path} that cannot be read: {e}") from None
     kinds = {}
     for v in report.get("violations", []):
         kinds[v["type"]] = kinds.get(v["type"], 0) + 1
@@ -1155,7 +1163,11 @@ def _stackup(path, layers, thickness):
     """Write the solved layer stack into the board's setup block, in KiCad's own s-expression form
     (dielectrics are layers named "dielectric n"). KiCad's Python does not expose the stack-up editor,
     so the block is inserted after the board is saved."""
-    text = open(path).read()
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        raise SystemExit(f"board file {path} cannot be read: {e}") from None
     if "(stackup" in text:
         return
     out = ["\t\t(stackup",

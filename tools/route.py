@@ -867,8 +867,23 @@ def _add_track(board, info, layer, a, b, rules=FOUR_LAYER):
 
 
 def _unconnected(path):
-    report = json.load(open(path))
+    try:
+        with open(path, encoding="utf-8") as f:
+            report = json.load(f)
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"rule-check report {path} cannot be read: {e}") from None
     return report.get("unconnected_items", []), report
+
+
+def _status_rows(path):
+    """routed/status.csv as rows; a missing file is no rows."""
+    if not os.path.exists(path):
+        return []
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        raise SystemExit(f"routed/status.csv cannot be read: {e}") from None
 
 
 def open_pads(path):
@@ -879,7 +894,11 @@ def open_pads(path):
                        check=True, capture_output=True, timeout=1800)
         if not os.path.exists(out):
             raise SystemExit(f"kicad-cli pcb drc wrote no report for {path}")
-        report = json.load(open(out))
+        try:
+            with open(out, encoding="utf-8") as f:
+                report = json.load(f)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"kicad-cli pcb drc wrote a report {out} that cannot be read: {e}") from None
     pads = []
     for u in report.get("unconnected_items", []):
         for item in u["items"]:
@@ -3727,7 +3746,7 @@ def save(rows):
     # without a lock, two that finish together each write back the other's stale row.
     with open(path + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        old = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
+        old = {r["board"]: r for r in _status_rows(path)}
         # a row written without the router's run (--finish) keeps the version the board was routed with
         old.update({r["board"]: dict(r, router=r.get("router") or old.get(r["board"], {}).get("router", "")) for r in rows})
         buf = io.StringIO()
@@ -3777,7 +3796,7 @@ def main():
         return
     if args[:1] == ["--returns"]:                    # return vias beside vias that change reference plane
         path = os.path.join(ROOT, "routed", "status.csv")
-        old = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
+        old = {r["board"]: r for r in _status_rows(path)}
         for slug in _given(args):
             dst = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
             board = pcbnew.LoadBoard(dst)
@@ -3843,7 +3862,7 @@ def main():
             raise SystemExit(why)
     minutes = _env_num("ROUTE_MINUTES", 20, int, 1, 720)
     path = os.path.join(ROOT, "routed", "status.csv")
-    before = {r["board"]: r for r in csv.DictReader(open(path))} if os.path.exists(path) else {}
+    before = {r["board"]: r for r in _status_rows(path)}
     failed = []
     for slug in names:
         save([dict(board=slug, routed="running", unrouted="", tracks=0, vias=0, violations="",

@@ -1804,7 +1804,7 @@ def test_the_viewer_routes_and_escapes_are_guarded():
                   'sideSel = H.get("side") === "bottom" ? "bottom" : "top"',
                   'if (!refs.includes(connSel)) connSel = refs[0];',
                   'if (!DATA.boards[pcbSel] && keys.length) pcbSel = keys[0];',
-                  'DATA.routed[b.slug] || null',
+                  'rt = RT(b.slug)',
                   'function copyText(text)',
                   'copyText(full).then(done, () => done(false))',
                   'const slug = e.dataset.sys.split(",")[0], k = Object.keys(DATA.boards || {}).find(x => DATA.boards[x].slug === slug)',

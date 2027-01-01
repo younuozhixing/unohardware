@@ -570,7 +570,7 @@ function pick(k) {
 
 function renderStack() {
   const g = el("g"); svg.appendChild(g);
-  const L = DATA.stack; let ymin = 0, ymax = 0, xmax = 0;
+  const L = Array.isArray(DATA.stack) ? DATA.stack : []; let ymin = 0, ymax = 0, xmax = 0;
   L.forEach(s => { ymin = Math.min(ymin, -s.z1); ymax = Math.max(ymax, -s.z0); xmax = Math.max(xmax, s.x + s.w); });
   L.forEach(s => { const r = el("rect", {x: s.x, y: -s.z1, width: s.w, height: s.z1 - s.z0, class: "part", "data-k": s.name, fill: s.color}); r.onmouseenter = () => pick(s.name); g.appendChild(r); label(g, s.x, -s.z1, s.w, s.z1 - s.z0, s.short || s.name); });
   setVB(0, 0, 1, 1); g.setAttribute("transform", `translate(0 ${-ymin})`); fit(xmax, ymax - ymin, 8);
@@ -585,7 +585,8 @@ function renderFpga() {
   g.appendChild(el("rect", {x: 0, y: 0, width: 19, height: 19, rx: .3, fill: "var(--pcb)", stroke: "var(--pcbline)", "stroke-width": .06}));
   for (let i = 0; i < 18; i++) { g.appendChild(el("text", {x: i + 1, y: .45, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, i + 1)); g.appendChild(el("text", {x: .3, y: i + 1.12, "font-size": .32, "text-anchor": "middle", style: "fill:var(--mute)"}, rowsL[i])); }
   const cls = b => b.net === "NC" ? "NC" : b.group;
-  DATA.balls.forEach(b => {
+  const BALLS = Array.isArray(DATA.balls) ? DATA.balls : [];
+  BALLS.forEach(b => {
     const r = rowsL.indexOf(b.ball[0]), c = parseInt(b.ball.slice(1));
     const ci = el("circle", {cx: c, cy: r + 1, r: .4, class: "ball", "data-k": b.ball, fill: BANKCOL[cls(b)] || "#fff"});
     ci.onmouseenter = () => { pick(b.ball); info(b); }; g.appendChild(ci);
@@ -596,10 +597,10 @@ function renderFpga() {
   const groups = [["35","Bank 35, 1.8 V"],["15","Bank 15, 1.8 V"],["34","Bank 34, 3.3 V"],["16","Bank 16, 3.3 V"],["14","Bank 14, 3.3 V"],["0","Bank 0, 3.3 V (config)"],["PWR","Power"],["GND","Ground"],["NC","Unused"]];
   side.innerHTML = `<h2>FPGA pin map</h2><div class="mute">XC7A100T-2CSG324I, CSG324, 15 x 15 mm, 0.8 mm pitch. Top view, ball A1 at top left.</div>
   <div id="info" style="margin:10px 0;min-height:64px"></div><input type="search" id="q" placeholder="Filter by net, ball or bank">
-  <h3>Legend</h3>${groups.map(([k, n]) => `<div><span class="sw" style="background:${BANKCOL[k]}"></span>${n} <span class="mute">(${DATA.balls.filter(b => cls(b) === k).length})</span></div>`).join("")}
+  <h3>Legend</h3>${groups.map(([k, n]) => `<div><span class="sw" style="background:${BANKCOL[k]}"></span>${n} <span class="mute">(${BALLS.filter(b => cls(b) === k).length})</span></div>`).join("")}
   <h3>Signals</h3><table id="tb"></table>`;
   const tb = side.querySelector("#tb"), q = side.querySelector("#q");
-  const fill = () => { const s = q.value.toLowerCase(); tb.innerHTML = "<tr><th>Ball</th><th>Net</th><th>Bank</th></tr>" + DATA.balls.filter(b => b.group !== "GND" && b.group !== "PWR" && (b.ball + " " + b.net + " bank" + b.bank + " " + b.pad).toLowerCase().includes(s)).map(b => `<tr data-k="${b.ball}"><td>${b.ball}</td><td>${esc(b.net)}</td><td>${esc(b.bank)}</td></tr>`).join(""); tb.querySelectorAll("tr[data-k]").forEach(tr => tr.onmouseenter = () => { pick(tr.dataset.k); info(DATA.balls.find(b => b.ball === tr.dataset.k)); }); };
+  const fill = () => { const s = q.value.toLowerCase(); tb.innerHTML = "<tr><th>Ball</th><th>Net</th><th>Bank</th></tr>" + BALLS.filter(b => b.group !== "GND" && b.group !== "PWR" && (b.ball + " " + b.net + " bank" + b.bank + " " + b.pad).toLowerCase().includes(s)).map(b => `<tr data-k="${b.ball}"><td>${b.ball}</td><td>${esc(b.net)}</td><td>${esc(b.bank)}</td></tr>`).join(""); tb.querySelectorAll("tr[data-k]").forEach(tr => tr.onmouseenter = () => { pick(tr.dataset.k); info(BALLS.find(b => b.ball === tr.dataset.k)); }); };
   q.oninput = fill; fill();
   function info(b) { side.querySelector("#info").innerHTML = `<b>${b.ball}</b> &nbsp; ${esc(b.net)}<br><span class="mute">Pad ${esc(b.pad)}${b.bank ? ", bank " + esc(b.bank) : ""}${b.volt ? ", " + b.volt + " V" : ""}${b.std ? ", " + esc(b.std) : ""}${b.note ? "<br>" + esc(b.note) : ""}</span>`; }
 }
@@ -641,7 +642,8 @@ function renderPcb() {
     view = "layout";
     render();
   });
-  const st = DATA.status[b.slug] || {parts: "—", nets: "—", unrouted: "—", violations: "—"}, rt = DATA.routed[b.slug] || null;
+  const st = Object.assign({parts: "—", nets: "—", unrouted: "—", violations: "—"},
+    ((DATA.status || {})[b.slug] && typeof DATA.status[b.slug] === "object") ? DATA.status[b.slug] : {}), rt = RT(b.slug);
   if (rt && rt.unrouted !== "") { toolBtn("Placed", !pcbRouted, () => { pcbRouted = false; render(); }); toolBtn("Autorouted", pcbRouted, () => { pcbRouted = true; render(); }); }
   const shown = pcbRouted && rt && rt.unrouted !== "", base = shown ? `../routed/${b.slug}` : `../${b.folder}/kicad/${b.slug}`;
   svg.appendChild(shotImage(`${base}_${sideSel}.png`));
@@ -656,7 +658,7 @@ function renderPcb() {
 // (viewer/layout/<slug>.js, written by tools/layout.py from the routed KiCad board) ----
 const lc = document.getElementById("lc"), LC = lc ? lc.getContext("2d") : null;
 const LAYCOL = {sf: "#e6e0cc", sb: "#9a8cf0", e: "#f2d24a", d: "#0a0d12"};
-const LAY = {raw: {}, state: {}, tried: {}, sel: DATA.boards[H.get("board")] ? H.get("board") : "capture", on: {}, v: null, fitted: "", drag: null, moved: false};
+const LAY = {raw: {}, state: {}, tried: {}, sel: (DATA.boards || {})[H.get("board")] ? H.get("board") : "capture", on: {}, v: null, fitted: "", drag: null, moved: false};
 const layPts = new Map();            // pointers down on the canvas: pointerId -> [x, y]; two of them pinch-zoom
 let layPinch = null;                 // last two-finger state: {d, mx, my}
 // A payload is checked and cleaned before use: a damaged file must show a message, not throw inside the draw.
@@ -957,13 +959,14 @@ ${d.cu.map((c, i) => `<tr class="${on["c" + i] ? "" : "off"}"><td><input type="c
 
 let caseSel = "dimensions", caseAi = true;
 function renderCase() {
+  DATA.system = DATA.system || {}; DATA.boards = DATA.boards || {}; DATA.boards.capture = DATA.boards.capture || {};
   const caseViews = caseAi ? [["dimensions","Dimensions"],["assembly","Assembled"],["detail","Fan guard"],["underside","Door for the AI card"],["exploded","Exploded"]] : [["dimensions","Dimensions"],["assembly","Assembled"],["detail","Fan guard"],["open","Lid and one shell removed"],["exploded","Exploded"]];
   if (!caseViews.some(([k]) => k === caseSel)) caseSel = "dimensions";
   caseViews.forEach(([k, n]) => toolBtn(n, k === caseSel, () => { caseSel = k; render(); }));
   toolBtn("Small case", !caseAi, () => { caseAi = false; render(); }); toolBtn("With AI card", caseAi, () => { caseAi = true; render(); });
   svg.appendChild(shotImage(`../case/uno_case${caseAi ? "_ai" : ""}_${caseSel}.png`));
   fit(160, 120, 2);
-  const c = caseAi ? DATA.case_ai : DATA.case;
+  const c = (caseAi ? DATA.case_ai : DATA.case) || {};
   side.innerHTML = `<h2>${caseAi ? "Case with the AI accelerator" : "Case"}</h2><div class="mute">${caseAi ? `The same stack on a plinth that holds the ${DATA.system.accel_tops} TOPS accelerator card. Axelera's fan-cooled card goes in through a door underneath: four screws, no need to open the stack.` : "One case for the stack with either camera adapter card."} The shells carry a shadow waistline, the lid a raised rim around the fins, and the guard a machined face ring; the fan sits under it flush in the fin tops, its open area charged to the fan curve. Rendered by OpenSCAD from <code>case/uno_case${caseAi ? "_ai" : ""}.scad</code>.</div>
   <h3>Size</h3><table><tr><td>Outside</td><td>${c.length} x ${c.width} x ${c.height} mm (${c.volume} cm³)</td></tr><tr><td>Shells</td><td>${c.shell} mm tall</td></tr><tr><td>Heat-sink lid</td><td>${c.lid} mm tall, ${c.fins}, ${c.fin} mm high</td></tr><tr><td>Boards</td><td>${DATA.boards.capture.w} x ${DATA.boards.capture.h} mm</td></tr><tr><td>For scale</td><td>Bank card 85.6 x 54 mm underneath; AA cell 14.5 x 50.5 mm beside it</td></tr></table>
   <h3>Parts</h3><table><tr><td><code>uno_case_half_a.stl</code></td><td>Shell, one end; a fine groove marks the seam at the split</td></tr><tr><td><code>uno_case_half_b.stl</code></td><td>Shell, the end with USB-C and power</td></tr><tr><td><code>uno_case_lid.stl</code></td><td>Finned heat-sink lid, to be machined from aluminium; fins with rounded tops and a seat for the guard</td></tr><tr><td><code>uno_case_fan_guard.stl</code></td><td>Fan guard, ${c.guard}, flush in the fins; held by the fan screws</td></tr><tr><td>Fan</td><td>${c.fan} mm, 5 V, under its guard</td></tr><tr><td>4 x M1.6 x 8, 4 x M3</td><td>Lid screws; fan screws</td></tr></table>
@@ -986,6 +989,7 @@ function renderBom() {
   if (!B) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>BOM</h2><div class="mute">No BOM data was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_som", "Module frame"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
   const NAME = Object.fromEntries(BOARDS);
+  B.boards = B.boards || {}; B.vendors = Array.isArray(B.vendors) ? B.vendors : []; B.planned = Array.isArray(B.planned) ? B.planned : [];
   const lines = [].concat(...BOARDS.map(([s]) => (B.boards[s] || []).map(r => Object.assign({board: s}, r))));
   const risky = lines.filter(r => r.risk).length, unpriced = lines.filter(r => r.usd == null && !r.dnp).length;
   const tot = lines.reduce((s, r) => s + (r.dnp ? 0 : +(r.ext || 0)), 0);
@@ -1175,6 +1179,13 @@ function renderCost() {
   const C = DATA.cost, c = DATA.case;
   if (!C) { main.insertAdjacentHTML("afterbegin", `<div class="ov" id="ov" style="grid-template-columns:1fr"><div class="card"><h2>Cost</h2><div class="mute">No price list was generated. Run <code>make boards</code>.</div></div></div>`); return; }
   const BOARDS = [["uno_capture", "Capture board"], ["uno_compute", "Compute board"], ["uno_som", "Module frame"], ["uno_adp_hdmi", "HDMI adapter"], ["uno_adp_gmsl", "GMSL2 adapter"], ["uno_adp_gmsl12", "12-camera adapter"]];
+  DATA.boards = DATA.boards || {};
+  C.boards = C.boards || {};
+  BOARDS.forEach(([s]) => { C.boards[s] = Object.assign({total: 0, total_cny: 0, lines: 0, placements: 0, priced: 0}, C.boards[s] || {}); });
+  C.systems = Array.isArray(C.systems) ? C.systems : [];
+  for (let i = 0; i < 3; i++) C.systems[i] = Object.assign({name: "", boards: [], total: 0, total_cny: 0}, C.systems[i] || {});
+  C.items = Array.isArray(C.items) ? C.items : []; C.estimated = Array.isArray(C.estimated) ? C.estimated : [];
+  C.date = Array.isArray(C.date) ? C.date : []; C.breaks = Array.isArray(C.breaks) ? C.breaks : [];
   const NAME = Object.fromEntries(BOARDS);
   const money = v => "$" + (+v).toFixed(2);
   const rmb = v => "¥" + (+v).toLocaleString("en-US", {maximumFractionDigits: 0});
@@ -1228,7 +1239,8 @@ function releasedLine() {
   return `<b>No board can be fabricated yet.</b> ${left ? `The router leaves ${left} open` : "The router finishes no board"}; <code>make release</code> refuses every board until they are closed.`;
 }
 function renderHome() {
-  const c = DATA.case, B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + (+ST(b.slug).parts || 0), 0);
+  DATA.system = DATA.system || {}; DATA.case_ai = DATA.case_ai || {}; DATA.boards = DATA.boards || {};
+  const c = DATA.case || {}; c.cooling = c.cooling || {}; const B = Object.values(DATA.boards), parts = B.reduce((s, b) => s + (+ST(b.slug).parts || 0), 0);
   const tot = B.reduce((s, b) => s + (+ST(b.slug).unrouted || 0), 0), left = B.reduce((s, b) => { const r = RT(b.slug); return s + (r && r.unrouted !== "" ? (+r.unrouted || 0) : (+ST(b.slug).unrouted || 0)); }, 0);
   const ch = (Array.isArray(DATA.sim) ? DATA.sim : []).filter(r => r && /^ADP-\S+ ch \d+/.test(r.check || "") && String(r.margin || "").startsWith("IL ")), ilm = Math.min(...ch.map(r => parseFloat(r.margin.replace("IL ", ""))));
   const key = {capture: "capture", adp_h: "adp_h", adp_g: "adp_g", base: "base", som: "som"};
@@ -1273,7 +1285,7 @@ function renderHome() {
   main.querySelectorAll("[data-go-issues]").forEach(e => act(e, () => { view = "issues"; render(); }));
 }
 function renderSys() {
-  const s = DATA.system, c = DATA.case;
+  const s = DATA.system || {}, c = DATA.case || {};
   const box = (x, y, w, h, title, sub, hot) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${hot ? "var(--accent)" : "var(--panel2)"}" stroke="${hot ? "var(--accent)" : "var(--line)"}"/><text x="${x + w / 2}" y="${y + h / 2 - (sub ? 5 : -5)}" text-anchor="middle" font-size="14" font-weight="650" style="fill:${hot ? "#fff" : "var(--ink)"}">${esc(title)}</text>${sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 14}" text-anchor="middle" font-size="11" style="fill:${hot ? "#ffffffcc" : "var(--mute)"}">${esc(sub)}</text>` : ""}</g>`;
   const arrow = (x1, y1, x2, y2, t) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--mute)" stroke-width="1.5" marker-end="url(#ah)"/>${t ? `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 6}" text-anchor="middle" font-size="10.5" style="fill:var(--ink2)">${esc(t)}</text>` : ""}`;
   const ins = [["Up to 12 cameras", "GMSL2 coax, or 4 on HDMI cable"], ["10 x CAN-FD", ""], ["8 x UART", "RS-232, RS-485"], ["12 x ultrasonic", ""], ["2 x IMU, 8 GPIO", ""]];
@@ -1284,7 +1296,7 @@ function renderSys() {
    <div class="tile"><div class="l">AI accelerator card</div><div class="v">${s.accel_tops} TOPS</div><div class="n">${esc(s.accel)}</div></div>
    <div class="tile"><div class="l">NPU, in the module</div><div class="v">no figure</div><div class="n">${esc(s.npu)}</div></div>
    <div class="tile"><div class="l">GPU</div><div class="v">${esc(s.gpu)}</div><div class="n">OpenCL, through tinygrad</div></div>
-   <div class="tile"><div class="l">Memory</div><div class="v">${esc(s.ram.split(" LP")[0])}</div><div class="n">LPDDR5X, with ${esc(s.storage)}</div></div>
+   <div class="tile"><div class="l">Memory</div><div class="v">${esc(String(s.ram || "").split(" LP")[0])}</div><div class="n">LPDDR5X, with ${esc(s.storage)}</div></div>
    <div class="tile"><div class="l">Module supply</div><div class="v">14 W peak</div><div class="n">${esc(s.power)}</div></div>
   </div>
   <div class="card"><h3>Architecture</h3>
@@ -1306,7 +1318,7 @@ function renderSys() {
     <tr><td>Architecture</td><td>${esc(s.arch)} (${esc(s.not_arch)})</td></tr><tr><td>Chip</td><td>${esc(s.soc)}</td></tr><tr><td>Module</td><td>${esc(s.module)}</td></tr>
     <tr><td>CPU</td><td>${esc(s.cpu)}</td></tr><tr><td>NPU</td><td>${esc(s.npu)}</td></tr><tr><td>Accelerator</td><td>${s.accel_tops} TOPS, ${esc(s.accel)}</td></tr><tr><td>GPU</td><td>${esc(s.gpu)}</td></tr>
     <tr><td>Memory, storage</td><td>${esc(s.ram)}, ${esc(s.storage)}</td></tr><tr><td>Camera path</td><td>${esc(s.camera_path)}</td></tr><tr><td>Links</td><td>${esc(s.links)}</td></tr><tr><td>Software</td><td>${esc(s.os)}</td></tr><tr><td>Temperature</td><td>${esc(s.temperature)}</td></tr><tr><td>Price</td><td>${esc(s.price)}</td></tr></table></div>
-   <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${s.io.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+   <div class="card"><h3>Acquisition</h3><table><tr><td>FPGA</td><td>${esc(s.fpga)}</td></tr>${(Array.isArray(s.io) ? s.io : []).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
     <h3>Power and cooling</h3><table><tr><td>Supply</td><td>${esc(s.supply)}</td></tr><tr><td>Power</td><td>${esc(s.power)}</td></tr><tr><td>Cooling</td><td>Heat-sink lid with a 30 mm fan, ${c.cooling.r_sink} K/W modelled</td></tr><tr><td>Size</td><td>${c.length} x ${c.width} x ${c.height} mm</td></tr></table>
     <div class="mute" style="margin-top:10px">${esc(s.note)} Nothing here has been measured on this design.</div></div>
   </div>${sensorPanel()}${driverPanel()}${osPanel()}</div>`);
@@ -1349,7 +1361,7 @@ function osPanel() {
    <tr><td>Middleware</td><td>unomsg (<code>libunomsg_capi.so</code>, <code>unomsg.h</code>) and <code>uno-daemon</code>, built by <code>src/os/unomsg/build.sh</code> and installed by the <code>uno-middleware</code> package; the guest lists 46 topics</td></tr></table></div>`;
 }
 function renderPower() {
-  const P = DATA.power || [], c = DATA.case;
+  const P = Array.isArray(DATA.power) ? DATA.power : [], c = DATA.case || {};
   const rail = (x, y, w, h, r, hot) => `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${hot ? "var(--accent)" : "var(--panel2)"}" stroke="${hot ? "var(--accent)" : "var(--line)"}"/>
     <text x="${x + w / 2}" y="${y + h / 2 - 4}" text-anchor="middle" font-size="13" font-weight="650" style="fill:${hot ? "#fff" : "var(--ink)"}">${esc(r.rail)}</text>
     <text x="${x + w / 2}" y="${y + h / 2 + 13}" text-anchor="middle" font-size="10.5" style="fill:${hot ? "#ffffffcc" : "var(--mute)"}">${r.volts} V${r.load_a ? ", " + r.load_a + " A" : ""}</text></g>`;
@@ -1395,16 +1407,16 @@ let jlcSel = JLCSEC.includes(H.get("jlc")) ? H.get("jlc") : "status";
 function render3d() {
   toolBtn("HDMI card", adpSel === "adp_h", () => { adpSel = "adp_h"; render(); });
   toolBtn("GMSL2 card", adpSel === "adp_g", () => { adpSel = "adp_g"; render(); });
-  const S = Math.min(stage.clientWidth / 120, stage.clientHeight / 105), c = DATA.case, z = c.board_z, BW = DATA.boards.capture.w, BH = DATA.boards.capture.h, adp = DATA.boards[adpSel];
+  const S = Math.min(stage.clientWidth / 120, stage.clientHeight / 105), c = DATA.case || {}, z = c.board_z, BD = DATA.boards || {}, CAP = BD.capture || {}, BW = CAP.w, BH = CAP.h, adp = BD[adpSel] || {};
   const rig = document.createElement("div"); rig.className = "rig"; rig.style.width = c.length * S + "px"; rig.style.height = c.width * S + "px"; scene.appendChild(rig);
   const ox = (c.length - BW) / 2, oy = (c.width - BH) / 2;
   const boardSvg = (b, sideName, flip) => `<svg viewBox="0 0 ${b.w} ${b.h}" style="${flip ? "transform:scaleY(-1)" : ""}">${b.parts.filter(p => p.side === sideName).map(p => p.kind === "zone" ? `<rect x="${p.x}" y="${b.h - p.y - p.h}" width="${p.w}" height="${p.h}" fill="#9fb4c833" stroke="#9fb4c8" stroke-width=".15" stroke-dasharray=".8 .6"/>` : `<rect x="${p.x}" y="${b.h - p.y - p.h}" width="${p.w}" height="${p.h}" rx=".15" fill="${COL[p.kind] || "#ccc"}" stroke="#0008" stroke-width=".05"/>`).join("")}</svg>`;
   const L = [
     {n: "Case shells", d: `Two shells, ${c.shell} mm tall, slide on from the short ends`, cls: "shell", x: 0, y: 0, w: c.length, h: c.width, z: 0, html: ""},
     {n: adp.name, d: "Faces down; plugs into the capture board from below", cls: "pcbl", x: ox, y: oy + DATA.adp_y0, w: adp.w, h: adp.h, z: z.adp, html: boardSvg(adp, "bottom", true), go: adpSel},
-    {n: "Capture board", d: "FPGA, field interfaces and sensors; hangs face-down", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cap, html: boardSvg(DATA.boards.capture, "bottom", true), go: "capture"},
-    {n: "Compute board", d: "Power stage, USB-C, radio and the links to both neighbours", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cmp, html: boardSvg(DATA.boards.base, "bottom", false), go: "base"},
-    {n: "Module frame", d: "The Qualcomm module on its frame, plugged into the compute board 1.5 mm below", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.som, html: boardSvg(DATA.boards.som, "top", false), go: "som"},
+    {n: "Capture board", d: "FPGA, field interfaces and sensors; hangs face-down", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cap, html: boardSvg(CAP, "bottom", true), go: "capture"},
+    {n: "Compute board", d: "Power stage, USB-C, radio and the links to both neighbours", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.cmp, html: boardSvg(BD.base, "bottom", false), go: "base"},
+    {n: "Module frame", d: "The Qualcomm module on its frame, plugged into the compute board 1.5 mm below", cls: "pcbl", x: ox, y: oy, w: BW, h: BH, z: z.som, html: boardSvg(BD.som, "top", false), go: "som"},
     {n: "Heat-sink lid and fan", d: `${c.fin} mm fins, ${c.fan} mm fan flush in a pocket`, cls: "lidl", x: 0, y: 0, w: c.length, h: c.width, z: z.top + 3, html: `<div class="fanb" style="width:${30 * S}px;height:${30 * S}px"><i></i></div>`},
   ];
   const els = L.map((l, i) => { const d = document.createElement("div"); d.className = "layer " + l.cls; d.style.cssText = `left:${l.x * S}px;top:${l.y * S}px;width:${l.w * S}px;height:${l.h * S}px`; d.innerHTML = l.html;
@@ -1426,7 +1438,7 @@ function render3d() {
 
 // ---- real 3D: boards as KiCad exports them, case parts from OpenSCAD (viewer/3d/*.js, written by tools/models3d.py) ----
 const gl3 = document.getElementById("gl"), lbl = document.getElementById("lbl");
-const SLUGS = Object.fromEntries(Object.entries(DATA.boards).map(([k, b]) => [b.slug, k]));
+const SLUGS = Object.fromEntries(Object.entries(DATA.boards || {}).map(([k, b]) => [b.slug, k]));
 const MODELS = [["uno_case_ai","Case with the AI card"],["uno_case","Case"],["uno_capture","Capture board"],["uno_adp_hdmi","HDMI adapter"],["uno_adp_gmsl","GMSL2 adapter"],["uno_adp_gmsl12","12-camera adapter"],["uno_compute","Compute board"],["uno_som","Module frame"]];
 const BOXCOL = {ic:[52,56,64],conn:[216,199,160],pwr:[201,111,74],passive:[185,163,122],mod:[159,180,200],pcb:[38,110,62],module:[143,163,184],zone:[57,135,229]};
 const ENCLOSURE = {"Shell A":"One of the two shells: slides onto the stack from a short end, and its lips grip the board edges","Shell B":"The other shell: the end with USB-C and the power input","Heat-sink lid":"Finned lid, to be machined from aluminium; presses on the module through a thermal pad","Fan":"30 mm fan, flush in a pocket in the fins","Fan guard":"Flush guard over the fan, with a machined face ring, held by the fan screws","Door":"Four screws: the accelerator card goes in through here, without opening the stack"};
@@ -1797,7 +1809,7 @@ function renderSch() {
       <li>${docLink("docs/en/production-gap-list.md", "what still separates these boards from a production-standard design, responding to the fabricator's review.")}</li>
       <li>${docLink("docs/en/first-article-plan.md", "the first-article plan: which boards to order first, the blockers, and what to check on the bench.")}</li>
      </ul>
-     <h3>On this page</h3><table><tr><td>Board</td><td>${esc(b.slug)}</td></tr><tr><td>Sheet</td><td>${esc(cur.name)}</td></tr><tr><td>Parts / nets</td><td>${(DATA.status[b.slug] || {}).parts || "—"} / ${(DATA.status[b.slug] || {}).nets || "—"}</td></tr><tr><td>Page</td><td>${schPage} of ${np + 1}</td></tr></table>
+     <h3>On this page</h3><table><tr><td>Board</td><td>${esc(b.slug)}</td></tr><tr><td>Sheet</td><td>${esc(cur.name)}</td></tr><tr><td>Parts / nets</td><td>${((DATA.status || {})[b.slug] || {}).parts || "—"} / ${((DATA.status || {})[b.slug] || {}).nets || "—"}</td></tr><tr><td>Page</td><td>${schPage} of ${np + 1}</td></tr></table>
      <div class="mute" style="margin-top:10px;font-size:12px">Vector SVG rendered by KiCad from the sheet; it stays sharp at any zoom. The PDF is the same drawing, one page per sheet, numbered from the index. <b>File types:</b> <code>.kicad_sch</code> is the KiCad schematic source (open in KiCad 10); SVG is the online picture; PDF is the reading copy. The Specctra <code>.dsn</code> under Downloads → Routing files is the autorouter's input, not a schematic.</div></div>
    </div>
   </div>`);

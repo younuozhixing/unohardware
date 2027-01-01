@@ -45,6 +45,15 @@ def run(cmd, what, timeout=900):
     return True
 
 
+def read_bytes(path):
+    """A file's bytes, closed again; a file that cannot be read is a build error."""
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError as e:
+        raise SystemExit(f"{os.path.basename(path)} cannot be read: {e}") from None
+
+
 def put(path, blob):
     """Write bytes whole and in place, so an interrupted run leaves the old file."""
     tmp = path + ".tmp"
@@ -88,7 +97,8 @@ def dwg_of(dxf_path):
     if not tool:
         return
     out = os.path.splitext(dxf_path)[0] + ".dwg"
-    blob = open(dxf_path, "rb").read()
+    with open(dxf_path, "rb") as f:
+        blob = f.read()
     norm = ascii_dxf(blob)
     with tempfile.TemporaryDirectory() as tmp:
         src = dxf_path
@@ -99,7 +109,7 @@ def dwg_of(dxf_path):
         tmp_out = os.path.join(tmp, "out.dwg")
         ok = run([tool, "--as", "r2000", "-y", "-o", tmp_out, src], f"{os.path.basename(dxf_path)}: dxf2dwg")
         if ok and os.path.exists(tmp_out) and os.path.getsize(tmp_out) > 0:
-            put(out, open(tmp_out, "rb").read())
+            put(out, read_bytes(tmp_out))
             print(f"  {os.path.relpath(out, ROOT)}")
         elif ok:
             err(f"{os.path.basename(dxf_path)}: dxf2dwg wrote no DWG")
@@ -116,7 +126,7 @@ def board_dxf(slug):
         ok = run([kicad.CLI, "pcb", "export", "dxf", "--layers", "Edge.Cuts", "--output-units", "mm",
                   "--mode-single", "-o", tmp_out, pcb], f"{slug}: kicad-cli pcb export dxf")
         if ok and os.path.exists(tmp_out):
-            put(out, open(tmp_out, "rb").read())
+            put(out, read_bytes(tmp_out))
             print(f"  {os.path.relpath(out, ROOT)}")
             dwg_of(out)
         elif ok:
@@ -127,7 +137,7 @@ def board_step(slug):
     out = os.path.join(OUT, slug + ".step")
     released = os.path.join(ROOT, "fab", "release", slug, slug + ".step")
     if os.path.exists(released):
-        put(out, open(released, "rb").read())
+        put(out, read_bytes(released))
         print(f"  {os.path.relpath(out, ROOT)} (from fab/release/{slug}/)")
         return
     pcb = os.path.join(ROOT, "routed", slug + ".kicad_pcb")
@@ -147,7 +157,7 @@ def case_steps():
             err(f"{case}: no case/{case}.step; run make case first")
             continue
         out = os.path.join(OUT, case + ".step")
-        put(out, open(src, "rb").read())
+        put(out, read_bytes(src))
         print(f"  {os.path.relpath(out, ROOT)} (from case/)")
 
 
@@ -177,7 +187,7 @@ def case_dxf(case, parts):
                 err(f"{case}: openscad wrote no {name}.dxf")
                 continue
             out = os.path.join(OUT, name + ".dxf")
-            put(out, open(src, "rb").read())
+            put(out, read_bytes(src))
             print(f"  {os.path.relpath(out, ROOT)}")
             dwg_of(out)
 
