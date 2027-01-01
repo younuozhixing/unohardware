@@ -529,6 +529,55 @@ def test_a_damaged_mech_or_lceda_or_board_file_stops_with_a_sentence(tmp_path):
     assert has.read_text(encoding="utf-8") == "(kicad_pcb (stackup (layer \"F.SilkS\")))\n"
 
 
+def test_the_viewer_defaults_missing_fields_instead_of_throwing(tmp_path):
+    """The JLC, cost, BOM, issues, 3D, layout and schematic views read fields a half-written
+    generation could leave out (sides, stack, lceda, supply, systems, refs, pages, pins, board_z,
+    cards); each defaults them. A layout payload's colour reaches the style attribute only as a
+    plain hex value, the drivers panel names the kernel the modules compile for, the skip link
+    moves focus instead of changing the hash, and the tab title follows the view."""
+    page = open(os.path.join(os.path.dirname(__file__), "..", "tools", "viewer_template.html"), encoding="utf-8").read()
+    for piece in ('c: /^#[0-9a-fA-F]{3,8}$/.test(c.c) ? c.c : "#9aa4b2"',
+                  'const shortName = s => String(s || "").replace(/ \\(.*/, "");',
+                  'const supplyName = a => (SUPPLY[a.supply] || [String(a.supply || "unknown"), "var(--warn)"])[0];',
+                  'sides = Array.isArray(b.sides) ? b.sides : [];',
+                  'tr(sides.length === 2 ? "both sides" : (sides[0] || "—") + " side")',
+                  'esc(String(b.lceda || "").toLowerCase())',
+                  '${(Array.isArray(b.stack) ? b.stack : []).map(([n, r, t]) =>',
+                  '${tr(supplyName(a))}',
+                  '${esc(WHAT[a.supply] || "")}',
+                  'C.planned = +C.planned || 0;',
+                  '${C.systems[2].total ? Math.round(',
+                  'z = c.board_z || {}, BD = DATA.boards || {}',
+                  'card: (DATA.case.cards || {})[H.get("card")] ? H.get("card") : DATA.case.card',
+                  'title = (MODELS.find(m => m[0] === name) || [name, name])[1];',
+                  'if (!Array.isArray(b.pages)) b.pages = [];',
+                  'if (!Array.isArray(c.pins)) c.pins = [];',
+                  'J.boards = J.boards.filter(b => b && typeof b === "object");',
+                  'for (const k of ["fail", "warn", "info"]) S.total[k] = +S.total[k] || 0;',
+                  'const policyRows = (Array.isArray(I.open_pin_policy) ? I.open_pin_policy : []).map(',
+                  'background:${esc(s.color)}'):
+        assert piece in page, piece
+    assert "5.15 and 7.0" in page and "5.15 and 6.8" not in page
+    assert 'id="skip"' in page and '<main id="main" tabindex="-1">' in page and "skipLink.onclick" in page
+    assert 'document.title = view === "home" ? BASE_TITLE : (LABEL[view] || view) + " · " + BASE_TITLE;' in page
+    short = page[page.index("const shortName = "):page.index("\n", page.index("const shortName = "))]
+    supply = page[page.index("const supplyName = "):page.index("\n", page.index("const supplyName = "))]
+    js = tmp_path / "helpers.js"
+    sup = page[page.index("const SUPPLY = {"):page.index("\n", page.index("const SUPPLY = {"))]
+    js.write_text("const assert = require('assert');\n" + short + "\n" + sup + "\n" + supply + r'''
+assert.strictEqual(shortName("Capture board (rev 2)"), "Capture board");
+assert.strictEqual(shortName(undefined), ""); assert.strictEqual(shortName(null), "");
+assert.strictEqual(supplyName({supply: "short"}), "short");
+assert.strictEqual(supplyName({supply: "weird"}), "weird");
+assert.strictEqual(supplyName({}), "unknown");
+''', encoding="utf-8")
+    import subprocess
+    if shutil.which("node") is None:
+        pytest.skip("needs Node.js")
+    run = subprocess.run(["node", str(js)], capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+
+
 def test_the_other_views_default_missing_data_instead_of_throwing():
     """The stack, FPGA, board, case, system, power, BOM, schematic and home views read DATA that a
     half-written generation could leave without the list or map they expect; each defaults it."""

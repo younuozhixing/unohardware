@@ -138,11 +138,10 @@ impl Publishers {
                 .map_err(|e| format!("{name}: {e}"))?;
             self.map.insert(name, p);
         }
-        self.map
-            .get_mut(name)
-            .unwrap()
-            .send_now(bytes)
-            .map_err(|e| format!("{name}: {e}"))
+        match self.map.get_mut(name) {
+            Some(p) => p.send_now(bytes).map_err(|e| format!("{name}: {e}")),
+            None => Err(format!("{name}: the publisher vanished")),
+        }
     }
 }
 
@@ -319,7 +318,7 @@ fn main() -> ExitCode {
         std::thread::spawn(move || loop {
             match pump(&mut dev, &mut buf, &mut pubs, &mut chunk) {
                 Ok(b) if b.is_empty() => break,
-                Ok(b) => stats.lock().unwrap().merge(b),
+                Ok(b) => stats.lock().unwrap_or_else(|e| e.into_inner()).merge(b),
                 Err(e) => {
                     eprintln!("read: {e}");
                     break;
@@ -345,7 +344,7 @@ fn main() -> ExitCode {
     if let Some(h) = status {
         let _ = h.join();
     }
-    println!("{}", stats.lock().unwrap().line());
+    println!("{}", stats.lock().unwrap_or_else(|e| e.into_inner()).line());
     ExitCode::SUCCESS
 }
 

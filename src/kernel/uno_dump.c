@@ -21,6 +21,10 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	while ((got = read(fd, ev, sizeof(ev))) > 0) {
+		if (got % (ssize_t)sizeof(ev[0])) {
+			fprintf(stderr, "%s: a partial record (%zd bytes)\n", path, got);
+			return 1;
+		}
 		for (unsigned int i = 0; i < got / sizeof(ev[0]); i++) {
 			const struct uno_event *e = &ev[i];
 
