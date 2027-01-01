@@ -22,6 +22,7 @@ import math
 import os
 import re
 import sim
+import subprocess
 import sys
 
 import adapters
@@ -329,6 +330,24 @@ def current_releases(slugs):
     return {slug for slug in slugs if release_manifest(slug) is not None}
 
 
+def source_stamp():
+    """The page's "Updated" stamp: the time of the last commit that changed a source file, in UTC.
+    Read from git rather than the clock, and blind to the generator's own outputs (the viewer, the
+    KiCad exports, the case files), so regenerating an unchanged tree writes the same page; with no
+    git history to ask (a source tarball), the clock is used."""
+    try:
+        done = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%ct", "--", ".",
+                               ":(exclude)viewer/*", ":(exclude)*/kicad/*",
+                               ":(exclude)case/*", ":(exclude)mechanical/*"],
+                              capture_output=True, text=True, timeout=30)
+        if done.returncode == 0 and done.stdout.strip():
+            return datetime.datetime.fromtimestamp(int(done.stdout.strip()),
+                                                   datetime.timezone.utc).isoformat()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
 def viewer_manufacturing(data):
     """Aggregate machine evidence into a conservative manufacturing state for the viewer."""
     jlc = data["jlc"]
@@ -388,7 +407,7 @@ def viewer_manufacturing(data):
     blockers.append(dict(code="first_article", detail="A first article must be built, inspected and measured before mass production"))
     state = "production_review" if assembly_ready else "assembly_blocked" if bare_ready else "design_blocked"
     return dict(
-        generated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        generated_at=source_stamp(),
         stock_date=jlc.get("date", ""), stock_oldest_date=min((r["date"] for r in stock_rows), default=""),
         stock_age_days=stock_age,
         released=len(released), total=len(slugs), routed_open=routed_open, drc_violations=drc,
@@ -1519,7 +1538,7 @@ def main():
     data["docs"] = viewer_docs()
     data["issues"] = viewer_issues(boards)
     data["manufacturing"] = viewer_manufacturing(data)
-    data["generated_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    data["generated_at"] = source_stamp()
     data["revision"] = REVISION
     with open(os.path.join(ROOT, "tools", "viewer_template.html"), encoding="utf-8") as f:
         template = f.read()

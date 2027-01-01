@@ -4603,6 +4603,45 @@ def test_every_board_has_a_review_schematic(slug, folder):
         assert f.read(5) == b"%PDF-", slug
 
 
+def test_exported_schematics_carry_no_export_time(tmp_path):
+    """kicad-cli stamps the export time into each SVG's <title> and the PDF's CreationDate. The
+    generator rewrites both to a fixed epoch, so regenerating an unchanged board leaves the files in
+    git as they are; the kept copies are checked to carry the epoch and nothing else."""
+    svg = tmp_path / "a.svg"
+    svg.write_text("<svg><title>SVG Image created as a.svg date 2027-01-01T11:58:33 </title></svg>",
+                   encoding="utf-8")
+    schematic._plain_svg(str(svg))
+    text = svg.read_text(encoding="utf-8")
+    assert "date 1970-01-01T00:00:00 " in text and "2027-" not in text
+    pdf = tmp_path / "a.pdf"
+    blob = b"%PDF-1.4\n/CreationDate (D:2027:01:01:11:58:32)\n/Creator (x)\n"
+    pdf.write_bytes(blob)
+    schematic._plain_pdf(str(pdf))
+    out = pdf.read_bytes()
+    assert out == b"%PDF-1.4\n/CreationDate (D:1970:01:01:00:00:00)\n/Creator (x)\n" and len(out) == len(blob)
+    for slug, folder in SCHEMATIC_BOARDS.items():
+        kdir = os.path.join(model.ROOT, folder, "kicad")
+        for name in os.listdir(os.path.join(kdir, "sch")):
+            if name.startswith(slug + "_") and name.endswith(".svg"):
+                body = open(os.path.join(kdir, "sch", name), encoding="utf-8").read(2000)
+                assert "date 1970-01-01T00:00:00 " in body and not re.search(r"date 20\d\d-", body), name
+        with open(os.path.join(kdir, slug + "_schematic.pdf"), "rb") as f:
+            assert b"/CreationDate (D:1970:01:01:00:00:00)" in f.read(), slug
+
+
+def test_the_viewer_stamp_comes_from_the_repository_not_the_clock():
+    """generated_at is the time of the last commit outside viewer/, so a second run of the generator
+    on an unchanged tree writes the same page; a UTC stamp is what the viewer's date parser and the
+    manufacturing status test expect."""
+    html = open(os.path.join(model.ROOT, "viewer", "index.html"), encoding="utf-8").read()
+    data = json.JSONDecoder().raw_decode(html[html.index("const DATA = ") + len("const DATA = "):])[0]
+    assert data["generated_at"].endswith("+00:00") and data["manufacturing"]["generated_at"].endswith("+00:00")
+    stamp = gen.source_stamp()
+    assert stamp.endswith("+00:00") and gen.source_stamp() == stamp
+    src = open(os.path.join(model.ROOT, "tools", "gen.py"), encoding="utf-8").read()
+    assert src.count("datetime.datetime.now(datetime.timezone.utc).isoformat()") == 1   # the no-git fallback only
+
+
 def test_the_schematic_check_reports_a_difference(monkeypatch, tmp_path):
     """schematic.verify must fail on a netlist that differs from the board's nets, not only pass on a
     good one: the build gate leans on it."""

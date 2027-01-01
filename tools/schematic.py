@@ -633,6 +633,35 @@ def verify(b, path):
     return out
 
 
+# kicad-cli stamps the export time into every SVG's <title> and into the PDF's CreationDate. The
+# files are kept in git, so both are rewritten to a fixed epoch (as reproducible builds do) and an
+# unchanged board regenerates byte for byte. The PDF date is replaced in place with the same
+# number of characters, so every cross-reference offset in the file stays valid.
+EPOCH = "1970-01-01T00:00:00"
+_SVG_DATE = re.compile(r"(date )\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}( )")
+_PDF_DATE = re.compile(rb"\(D:\d{4}:\d{2}:\d{2}:\d{2}:\d{2}:\d{2}\)")
+_PDF_EPOCH = b"(D:1970:01:01:00:00:00)"
+
+
+def _plain_svg(path):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    plain = _SVG_DATE.sub(r"\g<1>" + EPOCH + r"\g<2>", text)
+    if plain != text:
+        atomic_write(path, plain)
+
+
+def _plain_pdf(path):
+    with open(path, "rb") as f:
+        blob = f.read()
+    plain = _PDF_DATE.sub(_PDF_EPOCH, blob)
+    if plain != blob:
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(plain)
+        os.replace(tmp, path)
+
+
 # ---------------------------------------------------------------- entry point
 
 def write(b):
@@ -665,6 +694,7 @@ def write(b):
                           capture_output=True, text=True, timeout=600)
     if done.returncode or not os.path.exists(pdf):
         err(f"{b.slug}: kicad-cli sch export pdf failed: {(done.stderr or done.stdout)[-300:]}")
+    _plain_pdf(pdf)
     # One SVG per sheet for the viewer (vector, so an engineer can zoom in without pixelation),
     # renamed to the sheet files' own names so the page table, the .kicad_sch and the SVG match.
     svg_dir = os.path.join(folder, "sch")          # shared with the other boards in this folder:
@@ -681,7 +711,9 @@ def write(b):
         produced = {f for f in os.listdir(tmp) if f.endswith(".svg")} if not done.returncode else set()
         for src, dst in wanted.items():
             if src in produced:
-                shutil.copyfile(os.path.join(tmp, src), os.path.join(svg_dir, dst))
+                out = os.path.join(svg_dir, dst)
+                shutil.copyfile(os.path.join(tmp, src), out)
+                _plain_svg(out)
             else:
                 err(f"{b.slug}: kicad-cli sch export svg wrote no {src}: {(done.stderr or done.stdout)[-200:]}")
     return dict(pdf=b.slug + "_schematic.pdf", root=b.slug + ".kicad_sch", index="sch/" + b.slug + "_00_index.svg",
