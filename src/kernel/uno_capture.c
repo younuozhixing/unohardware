@@ -1189,10 +1189,20 @@ static void uno_power_off(void *data)
  *   program-gpios  CFG_PROGRAMN (active low, open drain): a pulse makes the FPGA load again
  *   done-gpios     CFG_DONE, high when it has
  * Without them the board is taken to be powered and configured by something else.
+ *
+ * The FPGA is an AMD Artix-7 XC7A100T (CSG324) configured in Master SPI x1 from a W25Q128: after
+ * power or a PROGRAM_B pulse it clears its configuration and clocks the bitstream in from the
+ * flash at the CCLK its bitstream selects (a few MHz by default), and the part's configuration is
+ * tens of Mbit, so DONE takes seconds to rise. The Lattice LFCPNX-100 the board had before loaded
+ * in well under a second; a timeout sized for it would pulse PROGRAM_B again while the first load
+ * was still running and then fail the probe.
  */
+#define UNO_CONFIG_TIMEOUT_MS	20000
+
 static int uno_power_on(struct uno_capture *uno)
 {
 	struct device *dev = &uno->spi->dev;
+	unsigned int waited;
 	int ret;
 
 	uno->power = devm_gpiod_get_optional(dev, "power", GPIOD_OUT_LOW);
@@ -1219,17 +1229,22 @@ static int uno_power_on(struct uno_capture *uno)
 			return dev_err_probe(dev, -ETIMEDOUT, "the capture board's supplies did not come up\n");
 	}
 	if (uno->done) {
-		ret = uno_wait_high(uno->done, 1000);
+		ret = uno_wait_high(uno->done, UNO_CONFIG_TIMEOUT_MS);
 		if (ret && uno->program) {	/* once more, from the top */
 			gpiod_set_value_cansleep(uno->program, 1);
 			usleep_range(1000, 2000);
 			gpiod_set_value_cansleep(uno->program, 0);
-			ret = uno_wait_high(uno->done, 1000);
+			ret = uno_wait_high(uno->done, UNO_CONFIG_TIMEOUT_MS);
 		}
 		if (ret)
 			return dev_err_probe(dev, ret, "the FPGA did not configure: CFG_DONE stays low\n");
 	} else if (uno->power) {
-		msleep(300);			/* no DONE line to watch: give the load its time */
+		/* No DONE line to watch: the FPGA answers in its ID register once the load is done. */
+		for (waited = 0; waited < UNO_CONFIG_TIMEOUT_MS; waited += 100) {
+			if (uno_rd(uno, UNO_REG_ID) == UNO_ID_MAGIC)
+				break;
+			msleep(100);
+		}
 	}
 	return 0;
 }

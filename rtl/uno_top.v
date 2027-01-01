@@ -1,6 +1,6 @@
 // Top level of the UNO capture FPGA: the SPI slave in front of the register block and event queue.
 //
-// The ports are the board's pins, named as the logic sees them; capture-board/uno_capture.pdc maps
+// The ports are the board's pins, named as the logic sees them; capture-board/uno_capture.xdc maps
 // each one to its ball. GPIO and the three I2C buses are real bidirectional pads, so they are inout
 // here and the tristate is done at this level. The sensor SPI ports are master outputs built from
 // the sensor SPI cores: SCLK, MOSI and CS_N are always driven, MISO is always an input.
@@ -10,7 +10,7 @@
 `timescale 1ns/1ps
 `include "uno_regs.vh"
 module uno_top #(
-    parameter CLK_HZ       = 25_000_000,      // the TCXO on CLK25_TCXO (Y1, ball G1)
+    parameter CLK_HZ       = 25_000_000,      // the TCXO on CLK25_TCXO (Y1, ball P17, MRCC in bank 14)
     parameter FIFO_DEPTH   = EVT_QUEUE,       // from the driver's header, not a second literal
     parameter SCLK_DIV     = 25,              // sensor SPI clock = clk / SCLK_DIV
     // The testbench shortens these two so a simulation stays short; 0 means "derive from CLK_HZ".
@@ -87,7 +87,7 @@ module uno_top #(
     wire       por_done = &por_cnt;                        // high 256 clocks after configuration
     always @(posedge clk) if (!por_done) por_cnt <= por_cnt + 1'b1;
     // The asynchronous reset is one signal. A tool that maps the flop to a primitive with a single
-    // set/reset pin (yosys, and so the open ECP5 flow) cannot take `rst || !por_done` in the
+    // set/reset pin (yosys synth_xilinx, the open 7-series flow) cannot take `rst || !por_done` in the
     // sensitivity list; por_done only ever rises, once, so the OR cannot pulse it low by accident.
     wire       rst_async = rst | ~por_done;                // held while configured or counting
     always @(posedge clk or posedge rst_async) begin

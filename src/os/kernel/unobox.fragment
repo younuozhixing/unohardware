@@ -16,6 +16,13 @@ CONFIG_I2C_ALGOBIT=y
 CONFIG_REGMAP=y
 CONFIG_REGMAP_I2C=m
 
+# The devices uno_capture creates on its adapters: the adapter card's identity EEPROM (24c02) and,
+# on the HDMI card, the I2C multiplexer (pca9546). Both drivers are mainline; without them the
+# devices are created and never bind.
+CONFIG_EEPROM_AT24=m
+CONFIG_I2C_MUX=m
+CONFIG_I2C_MUX_PCA954x=m
+
 # CAN: uno_can is a SocketCAN driver over the FPGA, classic frames only.
 CONFIG_CAN=y
 CONFIG_CAN_DEV=m
@@ -52,6 +59,8 @@ CONFIG_V4L2_SUBDEV_API=y
 CONFIG_OF=y
 CONFIG_OF_OVERLAY=y
 
-# USB-C controller on the compute board.
+# USB-C controller on the compute board, and the fixed regulator the overlay describes for the
+# VBUS switch (uno_vbus, regulator-fixed) that the controller's vbus-supply names.
+CONFIG_REGULATOR=y
 CONFIG_TYPEC=m
 CONFIG_TYPEC_FUSB302=m

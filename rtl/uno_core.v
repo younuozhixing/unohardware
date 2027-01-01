@@ -16,7 +16,7 @@
 // Not implemented: CAN-FD (licensed IP).
 `timescale 1ns/1ps
 module uno_core #(
-    // The capture board's only clock is the 25 MHz TCXO on CLK25_TCXO (Y1, ball G1). The three
+    // The capture board's only clock is the 25 MHz TCXO on CLK25_TCXO (Y1, ball P17). The three
     // constants below are derived from it rather than written out, so the time counter, the UART
     // divisor and the PPS timeout cannot drift from the oscillator that actually drives the logic.
     parameter CLK_HZ      = 25_000_000,

@@ -35,11 +35,12 @@ def test_the_kernel_fragment_carries_what_the_drivers_need():
     text = read(OS, "kernel", "unobox.fragment")
     for option in ("CONFIG_SPI=y", "CONFIG_I2C=y", "CONFIG_I2C_CHARDEV=y", "CONFIG_I2C_ALGOBIT=y",
                    "CONFIG_I2C_HELPER_AUTO=n", "CONFIG_REGMAP_I2C=m",
+                   "CONFIG_EEPROM_AT24=m", "CONFIG_I2C_MUX=m", "CONFIG_I2C_MUX_PCA954x=m",
                    "CONFIG_CAN=y", "CONFIG_CAN_DEV=m", "CONFIG_CAN_RAW=m", "CONFIG_TTY=y",
                    "CONFIG_PPS=y", "CONFIG_PPS_GPIO=m", "CONFIG_PWM=y", "CONFIG_PWM_FAN=m",
                    "CONFIG_HWMON=m", "CONFIG_MEDIA_SUPPORT=y", "CONFIG_MEDIA_SUPPORT_FILTER=n",
                    "CONFIG_MEDIA_CONTROLLER=y", "CONFIG_VIDEO_DEV=y", "CONFIG_V4L2_SUBDEV_API=y",
-                   "CONFIG_OF_OVERLAY=y", "CONFIG_TYPEC_FUSB302=m"):
+                   "CONFIG_OF_OVERLAY=y", "CONFIG_REGULATOR=y", "CONFIG_TYPEC_FUSB302=m"):
         assert option in text, option
     for line in text.splitlines():
         if line.startswith("CONFIG_"):

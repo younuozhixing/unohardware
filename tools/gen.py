@@ -1268,12 +1268,13 @@ def viewer_power(boards):
          [("J1", 8)], capture.LOAD_5V_A, "series"),
         ("VCAM", 12.0, "Compute board: protected 24 V to 12 V buck, 4 A", "J1, through the capture "
          "board, out on J2 into the adapter card's own plug", [("J1", 16), ("J2", 16)], capture.LOAD_VCAM_A, "series"),
-        ("+3V3", 3.3, "Capture board: TPS62823 buck from +5V", "local logic and J2 to the adapter card",
+        ("+3V3", 3.3, "Capture board: TPS62823 buck from +5V", "the FPGA's 3.3 V banks, UART transceivers, "
+         "flash, TCXO and J2 to the adapter card",
          [("J2", 2)], from_cards("+3V3"), "series"),
-        ("+1V8", 1.8, "Capture board: TPS62823 buck from +5V", "local logic and J2 to the adapter card",
+        ("+1V8", 1.8, "Capture board: TPS62823 buck from +5V", "the FPGA's auxiliary supply and 1.8 V banks, "
+         "sensors and J2 to the adapter card",
          [("J2", 2)], from_cards("+1V8"), "series"),
-        ("+1V0", 1.0, "Capture board: TPS62823 buck from +5V", "the FPGA core and its camera bank", [], 0.0, "series"),
-        ("+1V2", 1.2, "Capture board: TLV75512 LDO from +1V8", "the FPGA's camera receivers", [], 0.0, "series"),
+        ("+1V0", 1.0, "Capture board: TPS62823 buck from +5V", "the FPGA core (VCCINT, VCCBRAM)", [], 0.0, "series"),
         ("+5V_SENS", 5.0, "Capture board: TPS2553 switch on +5V, about 1.0 A", "J4 to the twelve ultrasonics, "
          "J3 to the external IMU", [("J4", 12), ("J3", 4)], capture.SENS_RAIL_A, "fan-out"),
     ]

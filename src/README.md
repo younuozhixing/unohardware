@@ -2,7 +2,7 @@
 
 Five out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
 
-**Nothing here has run on hardware.** All five modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.8 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the Thundercomm C8550 BSP.
+**Nothing here has run on hardware.** All five modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.18 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the IMDT IM-SOM-8553's BSP (Qualcomm C8550).
 
 | Path | What it is |
 |---|---|
@@ -117,7 +117,7 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 | Board | Part | Driven by | State |
 |---|---|---|---|
 | Capture | AMD Artix-7 XC7A100T-2CSG324I FPGA | `rtl/` (its `.xdc` pin constraints are `capture-board/uno_capture.xdc`) and `uno_capture` | simulated; not synthesised |
-| Capture | its supplies (3 x TPS62823, TLV75512) and configuration | `uno_capture`: `power-gpios`, `pgood-gpios`, `program-gpios`, `done-gpios` | simulated. Without these the board stays off: CAPT_PWR_EN is pulled low |
+| Capture | its supplies (3 x TPS62823) and configuration | `uno_capture`: `power-gpios`, `pgood-gpios`, `program-gpios`, `done-gpios` | simulated. Without these the board stays off: CAPT_PWR_EN is pulled low |
 | Capture | Winbond W25Q128 flash | the FPGA loads from it by itself | **no way to write a new image from Linux**; JTAG only |
 | Capture | 5 x TCAN1046 (ten CAN buses) | `uno_can`: `unocan0`-`unocan9`, send and receive | simulated; classic CAN, one bit rate for all ten |
 | Capture | 2 x TRSF3232 (UART 0-3), 4 x THVD1420 (UART 4-7, RS-485) | `uno_tty`: `ttyUNO0`-`ttyUNO7`; `uno_capture` records and `write()` also work | simulated; 8N1, any common rate per channel (`uart_baud`); no hardware flow control |
@@ -152,7 +152,7 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 6. **Interrupt from the power protectors.** `POC_INT_N` ends at a pull-up on the cards, so camera power faults are polled through `faults` and the alarms, not signalled.
 7. **Deserializer addresses.** 0x27 on the 4-camera card, 0x27 / 0x2e / 0x4e on the 12-camera card, which the boards set with 10 k from CFG0 to ground (ADI data sheet, Table 7). The driver probes all three on every card.
 
-## Hardware this code matches (12 Nov)
+## Hardware this code matches (28 Dec)
 
 `make boards` fails if the driver constants disagree with the board data, and `make test` proves that check trips.
 
@@ -165,6 +165,15 @@ printf 'AT\r\n' > /dev/ttyUNO4      # channel 4: RS-485
 
 Hardware changes since these drivers were written, and what they mean for software:
 
+- **Capture board FPGA (27-28 Dec):** the Lattice LFCPNX-100-9CBG256I is replaced by an AMD Artix-7
+  XC7A100T-2CSG324I, configured in Master SPI x1 from the W25Q128 (PROGRAM_B, INIT_B and DONE on
+  bank 0; CFG_PROGRAMN and CFG_DONE reach the module through the level shifter as before). The
+  register map, the 25 MHz clock and every signal the driver uses are unchanged, but the load is
+  slower: the Artix-7 clocks its tens of Mbit of configuration in from the flash at a few MHz, so
+  `uno_power_on()` waits up to `UNO_CONFIG_TIMEOUT_MS` (20 s) for DONE, and without a DONE line it
+  polls the ID register instead of sleeping 300 ms. The TLV75512 the old supply tree had is gone.
+- **Compute board bucks (28 Dec):** the LM65645-Q1 converters became three TI TPS54560DDAR with
+  PDS560 diodes and Coilcraft XGL6030 inductors. No software interface either way.
 - **GMSL2 card:** coax now arrives on four U.FL receptacles; nothing changes for the driver. The MAX20087 power protector sits at 0x28 on camera bus 0 with a 272 mA limit per camera. It powers all outputs by default; `uno_max20087` adds switching, readback and faults (22 Nov).
 - **AI accelerator:** the Axelera Metis card on the module's second PCIe port uses Axelera's own driver and Voyager SDK. Nothing here drives it.
 - **Wi-Fi and Bluetooth** are a u-blox MAYA-W261 on the module's SDIO and UART pads; it needs NXP's IW611 driver from the BSP.
@@ -176,7 +185,7 @@ Hardware changes since these drivers were written, and what they mean for softwa
 
   The device-tree node is in `dts/unobox.dtso`, with the four lines that power the capture board and watch its FPGA configure.
 
-  It compiles clean (`W=1`, sparse) against 5.15 and 6.8 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 63 checks).
+  It compiles clean (`W=1`, sparse) against 5.15 and 6.18 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 63 checks).
 
 ## Running the driver without the hardware
 
