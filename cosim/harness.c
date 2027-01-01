@@ -26,10 +26,15 @@ static struct gpio_chip *gpio;
 static irqreturn_t (*irq_fn)(int, void *);
 static void *irq_data;
 static int irq_off, irq_runs;
+static int force_irq_low;		/* the line reads low with no status behind it: a spurious interrupt */
 static struct work_struct *works[8];	/* scheduled work, run in order by the pump */
 static int n_works;
+static struct delayed_work *dworks[8];	/* scheduled delayed work, run when due */
+static int n_dworks;
 static int n_spi;			/* SPI transfers so far */
 static int fpga_dead;			/* the model's FPGA never configures: nothing to simulate */
+static int no_fpga;			/* nothing answers on SPI: MISO reads high, as on an unconfigured part */
+static int no_done_gpio;		/* the device tree names no done-gpios */
 static struct i2c_adapter *adapters[4];
 static int n_adapters, n_clients;
 static char last_log[256];
@@ -169,6 +174,11 @@ static int n_wlog;
 int cosim_spi(const u8 *tx, unsigned int ntx, u8 *rx, unsigned int nrx)
 {
 	n_spi++;
+	if (no_fpga) {		/* an FPGA that has not loaded its bitstream drives nothing */
+		memset(rx, 0xff, nrx);
+		spi_transfers++;
+		return 0;
+	}
 	if (ntx == 6 && !nrx && (tx[0] & UNO_SPI_WRITE) && n_wlog < (int)ARRAY_SIZE(wlog)) {
 		wlog[n_wlog].reg = (tx[0] & 0xf) << 8 | tx[1];
 		wlog[n_wlog++].val = (u32)tx[2] << 24 | tx[3] << 16 | tx[4] << 8 | tx[5];
@@ -212,6 +222,8 @@ static int irq_line(void)
 {
 	char line[32];
 
+	if (force_irq_low)
+		return 0;
 	fputc('Q', cmd);
 	fflush(cmd);
 	reply(line, sizeof(line));
@@ -220,7 +232,7 @@ static int irq_line(void)
 
 int cosim_irq_pump(void)
 {
-	int ran = 0;
+	int ran = 0, i;
 
 	if (irq_fn && !irq_off && !irq_line()) {	/* level low: the threaded handler runs */
 		irq_fn(1, irq_data);
@@ -235,6 +247,18 @@ int cosim_irq_pump(void)
 			w->pending = 0;
 			w->fn(w);
 		}
+		ran = 1;
+	}
+	for (i = 0; i < n_dworks; ) {		/* delayed work whose time has come */
+		struct delayed_work *dw = dworks[i];
+
+		if (time_before(jiffies, dw->due)) {
+			i++;
+			continue;
+		}
+		memmove(dworks + i, dworks + i + 1, (--n_dworks - i) * sizeof(dworks[0]));
+		dw->queued = 0;
+		dw->work.fn(&dw->work);
 		ran = 1;
 	}
 	return ran;
@@ -264,6 +288,8 @@ struct gpio_desc *devm_gpiod_get_optional(struct device *d, const char *name, en
 
 	for (i = 0; gpios_named && i < 4; i++)
 		if (!strcmp(all[i]->name, name)) {
+			if (no_done_gpio && all[i] == &g_done)
+				return NULL;
 			if (flags != GPIOD_IN)
 				all[i]->value = flags == GPIOD_OUT_HIGH;
 			return all[i];
@@ -395,6 +421,7 @@ void cosim_devres_release(void)
 }
 void disable_irq(int irq) { irq_off = 1; }
 void disable_irq_nosync(int irq) { irq_off = 1; }
+void enable_irq(int irq) { irq_off = 0; }
 void schedule_work(struct work_struct *w)
 {
 	if (!w->pending && n_works < (int)ARRAY_SIZE(works)) {
@@ -403,6 +430,29 @@ void schedule_work(struct work_struct *w)
 	}
 }
 void cancel_work_sync(struct work_struct *w) { w->pending = 0; }
+bool schedule_delayed_work(struct delayed_work *w, unsigned long delay)
+{
+	if (w->queued || n_dworks == (int)ARRAY_SIZE(dworks))
+		return false;
+	w->queued = 1;
+	w->due = jiffies + delay;
+	dworks[n_dworks++] = w;
+	return true;
+}
+bool cancel_delayed_work_sync(struct delayed_work *w)
+{
+	int i;
+
+	if (!w->queued)
+		return false;
+	for (i = 0; i < n_dworks; i++)
+		if (dworks[i] == w) {
+			memmove(dworks + i, dworks + i + 1, (--n_dworks - i) * sizeof(dworks[0]));
+			break;
+		}
+	w->queued = 0;
+	return true;
+}
 
 int i2c_bit_add_bus(struct i2c_adapter *a) { adapters[n_adapters++] = a; return 0; }
 void i2c_del_adapter(struct i2c_adapter *a) { n_adapters--; }
@@ -608,7 +658,16 @@ int main(int argc, char **argv)
 	CHECK(program_pulses == 1, "after one more try through PROGRAMN");
 	cosim_devres_release();
 	CHECK(!g_power.value, "and the board is switched off again");
-	fpga_dead = 0; program_pulses = 0; spi_at_power = -1;
+	/* the same board with no done line to watch: the driver polls the ID register instead */
+	no_done_gpio = 1; no_fpga = 1; program_pulses = 0;
+	ret = cosim_driver->probe(&spi);
+	CHECK(ret == -ETIMEDOUT && strstr(last_log, "did not answer"),
+	      "with no done line the driver waits for the ID register and gives up: %d (%s)", ret, last_log);
+	CHECK(program_pulses == 0, "it does not pulse PROGRAMN");
+	cosim_devres_release();
+	CHECK(!g_power.value, "and the board is switched off again");
+	no_done_gpio = 0; no_fpga = 0;
+	fpga_dead = 0; program_pulses = 0; spi_at_power = -1; n_spi = 0;
 
 	printf("probe\n");
 	ret = cosim_driver->probe(&spi);
@@ -997,6 +1056,24 @@ int main(int argc, char **argv)
 	CHECK(strstr(show("status"), "dropped 0") && strstr(show("status"), "bad_records 0") &&
 	      strstr(show("status"), "queue_overflow 0"), "nothing dropped, damaged or overflowed: %s", show("status"));
 	CHECK(!irq_off, "the interrupt was never masked as spurious");
+
+	printf("spurious interrupt\n");
+	settle(200);			/* nothing pending: the status register reads zero */
+	force_irq_low = 1;
+	for (i = 0; i < 3; i++)		/* three empty entries in a row */
+		cosim_irq_pump();
+	CHECK(irq_off, "three interrupts with no status behind them mask the line");
+	force_irq_low = 0;
+	cosim_sleep_us(1000000);	/* HZ: the retry is due */
+	while (cosim_irq_pump())
+		;
+	CHECK(!irq_off, "and the line is listened to again a second later, not left masked for good");
+	n0 = nrec; drain();
+	c[0] = 'U'; c[1] = 1; c[2] = 0x66; sim(c, 3);
+	settle(300);
+	n0 = nrec; drain();
+	e = find(n0, UNO_SRC_UART, 1);
+	CHECK(e && e->data[0] == 0x66, "records arrive on the interrupt again after the retry");
 
 	if (argc > 1) {			/* the records, as read() delivered them, for the daemon */
 		FILE *f = fopen(argv[1], "wb");

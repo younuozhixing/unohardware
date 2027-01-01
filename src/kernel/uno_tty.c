@@ -118,16 +118,17 @@ static void uno_tty_hangup(struct tty_struct *tty)
 UNO_TTY_WRITE(uno_tty_write)
 {
 	struct uno_tty_port *p = tty->driver_data;
-	int i, ret, len = count;	/* a tty write is small; count fits an int */
+	size_t i, len = min_t(size_t, count, INT_MAX);	/* the tty layer asks for at most INT_MAX; 6.18's count is size_t */
+	int ret;
 
 	for (i = 0; i < len; i += UNO_TTY_CHUNK) {
-		unsigned int n = min_t(int, len - i, UNO_TTY_CHUNK);
+		unsigned int n = min_t(size_t, len - i, UNO_TTY_CHUNK);
 
 		ret = uno_capture_uart_send(p->u->fpga, p->idx, buf + i, n);
 		if (ret)		/* what went out is out; report the failure of the rest */
-			return i ? i : ret;
+			return i ? (int)i : ret;
 	}
-	return len;
+	return (int)len;
 }
 
 static unsigned int uno_tty_write_room(struct tty_struct *tty)

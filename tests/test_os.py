@@ -97,6 +97,15 @@ def test_the_overlay_the_readme_names_exists():
     assert "unobox.dtso" in read(OS, "README.md")
 
 
+def test_the_build_scripts_pass_the_apt_mirror_through():
+    """The build container installs from an apt mirror; the Dockerfile takes it as ARG MIRROR. A
+    script that does not pass MIRROR through cannot be built on a network that blocks the default."""
+    dockerfile = read(OS, "docker", "Dockerfile")
+    assert "ARG MIRROR=" in dockerfile
+    for script in (read(OS, "build.sh"), read(OS, "unomsg", "build.sh")):
+        assert "--build-arg MIRROR=" in script and "MIRROR=${MIRROR:-http://" in script
+
+
 def test_the_image_scripts_are_executable():
     for rel in (("buildroot", "board", "unobox", "post-build.sh"),
                 ("buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno"),

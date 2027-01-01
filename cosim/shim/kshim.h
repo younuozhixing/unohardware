@@ -12,6 +12,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -253,10 +254,16 @@ int devm_request_threaded_irq(struct device *d, int irq, void *hard, irqreturn_t
 void devm_free_irq(struct device *d, int irq, void *data);
 void disable_irq(int irq);
 void disable_irq_nosync(int irq);
+void enable_irq(int irq);
 struct work_struct { void (*fn)(struct work_struct *); int pending; };
 #define INIT_WORK(w, f) do { (w)->fn = (f); (w)->pending = 0; } while (0)
 void schedule_work(struct work_struct *w);
 void cancel_work_sync(struct work_struct *w);
+/* delayed work: the pump runs it once `due` jiffies have passed (sleeping advances jiffies) */
+struct delayed_work { struct work_struct work; unsigned long due; int queued; };
+#define INIT_DELAYED_WORK(w, f) do { INIT_WORK(&(w)->work, f); (w)->due = 0; (w)->queued = 0; } while (0)
+bool schedule_delayed_work(struct delayed_work *w, unsigned long delay);
+bool cancel_delayed_work_sync(struct delayed_work *w);
 
 /* ---- GPIO lines the device tree names: the harness owns them and models what they are wired to ---- */
 enum gpiod_flags { GPIOD_IN, GPIOD_OUT_LOW, GPIOD_OUT_HIGH };

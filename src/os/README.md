@@ -48,6 +48,8 @@ src/os/build.sh unobox_defconfig
 not support macOS, and keeps the output and download trees in Docker volumes: macOS' filesystem is
 case-insensitive and the kernel source has paths that differ only in case, which tar cannot extract
 onto it. The finished images are copied to `~/uno-os-out/images/` (`EXTRACT` overrides that).
+The container installs its build tools from an apt mirror; set `MIRROR=http://mirrors.aliyun.com`
+(or another mirror your network reaches) when the default one is blocked.
 
 For the BSP kernel, mount its build directory (the one with `Module.symvers` and `include/`) and
 point the package at it:

@@ -29,6 +29,9 @@ SEED_DL=${SEED_DL:-$HOME/buildroot-dl}
 DEFCONFIG=${1:-unobox_defconfig}
 [ $# -gt 0 ] && shift
 MAKE_ARGS=$*
+# The container's apt mirror; the same variable tools/images.sh uses. Set MIRROR to a mirror your
+# network can reach when the default one is blocked.
+MIRROR=${MIRROR:-http://mirrors.tuna.tsinghua.edu.cn}
 
 command -v docker >/dev/null 2>&1 || {
 	echo "build: docker is not available; the image is built in a Linux container" >&2
@@ -40,7 +43,7 @@ command -v docker >/dev/null 2>&1 || {
 }
 mkdir -p "$EXTRACT"
 
-docker build -q -t uno-buildroot "$here/src/os/docker"
+docker build -q --build-arg MIRROR="$MIRROR" -t uno-buildroot "$here/src/os/docker"
 docker volume create "$OUT_VOL" >/dev/null
 docker volume create "$DL_VOL" >/dev/null
 

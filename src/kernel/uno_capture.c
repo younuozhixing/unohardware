@@ -104,6 +104,7 @@ struct uno_capture {
 	bool gone;			/* the device was unbound: readers must stop, not wait */
 	u32 spurious;			/* interrupts in a row with no pending status */
 	struct work_struct fault_work;	/* re-scan the adapter card after a presence change */
+	struct delayed_work irq_retry;	/* a masked interrupt is tried again after a second */
 	struct uno_tap tap[UNO_SRC_FRAME + 1];	/* another driver's share of one source */
 	struct mutex tap_lock;		/* a tap is not removed while it is being called */
 	struct platform_device *can;	/* child device that uno_can binds to */
@@ -247,12 +248,15 @@ static irqreturn_t uno_irq(int irq, void *data)
 
 	/* HOST_IRQ_N is level-low and neither a failed SPI transfer nor a stuck line can be
 	 * cleared by this handler, so returning IRQ_NONE would re-enter at once and pin a
-	 * CPU. After a few empty entries in a row, mask the line instead. */
+	 * CPU. After a few empty entries in a row, mask the line instead and try it again
+	 * a second later: a glitch or a transient transfer error must not leave the board
+	 * deaf for good. */
 	if (uno_rd_chk(uno, UNO_REG_IRQ_STATUS, &status) || !status) {
 		if (++uno->spurious >= 3) {
 			dev_warn(&uno->spi->dev, "interrupt with no pending status: masking it\n");
 			disable_irq_nosync(irq);
 			uno->spurious = 0;
+			schedule_delayed_work(&uno->irq_retry, HZ);
 		}
 		return IRQ_HANDLED;
 	}
@@ -656,6 +660,16 @@ static void uno_fault_work(struct work_struct *w)
 	mutex_lock(&uno->lock);
 	uno_adapter_card(uno);
 	mutex_unlock(&uno->lock);
+}
+
+/* The line masked in uno_irq() after empty entries: listen to it again. The teardown cancels
+ * this before it disables the interrupt for good, and `gone` keeps a late run harmless. */
+static void uno_irq_retry_work(struct work_struct *w)
+{
+	struct uno_capture *uno = container_of(w, struct uno_capture, irq_retry.work);
+
+	if (!READ_ONCE(uno->gone))
+		enable_irq(uno->spi->irq);
 }
 
 /* ---- sysfs -------------------------------------------------------------- */
@@ -1087,13 +1101,26 @@ static ssize_t card_show(struct device *dev, struct device_attribute *attr, char
 	static const char *const names[] = {
 		[UNO_CARD_HDMI] = "hdmi", [UNO_CARD_GMSL4] = "gmsl4", [UNO_CARD_GMSL12] = "gmsl12",
 	};
-	const char *name = uno->card_type < ARRAY_SIZE(names) ? names[uno->card_type] : NULL;
+	const char *name;
+	bool present, known;
+	u8 type;
+	u16 rev;
+	u32 serial;
 
-	if (!uno->card_present)
+	/* the fault work rewrites the identity block under the register lock: read it as one set */
+	mutex_lock(&uno->lock);
+	present = uno->card_present;
+	known = uno->card_known;
+	type = uno->card_type;
+	rev = uno->card_rev;
+	serial = uno->card_serial;
+	mutex_unlock(&uno->lock);
+	name = type < ARRAY_SIZE(names) ? names[type] : NULL;
+	if (!present)
 		return sysfs_emit(buf, "none\n");
-	if (!uno->card_known || !name)
+	if (!known || !name)
 		return sysfs_emit(buf, "unknown\n");
-	return sysfs_emit(buf, "%s rev %u serial %08x\n", name, uno->card_rev, uno->card_serial);
+	return sysfs_emit(buf, "%s rev %u serial %08x\n", name, rev, serial);
 }
 static DEVICE_ATTR_RO(card);
 
@@ -1245,6 +1272,10 @@ static int uno_power_on(struct uno_capture *uno)
 				break;
 			msleep(100);
 		}
+		if (waited >= UNO_CONFIG_TIMEOUT_MS)
+			return dev_err_probe(dev, -ETIMEDOUT,
+					     "the FPGA did not answer in %u ms (no done-gpios to watch)\n",
+					     UNO_CONFIG_TIMEOUT_MS);
 	}
 	return 0;
 }
@@ -1272,6 +1303,7 @@ static int uno_probe(struct spi_device *spi)
 	mutex_init(&uno->tap_lock);
 	init_waitqueue_head(&uno->wq);
 	INIT_WORK(&uno->fault_work, uno_fault_work);
+	INIT_DELAYED_WORK(&uno->irq_retry, uno_irq_retry_work);
 	spi_set_drvdata(spi, uno);
 
 	spi->mode = SPI_MODE_0;
@@ -1371,6 +1403,7 @@ err_id:
 	ida_free(&uno_ida, uno->id);
 err_irq:
 	devm_free_irq(dev, spi->irq, uno);
+	cancel_delayed_work_sync(&uno->irq_retry);	/* no handler left to schedule it again */
 	cancel_work_sync(&uno->fault_work);
 err_clients:
 	for (i = 0; i < ARRAY_SIZE(uno->clients); i++)
@@ -1415,6 +1448,9 @@ static void uno_teardown(struct spi_device *spi)
 	/* stop the interrupt thread before anything it touches is torn down: it issues SPI
 	 * transfers and schedules the fault work, which uses the I2C adapters deleted below */
 	disable_irq(spi->irq);
+	/* after disable_irq() no handler is left to schedule it; a pending retry would otherwise
+	 * run after the structure is freed */
+	cancel_delayed_work_sync(&uno->irq_retry);
 	/* the fault work item scans the adapter card and registers I2C devices: it must not run
 	 * while those adapters are being deleted below */
 	cancel_work_sync(&uno->fault_work);
@@ -1441,6 +1477,7 @@ static void uno_shutdown(struct spi_device *spi)
 	/* same as teardown: wait out a record on its wire and any register access in progress, and
 	 * turn later writers away, before the outputs are made safe */
 	WRITE_ONCE(uno->gone, true);
+	cancel_delayed_work_sync(&uno->irq_retry);	/* its run would see `gone` anyway; do not leave it */
 	mutex_lock(&uno->tx_lock);
 	mutex_unlock(&uno->tx_lock);
 	mutex_lock(&uno->lock);
