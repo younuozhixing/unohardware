@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "board": "uno_compute",
+  "source": "routed/uno_compute.kicad_pcb",
+  "source_sha256": "405979c773dcb5c628483cf5f57ae6ff422b241ef40ae8022ec4ed62d7c7b25b",
+  "generated_at": "2026-12-28T20:41:18.800423+00:00",
+  "scope": "bare_board_fabrication",
+  "layer_count": 8,
+  "board_thickness_mm": 1.2,
+  "si_warn": 150,
+  "bom_blockers": 0,
+  "supply_attention": 1,
+  "assembly_ready": false
+}

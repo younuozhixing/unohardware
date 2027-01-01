@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "board": "uno_adp_gmsl",
+  "source": "routed/uno_adp_gmsl.kicad_pcb",
+  "source_sha256": "2e0abcf0f6816340a2e2bce84eec5eafa9969c78d442a713eefede90c6ecb187",
+  "generated_at": "2026-12-31T07:47:33.766867+00:00",
+  "scope": "bare_board_fabrication",
+  "layer_count": 6,
+  "board_thickness_mm": 1.0,
+  "si_warn": 22,
+  "bom_blockers": 0,
+  "supply_attention": 1,
+  "assembly_ready": true
+}

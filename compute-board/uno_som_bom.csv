@@ -1,0 +1,7 @@
+refs,qty,part,function,footprint,fit,source,mpn,lcsc,jlc_library,supply
+C1 C2 C3 C4 C5 C6,6,22u 0603,Capacitor,C_0603_1608Metric,,,Samsung CL10A226MQ8NRNC,C59461,Basic,JLCPCB stock
+C7 C8,2,100n 0201,Capacitor,C_0201_0603Metric,,,Murata GRM033R61A104KE15D,C76934,Extended,JLCPCB stock
+P2 P3,2,Hirose DF40C-80DP-0.4V(51),"80-pin mezzanine plug, on the module frame",Hirose_DF40C-80DP-0.4V_NoSilk,,"KiCad library (Hirose drawing), silkscreen left off",Hirose DF40C-80DP-0.4V(51),C294544,Extended,JLCPCB stock
+R1,1,10k 0201,Resistor,R_0201_0603Metric,,,UNI-ROYAL 0201WMF1002TEE,C473048,Extended,JLCPCB stock
+TP1 TP2 TP3 TP4 TP5 TP6 TP7,7,test pad 0.8 mm,Test pad,TestPad_D0.8mm,,no part,,,,
+U1,1,IMDT IM-SOM-8553,"Compute module: Qualcomm QCS8550, 8 cores, 8 GB LPDDR5X, 128 GB UFS 3.1; 37 x 30 mm, 504-pad BGA at 0.6 mm pitch",IMDT_SOM_BGA504,,"IMDT carrier footprint imdt_cb_504bga-V3 (pad positions, cut-out), layout guide IM-DOC-0281-01 (16 mil land, 20 mil mask, 16 mil square paste) and pin map IM-DOC-0242-08, from wiki.imd-tec.com",IMDT IM-SOM-8553,,,consigned

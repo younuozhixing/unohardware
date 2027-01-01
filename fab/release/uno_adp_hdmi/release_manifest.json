@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "board": "uno_adp_hdmi",
+  "source": "routed/uno_adp_hdmi.kicad_pcb",
+  "source_sha256": "add8164527443c1e7848b3e414a75574122c5cdbd100c7704150175236eb4741",
+  "generated_at": "2026-12-28T20:40:07.372470+00:00",
+  "scope": "bare_board_fabrication",
+  "layer_count": 8,
+  "board_thickness_mm": 1.0,
+  "si_warn": 147,
+  "bom_blockers": 0,
+  "supply_attention": 0,
+  "assembly_ready": true
+}
