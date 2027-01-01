@@ -147,6 +147,8 @@ static int max20087_read_in(struct max20087 *priv, u32 attr, int channel, long *
 	unsigned int config;
 	int ret;
 
+	if (channel < 0 || channel > 1 + MAX20087_OUTPUTS)
+		return -EINVAL;
 	switch (attr) {
 	case hwmon_in_input:
 		ret = max20087_convert(priv, out < 0 ? MUX_SUPPLY : MUX_VOUT, adc);
@@ -164,6 +166,8 @@ static int max20087_read_in(struct max20087 *priv, u32 attr, int channel, long *
 		return max20087_alarm(priv, channel == 0 ? FAULT_OVIN :
 				      channel == 1 ? FAULT_OVDD : FAULT_OV(out), val);
 	case hwmon_in_enable:
+		if (out < 0)		/* the two supplies have no enable */
+			return -EOPNOTSUPP;
 		ret = regmap_read(priv->regmap, REG_CONFIG, &config);
 		if (ret)
 			return ret;
@@ -185,11 +189,16 @@ static int max20087_read(struct device *dev, enum hwmon_sensor_types type, u32 a
 	if (type == hwmon_in) {
 		ret = max20087_read_in(priv, attr, channel, val);
 	} else if (type == hwmon_curr && attr == hwmon_curr_input) {
-		ret = max20087_convert(priv, MUX_CURRENT, adc);
-		if (!ret)
-			*val = adc[channel] * 3;
+		if (channel >= MAX20087_OUTPUTS) {
+			ret = -EINVAL;
+		} else {
+			ret = max20087_convert(priv, MUX_CURRENT, adc);
+			if (!ret)
+				*val = adc[channel] * 3;
+		}
 	} else if (type == hwmon_curr && attr == hwmon_curr_crit_alarm) {
-		ret = max20087_alarm(priv, FAULT_OC(channel), val);
+		ret = channel < MAX20087_OUTPUTS ? max20087_alarm(priv, FAULT_OC(channel), val) :
+						   -EINVAL;
 	}
 	mutex_unlock(&priv->lock);
 	return ret;
@@ -218,12 +227,17 @@ static int max20087_read_string(struct device *dev, enum hwmon_sensor_types type
 {
 	struct max20087 *priv = dev_get_drvdata(dev);
 
-	if (type == hwmon_curr)
+	if (type == hwmon_curr) {
+		if (channel < 0 || channel >= MAX20087_OUTPUTS)
+			return -EINVAL;
 		*str = priv->label[channel];
-	else if (channel >= 2)
+	} else if (channel < 0 || channel > 1 + MAX20087_OUTPUTS) {
+		return -EINVAL;
+	} else if (channel >= 2) {
 		*str = priv->label[channel - 2];
-	else
+	} else {
 		*str = channel ? "VDD" : "VIN";
+	}
 	return 0;
 }
 

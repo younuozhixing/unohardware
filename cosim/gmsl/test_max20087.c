@@ -150,6 +150,17 @@ int main(void)
 	CHECK(wr(hwmon_in_enable, 3, 2) == -EINVAL, "enable takes 0 or 1");
 	CHECK(wr(hwmon_in_enable, 0, 0) == -EOPNOTSUPP && wr(hwmon_in_enable, 1, 0) == -EOPNOTSUPP,
 	      "the supplies cannot be switched");
+	CHECK(rd(hwmon_in, hwmon_in_enable, 0) == -EOPNOTSUPP && rd(hwmon_in, hwmon_in_enable, 1) == -EOPNOTSUPP,
+	      "and have no enable to read");
+	CHECK(rd(hwmon_curr, hwmon_curr_input, 4) == -EINVAL && rd(hwmon_curr, hwmon_curr_crit_alarm, 4) == -EINVAL &&
+	      rd(hwmon_in, hwmon_in_input, 6) == -EINVAL, "channels past the last output are refused");
+	{
+		const char *s = "?";
+
+		CHECK(shim_hwmon_info->ops->read_string(&shim_hwmon, hwmon_in, 0, 6, &s) == -EINVAL &&
+		      shim_hwmon_info->ops->read_string(&shim_hwmon, hwmon_curr, 0, 4, &s) == -EINVAL,
+		      "labels past the last channel are refused");
+	}
 	CHECK(wr(hwmon_in_input, 2, 0) == -EOPNOTSUPP, "a reading cannot be written");
 
 	/* faults: the chip forgets them when they are read, so the driver must not */

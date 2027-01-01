@@ -29,6 +29,9 @@ def test_every_module_is_loaded_at_boot_and_uno_capture_first():
     assert loaded[0] == "uno_capture"
     removed = re.findall(r"^\s*rmmod\s+(\S+)", script, re.M)
     assert removed == list(reversed(loaded))
+    # a module that fails to load is named and the script still tries the rest, then exits non-zero
+    start = script[script.index("start)"):script.index("stop)")]
+    assert start.count("fail=1") == len(mods) and "exit $fail" in start
 
 
 def test_the_kernel_fragment_carries_what_the_drivers_need():
