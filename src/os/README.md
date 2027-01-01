@@ -65,7 +65,8 @@ apply `src/dts/unobox.dtso` in the BSP's boot configuration, and boot the BSP ke
 
 The image does not include a bootloader or a kernel: IMDT's BSP owns those, and its kernel version
 must be the one the modules were built against. `make drivers-docker` compiles the same modules
-against 5.15, the BSP's line.
+against 5.15, the BSP's line; `make drivers-mainline` compiles them against mainline 7.0 headers,
+the kernel the validation image uses.
 
 ## Module load order
 

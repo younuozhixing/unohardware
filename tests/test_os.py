@@ -109,6 +109,27 @@ def test_the_build_scripts_pass_the_apt_mirror_through():
         assert "--build-arg MIRROR=" in script and "MIRROR=${MIRROR:-http://" in script
 
 
+def test_the_mainline_header_image_is_pinned():
+    """make drivers-mainline compiles the modules against mainline 7.0 headers in the uno-kbuild70
+    image. The image is built from two pinned tarballs by tools/images.sh kbuild, which checks both
+    sha256s; Ubuntu 24.04's sparse is too old for Linux 7.0's scripts/checker-valid.sh, so the
+    Dockerfile builds sparse from the pinned devel snapshot instead."""
+    makefile = read(ROOT, "Makefile")
+    assert "drivers-mainline:" in makefile and "uno-kbuild70" in makefile
+    assert "KDIR=/usr/src/linux-7.0" in makefile and "CHECK=sparse" in makefile
+    check = makefile.split("\ncheck:", 1)[1].split("\n", 1)[0]
+    assert "drivers-docker" in check and "drivers-mainline" in check
+    images = read(ROOT, "tools", "images.sh")
+    assert '"$1" = kbuild' in images and "sparse-28d5bf99.tar.gz" in images
+    assert "bb7f6d80b387c757b7d14bb93028fcb90f793c5c0d367736ee815a100b3891f0" in images
+    assert "98f69f8678c7ca92e0e1c53100da7d3dacb3b1eaa15aa645f65c536764dc196b" in images
+    dockerfile = read(ROOT, "tools", "kbuild.Dockerfile")
+    assert "linux-7.0.tar.xz" in dockerfile and "sparse-28d5bf99.tar.gz" in dockerfile
+    assert "install -m 0755 sparse /usr/local/bin/sparse" in dockerfile
+    # the driver README names the kernel the modules were compiled against
+    assert "5.15 and 7.0" in read(ROOT, "src", "README.md")
+
+
 def test_the_image_scripts_are_executable():
     for rel in (("buildroot", "board", "unobox", "post-build.sh"),
                 ("buildroot", "board", "unobox", "rootfs-overlay", "etc", "init.d", "S99uno"),

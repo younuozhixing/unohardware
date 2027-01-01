@@ -3,7 +3,7 @@ KIPY := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versi
 PORT ?= 8137
 BOARDS ?= uno_adp_gmsl uno_adp_gmsl12 uno_adp_hdmi uno_capture uno_compute uno_som
 
-.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case mech drivers drivers-docker rtl example lint test check check-native site serve pages clean distclean
+.PHONY: help all boards route tune si release packs manifest lcsc lceda cosim gmsl-test dts rtl-units models case mech drivers drivers-docker drivers-mainline rtl example lint test check check-native site serve pages clean distclean
 all: boards case
 
 help:          ## list the targets and what they do
@@ -59,6 +59,9 @@ drivers:       ## compile the Linux modules against the kernel headers in KDIR
 drivers-docker: ## compile the modules in the uno-kbuild22 image against its own 5.15 headers, W=1
 	docker run --rm -v $(CURDIR):/w -w /w uno-kbuild22 sh -c 'rm -rf /tmp/src && cp -r src /tmp/src && make -C /tmp/src KDIR=$$(ls -d /usr/src/linux-headers-*-generic | head -1) W=1'
 
+drivers-mainline: ## compile the modules in the uno-kbuild70 image against mainline Linux 7.0 headers, W=1 and sparse
+	docker run --rm -v $(CURDIR):/w -w /w uno-kbuild70 sh -c 'rm -rf /tmp/src && cp -r src /tmp/src && make -C /tmp/src KDIR=/usr/src/linux-7.0 W=1 C=1 CHECK=sparse'
+
 rtl:           ## simulate the FPGA logic against its testbench (needs the uno-rtl container image: uno-scad + iverilog)
 	docker run --rm -v $(CURDIR)/rtl:/rtl:ro uno-rtl sh -c 'cd /rtl && iverilog -g2012 -Wall -o /tmp/tb uno_top_tb.v uno_top.v uno_spi.v uno_core.v uno_uart_rx.v uno_uart_tx.v uno_can_rx.v uno_can_tx.v uno_sensor_spi.v && vvp -n /tmp/tb' | tee /dev/stderr | grep -q '^PASS'
 
@@ -95,7 +98,7 @@ test:          ## unit tests of the generator and its checks (pytest, with KiCad
 check-native:  ## everything that needs no container: style, design checks, tests, camera-driver tests
 	$(MAKE) lint boards test gmsl-test
 
-check: lint boards test rtl rtl-units cosim gmsl-test dts drivers-docker case   ## everything: style, design checks, tests, kernel modules, case clash checks
+check: lint boards test rtl rtl-units cosim gmsl-test dts drivers-docker drivers-mainline case   ## everything: style, design checks, tests, kernel modules, case clash checks
 
 site: models layout   ## static copy of the viewer and the pictures it shows, in _site/, for any web host
 	rm -rf _site && mkdir -p _site

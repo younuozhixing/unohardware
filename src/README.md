@@ -2,7 +2,7 @@
 
 Five out-of-tree kernel modules for the compute board's Linux, plus the register map they share with the FPGA.
 
-**Nothing here has run on hardware.** All five modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 6.18 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the IMDT IM-SOM-8553's BSP (Qualcomm C8550).
+**Nothing here has run on hardware.** All five modules compile without warnings (`W=1`, sparse) against Linux 5.15 and 7.0 headers on arm64, and pass the kernel's `checkpatch.pl --strict` except for its advice against version checks, which an out-of-tree module for two kernels needs. The 5.15 build matters because that is the kernel of the IMDT IM-SOM-8553's BSP (Qualcomm C8550).
 
 | Path | What it is |
 |---|---|
@@ -29,7 +29,9 @@ gcc -Isrc/include -o uno_dump src/kernel/uno_dump.c               # the event-re
 
 The kernel-version boundaries the five modules share live in `include/uno_compat.h`: a callback
 that changes shape between the 5.15 BSP kernel and a current one is written once there, not in each
-driver. `os/` builds the same modules into a minimal arm64 system; see `os/README.md`.
+driver. The top-level `make drivers-docker` and `make drivers-mainline` build the modules against
+the two header images (5.15 and 7.0); `os/` builds the same modules into a minimal arm64 system,
+see `os/README.md`.
 
 ## `uno_capture` (capture board)
 
@@ -185,7 +187,7 @@ Hardware changes since these drivers were written, and what they mean for softwa
 
   The device-tree node is in `dts/unobox.dtso`, with the four lines that power the capture board and watch its FPGA configure.
 
-  It compiles clean (`W=1`, sparse) against 5.15 and 6.18 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 63 checks).
+  It compiles clean (`W=1`, sparse) against 5.15 and 7.0 and has never run. The FPGA side of the same protocol is simulated (`make rtl`, 63 checks).
 
 ## Running the driver without the hardware
 

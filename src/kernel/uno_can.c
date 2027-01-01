@@ -174,7 +174,7 @@ static const struct net_device_ops uno_can_netdev_ops = {
 	.ndo_open = uno_can_open,
 	.ndo_stop = uno_can_stop,
 	.ndo_start_xmit = uno_can_xmit,
-	.ndo_change_mtu = can_change_mtu,
+	.ndo_change_mtu = UNO_CAN_CHANGE_MTU,
 };
 
 /* One CAN record from the FPGA, called by uno_capture from its interrupt thread. */

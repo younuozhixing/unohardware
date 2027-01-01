@@ -86,6 +86,7 @@ make case      # STL files and renders of the case (needs the local uno-scad con
 make mech      # board STEP and outline DXF/DWG, case STEP and DXF/DWG outlines, into mechanical/
 make drivers   # Linux modules, against the kernel headers in KDIR
 make drivers-docker # the same compile in the uno-kbuild22 image, no host headers needed
+make drivers-mainline # the modules against mainline Linux 7.0 headers in the uno-kbuild70 image, W=1 and sparse
 sh tools/images.sh   # once: build the local uno-route, uno-scad, uno-rtl and uno-kbuild22 container images
 make route     # autoroute the boards into routed/ (Freerouting 1.9.0 in the uno-route image; ROUTE_ROUTER=2.6.0 runs the native build)
 make tune      # length-match the differential pairs of the routed boards; results in routed/pairs.csv

@@ -74,4 +74,19 @@
 #define uno_netif_rx(skb)		netif_rx(skb)
 #endif
 
+/* hex_to_bin() is declared in <linux/hex.h>, which <linux/kernel.h> includes from Linux 6.18 to
+ * 6.18's successor; Linux 7.0 dropped the include, so a driver that uses it asks for the header. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+#include <linux/hex.h>
+#endif
+
+/* can_change_mtu() was removed in Linux 7.0. The CAN core now sets min_mtu and max_mtu from the
+ * control mode (can_setup(), can_set_default_mtu()) and the network core checks the new MTU
+ * against them, so a classic-CAN device leaves ndo_change_mtu unset there. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
+#define UNO_CAN_CHANGE_MTU	NULL
+#else
+#define UNO_CAN_CHANGE_MTU	can_change_mtu
+#endif
+
 #endif /* UNO_COMPAT_H */
